@@ -1,0 +1,276 @@
+# Mutt: Engine Architecture
+
+This document covers everything that spans modules. Individual behaviour is in the module specs, listed in the [README](README.md).
+
+## 1. Structure
+
+Mutt is a set of static libraries, one per module, plus two programs: [Whippet](whippet.md) runs games and [Shepherd](shepherd.md) edits them. The library `mutt_engine` links the runtime modules together and is what both programs use.
+
+### 1.1 Dependencies
+
+A module may include headers only from the modules in its row. Every module may also use Basenji and, apart from Basenji itself, Beagle.
+
+| Module | Also depends on | Third-party library (private) |
+|---|---|---|
+| Basenji | none | none |
+| Beagle | none | none |
+| Newfoundland | none | SDL3 |
+| Collie | none | nlohmann/json |
+| Labrador | Newfoundland, Collie | none |
+| Corgi | Collie, Labrador | none |
+| Vizsla | Newfoundland, Collie, Corgi | none |
+| Dalmatian | Newfoundland, Collie, Labrador, Corgi | SDL3 (SDL_GPU, PNG loading), SDL_ttf from M2 |
+| Boxer | Collie, Corgi | Box2D |
+| Husky | Collie, Labrador, Corgi | Lua |
+| Dachshund | Collie, Labrador, Corgi, Dalmatian, Boxer | none |
+| Poodle | Collie, Labrador, Corgi, Dalmatian | none |
+| Greyhound | Newfoundland, Collie, Corgi | none |
+| Basset | Newfoundland, Collie, Labrador, Corgi | SDL_mixer |
+| Papillon | Collie, Labrador, Corgi, Vizsla, Dalmatian | none |
+| Bloodhound | Collie, Corgi, Dachshund | none |
+| Bernard | Newfoundland, Collie, Labrador | none |
+| Whippet | all runtime modules | none |
+| Shepherd | all runtime modules, Bernard | Dear ImGui |
+| Terrier | all runtime modules | Catch2 |
+
+"Runtime modules" means everything from Basenji to Bloodhound in this table. The graph has no cycles, and CMake enforces it: a module that is not linked cannot be included.
+
+```mermaid
+graph BT
+  Labrador --> Newfoundland & Collie
+  Corgi --> Labrador
+  Vizsla --> Corgi
+  Dalmatian --> Corgi
+  Boxer --> Corgi
+  Husky --> Corgi
+  Greyhound --> Corgi
+  Basset --> Corgi
+  Dachshund --> Dalmatian & Boxer
+  Poodle --> Dalmatian
+  Papillon --> Dalmatian & Vizsla
+  Bloodhound --> Dachshund
+  Engine[mutt_engine] --> Dachshund & Poodle & Papillon & Bloodhound & Husky & Greyhound & Basset
+  Whippet --> Engine
+  Shepherd --> Engine & Bernard
+  Bernard --> Labrador
+```
+
+The diagram omits Basenji, Beagle, Terrier, and links already implied by another arrow.
+
+Three consequences are worth knowing:
+
+- **Husky does not depend on Boxer, Dalmatian, or any other feature module.** Modules describe their types and functions to Collie, and Husky exposes whatever Collie knows. Adding a module never means editing Husky.
+- **Dachshund is separate from Dalmatian** because tilemaps need both drawing and collision, and the renderer should not know about physics.
+- **Boxer draws its debug shapes through an interface in Beagle**, so physics does not depend on rendering.
+
+### 1.2 Repository layout
+
+```text
+CMakeLists.txt
+cmake/                      dependency pins, compiler settings
+modules/<breed>/
+  include/mutt/<breed>/     public headers
+  src/                      private code
+  tests/                    this module's tests
+shaders/                    engine HLSL sources
+samples/                    sample games
+docs/specs/
+```
+
+### 1.3 Hiding third-party libraries
+
+Public headers never include third-party headers. A CI script scans `modules/*/include` and fails if one does.
+
+Dalmatian, Basset, and Shepherd need raw SDL objects, such as the window. Newfoundland provides these through `src/interop/sdl_interop.h`, which is not a public header. CMake exposes that folder to those three modules only.
+
+## 2. Module interface
+
+Any module that adds components, services, or per-frame work implements one interface, declared in Corgi. External C++ game modules use the same one.
+
+```cpp
+class Module {
+public:
+    virtual ~Module() = default;
+    virtual std::string_view name() const = 0;
+    virtual void registerTypes(collie::TypeRegistry&) {}
+    virtual Result<void> configure(const collie::Value& projectSection) { return {}; }
+    virtual void addSystems(World&) {}
+};
+```
+
+`Engine`, in `mutt_engine`, starts modules in dependency order and shuts them down in reverse. At startup it calls `registerTypes` on every module, then `configure`. It calls `addSystems` for each new world.
+
+A game with C++ code links its modules at build time and passes them to `Engine`. A game that uses only Lua runs on the prebuilt Whippet program. A sample external module is built in CI to prove that no engine change is needed.
+
+### 2.1 Worlds
+
+A `World` is one running instance of a game: its loaded scenes, physics simulation, and systems. The engine has no global "current scene". This lets the editor hold an edited world and a playing world together, and leaves room for several loaded scenes in M3.
+
+## 3. Frame order
+
+[Greyhound](greyhound.md) runs these phases, which match RUN-004. Within a phase, systems run in the order shown.
+
+| Step | Phase | Work | Owner |
+|---|---|---|---|
+| 1 | Input | Pump platform events, update actions | Greyhound, Vizsla |
+| 2 | Start | OnStart for newly enabled components | Corgi |
+| 3 | Fixed, repeated 0 to N times | OnFixedUpdate, then physics step, then physics events | Corgi, Boxer |
+| 4 | Update | OnUpdate | Corgi |
+| 5 | Presentation | Animation, then cameras | Poodle, Dalmatian |
+| 6 | Structure | Create and destroy objects, change scenes | Corgi |
+| 7 | Render | Final world transforms, interpolation, drawing | Corgi, Dalmatian |
+
+The interpolation factor is fixed once step 3 ends. Cameras in step 5 use it to follow the position that step 7 will draw (P-07).
+
+## 4. Threading
+
+The main thread runs all game logic, Lua, physics coordination, scene changes, and render submission. In M0, Box2D also uses a single worker.
+
+From M2, Basenji's job system runs independent work such as file reading and image decoding. Jobs receive copies or immutable data, never a `World`, `GameObject`, or `Component`. Results return to the main thread at the start of step 1.
+
+Main-thread functions begin with `MUTT_ASSERT_MAIN_THREAD()`, which is active in development builds. CI runs the tests under thread sanitizer using Clang on Linux, because MSVC does not provide it.
+
+## 5. Conventions
+
+### 5.1 Coordinates and units
+
+| Topic | Rule |
+|---|---|
+| World axes | X right, Y up |
+| World unit | One metre in physics. `pixelsPerUnit` in the project file converts image pixels; its default is 32 |
+| Angles | Degrees, counterclockwise, in every registered property, scene file, and Lua call. Basenji's low-level math functions take radians |
+| Screen positions | Pixels from the top left, Y down |
+| Texture regions | Pixels from the top left, Y down |
+| Tile cells | Column increases right, row increases up |
+| Colours | `#RRGGBBAA`, sRGB, straight alpha |
+| Time | Seconds. `double` for accumulated time, `float` for deltas |
+
+### 5.2 Errors
+
+| Situation | Response |
+|---|---|
+| Expected failure, such as a missing file | Return `Result<T>` with an error. The caller that can explain it logs it |
+| Engine bug | `MUTT_ASSERT`: stops a development build, compiled out of release builds |
+| Script error | Husky catches it, logs it, and the game continues |
+| Startup failure, such as no usable GPU | Log it, show a message box, and exit with a nonzero code |
+
+Exceptions never cross a module boundary (P-10). Modules that use a throwing library catch its exceptions internally.
+
+An `Error` holds a code, a message, and a chain of context. For example: `could not load res://hero.png: file not found (requested by SpriteRenderer on "Player" in res://level1.scene)`.
+
+### 5.3 C++ style
+
+- C++20 with compiler extensions disabled. Warnings are errors in CI.
+- Types use `PascalCase`; functions and variables use `camelCase`. Lua uses the same names. Lifecycle callbacks are spelled as in OBJ-019, for example `OnUpdate`.
+- Objects have one owner. Everything else holds a handle.
+
+## 6. Project files
+
+A project is a folder containing `project.mutt`. Every engine JSON file starts with `format` and `version`.
+
+```json
+{
+  "format": "mutt.project",
+  "version": 1,
+  "name": "Good Boy",
+  "startScene": "res://scenes/level1.scene",
+  "sections": {
+    "time": { "fixedRate": 60, "maxFixedSteps": 8 },
+    "rendering": { "pixelsPerUnit": 32, "layers": ["background", "default", "foreground"] },
+    "physics": {
+      "gravity": [0, -20],
+      "layers": ["default", "player", "enemy"],
+      "ignore": [["player", "enemy"]]
+    },
+    "input": { "actions": {} }
+  }
+}
+```
+
+Each module reads its own section through `configure`. Unknown sections are kept when the file is saved, and unknown keys inside a section produce a warning.
+
+| Extension | Content | Specified in |
+|---|---|---|
+| `.mutt` | Project settings | This section |
+| `.scene`, `.prefab` | Objects and components | [corgi.md](corgi.md) |
+| `.meta` | Asset ID and import settings | [labrador.md](labrador.md) |
+| `.tileset` | Tile definitions | [dachshund.md](dachshund.md) |
+| `.anim` | Animation clip | [poodle.md](poodle.md) |
+
+## 7. Build
+
+CMake builds everything. Dependencies are fetched with `FetchContent`, pinned by exact version and SHA-256 hash, or by commit where no release exists. The versions below were the newest matching releases on December 22, 2026.
+
+| Dependency | Version | From | Fixed by SRS |
+|---|---|---|---|
+| SDL3 | 3.4.22 | M0 | Library only |
+| Box2D | 3.2.0 | M0 | Yes |
+| Lua | 5.4.9 | M0 | 5.4 series |
+| nlohmann/json | 3.12.0 | M0 | Library only |
+| Catch2 | 3.16.1 | M0 | Library only |
+| SDL_shadercross | Commit to be recorded at first integration | M0, build tool only | No (P-03) |
+| Dear ImGui | 1.93.1-docking | M1 | Library only |
+| SDL_mixer | 3.2.6 | M2 | Library only |
+| SDL_ttf | 3.2.2 | M2 | No (P-05) |
+
+### 7.1 Build types
+
+| | Development | Release |
+|---|---|---|
+| Optimized | Yes, with debug symbols | Yes |
+| Assertions, debug drawing, statistics | On | Off |
+| Logging | All severities | Info and above |
+| Asset folder scanning and `.meta` creation | On | Off |
+
+An unoptimized `Debug` type is also available for stepping through code. `MUTT_BUILD_EDITOR=OFF` leaves out Shepherd, Bernard, and Dear ImGui.
+
+### 7.2 Continuous integration
+
+Every change runs the following:
+
+| Job | Windows | Linux | macOS |
+|---|---|---|---|
+| Build development and release | Yes | Yes | Yes |
+| Build with the editor excluded | No | Yes | No |
+| Run tests | Yes | Yes | From M2 |
+| Compare reference images | Yes | Yes | From M2 |
+| Thread and address sanitizers | No | Yes | No |
+| Public header check | No | Yes | No |
+
+CI machines have no GPU, so image tests need a software renderer. Linux uses Mesa's Lavapipe. The Windows equivalent must be chosen when CI is set up. Performance benchmarks run by hand on the reference machine because shared CI timing is unreliable.
+
+## 8. M0 build order
+
+Each stage leaves something that runs. Modules within a stage can be built in parallel.
+
+| Stage | Modules | Result |
+|---|---|---|
+| 1 | CMake, CI, Catch2, Basenji, Beagle | Tests run on every platform |
+| 2 | Newfoundland, Collie | A window opens; registered values survive a JSON round trip |
+| 3 | Labrador, then Corgi, then Greyhound, with Terrier's headless engine | A scene loads and runs its lifecycle without a window |
+| 4 | Dalmatian, Boxer, Vizsla, Husky | A scripted sprite moves, collides, and responds to input |
+| 5 | Dachshund, Poodle, Whippet | The sample platformer: the M0 exit test |
+
+Two parts carry the most risk and deserve an early prototype: compiling HLSL for all three platforms, and the character controller moving over tiles.
+
+## 9. Requirements owned
+
+| Requirement | Where |
+|---|---|
+| SER-001 | §7.2, checked by the M0 sample |
+| SER-003 | §2: features are optional modules, checked by the M3 samples |
+| SER-007 | §7.2 |
+| TEC-001 | §1 |
+| TEC-005 | §7 |
+| TEC-006 | §5.3 |
+| TEC-008 | §7 |
+| ARC-001 | §1 |
+| ARC-003 | §1.1 |
+| ARC-004 | §1.3 |
+| BLD-001 | §7.1 |
+| BLD-002 | §7.1 |
+| BLD-006 | §7.2 |
+| TST-003 | §7.2 |
+| NFR-001 | §1.2: each module has its own test target |
+| NFR-002 | §2 |
+| NFR-009 | User documentation is planned for M2. Husky generates the scripting reference |

@@ -1,0 +1,88 @@
+# Greyhound: Game Loop
+
+| | |
+|---|---|
+| Target | `mutt_greyhound` |
+| First needed | M0 |
+| Depends on | Basenji, Beagle, Newfoundland, Collie, Corgi |
+
+Greyhound runs the laps. It owns the game loop, time, and pausing. Whippet, Shepherd, and the test harness all use this one loop.
+
+## 1. One frame
+
+```cpp
+class GameLoop {
+public:
+    FrameResult runFrame(World&, double elapsedSeconds);
+};
+```
+
+The caller supplies the elapsed time, so tests can run exact frames without a real clock. `runFrame` executes the seven steps in [mutt.md §3](mutt.md#3-frame-order). Greyhound knows the phases only. Each module adds its own systems to them, so the loop does not depend on physics or rendering.
+
+## 2. Time
+
+```text
+delta        = min(elapsed, 0.25) × timeScale
+accumulator += delta
+while accumulator ≥ fixedDelta and steps < maxFixedSteps:
+    run one fixed step
+    accumulator −= fixedDelta
+if steps = maxFixedSteps: accumulator = accumulator mod fixedDelta
+alpha = accumulator / fixedDelta
+```
+
+| Setting | Default |
+|---|---|
+| `fixedRate` | 60 steps per second |
+| `maxFixedSteps` | 8 per frame |
+| `timeScale` | 1. Set from Lua, from 0 upwards |
+
+After a long stall, the game slows down briefly instead of trying to catch up, which could stall it again. Dropped time is counted in the statistics.
+
+Lua reads `Time.delta`, `Time.fixedDelta`, `Time.elapsed`, and `Time.unscaledDelta`.
+
+## 3. Pausing
+
+There are two kinds of pause.
+
+| | Game pause | Editor suspend |
+|---|---|---|
+| Used for | Pause menus | The editor's pause button |
+| Called by | Game code: `Time.setPaused(true)` | Shepherd |
+| Fixed updates and physics | Stopped | Stopped |
+| `OnUpdate` | Only objects marked `runWhilePaused` | Stopped |
+| Rendering | Continues | Continues |
+
+Marked objects receive real elapsed time, so a pause menu can animate. Children inherit the mark. Creation, destruction, and scene changes still work during a game pause.
+
+Neither pause adds to the accumulator, so resuming causes no jump.
+
+## 4. Performance
+
+The target is 1,000 active bodies and 500 objects with Lua `OnUpdate` at a 99th-percentile frame time under 8.3 ms on the reference machine. The benchmark is in [Terrier](terrier.md).
+
+## 5. Later milestones
+
+- **Focus (M2).** An event reports focus changes, and a project setting can pause the game when focus is lost.
+- **No allocations in a steady frame (M2).** Verified by a counting allocator, excluding Lua.
+
+## 6. Tests
+
+- Recorded phases match the documented order over several frames.
+- The number of fixed steps matches elapsed time, and stops at the limit after a stall.
+- An object moving by `speed × dt` covers the same distance at 30 and 144 FPS.
+- While paused, only marked objects update. Resuming causes no time jump.
+
+## 7. Requirements owned
+
+| Requirement | Where |
+|---|---|
+| ARC-005 | §1 and [mutt.md §3](mutt.md#3-frame-order) |
+| RUN-001 | §1 |
+| RUN-002 | §2 |
+| RUN-003 | §2 |
+| RUN-004 | §1 and [mutt.md §3](mutt.md#3-frame-order) |
+| RUN-005 | §3 |
+| RUN-006 | §5 |
+| NFR-004 | §4 |
+| NFR-005 | §5 |

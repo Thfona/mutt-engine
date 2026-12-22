@@ -1,0 +1,56 @@
+# Newfoundland: Platform
+
+| | |
+|---|---|
+| Target | `mutt_newfoundland` |
+| First needed | M0 |
+| Depends on | Basenji, Beagle |
+| Third-party | SDL3 (private) |
+
+Newfoundland is the engine's only route to the operating system: windows, device events, files, and clocks. The breed works on land and in water, and this module works on Windows, Linux, and macOS.
+
+## 1. Interface
+
+```cpp
+class Platform {
+public:
+    virtual Result<WindowId> createWindow(const WindowDesc&) = 0;
+    virtual std::span<const PlatformEvent> pumpEvents() = 0;  // valid until the next call
+    virtual uint64_t ticksNs() const = 0;                     // never goes backwards
+    virtual FileSystem& files() = 0;
+    virtual void showError(std::string_view title, std::string_view text) = 0;
+};
+
+Result<std::unique_ptr<Platform>> createSdlPlatform();
+std::unique_ptr<NullPlatform> createNullPlatform();
+```
+
+`PlatformEvent` is an engine-owned variant covering quit, window resize and focus, key, mouse, wheel, and gamepad events. Keys are identified by physical position, so WASD stays in the same place on every keyboard layout.
+
+## 2. Null platform
+
+`NullPlatform` needs no window, GPU, or display. Tests push events into it and control its clock. Simulation tests and command-line tools use it.
+
+## 3. Files
+
+`FileSystem` works with real paths. Virtual paths such as `res://` belong to Labrador.
+
+- Paths are UTF-8 with forward slashes on every platform.
+- `writeAtomic` writes a temporary file in the same folder, flushes it to disk, then renames it over the target. If the process stops at any point, the old file or the new file is intact.
+- `userDataFolder` returns the platform's folder for the game's saves and logs.
+- `watchFolder` reports changed files in development builds (M1).
+
+SDL provides both parts: `SDL_FlushIO` flushes to disk, and `SDL_RenamePath` replaces the target.
+
+## 4. Tests
+
+- Injected events arrive in order through the null platform.
+- Killing a process during `writeAtomic` leaves a valid file.
+- File names with non-Latin characters work on every platform.
+- A review confirms that only Newfoundland, Dalmatian, Basset, and Shepherd link SDL.
+
+## 5. Requirements owned
+
+| Requirement | Where |
+|---|---|
+| TEC-002 | §1 and [mutt.md §1.3](mutt.md#13-hiding-third-party-libraries) |

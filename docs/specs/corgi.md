@@ -1,0 +1,226 @@
+# Corgi: Objects and Scenes
+
+| | |
+|---|---|
+| Target | `mutt_corgi` |
+| First needed | M0 |
+| Depends on | Basenji, Beagle, Collie, Labrador |
+
+Corgi herds the GameObjects. It owns objects, components, the scene tree, transforms, the lifecycle, events, and scene files.
+
+## 1. Object model
+
+```text
+World
+├── Scene (one in M0, several from M3)
+│   └── GameObject ── children
+│       ├── Transform (always present)
+│       └── Component, Component, ...
+└── Systems (physics, rendering, ...)
+```
+
+- `GameObject` is final. Behaviour comes from components.
+- The scene owns its objects, and each object owns its components and children. Everything else refers to them by handle.
+- An object may hold several components of the same type.
+- `Transform` is built in and cannot be removed or duplicated.
+
+```cpp
+GameObject* player = scene.createObject("Player", parent);
+Rigidbody*  body   = player->addComponent<Rigidbody>();
+Collider*   box    = player->getComponent<BoxCollider>();   // nullptr if absent
+bool        has    = player->hasComponent<Rigidbody>();
+Handle<GameObject> h = player->handle();
+```
+
+`getComponent` returns the first match in the order components were added, and also matches base types: asking for `Collider` finds a `BoxCollider`. `getComponents` returns all matches.
+
+### 1.1 Identity
+
+| Identifier | Scope | Use |
+|---|---|---|
+| Handle | Unique while the program runs | All references in memory |
+| File ID (64 random bits) | Unique within one scene or prefab file | References in files |
+
+They are separate because one file can be loaded more than once, for example by two prefab instances.
+
+### 1.2 Active state
+
+An object runs only if it and all its ancestors are active. A component runs only if its object does and the component is enabled. Inactive objects receive no updates and are not drawn or simulated.
+
+## 2. Hierarchy and transforms
+
+`setParent` refuses an object's own descendant and returns an error. Destroying an object destroys its children. Children keep their order, which is saved.
+
+`Transform` stores local position, rotation, and scale. The world transform is the parent's world matrix times the local matrix. It is calculated when first read after a change, so gameplay code always sees current values. Step 7 of the frame resolves the rest.
+
+A rotated child under a parent with unequal X and Y scale can become skewed. The world matrix is still correct and draws correctly, but `worldRotation` and `worldScale` are approximations in that case.
+
+### 2.1 Poses for rendering
+
+Objects moved in fixed steps need smoothing between steps. For those objects, `Transform` keeps the poses from the last two fixed steps. `renderMatrix(alpha)` blends them, and gameplay code never sees the blended value.
+
+- Boxer marks bodies and characters as fixed-step movers.
+- Children of a fixed-step mover follow its blended pose.
+- `teleport` moves an object without blending, so it does not streak across the screen.
+
+## 3. Lifecycle
+
+The callbacks are those in OBJ-019. Corgi alone calls them.
+
+| Situation | Behaviour |
+|---|---|
+| Object created during play | The handle is valid immediately, and components can be added and configured. OnCreate and OnEnable run in step 6 of the same frame, and OnStart in step 2 of the next (P-06) |
+| Component added to an existing object | Same as above |
+| Scene loaded | All objects are built and references resolved, then OnCreate runs for all, then OnEnable for all |
+| Object activated or deactivated | OnEnable or OnDisable runs immediately |
+| Component not yet started | Receives no OnFixedUpdate or OnUpdate |
+| `destroy()` called | The object stays valid but receives no more updates. Step 6 runs OnDisable, then OnDestroy, then removes it |
+| Parent destroyed | Children are destroyed first |
+| Created and destroyed before step 6 | Removed with no callbacks, since OnCreate never ran |
+
+**Order.** Within a phase, components run by execution order, then by creation order. Execution order is an integer set when registering the type, 0 by default, and lower runs first.
+
+**Structural changes.** Creation and destruction are queued and applied in step 6. Changes made by callbacks during step 6 are applied in the same step, for up to 32 rounds. Anything left waits for the next frame and is logged as an error, which stops endless spawning from freezing the game.
+
+## 4. Events
+
+An event is a registered struct. There is one channel per world and one per GameObject.
+
+```cpp
+struct DoorOpened { Handle<GameObject> door; };
+
+world.events().subscribe<DoorOpened>(*this, &Hud::onDoorOpened);
+world.events().emit(DoorOpened{door});
+```
+
+- Emitting outside a dispatch delivers immediately, before `emit` returns.
+- Emitting during a dispatch adds the event to a queue, delivered in emission order after the current event.
+- Each queued event is one level deeper than the event that caused it. Beyond the limit, 32 by default, it is dropped and logged as an error.
+- A subscription belongs to a component and ends with it. If the component is destroyed during dispatch, it receives nothing further. Disabled components receive no events.
+- Subscribers added during a dispatch first receive the next event.
+
+## 5. Scenes
+
+`World::requestScene(path)` changes scene in step 6:
+
+1. Load the new scene file and its assets.
+2. If that fails, log the error and keep the current scene.
+3. Destroy the old scene's objects.
+4. Build the new scene and run OnCreate and OnEnable.
+5. Unload assets that nothing uses.
+
+If several changes are requested in a frame, the last one wins and a warning is logged. In M0 the load blocks the frame.
+
+## 6. Scene and prefab files
+
+Both use the same structure. Overrides and nesting are part of version 1, although the features arrive in M2 and M3.
+
+```json
+{
+  "format": "mutt.scene",
+  "version": 1,
+  "objects": [
+    {
+      "id": "9f2c41d07ab3e815",
+      "name": "Player",
+      "transform": { "position": [2, 1] },
+      "components": [
+        { "id": "03bd6612f08a7c94", "type": "SpriteRenderer",
+          "properties": { "sprite": { "$asset": "7d3f0a9be1c24c7f8a51d2067be94f13", "path": "res://hero.png" } } }
+      ]
+    },
+    {
+      "id": "b81e5529c3f04d6a",
+      "parent": "9f2c41d07ab3e815",
+      "prefab": {
+        "asset": { "$asset": "e2a9c05d7714463c9b3f8810ad5e62b7", "path": "res://sword.prefab" },
+        "overrides": [
+          { "target": ["44d1f7a2960be35c"], "component": "5ac07e13b2d98f46", "property": "tint", "value": "#FF0000FF" }
+        ],
+        "added": [],
+        "removed": []
+      }
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | File ID. Required |
+| `name`, `active`, `parent` | Optional. Defaults are `"GameObject"`, `true`, and none |
+| `components[].enabled` | Optional, default `true` |
+| `prefab` | Marks a prefab instance and replaces `components` |
+| `overrides[].target` | Path of file IDs from the instance to the object. More than one entry reaches into a nested prefab |
+| `overrides[].component` | File ID of the component. Omitted for the object's own transform, name, or active state |
+| `added`, `removed` | Objects and components added to or removed from the instance. Reserved: they must be empty until defined in M2 |
+
+- Objects are listed in tree order, parents before children, so saved files are stable. When loading, any order is accepted.
+- A `.prefab` file has the format `mutt.prefab` and exactly one root object.
+- M0 validates `prefab` entries, then reports that prefabs are not supported yet.
+
+## 7. Later milestones
+
+- **Component requirements (M1).** Types declare what they need. Adding a component adds its requirements, and removing a required one is refused with the reason.
+- **Reparenting (M1).** Keeps the world transform by default, or the local transform on request.
+- **Prefabs (M2).** Instances store only their overrides. Changing a prefab updates every property that is not overridden.
+- **Persistent objects and background scene loading (M2).** Persistent objects live in a scene of their own that is never unloaded.
+- **Nested prefabs and several loaded scenes (M3).** Loaded scenes share one physics simulation, so their objects can collide.
+
+## 8. Tests
+
+- Every OBJ-019 callback fires in the documented order and number, including for inactive objects.
+- An object that destroys itself during its own update is gone by the next frame.
+- Reparenting to a descendant fails. A parent with 1,000 children survives a round trip.
+- World transforms match expected values through three levels with rotation and scale.
+- Events: only subscribed types arrive, nested events keep emission order, recursion stops at the limit, and destroying a subscriber during dispatch is safe.
+- A failed scene change keeps the current scene. Repeated changes do not increase memory use.
+- References between objects, components, and assets survive a round trip.
+
+## 9. Requirements owned
+
+| Requirement | Where |
+|---|---|
+| ARC-002 | §1 |
+| ARC-009 | §3 and [mutt.md §4](mutt.md#4-threading) |
+| OBJ-001 | §1 |
+| OBJ-002 | §1.1 |
+| OBJ-003 | §1, §6 |
+| OBJ-004 | §1.2 |
+| OBJ-005 | §1 |
+| OBJ-006 | §1 |
+| OBJ-007 | §1 |
+| OBJ-008 | §1 and [mutt.md §2](mutt.md#2-module-interface) |
+| OBJ-009 | §3 |
+| OBJ-010 | §1 |
+| OBJ-012 | §7 |
+| OBJ-013 | §1 |
+| OBJ-014 | §1.1 |
+| OBJ-015 | §4 |
+| OBJ-016 | §4 |
+| OBJ-017 | §4 |
+| OBJ-019 | §3 |
+| SCN-001 | §1 |
+| SCN-002 | §2 |
+| SCN-003 | §2 |
+| SCN-004 | §2 |
+| SCN-005 | §2 |
+| SCN-006 | §2 |
+| SCN-007 | §7 |
+| SCN-008 | §7 |
+| SCN-009 | §5 |
+| SCN-010 | §5 |
+| SCN-011 | §5 |
+| SCN-012 | §7 |
+| SCN-013 | §7 |
+| SCN-014 | §6, §7 |
+| SCN-015 | §7 |
+| SCN-016 | §6, §7 |
+| SCN-017 | §6, §7 |
+| SCN-018 | §7 |
+| SCN-019 | §7 |
+| DAT-001 | §6 |
+| DAT-002 | §6 |
+| DAT-004 | §6, §7 |
+| DAT-005 | §6 and [collie.md §3](collie.md#3-references) |
+| RUN-007 | §3 |
