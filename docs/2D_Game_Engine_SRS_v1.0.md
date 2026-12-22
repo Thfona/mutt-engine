@@ -5,7 +5,7 @@
 |---|---|
 | Document | Software Requirements Specification |
 | Project | 2D Game Engine |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Approved for M0; later milestones in draft |
 | Last updated | December 22, 2026 |
 | Target platforms | Windows, Linux, macOS |
@@ -2861,6 +2861,7 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-021 | JSON library | nlohmann/json, used only inside the reflection module | Confirmed | M0 |
 | DEC-022 | macOS testing | macOS is compiled from M0 and verified in M2 | Confirmed | M0 |
 | DEC-023 | Mac hardware | Own, borrowed, or rented Mac | Open | M2 |
+| DEC-024 | World axis direction | X points right and Y points up | Confirmed | M0 |
 
 ---
 
@@ -2935,7 +2936,7 @@ The following decisions have been explicitly confirmed:
 | Game export | Current platform only at first |
 | Component lifecycle | Callback contract in OBJ-019 |
 | Frame order | Sequence in RUN-004 |
-| Coordinates | World units, with a project-level pixels-per-unit setting |
+| Coordinates | World units with Y pointing up, and a project-level pixels-per-unit setting |
 | C++ standard | C++20 |
 | Test framework | Catch2 |
 | JSON library | nlohmann/json |
@@ -2949,6 +2950,10 @@ All M0 requirements and decisions are confirmed. Changes to them follow Section 
 ---
 
 # 27. Revision History
+
+## Version 1.1
+
+- Added DEC-024 (world axis direction), confirmed as Y pointing up, and updated the coordinates entry in Section 26 to match.
 
 ## Version 1.0
 
