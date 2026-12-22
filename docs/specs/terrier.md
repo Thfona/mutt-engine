@@ -1,0 +1,70 @@
+# Terrier: Testing
+
+| | |
+|---|---|
+| Target | `mutt_terrier` |
+| First needed | M0 |
+| Depends on | all runtime modules |
+| Third-party | Catch2 |
+
+Terrier digs out bugs. It provides the shared test tools, the integration tests, and the benchmarks.
+
+## 1. Kinds of test
+
+| Kind | Location | Links |
+|---|---|---|
+| Unit | `modules/<breed>/tests` | That module, its dependencies, and Catch2 |
+| Integration | `modules/terrier/tests` | Everything |
+| Image | `modules/terrier/images` | Everything, with a software or real GPU |
+| Benchmark | `modules/terrier/bench` | Everything, on the reference machine |
+
+Unit tests do not use Terrier, because it depends on every module. Each module's tests can be built and run separately, for example with `ctest -L boxer`.
+
+## 2. Headless engine
+
+```cpp
+HeadlessEngine engine;
+World& world = engine.loadScene("res://tests/falling_box.scene");
+engine.press("key:Space");
+engine.run(60, 1.0 / 60.0);        // 60 frames
+CHECK(engine.find("Box")->transform().position().y < 0.0f);
+CHECK(engine.log().errorCount() == 0);
+```
+
+It uses the null platform and null GPU device, supplied time, and an in-memory log. Results never depend on the speed of the machine.
+
+`CallbackRecorder` records lifecycle callbacks and frame phases for the ordering tests.
+
+## 3. Image tests
+
+A scene is drawn to a texture and compared with a stored PNG, using the tolerance in [dalmatian.md §8](dalmatian.md#8-tests). On failure, the test saves the actual image and a difference image. Reference images change only by running an explicit update command, and the change is reviewed like code.
+
+## 4. Benchmarks
+
+| Scene | Content | Limit on the reference machine |
+|---|---|---|
+| `sprites_10k` | 10,000 visible sprites | 8.3 ms |
+| `gameplay_1k` | 1,000 active bodies and 500 Lua `OnUpdate` callbacks | 8.3 ms |
+
+Each runs in a release build with vertical sync off: 5 seconds of warm-up, then 30 seconds measured. The report gives the median, 99th percentile, and maximum frame time, with the machine and commit. From M2 the same scenes run on the low-end machine with a limit of 16.6 ms.
+
+## 5. Required integration tests
+
+| Area | Example |
+|---|---|
+| Physics and transforms | A child of a falling body follows it |
+| Lua and components | A script changes a `Rigidbody` and the body responds |
+| Scenes and assets | Unloading a scene releases its textures |
+| Serialization | Round trips, invalid files, and newer versions. Older versions once they exist |
+| Lifecycle | All OBJ-019 callbacks across create, enable, disable, and destroy |
+
+## 6. Requirements owned
+
+| Requirement | Where |
+|---|---|
+| DBG-008 | §2 |
+| TST-001 | §1 |
+| TST-002 | §5 |
+| TST-004 | §5 |
+| TST-005 | §2, §5 |
+| TST-006 | §1 |

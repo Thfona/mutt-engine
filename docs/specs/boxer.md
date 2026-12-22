@@ -1,0 +1,171 @@
+# Boxer: Physics
+
+| | |
+|---|---|
+| Target | `mutt_boxer` |
+| First needed | M0 |
+| Depends on | Basenji, Beagle, Collie, Corgi |
+| Third-party | Box2D 3.2.0 (private) |
+
+Boxer wraps Box2D and provides rigid bodies, colliders, queries, and a character controller. No Box2D type appears in its public headers or in Lua.
+
+## 1. Simulation
+
+Each `World` has one Box2D world. It advances in step 3 of the frame at a fixed rate, 60 Hz by default, with four Box2D sub-steps. For each fixed step:
+
+1. Components run `OnFixedUpdate`.
+2. Changed transforms are sent to Box2D.
+3. Box2D steps.
+4. New poses are written back to the transforms.
+5. Collision and trigger events are delivered.
+
+Box2D is documented as deterministic across thread counts and 64-bit platforms when compiler settings are left alone. The engine keeps its recommended settings. The SRS does not require identical results across platforms, so this is a benefit and not a promise.
+
+## 2. Bodies and colliders
+
+| `Rigidbody` property | Default |
+|---|---|
+| `bodyType` | `dynamic` (or `kinematic`, `static`) |
+| `mass` | 1 |
+| `gravityScale` | 1 |
+| `linearDamping`, `angularDamping` | 0 |
+| `fixedRotation` | `false` |
+| `velocity`, `angularVelocity` | 0, not saved |
+
+Methods: `applyForce`, `applyImpulse`, `applyTorque`, and `applyAngularImpulse`. Forces and impulses act on the centre of mass unless a world point is given.
+
+| Collider | Shape |
+|---|---|
+| `BoxCollider` | `size` |
+| `CircleCollider` | `radius` |
+| `CapsuleCollider` | `size`, vertical or horizontal |
+| `PolygonCollider` | 3 to 8 points forming a convex shape |
+
+All colliders have `offset`, `layer`, and `isTrigger`. Friction and restitution are fixed in M0 and become editable in M1.
+
+- A collider belongs to the nearest `Rigidbody` on its object or an ancestor. With none, it is static.
+- Colliders use the object's world scale. Circles and capsules use the larger axis.
+- A dynamic body does not pass through thin static walls, because Box2D's continuous collision is on.
+
+### 2.1 Who owns the transform
+
+| Body | Owner | If gameplay code sets the transform |
+|---|---|---|
+| Dynamic | Physics | The body teleports, keeps its velocity, and is not blended |
+| Kinematic | Gameplay | The body moves there during the next step and pushes what it meets |
+| Static | Gameplay | The body is moved. Slow if done every frame |
+| Character | The controller | The character teleports |
+
+A dynamic body can be a child object. Physics controls its world pose, and the local values are recalculated.
+
+## 3. Layers
+
+The project file lists up to 32 layers and the pairs that ignore each other. All other pairs interact, and the rule always applies both ways.
+
+Each layer is one bit in Box2D's 64-bit collision filter. Bit 63 is reserved for character movement (§5).
+
+## 4. Events and queries
+
+| Event | When |
+|---|---|
+| `CollisionBegin`, `CollisionEnd` | Two solid colliders touch or separate |
+| `TriggerBegin`, `TriggerEnd` | A collider enters or leaves a trigger |
+
+Each event is sent to both objects, with `self` and `other` filled in from the receiver's side, and once to the world channel. It includes both colliders. `CollisionBegin` also has a point and a normal. If an object is destroyed while touching another, the other still receives an end event, and `other` may be an invalid handle.
+
+| Query | Returns |
+|---|---|
+| `raycast`, `raycastAll` | Nearest hit, or all hits sorted by distance |
+| `overlapBox`, `overlapCircle`, `overlapPoint` | Colliders in the area |
+| `castBox`, `castCircle` | Nearest hit along a path |
+
+Queries accept a list of layers and can include triggers, which are skipped by default. They see the world as of the last physics step.
+
+## 5. Character controller
+
+`CharacterController` moves a capsule under direct control. It uses Box2D's geometric mover, which the SRS asks to be evaluated first. Box2D describes this feature as experimental, so it should be prototyped early.
+
+```lua
+function Player:OnFixedUpdate(dt)
+    local velocity = self.velocity + Vec2(0, -40 * dt)
+    local result = self.controller:move(velocity, dt)
+    velocity = result.velocity               -- motion into surfaces removed
+    if result.grounded and Input.wasPressed("jump") then
+        velocity = Vec2(velocity.x, 14)
+    end
+    self.velocity = velocity
+end
+```
+
+`move` takes a velocity and a time step. It returns the velocity left after collisions, along with `grounded`, `hitWall`, `hitCeiling`, and `groundNormal`. The script applies gravity itself.
+
+**Algorithm.** Repeat up to five times, stopping when movement is negligible:
+
+1. Collect nearby surfaces with `b2World_CollideMover`.
+2. Find the best allowed position with `b2SolvePlanes`. This also pushes the capsule out of overlaps.
+3. Move towards it with `b2World_CastMover`, so a fast character cannot skip a wall.
+
+Finally, `b2ClipVector` removes motion into the surfaces.
+
+**Surfaces.** A surface within `maxGroundAngle` of level, 50° by default, is ground. A surface facing down is a ceiling. Anything else is a wall.
+
+**Hidden body.** The mover is only a set of queries, so triggers and crates cannot detect it. Each controller therefore keeps a hidden kinematic capsule in the physics world and moves it to match (P-08). It sets off triggers and stops dynamic bodies from passing through the character. Walking into a crate does not push it; a script can apply an impulse when `CollisionBegin` arrives.
+
+The character must not collide with its own hidden body. The filter handles this:
+
+| Shape or query | Category bits | Mask bits |
+|---|---|---|
+| Solid collider | Its layer | Layers it interacts with, plus bit 63 |
+| Trigger | Its layer | Layers it interacts with, without bit 63 |
+| Hidden body | Its layer | Layers it interacts with, without bit 63 |
+| Character movement query | Bit 63 only | Layers the character interacts with |
+
+Box2D accepts a query only if each side's category appears in the other's mask, so movement queries never see hidden bodies or triggers. Triggers need this because Box2D's mover queries do not skip sensors by themselves. As a side effect, characters do not block each other (P-09). They can still detect each other with triggers.
+
+Contacts found while moving produce the usual collision events. Box2D's own contact events for hidden bodies are ignored, to avoid duplicates.
+
+## 6. Debug drawing
+
+The `physics` channel shows collider outlines coloured by body type, triggers, contacts, and character ground normals. It can be toggled while a development build runs.
+
+## 7. Later milestones
+
+- **Materials (M1).** Editable friction and restitution.
+- **Slopes (M2).** Snapping to the ground when walking downhill, and sliding on steep slopes.
+- **One-way platforms (M2).** Rigid bodies can use Box2D's pre-solve callback. For characters, `b2World_CastMover` offers no per-shape callback, so one-way shapes will need their own filter bit and a separate check. Prototype this before confirming PHY-019.
+
+## 8. Tests
+
+- Each body type responds correctly to gravity, forces, and collisions. An impulse on a known mass gives the expected velocity.
+- A fast body stops at a thin wall. A fast character does too.
+- Triggers report entry and exit without affecting movement, for rigid bodies and characters.
+- Layers that ignore each other pass through, and queries respect layers.
+- Ground, wall, and ceiling are reported correctly in a test room.
+- A character is not blocked by its own hidden body or by triggers.
+- The same scene simulated at 30 FPS and 144 FPS gives the same result after the same number of fixed steps.
+- Transform ownership matches §2.1 for every body type.
+
+## 9. Requirements owned
+
+| Requirement | Where |
+|---|---|
+| TEC-003 | §1 |
+| PHY-002 | Introduction and [mutt.md §1.3](mutt.md#13-hiding-third-party-libraries) |
+| PHY-003 | §2 |
+| PHY-004 | §2 |
+| PHY-005 | §2 |
+| PHY-006 | §2 |
+| PHY-007 | §2, §4 |
+| PHY-008 | §4 |
+| PHY-009 | §7 |
+| PHY-010 | §2 |
+| PHY-011 | §4 |
+| PHY-012 | §1 |
+| PHY-013 | §2.1 |
+| PHY-014 | §1 and [corgi.md §2.1](corgi.md#21-poses-for-rendering) |
+| PHY-015 | §5 |
+| PHY-016 | §5 |
+| PHY-017 | §6 |
+| PHY-018 | §3 |
+| PHY-019 | §7 |
+| PHY-020 | §7 |

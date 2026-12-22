@@ -1,0 +1,119 @@
+# Collie: Reflection and Serialization
+
+| | |
+|---|---|
+| Target | `mutt_collie` |
+| First needed | M0 |
+| Depends on | Basenji, Beagle |
+| Third-party | nlohmann/json (private) |
+
+Collie knows the name of everything. Each type is registered once, and that registration serves the serializer, the Lua bindings, and later the Inspector.
+
+## 1. Registration
+
+```cpp
+void registerTypes(collie::TypeRegistry& r) {
+    r.component<Rigidbody>("Rigidbody")
+        .property("mass", &Rigidbody::mass, &Rigidbody::setMass,
+                  Attr::min(0.001f), Attr::tooltip("Mass in kilograms"))
+        .property("bodyType", &Rigidbody::bodyType, &Rigidbody::setBodyType)
+        .method("applyImpulse", &Rigidbody::applyImpulse, {"impulse"});
+
+    r.service<PhysicsQueries>("Physics")
+        .method("raycast", &PhysicsQueries::raycast, {"from", "to", "layers"});
+}
+```
+
+| Registered as | Meaning |
+|---|---|
+| `component` | Can be attached to a GameObject, saved, and used from Lua |
+| `struct_` | A value type, such as a raycast hit |
+| `enum_` | Saved by name, not number |
+| `event` | Can be sent through the event system |
+| `service` | One object per world, available to Lua as a global such as `Physics` |
+
+Methods and services go beyond the SRS, which asks for properties only. They let modules reach Lua without Husky depending on them.
+
+Registration happens at startup, and the registry is read-only afterwards. A duplicate name is an error.
+
+### 1.1 Property types
+
+`bool`, `int32`, `int64`, `float`, `double`, `string`, `Vec2`, `Rect`, `Color`, registered enums and structs, object, component, and asset references, and arrays of any of these.
+
+### 1.2 Attributes
+
+| Attribute | Effect |
+|---|---|
+| `min`, `max` | Values are clamped on load and in the Inspector, with a warning |
+| `tooltip` | Inspector help and scripting reference text |
+| `readOnly` | Visible but not editable, and not saved |
+| `transient` | Not saved |
+| `renamedFrom` | An old name still accepted when loading |
+
+Loading and editing both use the registered setter, so validation is written once.
+
+## 2. Values and formats
+
+`Value` is an engine-owned tree of null, booleans, integers, floats, strings, arrays, and objects. Object keys keep their order. Serialization code works with `Value` and never sees JSON.
+
+```cpp
+Result<Value> parse(std::string_view text, Format = Format::Json);
+std::string   write(const Value&, Format = Format::Json);
+```
+
+This boundary meets DAT-009, planned for M1, from the start.
+
+**Stable output.** Saving the same data always gives the same bytes. Keys follow registration order, indentation is two spaces, line endings are `\n`, and numbers use the shortest text that reads back exactly. NaN and infinity cannot be saved and are reported as errors.
+
+**Defaults are omitted.** A property equal to its default is not written. This keeps files short, but changing a default in code also changes existing scenes. Changing one therefore requires a new format version and a migration.
+
+## 3. References
+
+| Reference | JSON |
+|---|---|
+| GameObject in the same file | `{"$object": "9f2c41d07ab3e815"}` |
+| Component in the same file | `{"$object": "9f2c41d07ab3e815", "component": "03bd6612f08a7c94"}` |
+| Asset | `{"$asset": "<id>", "path": "res://hero.png"}` |
+
+Collie reads and writes these forms, and a resolver supplied by Corgi or Labrador turns them into handles. Objects are created first and references are resolved second, so order in the file does not matter. A reference that cannot be resolved becomes empty and is logged.
+
+In an asset reference, the ID is authoritative and `path` is a readable hint. Hand-written files may give only `path`; saving adds the ID.
+
+## 4. Versions
+
+Every file has `format` and an integer `version`.
+
+| File version | Behaviour |
+|---|---|
+| Current | Loaded |
+| Newer | Rejected, naming both versions |
+| Older | Rejected in M0, when none exist. Migrated from M2 |
+
+Unknown component types and properties are kept and written back when saving, with a warning. Opening a scene without one of its modules therefore does not destroy data.
+
+## 5. Later milestones
+
+- **Migrations (M2).** Functions that convert a `Value` from version N to N + 1, applied in order. The file is upgraded when next saved.
+- **Script properties (M1).** Types declared at runtime by Lua, using the same metadata as C++ types.
+
+## 6. Tests
+
+- One registered property can be saved, loaded, and used from Lua. The Inspector is added in M1.
+- Every built-in component survives a round trip with default and non-default values.
+- Save, load, and save again gives identical bytes.
+- Out-of-range values are clamped on load.
+- Truncated, malformed, and newer files give a clear error and no partial data.
+- Unknown properties survive a round trip.
+
+## 7. Requirements owned
+
+| Requirement | Where |
+|---|---|
+| OBJ-011 | §1 |
+| EDT-015 | §1 |
+| EDT-017 | §1.2 |
+| DAT-003 | §1, §2 |
+| DAT-006 | §4 |
+| DAT-007 | §5 |
+| DAT-009 | §2 |
+| DAT-010 | §2, §3, with the scene schema in [corgi.md §6](corgi.md#6-scene-and-prefab-files) |
