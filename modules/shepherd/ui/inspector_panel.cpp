@@ -301,13 +301,15 @@ InspectorPanel::Edit InspectorPanel::assetControl(Session& session, const Proper
     const bool mixed = !allEqual(values);
     if (!mixed && slot && type.assetType == dalmatian::Texture::assetTypeName && textures_ && *textures_) {
         const labrador::AssetRef<dalmatian::Texture> texture(slot);
-        const ImTextureID id = texture ? (*textures_)(texture->id()) : ImTextureID_Invalid;
+        const ImTextureID id = texture ? (*textures_)(texture->place().texture) : ImTextureID_Invalid;
         if (id != ImTextureID_Invalid) {
             const float size = ImGui::GetFrameHeight() * 2.0f;
             const auto width = static_cast<float>(texture->size().width);
             const auto height = static_cast<float>(texture->size().height);
             const float scale = size / std::max({width, height, 1.0f});
-            ImGui::Image(ImTextureRef(id), {width * scale, height * scale});
+            const Rect area = texture->textureArea({0, 0, width, height});
+            ImGui::Image(ImTextureRef(id), {width * scale, height * scale}, {area.x, area.y},
+                         {area.x + area.width, area.y + area.height});
         }
     }
     const std::string path = pathOf(back(values));

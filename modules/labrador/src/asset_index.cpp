@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <format>
 #include <optional>
+#include <utility>
+#include <vector>
 
 #include "mutt/beagle/log.h"
 #include "mutt/labrador/virtual_path.h"
@@ -47,84 +49,38 @@ Result<AssetEntry> readEntry(const collie::Object& object) {
     return entry;
 }
 
-class Scanner {
-public:
-    Scanner(const FileSystem& files, const std::string& folder, const AssetIndex::ImporterForExtension& importerFor)
-        : files_(files), folder_(folder), importerFor_(importerFor) {}
-
-    std::vector<AssetEntry> entries;
-
-    Result<void> scanFolder(const std::string& relative) {
-        MUTT_TRY_ASSIGN(const auto items, files_.list(relative.empty() ? folder_ : joinPath(folder_, relative)));
-        for (const FolderEntry& item : items) {
-            const std::string path = relative.empty() ? item.name : joinPath(relative, item.name);
-            // Hidden folders hold caches and version control.
-            if (item.name.starts_with('.')) {
-                continue;
-            }
-            if (item.isFolder) {
-                MUTT_TRY(scanFolder(path));
-            } else {
-                scanFile(path);
-            }
+Result<void> readFolder(const FileSystem& files, const std::string& root, const std::string& relative,
+                        ProjectListing& listing) {
+    MUTT_TRY_ASSIGN(const auto items, files.list(relative.empty() ? root : joinPath(root, relative)));
+    for (const FolderEntry& item : items) {
+        // Hidden folders hold caches and version control.
+        if (item.name.starts_with('.')) {
+            continue;
         }
-        return {};
+        std::string path = relative.empty() ? item.name : joinPath(relative, item.name);
+        if (!item.isFolder) {
+            listing.files.emplace(std::move(path), FileStamp{item.size, item.modifiedNs});
+        } else if (auto read = readFolder(files, root, path, listing); read) {
+            listing.folders.insert(std::move(path));
+        } else if (files.isFolder(joinPath(root, path))) {
+            return read;  // otherwise it was deleted in the meantime
+        }
     }
+    return {};
+}
 
-private:
-    void scanFile(const std::string& relative) {
-        const std::string extension = extensionOf(relative);
-        if (extension.empty() || extension == ".meta") {
-            return;
-        }
-        const std::string importer = importerFor_(extension);
-        if (importer.empty()) {
-            return;
-        }
-        const std::string path = "res://" + relative;
-        const std::string metaFile = joinPath(folder_, relative) + ".meta";
-        auto entry = files_.isFile(metaFile) ? readMeta(metaFile) : createMeta(metaFile, importer);
-        if (!entry) {
-            MUTT_LOG_ERROR("labrador", "{} is left out: {}", path, entry.error().text());
-            return;
-        }
-        entry->path = path;
-        entries.push_back(std::move(entry).value());
-    }
-
-    Result<AssetEntry> readMeta(const std::string& file) const {
-        auto entry = [&]() -> Result<AssetEntry> {
-            MUTT_TRY_ASSIGN(const std::string text, files_.readText(file));
-            MUTT_TRY_ASSIGN(const collie::Object meta, collie::parseFile(text, "mutt.meta", metaVersion));
-            MUTT_TRY_ASSIGN(AssetEntry result, readEntry(meta));
-            if (!result.id) {
-                return Error(ErrorCode::InvalidData, "\"id\" is missing");
-            }
-            return result;
-        }();
-        if (!entry) {
-            return std::move(entry).error().withContext("invalid file " + file);
-        }
-        return entry;
-    }
-
-    Result<AssetEntry> createMeta(const std::string& file, const std::string& importer) const {
-        AssetEntry entry{Id128::random(), {}, importer, {}};
-        collie::Object meta = collie::makeFile("mutt.meta", metaVersion);
-        meta.set("id", entry.id.toString());
-        meta.set("importer", importer);
-        meta.set("settings", collie::Object());
-        MUTT_TRY_ASSIGN(const std::string text, collie::write(std::move(meta)));
-        MUTT_TRY(files_.writeAtomic(file, text));
-        return entry;
-    }
-
-    const FileSystem& files_;
-    const std::string& folder_;
-    const AssetIndex::ImporterForExtension& importerFor_;
-};
+constexpr std::string_view metaExtension = ".meta";
 
 }  // namespace
+
+std::string metaText(const AssetEntry& entry) {
+    collie::Object meta = collie::makeFile("mutt.meta", metaVersion);
+    meta.set("id", entry.id.toString());
+    meta.set("importer", entry.importer);
+    meta.set("settings", entry.settings);
+    // Settings came from a file or from properties, so they can be written.
+    return collie::write(std::move(meta)).value();
+}
 
 void AssetIndex::add(AssetEntry entry) {
     if (entry.id) {
@@ -135,24 +91,118 @@ void AssetIndex::add(AssetEntry entry) {
     entries_.insert_or_assign(std::move(path), std::move(entry));
 }
 
-Result<AssetIndex> AssetIndex::scan(const FileSystem& files, const std::string& projectFolder,
-                                    const ImporterForExtension& importerFor) {
-    Scanner scanner(files, projectFolder, importerFor);
-    MUTT_TRY(scanner.scanFolder(""));
-    // The first path alphabetically keeps an ID that is used twice.
-    std::ranges::sort(scanner.entries, {}, &AssetEntry::path);
-    AssetIndex index;
-    for (AssetEntry& entry : scanner.entries) {
-        if (const AssetEntry* other = index.find(entry.id)) {
-            MUTT_LOG_ERROR("labrador",
-                           "{} and {} have the same ID, probably because one is a copy of the other. Delete {}.meta to "
-                           "give it a new ID",
-                           other->path, entry.path, entry.path);
+Result<ProjectListing> ProjectListing::read(const FileSystem& files, const std::string& projectFolder) {
+    ProjectListing listing;
+    MUTT_TRY(readFolder(files, projectFolder, "", listing));
+    return listing;
+}
+
+class IndexBuilder {
+public:
+    IndexBuilder(const FileSystem& files, const std::string& folder, const AssetIndex* previous)
+        : files_(files), folder_(folder), previous_(previous) {}
+
+    AssetIndex build(ProjectListing& listing, const AssetIndex::ImporterForExtension& importerFor) {
+        std::vector<std::pair<std::string, FileStamp>> created;
+        for (const auto& [relative, stamp] : listing.files) {
+            const std::string extension = extensionOf(relative);
+            if (extension == metaExtension) {
+                const std::string source = relative.substr(0, relative.size() - metaExtension.size());
+                if (!listing.files.contains(source)) {
+                    report(beagle::Severity::Warning,
+                           std::format("res://{} belongs to a file that is gone. It is kept, in case the file returns",
+                                       relative));
+                }
+                continue;
+            }
+            const std::string importer = extension.empty() ? std::string() : importerFor(extension);
+            if (importer.empty()) {
+                continue;
+            }
+            std::string metaPath = relative + std::string(metaExtension);
+            const auto existing = listing.files.find(metaPath);
+            if (existing == listing.files.end() && !files_.isFile(joinPath(folder_, relative))) {
+                continue;  // deleted since the folder was read
+            }
+            AssetIndex::Meta meta = existing != listing.files.end() ? read(metaPath, existing->second)
+                                                                    : create(metaPath, importer);
+            if (meta.entry) {
+                AssetEntry entry = *meta.entry;
+                entry.path = "res://" + relative;
+                addUnique(std::move(entry));
+            } else {
+                report(beagle::Severity::Error, std::format("res://{} is left out: {}", relative, meta.problem));
+            }
+            if (existing == listing.files.end() && meta.entry) {
+                created.emplace_back(metaPath, meta.stamp);
+            }
+            index_.metas_.emplace(std::move(metaPath), std::move(meta));
+        }
+        listing.files.insert(created.begin(), created.end());
+        return std::move(index_);
+    }
+
+private:
+    // Files come in order, so the first path alphabetically keeps an ID that is used twice.
+    void addUnique(AssetEntry entry) {
+        if (const AssetEntry* other = index_.find(entry.id)) {
+            report(beagle::Severity::Error,
+                   std::format("{} and {} have the same ID, probably because one is a copy of the other. Delete {}.meta "
+                               "to give it a new ID",
+                               other->path, entry.path, entry.path));
             entry.id = {};
         }
-        index.add(std::move(entry));
+        index_.add(std::move(entry));
     }
-    return index;
+
+    void report(beagle::Severity severity, std::string problem) {
+        if (!previous_ || !previous_->problems_.contains(problem)) {
+            beagle::logger().write(severity, "labrador", problem);
+        }
+        index_.problems_.insert(std::move(problem));
+    }
+
+    AssetIndex::Meta read(const std::string& relative, FileStamp stamp) const {
+        if (previous_) {
+            const auto known = previous_->metas_.find(relative);
+            if (known != previous_->metas_.end() && known->second.stamp == stamp) {
+                return known->second;
+            }
+        }
+        const std::string file = joinPath(folder_, relative);
+        auto entry = [&]() -> Result<AssetEntry> {
+            MUTT_TRY_ASSIGN(const std::string text, files_.readText(file));
+            MUTT_TRY_ASSIGN(const collie::Object meta, collie::parseFile(text, "mutt.meta", metaVersion));
+            MUTT_TRY_ASSIGN(AssetEntry result, readEntry(meta));
+            if (!result.id) {
+                return Error(ErrorCode::InvalidData, "\"id\" is missing");
+            }
+            return result;
+        }();
+        if (!entry) {
+            return {stamp, std::nullopt, std::move(entry).error().withContext("invalid file " + file).text()};
+        }
+        return {stamp, std::move(entry).value()};
+    }
+
+    AssetIndex::Meta create(const std::string& relative, const std::string& importer) const {
+        const std::string file = joinPath(folder_, relative);
+        AssetEntry entry{Id128::random(), {}, importer, {}};
+        if (const auto written = files_.writeAtomic(file, metaText(entry)); !written) {
+            return {{}, std::nullopt, written.error().text()};
+        }
+        return {files_.stamp(file).value_or(FileStamp{}), std::move(entry)};
+    }
+
+    const FileSystem& files_;
+    const std::string& folder_;
+    const AssetIndex* previous_;
+    AssetIndex index_;
+};
+
+AssetIndex AssetIndex::build(const FileSystem& files, const std::string& projectFolder, ProjectListing& listing,
+                             const ImporterForExtension& importerFor, const AssetIndex* previous) {
+    return IndexBuilder(files, projectFolder, previous).build(listing, importerFor);
 }
 
 Result<AssetIndex> AssetIndex::load(const FileSystem& files, const std::string& projectFolder) {

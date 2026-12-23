@@ -58,7 +58,9 @@ void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
     registry.struct_<TextureSettings>("TextureSettings")
         .description("Import settings of an image.")
         .property("filter", &TextureSettings::filter, Attr::tooltip("nearest keeps the pixels of pixel art sharp"))
-        .property("wrap", &TextureSettings::wrap);
+        .property("wrap", &TextureSettings::wrap, Attr::tooltip("Only an image that repeats can be drawn beyond its edges"))
+        .property("pack", &TextureSettings::pack,
+                  Attr::tooltip("Lets a small image share a texture with others, which draws faster"));
 
     registry.component<SpriteRenderer>("SpriteRenderer")
         .category("Rendering")
@@ -98,7 +100,8 @@ void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
 }
 
 void DalmatianModule::registerLoaders(labrador::AssetManager& assets) {
-    assets.addLoader<Texture>("texture", {".png"}, std::make_unique<TextureLoader>(gpu_, *registry_));
+    assets.addLoader<Texture>("texture", {".png"}, std::make_unique<TextureLoader>(gpu_, *registry_),
+                              "TextureSettings");
 }
 
 Result<void> DalmatianModule::configure(const collie::Value& section) {

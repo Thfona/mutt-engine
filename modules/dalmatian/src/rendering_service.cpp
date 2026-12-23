@@ -30,7 +30,7 @@ public:
             }
             list.add({service_.layerIndex(sprite.layerName(), sprite), sprite.order(), sprite.creationIndex()},
                      Material::of(*texture),
-                     makeSprite(matrix, local, sprite.usedRegion(), texture->size(), sprite.tint(), sprite.flipX(),
+                     makeSprite(matrix, local, sprite.usedRegion(), *texture, sprite.tint(), sprite.flipX(),
                                 sprite.flipY()));
         });
     }

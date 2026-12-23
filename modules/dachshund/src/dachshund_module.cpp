@@ -15,6 +15,7 @@ public:
     explicit TilemapSource(const dalmatian::RenderingService& service) : service_(service) {}
     void collect(corgi::World& world, const dalmatian::CollectContext& context, dalmatian::RenderList& list) override {
         world.each<Tilemap>([&](Tilemap& tilemap) {
+            tilemap.updateTileset();
             tilemap.draw(tilemap.transform().renderMatrix(context.alpha), context.visible,
                          service_.layerIndex(tilemap.renderLayerName(), tilemap), list);
         });
@@ -22,6 +23,15 @@ public:
 
 private:
     const dalmatian::RenderingService& service_;
+};
+
+// Before physics, because a new version of a tileset can change what is solid.
+class TilesetSystem final : public corgi::System {
+public:
+    corgi::Phase phase() const override { return corgi::Phase::Input; }
+    void run(corgi::World& world, const corgi::FrameTime&) override {
+        world.each<Tilemap>([](Tilemap& tilemap) { tilemap.updateTileset(); });
+    }
 };
 
 }  // namespace
@@ -53,6 +63,7 @@ void DachshundModule::registerLoaders(labrador::AssetManager& assets) {
 void DachshundModule::addSystems(corgi::World& world) {
     auto& rendering = *world.service<dalmatian::RenderingService>();
     rendering.addSource(std::make_unique<TilemapSource>(rendering));
+    world.addSystem<TilesetSystem>();
 }
 
 }  // namespace mutt::dachshund

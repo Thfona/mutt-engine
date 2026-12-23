@@ -104,13 +104,13 @@ TEST_CASE("a changed tile is drawn in the next frame") {
         return sprites;
     };
     REQUIRE(drawn().size() == 1);
-    CHECK(drawn()[0].left == 0.25f);
+    CHECK(tiles.pixelOf(map, drawn()[0]) == Vec2{16, 0});
     CHECK(drawn()[0].position == Vec2{0, 0});
     REQUIRE(map.setTile(1, 2, 4).ok());
     const auto sprites = drawn();
     REQUIRE(sprites.size() == 2);
     CHECK(sprites[1].position == Vec2{1, 2});
-    CHECK(sprites[1].top == 0.5f);
+    CHECK(tiles.pixelOf(map, sprites[1]) == Vec2{0, 16});
     map.transform().setPosition({1, 0});
     CHECK(drawn()[0].position == Vec2{1, 0});
 }
@@ -137,6 +137,36 @@ TEST_CASE("maps draw in the order of their render layers") {
     dalmatian::SpriteInstance sprites[2];
     REQUIRE(tiles.gpu.passes().at(0).vertices.size() == sizeof(sprites));
     std::memcpy(sprites, tiles.gpu.passes()[0].vertices.data(), sizeof(sprites));
-    CHECK(sprites[0].left == 0.5f);
-    CHECK(sprites[1].left == 0.25f);
+    CHECK(tiles.pixelOf(back, sprites[0]) == Vec2{32, 0});
+    CHECK(tiles.pixelOf(front, sprites[1]) == Vec2{16, 0});
+}
+
+TEST_CASE("a tilemap takes over a tileset and an image that were changed on disk") {
+    Tiles tiles;
+    Tilemap& map = tiles.map();
+    REQUIRE(map.setTile(0, 0, 1).ok());
+    REQUIRE(map.setTile(5, 0, 4).ok());
+    tiles.world->scene().createObject("Camera")->addComponent<dalmatian::Camera>();
+    const auto solid = [&] { return map.shapes().size(); };
+    const auto drawn = [&] {
+        tiles.frame();
+        dalmatian::RenderList list;
+        map.draw(Affine2{}, {-100, -100, 200, 200}, 0, list);
+        REQUIRE(list.instances().size() == 2);
+        return tiles.pixelOf(map, list.instances()[1]);
+    };
+    CHECK(solid() == 1);
+    CHECK(drawn() == Vec2{0, 16});
+
+    std::string text = plainTileset;
+    text.replace(text.find(R"("4": {"collision": "none"})"), 26, R"("4": {"collision": "full"})");
+    tiles.write("plain.tileset", text);
+    tiles.run(Phase::Input);
+    CHECK(solid() == 2);
+
+    // With twice the width, tile 4 is in the first row.
+    tiles.writeImage("tiles.png", 128, 32);
+    tiles.run(Phase::Input);
+    CHECK(map.tileset()->tileCount() == 16);
+    CHECK(drawn() == Vec2{64, 0});
 }

@@ -64,6 +64,7 @@ void Tilemap::forgetSprites() {
 
 void Tilemap::setTileset(labrador::AssetRef<Tileset> tileset) {
     tileset_ = std::move(tileset);
+    usedVersion_ = tileset_.version();
     forgetSprites();
     outlines_->clear();
     for (const auto& [position, chunk] : chunks_) {
@@ -74,6 +75,12 @@ void Tilemap::setTileset(labrador::AssetRef<Tileset> tileset) {
         }
     }
     shapesChanged();
+}
+
+void Tilemap::updateTileset() {
+    if (usedVersion_ != tileset_.version()) {
+        setTileset(tileset_);
+    }
 }
 
 Result<void> Tilemap::setCellSize(std::optional<Vec2> size) {
@@ -239,7 +246,7 @@ std::vector<boxer::ColliderShape> Tilemap::shapes() const {
 
 void Tilemap::rebuildSprites(Cell position, const Chunk& chunk, const Affine2& matrix, Vec2 cellSize) const {
     const Tileset& tileset = *tileset_;
-    const dalmatian::PixelSize image = tileset.texture()->size();
+    const dalmatian::Texture& image = *tileset.texture();
     chunk.sprites.clear();
     for (int row = 0; row < chunkSize; ++row) {
         chunk.rows[static_cast<std::size_t>(row)] = static_cast<std::uint32_t>(chunk.sprites.size());
@@ -257,6 +264,7 @@ void Tilemap::rebuildSprites(Cell position, const Chunk& chunk, const Affine2& m
     chunk.rows[chunkSize] = static_cast<std::uint32_t>(chunk.sprites.size());
     chunk.matrix = matrix;
     chunk.cellSize = cellSize;
+    chunk.place = image.place();
     chunk.drawn = true;
 }
 
@@ -264,6 +272,7 @@ void Tilemap::draw(const Affine2& matrix, const Rect& visible, int layer, dalmat
     if (!tileset_ || !tileset_->texture()) {
         return;
     }
+    const dalmatian::Texture& texture = *tileset_->texture();
     const Vec2 size = usedCellSize();
     const Vec2 area = size * static_cast<float>(chunkSize);
     for (const auto& [position, chunk] : chunks_) {
@@ -272,10 +281,10 @@ void Tilemap::draw(const Affine2& matrix, const Rect& visible, int layer, dalmat
         if (!visible.overlaps(matrix.transformBounds(local))) {
             continue;
         }
-        if (!chunk.drawn || chunk.matrix != matrix || chunk.cellSize != size) {
+        if (!chunk.drawn || chunk.matrix != matrix || chunk.cellSize != size || chunk.place != texture.place()) {
             rebuildSprites(position, chunk, matrix, size);
         }
-        list.add({layer, order_, creationIndex()}, dalmatian::Material::of(*tileset_->texture()), chunk.sprites);
+        list.add({layer, order_, creationIndex()}, dalmatian::Material::of(texture), chunk.sprites);
     }
 }
 

@@ -37,6 +37,8 @@ public:
 
     const labrador::AssetRef<Tileset>& tileset() const { return tileset_; }
     void setTileset(labrador::AssetRef<Tileset> tileset);
+    // Takes over a new version of the tileset, if there is one.
+    void updateTileset();
     // Empty means that the size of a tile in pixels decides.
     const std::optional<Vec2>& cellSize() const { return cellSize_; }
     Result<void> setCellSize(std::optional<Vec2> size);
@@ -71,6 +73,7 @@ private:
         mutable std::array<std::uint32_t, chunkSize + 1> rows{};
         mutable Affine2 matrix;
         mutable Vec2 cellSize;
+        mutable dalmatian::TexturePlace place;
         mutable bool drawn = false;
         Chunk() { tiles.fill(empty); }
     };
@@ -83,6 +86,7 @@ private:
     void forgetSprites();
 
     labrador::AssetRef<Tileset> tileset_;
+    std::uint32_t usedVersion_ = 0;
     std::optional<Vec2> cellSize_;
     dalmatian::LayerName renderLayer_;
     int order_ = 0;

@@ -2,6 +2,8 @@
 
 #include <functional>
 #include <map>
+#include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -20,7 +22,20 @@ struct AssetEntry {
     std::string path;
     std::string importer;
     collie::Object settings;
+    friend bool operator==(const AssetEntry&, const AssetEntry&) = default;
 };
+
+// Everything in a project folder except what is hidden, with paths such as "sprites/hero.png".
+struct ProjectListing {
+    std::map<std::string, newfoundland::FileStamp, std::less<>> files;
+    std::set<std::string, std::less<>> folders;
+    friend bool operator==(const ProjectListing&, const ProjectListing&) = default;
+
+    static Result<ProjectListing> read(const newfoundland::FileSystem& files, const std::string& projectFolder);
+};
+
+// The content of a .meta file.
+std::string metaText(const AssetEntry& entry);
 
 class AssetIndex {
 public:
@@ -29,9 +44,11 @@ public:
 
     static constexpr std::string_view relativePath = ".mutt-cache/assets.index";
 
-    // Reads every asset's .meta file and creates the missing ones. Problems with single files are logged.
-    static Result<AssetIndex> scan(const newfoundland::FileSystem& files, const std::string& projectFolder,
-                                   const ImporterForExtension& importerFor);
+    // Reads every asset's .meta file and creates the missing ones, which are added to the listing. Problems with single
+    // files are logged. With an earlier index, only what changed since then is read and logged.
+    static AssetIndex build(const newfoundland::FileSystem& files, const std::string& projectFolder,
+                            ProjectListing& listing, const ImporterForExtension& importerFor,
+                            const AssetIndex* previous = nullptr);
     static Result<AssetIndex> load(const newfoundland::FileSystem& files, const std::string& projectFolder);
     Result<void> save(const newfoundland::FileSystem& files, const std::string& projectFolder) const;
 
@@ -44,11 +61,19 @@ public:
     const std::map<std::string, AssetEntry, std::less<>>& entries() const { return entries_; }
 
 private:
+    friend class IndexBuilder;
+    struct Meta {
+        newfoundland::FileStamp stamp;
+        std::optional<AssetEntry> entry{};  // without a path. Empty if the file is invalid
+        std::string problem{};
+    };
     void add(AssetEntry entry);
 
     std::map<std::string, AssetEntry, std::less<>> entries_;
     std::unordered_map<Id128, std::string> byId_;
     std::unordered_map<std::string, std::string> byLowerCasePath_;
+    std::map<std::string, Meta, std::less<>> metas_;
+    std::set<std::string, std::less<>> problems_;  // that were logged
 };
 
 }  // namespace mutt::labrador

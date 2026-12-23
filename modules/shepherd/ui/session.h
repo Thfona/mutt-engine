@@ -86,8 +86,8 @@ public:
     bool canEdit() const { return !isBusy() && !play_; }
     std::optional<TransformDrag> drag;
 
-    // Script files that another program has changed. Not while something is being changed.
-    void reloadScripts(const std::vector<std::string>& paths);
+    // What happened to the files of the project. Not while something is being changed.
+    void filesChanged(const labrador::FileChanges& changes);
 
     // Runs at the end of the frame, because objects must not come or go while a panel goes through them. Dropped if a
     // control or a handle is still being used then.
@@ -115,6 +115,7 @@ public:
     Result<void> saveState();
 
 private:
+    void reloadScripts(const std::vector<std::string>& paths);
     Session(newfoundland::Platform& platform, Notices& notices)
         : platform_(platform), notices_(notices), gamePlatform_(std::make_unique<GamePlatform>(platform)) {}
 

@@ -191,8 +191,18 @@ void Session::reloadScripts(const std::vector<std::string>& paths) {
         // Values of properties that are gone move to another place in the file.
         textBeforePlaying_ = currentText(*document_);
     }
-    for (const std::string& path : paths) {
+}
+
+void Session::filesChanged(const labrador::FileChanges& changes) {
+    std::vector<std::string> scripts;
+    for (const std::string& path : changes.loaded) {
         MUTT_LOG_INFO("shepherd", "{} has changed and was loaded again", path);
+        if (engine_->assets().typeOf(path) == "Script") {
+            scripts.push_back(path);
+        }
+    }
+    if (!scripts.empty()) {
+        reloadScripts(scripts);
     }
 }
 

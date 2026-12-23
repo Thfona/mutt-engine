@@ -31,9 +31,12 @@ TEST_CASE("a loaded texture has premultiplied colours and the settings of its me
     CHECK(plain->size() == PixelSize{2, 2});
     CHECK(plain->filter() == Filter::Nearest);
     CHECK(plain->wrap() == Wrap::Clamp);
-    const auto pixels = *scene.gpu->readTexture(plain->id());
-    CHECK(pixels[0] == std::byte{128});
-    CHECK(pixels[3] == std::byte{128});
+    const auto pixels = *scene.gpu->readTexture(plain->place().texture);
+    // A small image shares its texture.
+    const TexturePlace& place = plain->place();
+    const auto first = static_cast<std::size_t>(place.y * place.textureSize.width + place.x) * 4;
+    CHECK(pixels[first] == std::byte{128});
+    CHECK(pixels[first + 3] == std::byte{128});
 
     const auto smooth = scene.texture("smooth.png", solid(2, 2, Color::white()), R"({
         "format": "mutt.meta", "version": 1, "id": "00000000000000000000000000000001", "importer": "texture",
@@ -48,7 +51,7 @@ TEST_CASE("a missing texture is replaced by a checkerboard") {
     const auto missing = scene.assets->load<Texture>("res://missing.png", "a test");
     REQUIRE(missing.get());
     CHECK(missing->size() == PixelSize{32, 32});
-    CHECK((*scene.gpu->readTexture(missing->id()))[0] == std::byte{255});
+    CHECK((*scene.gpu->readTexture(missing->place().texture))[0] == std::byte{255});
     CHECK(scene.log->count(beagle::Severity::Error) == 1);
 }
 

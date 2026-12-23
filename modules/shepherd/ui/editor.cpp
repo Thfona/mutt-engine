@@ -292,15 +292,20 @@ void Editor::handleEvents() {
     // Looking at the file is cheap, but there is no need to do it in every frame.
     constexpr std::uint64_t second = 1'000'000'000;
     const std::uint64_t now = platform_.ticksNs();
-    if (session_ && !session_->isBusy() && !openDialog_ && !ImGui::IsPopupOpen(changedOnDisk) &&
-        now - lastDiskCheck_ >= second) {
-        lastDiskCheck_ = now;
-        if (const auto scripts = session_->engine().assets().reloadChanged("Script"); !scripts.empty()) {
-            session_->reloadScripts(scripts);
+    if (session_ && !openDialog_ && !ImGui::IsPopupOpen(changedOnDisk) &&
+        !session_->isBusy()) {
+        const bool due = now - lastDiskCheck_ >= second;
+        // The folder is read in the background. That takes less than a second, unless the project is huge.
+        if (const auto changes = session_->engine().assets().finishUpdate(due)) {
+            session_->filesChanged(*changes);
         }
-        // While a game runs, the scene cannot be exchanged. The question comes when it has stopped.
-        if (!session_->game() && session_->document().isChangedOnDisk()) {
-            openDialog_ = changedOnDisk;
+        if (due) {
+            lastDiskCheck_ = now;
+            session_->engine().assets().startUpdate();
+            // While a game runs, the scene cannot be exchanged. The question comes when it has stopped.
+            if (!session_->game() && session_->document().isChangedOnDisk()) {
+                openDialog_ = changedOnDisk;
+            }
         }
     }
 }

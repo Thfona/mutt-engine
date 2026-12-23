@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -18,6 +19,8 @@ public:
     const std::string& typeName() const { return typeName_; }
     // False if loading failed. A placeholder may still be available.
     bool isLoaded() const { return loaded_; }
+    // Changes whenever references see another version. What was built from the asset is then out of date.
+    std::uint32_t version() const { return version_; }
 
 private:
     friend class AssetManager;
@@ -28,7 +31,9 @@ private:
     Id128 id_;
     std::string path_;
     std::string typeName_;
+    bool found_ = false;  // there is a file for it, which may still be broken
     bool loaded_ = false;
+    std::uint32_t version_ = 0;
     bool loading_ = false;
     std::shared_ptr<void> object_;
     std::vector<std::shared_ptr<AssetSlot>> dependencies_;
@@ -59,6 +64,8 @@ public:
     explicit operator bool() const { return get() != nullptr; }
 
     const std::shared_ptr<AssetSlot>& slot() const { return slot_; }
+    // 0 for an empty reference. See AssetSlot.
+    std::uint32_t version() const { return slot_ ? slot_->version() : 0; }
     // Empty text for an empty reference.
     std::string path() const { return slot_ ? slot_->path() : std::string(); }
 

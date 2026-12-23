@@ -21,17 +21,48 @@ void RenderList::sort() {
     }
 }
 
-SpriteInstance makeSprite(const Affine2& world, const Rect& local, const Rect& region, PixelSize texture, Color tint,
+namespace {
+
+// Cuts a region down to an image along one axis, and the drawn rectangle by the same share.
+void crop(float& start, float& length, float image, float& localStart, float& localLength, bool sameDirection) {
+    float first = -start / length;
+    float last = (image - start) / length;
+    if (first > last) {
+        std::swap(first, last);
+    }
+    if (first <= 0.0f && last >= 1.0f) {
+        return;
+    }
+    // Written so that an empty region gives nothing.
+    if (!(first < 1.0f && last > 0.0f)) {
+        length = 0.0f;
+        localLength = 0.0f;
+        return;
+    }
+    first = std::max(first, 0.0f);
+    last = std::min(last, 1.0f);
+    start += first * length;
+    length *= last - first;
+    localStart += (sameDirection ? first : 1.0f - last) * localLength;
+    localLength *= last - first;
+}
+
+}  // namespace
+
+SpriteInstance makeSprite(const Affine2& world, Rect local, Rect region, const Texture& texture, Color tint,
                           bool flipX, bool flipY) {
-    const auto width = static_cast<float>(texture.width);
-    const auto height = static_cast<float>(texture.height);
+    if (texture.wrap() == Wrap::Clamp) {
+        crop(region.x, region.width, static_cast<float>(texture.size().width), local.x, local.width, !flipX);
+        crop(region.y, region.height, static_cast<float>(texture.size().height), local.y, local.height, flipY);
+    }
+    const Rect area = texture.textureArea(region);
     SpriteInstance sprite{world.xAxis * local.width,
                           world.yAxis * local.height,
                           world.transformPoint(local.min()),
-                          region.x / width,
-                          region.y / height,
-                          (region.x + region.width) / width,
-                          (region.y + region.height) / height,
+                          area.x,
+                          area.y,
+                          area.x + area.width,
+                          area.y + area.height,
                           tint.toRgba8()};
     if (flipX) {
         std::swap(sprite.left, sprite.right);
