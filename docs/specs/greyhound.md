@@ -65,6 +65,7 @@ The target is 1,000 active bodies and 500 objects with Lua `OnUpdate` at a 99th-
 
 ## 5. Later milestones
 
+- **Editor control (M1).** `suspend`, `resume`, and `step`. A step runs exactly one fixed step followed by one update of the same length, then suspends again. `runEditFrame` runs only the systems allowed in [edit mode](mutt.md#23-edit-mode).
 - **Focus (M2).** An event reports focus changes, and a project setting can pause the game when focus is lost.
 - **No allocations in a steady frame (M2).** Verified by a counting allocator, excluding Lua.
 

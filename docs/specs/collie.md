@@ -96,7 +96,22 @@ Unknown component types and properties are kept and written back when saving, wi
 ## 5. Later milestones
 
 - **Migrations (M2).** Functions that convert a `Value` from version N to N + 1, applied in order. The file is upgraded when next saved.
-- **Script properties (M1).** Types declared at runtime by Lua, using the same metadata as C++ types.
+
+### 5.1 M1: Editor metadata
+
+| Attribute | Effect |
+|---|---|
+| `category` | Group in the Add component list |
+| `label` | Name shown in the Inspector. Without it, `maxGroundAngle` is shown as "Max Ground Angle" |
+| `step` | Amount a number changes when dragged |
+| `multiline` | Large text field |
+| `choices` | Name of a list, such as `renderLayers` or `collisionLayers`, that fills a drop-down |
+
+Import settings and project sections are registered as structs, so the Inspector can edit them in the same way.
+
+### 5.2 M1: Types from scripts
+
+Husky creates a type for each script file from its declared properties. These types use the same metadata as C++ types but can be replaced when the script changes. Values that no longer match any property are kept in the scene file, and shown in the Inspector as unused with a button to remove them.
 
 ## 6. Tests
 

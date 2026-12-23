@@ -132,6 +132,7 @@ public:
     virtual ~System() = default;
     virtual Phase phase() const = 0;
     virtual int order() const { return 0; }                 // lower runs first
+    virtual bool runsInEditMode() const { return false; }   // see §2.3
     virtual void run(World&, const FrameTime&) = 0;
 };
 
@@ -144,6 +145,19 @@ void BoxerModule::addSystems(World& world) {
 Systems in the same phase with the same order run in the order they were added.
 
 The phases map to the steps in §3 in order. Step 3 covers `FixedUpdate`, `Physics`, and `PhysicsEvents`, and step 5 covers `Animation` and `Camera`. Every other step is one phase.
+
+### 2.3 Edit mode
+
+A `World` is created in play mode or edit mode. Shepherd shows the open scene in an edit-mode world (DEC-042), where:
+
+- Lifecycle callbacks are never called, and scripts are not started.
+- Only systems with `runsInEditMode()` run. These are the ones that resolve transforms and draw.
+
+Edit mode arrives with the editor in M1, but it sets three rules that apply from M0:
+
+1. **Systems find components by asking the world**, using `world.each<SpriteRenderer>(...)`. Built-in components must not register themselves in `OnEnable`, or they would be invisible in the editor.
+2. **Built-in components react to property changes in their setters**, not in callbacks.
+3. **Collider outlines are drawn from component properties**, not from Box2D, so they appear without a simulation.
 
 ## 3. Frame order
 
@@ -227,6 +241,11 @@ A project is a folder containing `project.mutt`. Every engine JSON file starts w
 }
 ```
 
+M1 adds two optional entries, described in [shepherd.md §2](shepherd.md#2-projects):
+
+- `"modules": ["my_module"]` beside `sections` lists the C++ modules a project needs.
+- `"aliases": { "foe": "enemy" }` inside `rendering` or `physics` maps old layer names to current ones. An alias cannot have the name of an existing layer.
+
 Each module reads the section named by `projectSection`. Unknown sections are kept when the file is saved, and unknown keys inside a section produce a warning.
 
 | Section | Read by | Specified in |
@@ -307,6 +326,8 @@ SPIRV-Cross is built from its submodule on every platform. The tool is built onc
 
 An unoptimized `Debug` type is also available for stepping through code. `MUTT_BUILD_EDITOR=OFF` leaves out Shepherd, Bernard, and Dear ImGui.
 
+From M1, `cmake --install` produces a copy of the engine that a game's own CMake project can use through `find_package(Mutt)`, as shown in [shepherd.md §2.3](shepherd.md#23-projects-with-c-modules). A CI test builds a small game with one C++ module this way.
+
 ### 7.3 Continuous integration
 
 Every change runs the following:
@@ -331,7 +352,9 @@ SDL_GPU 3.4.22 uses the first adapter Windows reports and does not exclude softw
 
 Performance benchmarks run by hand on the reference machine because shared CI timing is unreliable.
 
-## 8. M0 build order
+## 8. Build order
+
+### 8.1 M0
 
 Each stage leaves something that runs. Modules within a stage can be built in parallel.
 
@@ -344,6 +367,19 @@ Each stage leaves something that runs. Modules within a stage can be built in pa
 | 5 | Dachshund, Poodle, Whippet | The sample platformer: the M0 exit test |
 
 Two parts carry the most risk and deserve an early prototype: compiling HLSL for all three platforms, and the character controller moving over tiles.
+
+### 8.2 M1
+
+| Stage | Work | Result |
+|---|---|---|
+| 1 | Edit mode, reparenting, component requirements, new Collie attributes, `mutt_shepherd` with documents, commands, and history | Scripted edits can be undone and redone without a window |
+| 2 | Dear ImGui, start screen, Scene view, Hierarchy, Inspector, saving | A simple scene is built by hand and runs in Whippet |
+| 3 | Play mode, Log, script properties, hot reload | Scripts are edited and tested without leaving the editor |
+| 4 | Import settings, reimport, Assets panel, texture packing, project settings | A project is managed entirely in the editor |
+| 5 | Tile painting, tileset and animation editing, physics materials, Stats | The sample level is built in the editor |
+| 6 | Installed engine package, `mutt_add_game`, tutorial | The M1 exit test |
+
+Undo is built first on purpose. Adding it after the panels exist would mean rewriting every one of them.
 
 ## 9. Requirements owned
 

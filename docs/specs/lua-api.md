@@ -1,6 +1,6 @@
-# Lua API for M0
+# Lua API
 
-This lists everything a script can use in M0. [Husky](husky.md) explains how scripts run, handle errors, and are sandboxed. Later milestones add to this API and should not break it.
+This lists everything a script can use in M0. Section 6 lists what M1 adds. [Husky](husky.md) explains how scripts run, handle errors, and are sandboxed. Later milestones add to this API and should not break it.
 
 The build also generates a reference from the engine's registry. If the two disagree, a test fails until one is corrected.
 
@@ -44,7 +44,7 @@ return Door
 | `self:subscribe(event, handler)` | Listens to the owner's events. See §4 |
 | `self:destroy()` | Removes this script from its object |
 
-These names, and the callback names, cannot be used for a script's own fields. Assigning to one is an error, apart from `enabled`.
+These names, and the callback names, cannot be used for a script's own fields. Assigning to one is an error, apart from `enabled`. `executionOrder`, `properties`, and `requires` are also reserved, because the engine reads them from the script's table.
 
 ## 2. Values
 
@@ -190,3 +190,14 @@ Every component has `gameObject` (read-only), `enabled`, `:destroy()`, and `:isV
 | `Game.quit()` | Ends the game after the current frame. In the editor, it stops play mode |
 
 `print` does the same as `Log.info`. [husky.md §4](husky.md#4-sandbox) lists the standard Lua libraries that are available.
+
+## 6. Added in M1
+
+| Addition | Specified in |
+|---|---|
+| `Script.properties`, `Property.object()`, `Property.component(type)`, `Property.asset(type)`, `Property.array(default)` | [husky.md §6.1](husky.md#61-m1-script-properties) |
+| `Script.requires` | [corgi.md §7.1](corgi.md#71-m1-component-requirements) |
+| `object:setParent(parent, options)` | [corgi.md §7.2](corgi.md#72-m1-reparenting) |
+| `friction` and `restitution` on colliders and `Tilemap` | [boxer.md §7.1](boxer.md#71-m1-materials) |
+
+`Script` stands for the table a script file returns.

@@ -41,7 +41,7 @@ Methods: `applyForce`, `applyImpulse`, `applyTorque`, and `applyAngularImpulse`.
 | `CapsuleCollider` | `size`, vertical or horizontal |
 | `PolygonCollider` | 3 to 8 points forming a convex shape |
 
-All colliders have `offset`, `layer`, and `isTrigger`. Friction and restitution are fixed in M0 and become editable in M1.
+All colliders have `offset`, `layer`, and `isTrigger`. Friction is fixed at 0.6 and restitution at 0 in M0. Both become editable in M1.
 
 - A collider belongs to the nearest `Rigidbody` on its object or an ancestor. With none, it is static.
 - Colliders use the object's world scale. Circles and capsules use the larger axis.
@@ -147,13 +147,25 @@ Contacts found while moving produce the usual collision events. Box2D's own cont
 
 ## 6. Debug drawing
 
-The `physics` channel shows collider outlines coloured by body type, triggers, contacts, and character ground normals. It can be toggled while a development build runs.
+The `physics` channel shows collider outlines coloured by body type, triggers, contacts, and character ground normals. It can be toggled while a development build runs. Outlines come from component properties, so they also appear in [edit mode](mutt.md#23-edit-mode). Contacts and ground normals need a running simulation.
 
 ## 7. Later milestones
 
-- **Materials (M1).** Editable friction and restitution.
 - **Slopes (M2).** Snapping to the ground when walking downhill, and sliding on steep slopes.
 - **One-way platforms (M2).** Rigid bodies can use Box2D's pre-solve callback. For characters, `b2World_CastMover` offers no per-shape callback, so one-way shapes will need their own filter bit and a separate check. Prototype this before confirming PHY-019.
+
+### 7.1 M1: Materials
+
+Every collider and `Tilemap` gains two properties:
+
+| Property | Default | Range | Meaning |
+|---|---|---|---|
+| `friction` | 0.6 | 0 and above | 0 is ice |
+| `restitution` | 0 | 0 to 1 | 0 does not bounce, and 1 keeps all speed |
+
+The defaults are Box2D's own, and M0 uses the same values, so existing scenes behave as before. When two colliders touch, Box2D's default rules combine their values. Changes apply from the next fixed step.
+
+Character controllers ignore both, because their movement is set directly. Shared material assets are not planned, since copying a component does the same job.
 
 ## 8. Tests
 
@@ -165,6 +177,7 @@ The `physics` channel shows collider outlines coloured by body type, triggers, c
 - A character is not blocked by its own hidden body or by triggers.
 - The same scene simulated at 30 FPS and 144 FPS gives the same result after the same number of fixed steps.
 - Transform ownership matches §2.1 for every body type.
+- In M1: a body slides further with lower friction and bounces higher with higher restitution.
 
 ## 9. Requirements owned
 
@@ -178,7 +191,7 @@ The `physics` channel shows collider outlines coloured by body type, triggers, c
 | PHY-006 | §2 |
 | PHY-007 | §2, §4 |
 | PHY-008 | §4 |
-| PHY-009 | §7 |
+| PHY-009 | §7.1 |
 | PHY-010 | §2 |
 | PHY-011 | §4 |
 | PHY-012 | §1 |

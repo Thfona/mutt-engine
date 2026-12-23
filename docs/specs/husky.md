@@ -65,7 +65,7 @@ A script file that fails to load leaves its component idle, with the error logge
 
 Lua is compiled as C++ (DEC-034). Its errors are then C++ exceptions, which run destructors properly. Husky catches all of them before they reach another module. Lua's source is not modified.
 
-An endless loop in a script freezes the game, and NFR-006 does not cover that case. From M1, development builds will stop a callback that runs longer than a set limit, 5 seconds by default, and report where it was.
+An endless loop in a script freezes the game, and NFR-006 does not cover that case. Protection against this arrives in M1 (§6.3).
 
 ## 4. Sandbox
 
@@ -88,14 +88,53 @@ There is one Lua state per `World`, used only on the main thread. Playing in the
 
 ## 6. Later milestones
 
-- **Script properties (M1).** Declared in the script, shown in the Inspector, and saved with the scene:
-
-  ```lua
-  Player.properties = { speed = 6, jumpHeight = { default = 3, min = 0 } }
-  ```
-
-- **Hot reload (M1).** Affected scripts restart: OnDisable, OnDestroy, then a new instance with OnCreate, OnEnable, and OnStart. Current property values carry over. All other state and event subscriptions are discarded. If the new file has an error, the old version keeps running.
 - **Coroutines and timers (M2).** `self:start(fn)` runs a coroutine that can wait for seconds, the next frame, or an event. Waits use game time and stop when the component is destroyed.
+
+### 6.1 M1: Script properties
+
+```lua
+local Player = {}
+
+Player.properties = {
+    { "speed", 6, min = 0, tooltip = "Units per second" },
+    { "lives", 3, integer = true },
+    { "bodyColor", Color("#FFFFFFFF") },
+    { "mode", "walk", choices = { "walk", "fly" } },
+    { "target", Property.object() },
+    { "platform", Property.component("Rigidbody") },
+    { "hurtImage", Property.asset("Texture") },
+    { "waypoints", Property.array(Vec2.zero) },
+}
+
+function Player:OnUpdate(dt)
+    self.transform.position = self.transform.position + Vec2(self.speed * dt, 0)
+end
+
+return Player
+```
+
+- Properties are a list, not a table with named keys, because Lua does not keep the order of keys. A list gives the Inspector and scene files a fixed order (DEC-041).
+- The default value sets the type. References, assets, and arrays have no obvious default, so they use `Property`.
+- Values are set as fields on the instance before `OnCreate`. Assigning one of the wrong type is an error.
+- `min`, `max`, `step`, `tooltip`, and `label` work as they do in C++.
+- A property cannot use a reserved name from [lua-api.md §1.1](lua-api.md#11-script-instances).
+- A saved value of the wrong type is replaced by the default, with a warning.
+
+**Reading properties in the editor.** The editor needs a script's properties without running the game. It runs the file once in a separate Lua state, and reads the returned table. In that state `require` works, `World.defineEvent` does nothing, and any other service call is an error. Code at the top level of a script should therefore only define things.
+
+### 6.2 M1: Hot reload
+
+When a script file changes, Husky reloads it and every script that uses it through `require`.
+
+1. Load the new version of all affected files. If any fails, log the error and keep every old version running.
+2. At the start of the next frame, for each affected instance: store its property values, run OnDisable and OnDestroy, and cancel its subscriptions.
+3. Create the new instance, restore the values of properties that still exist with the same type, then run OnCreate and OnEnable. OnStart runs in step 2 of the frame.
+
+All other state is discarded, including state inside required files. Events defined by a reloaded file are defined again. In an edit-mode world, only the property list is updated.
+
+### 6.3 M1: Endless loop protection
+
+Development builds check the time every 100,000 Lua instructions. A call that has run for 5 seconds is stopped with a script error showing where it was. The limit is a preference, and 0 turns it off for debugging. Release builds have no check.
 
 ## 7. Tests
 
@@ -107,6 +146,9 @@ There is one Lua state per `World`, used only on the main thread. Playing in the
 - Every unavailable function in §4 is missing, and bytecode is refused.
 - The running Lua version matches the reference.
 - Entering Lua from another thread triggers the assertion.
+- In M1: a declared property is saved with the scene. After a reload, it keeps its current value, other fields return to their initial values, and old subscriptions are gone.
+- In M1: a reload with a syntax error leaves the old version running. Changing a required file reloads the scripts that use it.
+- In M1: an endless loop is stopped, and other scripts continue.
 
 ## 8. Requirements owned
 
@@ -120,12 +162,12 @@ There is one Lua state per `World`, used only on the main thread. Playing in the
 | SCR-005 | §2 |
 | SCR-006 | §2 |
 | SCR-007 | §2 |
-| SCR-008 | §6 |
+| SCR-008 | §6.1 |
 | SCR-009 | §3 |
-| SCR-010 | §6 |
+| SCR-010 | §6.2 |
 | SCR-011 | §5 |
 | SCR-012 | §4 |
 | SCR-013 | [mutt.md §7](mutt.md#7-build) and §7 |
 | SCR-014 | §6 |
-| SCR-015 | §6 |
-| NFR-006 | §3 |
+| SCR-015 | §6.2 |
+| NFR-006 | §3, §6.3 |

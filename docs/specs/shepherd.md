@@ -2,79 +2,358 @@
 
 | | |
 |---|---|
-| Target | `shepherd` (program) |
+| Target | `mutt_shepherd` (library) and `shepherd` (program) |
 | First needed | M1 |
 | Depends on | all runtime modules, Bernard |
-| Third-party | Dear ImGui with docking |
+| Third-party | Dear ImGui with docking (private) |
 
-Shepherd is the visual editor. **Status: direction only.** The SRS asks for a separate Editor Workflow Specification, which should settle the details before M1 begins.
+Shepherd is the visual editor. This spec covers M1 in detail and serves as the Editor Workflow Specification that the SRS asks for. Bernard is only needed from M2.
 
-## 1. Main ideas
+## 1. Structure
 
-**The same engine.** Shepherd uses the public API of the runtime modules and saves through the same serializer. It has no private scene format.
+| Part | Contents | Uses Dear ImGui |
+|---|---|---|
+| `mutt_shepherd` | Documents, commands, selection, clipboard, handles, snapping, tile tools, project handling | No |
+| `shepherd` | Panels, menus, shortcuts, and the main loop | Yes |
 
-**Every change is a command.** Panels never change a scene directly. A command stores the affected objects as Collie values, before and after. Undo restores the first and redo the second, which makes both exact down to the byte. Dragging a handle or painting a stroke is one command.
+All editing logic is in the library, so tests can perform real edits without a window. Panels only show state and send commands.
 
-**Playing uses a copy.** Pressing Play serializes the edited scene and loads it into a new `World` with its own physics and Lua state. Stopping discards that world. The edited scene is never touched.
+Shepherd uses the public API of the runtime modules and the same serializer. It has no private scene format, so a saved scene loads in Whippet unchanged.
 
-## 2. Panels
+Dear ImGui draws through its official SDL3 and SDL_GPU backends. Panels dock inside the main window and cannot be dragged out into separate windows in M1 (DEC-047).
 
-| Panel | Purpose |
+### 1.1 Edit worlds
+
+The open scene is held in a `World` created in edit mode (DEC-042):
+
+- No game code runs. Lifecycle callbacks are never called and scripts are not started.
+- Only systems that declare `runsInEditMode` run. These resolve transforms and draw.
+- Physics is not simulated. Collider outlines are drawn from component properties.
+
+[mutt.md §2.3](mutt.md#23-edit-mode) defines this mode, because built-in components must support it from M0.
+
+## 2. Projects
+
+### 2.1 Start screen
+
+Shepherd opens to a list of recent projects, with buttons to create or open one. `shepherd --project <folder>` skips it.
+
+**New project** asks for a name and folder, and refuses a folder that is not empty. It creates:
+
+```text
+project.mutt
+.gitignore              ignores .mutt-cache/
+scenes/main.scene       one camera
+scripts/
+```
+
+The last open scene, viewport position, and panel state are remembered per project in `.mutt-cache/editor.json`. Recent projects, preferences, and the panel layout are stored in the user's data folder. **Window > Reset layout** restores the default.
+
+If another copy of Shepherd has the project open, a warning is shown before continuing.
+
+### 2.2 Project settings
+
+One window has a page for each section of `project.mutt`:
+
+| Page | Special controls |
 |---|---|
-| Viewport | Pan, zoom, select, and move, rotate, or scale objects, with snapping |
-| Hierarchy | Create, rename, reparent, and delete objects |
-| Inspector | Edit properties. Built from Collie's metadata, for C++ components and scripts alike |
-| Assets | Browse and move files together with their `.meta` files, and edit import settings |
-| Tiles | Paint, erase, and fill |
-| Log and statistics | Shows data from Beagle |
+| Window, Time | Ordinary property controls |
+| Rendering | Drawing layers, reordered by dragging |
+| Physics | Gravity, collision layers, and a grid showing which layers interact |
+| Input | Actions and bindings. **Press a key** records the next key, mouse button, or gamepad input |
 
-While playing, the Hierarchy and Inspector show the running world. Changes made there are lost on Stop, and the panels look clearly different to signal this.
+Changes are undoable and apply the next time the game is played.
 
-## 3. Copy and paste
+**Renaming a layer** would break every scene that uses the old name. The project file therefore keeps the old name as an alias, which is still accepted when loading. A scene switches to the new name when next saved (DEC-048).
 
-Copied objects use the scene file format. Pasting gives each object a new file ID, and references inside the copied group point to the copies.
+### 2.3 Projects with C++ modules
 
-## 4. By milestone
+C++ modules are linked at build time (DEC-036), so the standard editor cannot load them. The game's own CMake project builds an editor that can (DEC-038):
 
-| Milestone | Added |
+```cmake
+find_package(Mutt REQUIRED)          # an installed copy of the engine
+mutt_add_game(my_game MODULES my_module)
+```
+
+This creates two programs: `my_game`, which is Whippet with the module, and `my_game_editor`, which is Shepherd with the module.
+
+`project.mutt` lists its modules as `"modules": ["my_module"]`. If an editor without them opens the project, a banner names the missing modules. Their components appear as unknown, cannot be edited, and are kept unchanged when the scene is saved. Play is disabled.
+
+## 3. Editing model
+
+### 3.1 Scene document
+
+One scene is open at a time (DEC-037). Opening another asks to save unsaved changes first: Save, Discard, or Cancel. Quitting does the same.
+
+- Saving is atomic, through Newfoundland.
+- If the scene file changes on disk, Shepherd asks whether to reload it or keep the open version.
+- A scene that fails to load is not opened. The reason is shown, and the current scene stays open.
+
+Objects are tracked by file ID, not handle. An object that is deleted and restored by undo gets a new handle, but it keeps its file ID, so the selection and references still find it.
+
+### 3.2 Commands
+
+Every change goes through a command. A command contains one or more patches, each with the state before and after:
+
+| Patch | Stores |
 |---|---|
-| M1 | Everything above, project creation and settings, and script reloading |
-| M2 | Prefab editing, crash recovery, custom property editors, and export through [Bernard](bernard.md) |
-| M3 | Shader import errors, particle editing, and Tiled import |
+| Object | File ID, parent, position among siblings, and the object's serialized data. Either side may be empty, for creation and deletion |
+| Tiles | The changed cells only, with old and new tile numbers |
+| Asset settings | The `.meta`, `.tileset`, `.anim`, or `project.mutt` data |
+| File | A move, rename, creation, or deletion in the project folder |
 
-## 5. To settle before M1
+```cpp
+CommandScope edit(document, "Move Player");
+edit.object(id).set("transform.position", Vec2{4, 2});
+edit.commit();                    // without this, the changes are rolled back
+```
 
-- Whether several scenes can be open in tabs.
-- How a project with C++ modules opens. Shepherd must be built with those modules (DEC-036), so the workflow needs to be easy to follow.
-- Which text editors open when a script is double-clicked.
+- Undo applies the "before" states in reverse order, and redo applies the "after" states. Both restore exact data, so the saved scene matches byte for byte.
+- A continuous action, such as dragging a handle, moving a slider, or painting a stroke, is one command. Escape cancels it while it is in progress.
+- Deleting an object also clears references to it from other objects, as part of the same command. Undo restores both.
+- New and pasted objects receive their file IDs when the command is first made, so redo produces the same IDs.
 
-## 6. Requirements owned
+### 3.3 History
+
+There is one history for the project, holding up to 500 commands or 256 MB, whichever is reached first. The Edit menu names the next action, such as "Undo Move Player". Opening another scene clears the history, after unsaved changes are dealt with (DEC-046).
+
+The scene is marked as changed whenever its position in the history differs from the last save. Undoing back to that point clears the mark.
+
+Asset settings are saved to disk as soon as a command is made, and undo writes them back. Scenes are saved only when asked.
+
+## 4. Panels
+
+Default layout:
+
+```text
+┌───────────┬──────────────────────────────┬───────────┐
+│ Hierarchy │  Scene | Game                │ Inspector │
+│           │                              │           │
+│           │                              │           │
+├───────────┴──────────────────────────────┤           │
+│  Assets | Tiles | Animation | Log | Stats│           │
+└──────────────────────────────────────────┴───────────┘
+```
+
+### 4.1 Scene view
+
+Shows the scene through an editor camera that is not part of the scene.
+
+| Action | Input |
+|---|---|
+| Pan | Middle mouse button, or Space and left button |
+| Zoom | Wheel, centred on the pointer |
+| Select | Click. Clicking again in the same place selects the next object underneath |
+| Add or remove from selection | Shift and click |
+| Box select | Drag from an empty area |
+| Frame the selection | F |
+
+- Clicking tests the drawn shape of sprites and tilemaps, from front to back. Transparent pixels inside a sprite still count.
+- Objects with nothing to draw, such as cameras and triggers, show an icon that can be clicked.
+- The grid, icons, and collider outlines can be switched on and off.
+- The selected camera's visible area is outlined.
+- Dropping an image creates an object with a `SpriteRenderer`. Other assets can be dropped where they make sense.
+
+### 4.2 Transform handles
+
+| Tool | Key | Handles |
+|---|---|---|
+| Select | Q | None |
+| Move | W | X axis, Y axis, and free movement |
+| Rotate | E | Ring |
+| Scale | R | X axis, Y axis, and both together |
+
+- Handles follow either the world axes or the object's own axes. Scaling always uses the object's axes.
+- With several objects selected, the handles sit at the centre of the selection, and objects move, turn, and spread around that point.
+- If a parent and its child are both selected, only the parent is changed, so the child does not move twice.
+
+**Snapping** has separate settings for the grid (0.5 units), rotation (15°), and scale (0.1). A toolbar button switches it on, and holding Ctrl reverses it for the current drag.
+
+With snapping, the most recently selected object's world position is rounded to a multiple of the grid size, and other selected objects keep their distance from it. The rounded value itself is stored, not a sum of small steps, so objects land exactly on the grid.
+
+### 4.3 Hierarchy
+
+A tree of all objects in the scene.
+
+- Create, rename (F2), duplicate, copy, paste, and delete, from a menu or by shortcut.
+- Dragging reparents or reorders. The world transform is kept, or the local one if Alt is held.
+- Search filters by name and shows the parents of each match.
+- Inactive objects are dimmed. Objects with a missing asset or unknown component show a warning icon.
+
+### 4.4 Inspector
+
+Shows the selected objects' name, active state, `runWhilePaused`, transform, and components. It is built entirely from Collie's metadata, so new C++ components and Lua scripts appear without any editor code.
+
+| Property type | Control |
+|---|---|
+| `bool` | Checkbox |
+| Integers and floats | Number field that can be dragged, or a slider if both limits are set |
+| `string` | Text field, or a list if the property has `choices` |
+| `Vec2`, `Rect` | Number fields |
+| `Color` | Colour picker with alpha |
+| Enum | List |
+| Struct | Foldable group |
+| Array | List with add, remove, and reorder |
+| Asset | Name and preview, a picker filtered by type, and a drop target |
+| Object or component | Name, a picker, and a drop target. Only objects in the same scene |
+
+- A property that differs from its default is shown in bold, with a button to reset it.
+- Values out of range are clamped when entered, by the same setter used when loading.
+- With several objects selected, only components they all have are shown. Differing values show as mixed, and editing one sets it on every object.
+- **Add component** lists types by category with a search box, together with the project's scripts. Missing requirements are added too, and shown in the result.
+- Removing a component that another needs is refused, naming the component that needs it.
+
+Custom controls for special types are part of M2.
+
+### 4.5 Assets
+
+Shows the project folder as a tree and a grid with previews.
+
+- Create folders, scenes, scripts, tilesets, and animation clips. New scripts start from a template with `OnStart` and `OnUpdate`.
+- Import by dropping files from outside, or by copying them into the folder with any program.
+- Move and rename, which always takes the `.meta` file along, so references keep working.
+- Selecting an asset shows its import settings in the Inspector.
+- **Find uses** lists the scenes and assets that refer to an asset.
+
+**Deleting** first shows what uses the asset. The file moves to `.mutt-cache/trash`, so deletion can be undone, and is removed for good after 30 days (DEC-044).
+
+Double-clicking a scene opens it, and tilesets and clips open in their panels. Scripts open in the system's default program for `.lua` files. A preference can set a command instead, such as `code -g {file}:{line}` (DEC-039). Clicking a script error in the Log panel opens that line if a command is set.
+
+### 4.6 Tiles
+
+Edits tilemaps and tilesets.
+
+| Tool | Key | Effect |
+|---|---|---|
+| Brush | B | Paints the tile or block of tiles chosen in the palette |
+| Eraser | D | Clears cells |
+| Rectangle | U | Fills a dragged rectangle |
+| Fill | G | Replaces connected cells holding the same tile |
+| Pick | I | Takes a tile or block from the map |
+
+- The active layer is chosen from a list of the scene's `Tilemap` objects. Other layers can be dimmed or hidden while painting.
+- Fast strokes have no gaps, because cells between two pointer positions are filled in.
+- Filling an empty area stops at the map's used area plus the visible area, so it cannot run forever.
+- Each stroke or fill is one undo step.
+
+**Tileset editing (DEC-045).** Creating a tileset asks for an image and tile size. Clicking tiles marks them as solid or not solid, and a polygon can be drawn for a tile with an unusual shape.
+
+### 4.7 Animation (DEC-045)
+
+Edits `.anim` clips. Choosing an image and frame size cuts it into a grid. Frames are clicked or dragged onto a timeline, where they can be reordered and given durations, all at once or one at a time. A preview plays the clip at normal speed, with looping on or off.
+
+This panel arranges existing images. It does not draw them, in line with SCP-004 and SCP-007.
+
+### 4.8 Log and Stats
+
+**Log** lists messages with filters for severity, category, and text. Repeated messages are grouped with a count. Clicking a message selects the object or asset it names.
+
+**Stats** shows a graph of frame time, and the counters from [Beagle](beagle.md#31-m1-statistics), such as draw calls and object count.
+
+## 5. Playing
+
+| Button | Shortcut | Effect |
+|---|---|---|
+| Play scene | F5 | Runs the open scene, including unsaved changes |
+| Play project | Shift+F5 | Runs from the project's `startScene`, using the files on disk |
+| Pause | F6 | Suspends the game completely |
+| Step | F7 | Runs one frame of one fixed step while paused |
+| Stop | Shift+Escape | Ends the game |
+
+**Starting.** The open scene is serialized and loaded into a new `World` in play mode, with its own physics and Lua state. If any script fails to load, the error is logged and the game still starts.
+
+**While playing**
+
+- The Game view shows the game through its own camera, at the size of the panel. It can also be set to a fixed resolution or shape.
+- The game receives input only while the Game view has focus. Clicking it gives focus, and Shift+Escape always returns it to the editor.
+- Pointer positions are converted, so the game sees the Game view as its whole window.
+- `user://` points to `.mutt-cache/user`, so testing does not touch a player's real saves.
+- `Game.quit()` stops playing.
+
+**Inspecting.** The Hierarchy and Inspector switch to the running game and update live. Values can be changed to try things out, but these changes are not commands and are lost on Stop. A coloured border and a label make this mode obvious.
+
+The scene document cannot be edited while playing. Scripts and assets can, and changes to asset settings are still ordinary commands that can be undone. Both reload as described in [husky.md §6.2](husky.md#62-m1-hot-reload) and [labrador.md §4.1](labrador.md#41-m1-import-and-reimport).
+
+**Stopping** destroys the running world. The scene document was never involved, so it is unchanged. In development builds, a check compares the serialized scene with its state before playing.
+
+**Pausing.** The editor's pause is the "suspend" described in [greyhound.md §3](greyhound.md#3-pausing). It stops everything, including objects marked `runWhilePaused`, and adds no time when resumed.
+
+## 6. Clipboard
+
+Copying places JSON text on the system clipboard, using the scene's object format with the name `mutt.clipboard`. It can be pasted into another project.
+
+- Every pasted object and component receives a new file ID. References inside the copied group are changed to point to the copies.
+- References to objects outside the group are kept when pasting into the same scene, and cleared otherwise.
+- Copies are placed beside the originals, under the same parent. Names are not changed.
+- If only a child and its parent are selected, the child is copied once, as part of the parent.
+
+## 7. Shortcuts
+
+| Shortcut | Action |
+|---|---|
+| Ctrl+S | Save scene |
+| Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z | Undo, redo |
+| Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D | Copy, cut, paste, duplicate |
+| Ctrl+A | Select all |
+| Delete | Delete selection |
+| Ctrl+N, Ctrl+O | New scene, open scene |
+| Ctrl+P | Find an asset by name |
+
+On macOS, Cmd replaces Ctrl. Single-letter shortcuts work only when no text field is active. Tile tool shortcuts apply while the Tiles panel is in use. Shortcuts cannot be changed in M1.
+
+## 8. Tutorial
+
+`docs/tutorial/first-game.md` takes a new user from an empty project to a controllable character. The target is 30 minutes, checked by someone who has not used Mutt before. It covers creating a project, importing an image, painting a level, writing a movement script, and playing.
+
+## 9. Later milestones
+
+- **M2.** Prefab editing, crash recovery, custom property controls, and export through [Bernard](bernard.md).
+- **M3.** Shader import errors, particle editing, and Tiled import.
+
+## 10. Tests
+
+Most tests use the `mutt_shepherd` library without a window.
+
+- A fixed sequence of 50 mixed edits, covering every kind of patch, is undone and redone. The serialized scene matches byte for byte at every step.
+- After playing for 100 frames and stopping, the serialized scene is identical to before.
+- A scene saved by the editor loads in Whippet with the same property values.
+- Every property type can be read, changed, reset, and undone through its control's logic.
+- Handles move, rotate, and scale one and several objects correctly, including a selected parent and child. Snapped positions are exact multiples of the grid.
+- Duplicated groups refer to their own copies.
+- Deleting an object that others refer to, then undoing, restores the references.
+- Moving an asset keeps references working. Deleting and undoing restores the file and its `.meta`.
+- Opening and saving a project with a missing C++ module changes nothing in the file.
+- The M1 sample, `samples/platformer_editor`, has the same level as the M0 sample. It is rebuilt from an empty project by a script of commands, and matches the committed version.
+
+By hand, for the M1 exit test: a person builds the sample level using only the editor and Lua scripts.
+
+## 11. Requirements owned
 
 | Requirement | Where |
 |---|---|
-| SER-004 | §1, §2 |
-| TEC-010 | Introduction |
-| EDT-001 | Introduction |
-| EDT-002 | §1 |
-| EDT-003 | §2 |
-| EDT-004 | §2 |
-| EDT-005 | §2 |
-| EDT-006 | §2 |
-| EDT-007 | §2 |
-| EDT-008 | §2 |
-| EDT-009 | §2 |
-| EDT-010 | §1 |
-| EDT-011 | [greyhound.md §3](greyhound.md#3-pausing) |
-| EDT-012 | §1 |
-| EDT-013 | §2 |
-| EDT-014 | §1 |
-| EDT-016 | §2 |
-| EDT-018 | §4 |
-| EDT-019 | §1 |
-| EDT-020 | §4 |
-| EDT-021 | §3 |
-| EDT-022 | §2 |
-| EDT-023 | §4 |
-| EDT-024 | §2 |
-| EDT-026 | §4 |
-| NFR-008 | §2, checked by the 30-minute tutorial |
+| SER-004 | §4, §10 |
+| TEC-010 | §1 |
+| EDT-001 | §2.1 |
+| EDT-002 | §1, §10 |
+| EDT-003 | §4.1 |
+| EDT-004 | §4.3 |
+| EDT-005 | §4.4 |
+| EDT-006 | §4.5 |
+| EDT-007 | §4.3 |
+| EDT-008 | §4.4 |
+| EDT-009 | §4.2 |
+| EDT-010 | §5 |
+| EDT-011 | §5 |
+| EDT-012 | §5 |
+| EDT-013 | §5 |
+| EDT-014 | §5 |
+| EDT-016 | §4.4 |
+| EDT-018 | §9 |
+| EDT-019 | §3.2, §3.3 |
+| EDT-020 | §2 |
+| EDT-021 | §4.1, §6 |
+| EDT-022 | §4.2 |
+| EDT-023 | §9 |
+| EDT-024 | §4.6 |
+| EDT-026 | §9 |
+| NFR-008 | §8 |
