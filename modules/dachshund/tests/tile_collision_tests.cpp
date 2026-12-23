@@ -312,3 +312,54 @@ TEST_CASE("each unbroken row of one-way tiles is one thin box") {
     REQUIRE(map.setTile(40, 3, 2).ok());
     CHECK(map.shapes().size() == 2);
 }
+
+TEST_CASE("a character crosses slopes and one-way tiles without catching, also at the border of a chunk") {
+    Tiles tiles;
+    tiles.write("walk.tileset", R"({"format": "mutt.tileset", "version": 1, "texture": {"path": "res://tiles.png"},
+        "tileSize": [16, 16], "tiles": {"1": {"collision": "full"}, "2": {"oneWay": true},
+          "4": {"collision": [[0, 0], [16, 0], [16, 16]]}, "5": {"collision": [[0, 0], [16, 0], [0, 16]]}}})");
+    Tilemap& map = tiles.map();
+    map.setTileset(tiles.tileset("walk.tileset"));
+    for (int x = 0; x < 64; ++x) {
+        REQUIRE(map.setTile(x, 0, x >= 45 && x < 55 ? 2 : 1).ok());  // a row of one-way tiles between solid ones
+    }
+    // Up two tiles, flat across the border at 32, and down again.
+    REQUIRE(map.setTile(28, 1, 4).ok());
+    for (int x = 29; x < 37; ++x) {
+        REQUIRE(map.setTile(x, 1, 1).ok());
+        REQUIRE(map.setTile(x, 2, x == 29 ? 4 : x == 36 ? 5 : 1).ok());
+    }
+    REQUIRE(map.setTile(37, 1, 5).ok());
+    GameObject* player = tiles.world->scene().createObject("Player");
+    const bool toTheRight = GENERATE(true, false);
+    const float speed = toTheRight ? 6.0f : -6.0f;
+    player->transform().setPosition({toTheRight ? 20.0f : 62.0f, 1.55f});
+    auto* controller = player->addComponent<boxer::CharacterController>();
+    controller->setSize({0.8f, 1});
+    tiles.step();
+    Vec2 velocity;
+    const auto walk = [&](float along) {
+        velocity = controller->move({along, velocity.y - 20.0f / 60.0f}, 1.0f / 60.0f).velocity;
+        tiles.step();
+    };
+    for (int i = 0; i < 20; ++i) {
+        walk(0);
+    }
+    float highest = 0.0f;
+    for (int i = 0; i < 420; ++i) {
+        const Vec2 before = player->transform().worldPosition();
+        walk(speed);
+        const Vec2 after = player->transform().worldPosition();
+        INFO("at " << before.x << ", " << before.y);
+        REQUIRE(controller->grounded());
+        REQUIRE_FALSE(controller->lastResult().hitWall);
+        REQUIRE(velocity.x == Approx(speed));
+        const bool isNearSlope = before.x > 27 && before.x < 39;
+        if (!isNearSlope) {
+            REQUIRE(after.x - before.x == Approx(speed / 60.0f).epsilon(0.001));
+            REQUIRE(after.y == Approx(1.5f).margin(0.01));
+        }
+        highest = std::max(highest, after.y);
+    }
+    CHECK(highest == Approx(3.5f).margin(0.02));
+}

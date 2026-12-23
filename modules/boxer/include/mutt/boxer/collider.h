@@ -105,10 +105,17 @@ public:
         size_ = size;
         shapesChanged();
     }
+    // Blocks only what lands on it from above, in the direction of its own up axis. A trigger blocks nothing.
+    bool isOneWay() const { return oneWay_; }
+    void setOneWay(bool oneWay) {
+        oneWay_ = oneWay;
+        shapesChanged();
+    }
     std::vector<ColliderShape> shapes() const override;
 
 private:
     Vec2 size_{1.0f, 1.0f};
+    bool oneWay_ = false;
 };
 
 class CircleCollider final : public ShapeCollider {
@@ -144,9 +151,16 @@ public:
     const std::vector<Vec2>& points() const { return points_; }
     // Refuses anything but 3 to 8 points that form a convex shape.
     Result<void> setPoints(std::vector<Vec2> points);
+    // As in BoxCollider.
+    bool isOneWay() const { return oneWay_; }
+    void setOneWay(bool oneWay) {
+        oneWay_ = oneWay;
+        shapesChanged();
+    }
     std::vector<ColliderShape> shapes() const override;
 
 private:
+    bool oneWay_ = false;
     std::vector<Vec2> points_{{-0.5f, -0.5f}, {0.5f, -0.5f}, {0.0f, 0.5f}};
 };
 

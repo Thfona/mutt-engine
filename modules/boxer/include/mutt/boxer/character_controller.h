@@ -23,6 +23,8 @@ struct MoveResult {
     bool hitCeiling = false;
     // Zero if the character is not on the ground.
     Vec2 groundNormal;
+    // Of the surface under the character. Zero in the air.
+    Vec2 groundVelocity;
 };
 
 // Moves an upright capsule under direct control, stopped by solid colliders.
@@ -36,12 +38,20 @@ public:
     void setLayer(std::string layer) { change(layer_, std::move(layer)); }
     float maxGroundAngle() const { return maxGroundAngle_; }
     void setMaxGroundAngle(float degrees) { maxGroundAngle_ = degrees; }
+    // How far the character is moved down to stay on the ground, such as at the start of a slope.
+    float snapDistance() const { return snapDistance_; }
+    void setSnapDistance(float distance) { snapDistance_ = distance; }
+    // Without ground, as in games seen from above, every surface is a wall.
+    bool hasGround() const { return hasGround_; }
+    void setHasGround(bool hasGround) { hasGround_ = hasGround; }
     // The result of the last move.
     bool grounded() const { return result_.grounded; }
     const MoveResult& lastResult() const { return result_; }
 
     // Moves by velocity * seconds as far as possible. Belongs in OnFixedUpdate.
     MoveResult move(Vec2 velocity, float seconds);
+    // Falls through the one-way platforms that the character stands on.
+    void dropThrough();
 
     // The capsule in the space of the object, without rotation.
     ColliderShape shape() const;
@@ -62,6 +72,8 @@ private:
     Vec2 offset_;
     std::string layer_ = "default";
     float maxGroundAngle_ = 50.0f;
+    float snapDistance_ = 0.2f;
+    bool hasGround_ = true;
     std::uint32_t revision_ = 0;
     MoveResult result_;
 };

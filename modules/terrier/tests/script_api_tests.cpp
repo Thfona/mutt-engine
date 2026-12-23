@@ -171,6 +171,8 @@ TEST_CASE("scripts move characters") {
         function Test:OnFixedUpdate(dt)
             self.steps = self.steps + 1
             local result = self.body:move(Vec2(3, 0), dt)
+            assert(result.groundVelocity == Vec2(0, 0))
+            self.body:dropThrough()
             assert(result.velocity == Vec2(3, 0) and not result.grounded and not result.hitWall)
             if self.steps == 10 then
                 assert(math.abs(self.transform.position.x - 0.5) < 0.01)

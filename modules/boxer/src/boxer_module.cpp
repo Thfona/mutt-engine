@@ -97,9 +97,11 @@ void BoxerModule::registerTypes(collie::TypeRegistry& registry) {
         .property("restitution", &Collider::restitution, &Collider::setRestitution, Attr::min(0), Attr::max(1),
                   Attr::tooltip("How strongly it bounces. 0 does not bounce, and 1 keeps all speed"));
     const auto size = Attr::tooltip("Width and height");
+    const auto oneWay = Attr::tooltip("Blocks only what lands on its top. A trigger never blocks");
     registerShapeCollider(registry.component<BoxCollider>("BoxCollider")
                               .description("A rectangle.")
-                              .property("size", &BoxCollider::size, &BoxCollider::setSize, size));
+                              .property("size", &BoxCollider::size, &BoxCollider::setSize, size)
+                              .property("oneWay", &BoxCollider::isOneWay, &BoxCollider::setOneWay, oneWay));
     registerShapeCollider(registry.component<CircleCollider>("CircleCollider")
                               .description("A circle.")
                               .property("radius", &CircleCollider::radius, &CircleCollider::setRadius, Attr::min(0.005)));
@@ -109,7 +111,8 @@ void BoxerModule::registerTypes(collie::TypeRegistry& registry) {
     registerShapeCollider(registry.component<PolygonCollider>("PolygonCollider")
                               .description("A convex shape.")
                               .property("points", &PolygonCollider::points, &PolygonCollider::setPoints,
-                                        Attr::tooltip("3 to 8 points that form a convex shape")));
+                                        Attr::tooltip("3 to 8 points that form a convex shape"))
+                              .property("oneWay", &PolygonCollider::isOneWay, &PolygonCollider::setOneWay, oneWay));
 
     registry.struct_<MoveResult>("MoveResult")
         .description("What happened when a character moved.")
@@ -117,7 +120,9 @@ void BoxerModule::registerTypes(collie::TypeRegistry& registry) {
         .property("grounded", &MoveResult::grounded, Attr::tooltip("Whether the character stands on something"))
         .property("hitWall", &MoveResult::hitWall)
         .property("hitCeiling", &MoveResult::hitCeiling)
-        .property("groundNormal", &MoveResult::groundNormal, Attr::tooltip("Zero if the character is in the air"));
+        .property("groundNormal", &MoveResult::groundNormal, Attr::tooltip("Zero if the character is in the air"))
+        .property("groundVelocity", &MoveResult::groundVelocity,
+                  Attr::tooltip("Of the surface under the character. Zero if it does not move"));
     registry.component<CharacterController>("CharacterController")
         .category("Physics")
         .description("Moves a character that is stopped by colliders but not pushed by physics.")
@@ -129,9 +134,15 @@ void BoxerModule::registerTypes(collie::TypeRegistry& registry) {
                   Attr::tooltip("A collision layer of the project"), Attr::choices("collisionLayers"))
         .property("maxGroundAngle", &CharacterController::maxGroundAngle, &CharacterController::setMaxGroundAngle,
                   Attr::min(0), Attr::max(89), Attr::tooltip("The steepest surface to stand on, in degrees"))
+        .property("snapDistance", &CharacterController::snapDistance, &CharacterController::setSnapDistance, Attr::min(0),
+                  Attr::max(10), Attr::tooltip("How far down the character follows the ground, such as onto a slope"))
+        .property("hasGround", &CharacterController::hasGround, &CharacterController::setHasGround,
+                  Attr::tooltip("Turn this off in games seen from above. Every surface is then a wall"))
         .property("grounded", &CharacterController::grounded, Attr::tooltip("The result of the last move"))
         .method("move", &CharacterController::move, {"velocity", "dt"},
-                "Moves by velocity * dt as far as possible. Call it in OnFixedUpdate.");
+                "Moves by velocity * dt as far as possible. Call it in OnFixedUpdate.")
+        .method("dropThrough", &CharacterController::dropThrough, {},
+                "Falls through the one-way platforms that the character stands on.");
 
     registry.struct_<QueryOptions>("QueryOptions")
         .description("Settings of a physics query.")
