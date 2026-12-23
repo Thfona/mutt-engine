@@ -319,6 +319,14 @@ struct Tail<std::tuple<First, Rest...>> {
     using Type = std::tuple<Rest...>;
 };
 
+// The parameters that a caller passes, which do not include the object.
+template <class Function, bool = std::is_member_function_pointer_v<Function>>
+struct MethodArguments : Tail<typename Signature<Function>::Arguments> {};
+template <class Function>
+struct MethodArguments<Function, true> {
+    using Type = typename Signature<Function>::Arguments;
+};
+
 }  // namespace detail
 
 // Adds properties and methods to a type. Returned by the functions of TypeRegistry.
@@ -630,13 +638,7 @@ template <class Function>
 TypeBuilder<T>& TypeBuilder<T>::method(std::string name, Function function,
                                        std::initializer_list<const char*> parameters, std::string description) {
     using Signature = detail::Signature<Function>;
-    using ArgumentTuple = typename decltype([] {
-        if constexpr (std::is_member_function_pointer_v<Function>) {
-            return std::type_identity<typename Signature::Arguments>{};
-        } else {
-            return std::type_identity<typename detail::Tail<typename Signature::Arguments>::Type>{};
-        }
-    }())::type;
+    using ArgumentTuple = typename detail::MethodArguments<Function>::Type;
     constexpr std::size_t count = std::tuple_size_v<ArgumentTuple>;
 
     Method method;
