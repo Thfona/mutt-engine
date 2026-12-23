@@ -16,21 +16,21 @@ public:
     static constexpr std::size_t none = static_cast<std::size_t>(-1);
 
     struct Node {
-        Handle<corgi::GameObject> object;
+        Handle<corgi::GameObject> object{};
         // Empty for what the object lacks, or what is disabled.
-        Handle<corgi::Component> rect;
-        Handle<corgi::Component> stack;
-        Handle<corgi::Component> image;
-        Handle<corgi::Component> text;
-        Handle<corgi::Component> button;
+        Handle<corgi::Component> rect{};
+        Handle<corgi::Component> stack{};
+        Handle<corgi::Component> image{};
+        Handle<corgi::Component> text{};
+        Handle<corgi::Component> button{};
         std::size_t parent = none;
         std::size_t firstChild = none;
         std::size_t nextSibling = none;
-        Vec2 wanted;  // before anything stretches
-        Vec2 size;
-        Vec2 center;  // from the centre of the parent
+        Vec2 wanted{};  // before anything stretches
+        Vec2 size{};
+        Vec2 center{};  // from the centre of the parent
         // From the centre of the element to the picture.
-        Affine2 matrix;
+        Affine2 matrix{};
 
         Rect box() const { return {-size.x * 0.5f, -size.y * 0.5f, size.x, size.y}; }
     };
