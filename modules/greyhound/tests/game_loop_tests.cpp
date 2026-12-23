@@ -180,3 +180,61 @@ TEST_CASE("invalid time settings are refused") {
     REQUIRE(registry.finish().ok());
     CHECK_FALSE(module.configure(collie::parse(R"({"fixedRate": "fast"})").value()).ok());
 }
+
+TEST_CASE("nothing but drawing happens while the editor suspends the game") {
+    Fixture f;
+    Mover* mover = f.add("Mover");
+    mover->gameObject().setRunWhilePaused(true);
+    f.run(3, 1.0 / 60.0);
+    const int updates = mover->updates;
+    const double elapsed = f.time().elapsed();
+    std::vector<Phase> phases;
+    f.world->setPhaseObserver([&](Phase phase) { phases.push_back(phase); });
+
+    f.loop.suspend();
+    CHECK(f.run(100, 1.0) == 0);
+    CHECK(phases == std::vector<Phase>(100, Phase::Render));
+    CHECK(mover->updates == updates);
+
+    // The time that has passed is not made up for.
+    f.loop.resume();
+    CHECK(f.run(1, 1.0 / 60.0) == 1);
+    CHECK(f.time().elapsed() == Catch::Approx(elapsed + 1.0 / 60.0));
+}
+
+TEST_CASE("a step runs one fixed step and one update of the same length") {
+    Fixture f;
+    Mover* mover = f.add("Mover");
+    f.run(1, 1.0 / 60.0);
+    f.loop.suspend();
+    REQUIRE(f.time().setTimeScale(0.25f).ok());
+    const int updates = mover->updates;
+    const int fixedUpdates = mover->fixedUpdates;
+
+    for (int i = 1; i <= 3; ++i) {
+        f.loop.step();
+        CHECK(f.run(5, 0.2) == 1);  // only the first of these frames
+        CHECK(mover->updates == updates + i);
+        CHECK(mover->fixedUpdates == fixedUpdates + i);
+        CHECK(mover->lastDelta == Catch::Approx(1.0f / 60.0f));
+    }
+}
+
+TEST_CASE("a step during a game pause updates only objects that run while paused") {
+    Fixture f;
+    Mover* normal = f.add("Normal");
+    Mover* menu = f.add("Menu");
+    menu->gameObject().setRunWhilePaused(true);
+    f.run(1, 1.0 / 60.0);
+    f.time().setPaused(true);
+    f.loop.suspend();
+    const int before = normal->updates;
+    const int menuBefore = menu->updates;
+
+    f.loop.step();
+    CHECK(f.run(1, 0.0) == 0);
+
+    CHECK(normal->updates == before);
+    CHECK(menu->updates == menuBefore + 1);
+    CHECK(menu->lastDelta == Catch::Approx(1.0f / 60.0f));
+}

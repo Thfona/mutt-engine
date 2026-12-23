@@ -147,7 +147,7 @@ void ScenePanel::navigate(Session& session, bool hovered) {
         view_.position = state.viewPosition;
     }
     if (std::exchange(session.frameSelection, false)) {
-        const auto bounds = boundsOf(session.document(), session.selection.ids());
+        const auto bounds = boundsOf(session.objects(), session.selection.ids());
         if (bounds) {
             const float shape = static_cast<float>(size_.width) / static_cast<float>(std::max(size_.height, 1));
             const float height = std::max({bounds->height, bounds->width / shape, 1.0f}) * 1.4f;
@@ -164,7 +164,7 @@ void ScenePanel::click(Session& session, ImVec2 position) {
     if (session.state.showIcons) {
         options.iconRadius = radius;
     }
-    const std::vector<Id64> objects = objectsAt(session.document(), toWorld(position), options);
+    const std::vector<Id64> objects = objectsAt(session.objects(), toWorld(position), options);
     Selection& selection = session.selection;
     if (ImGui::GetIO().KeyShift) {
         if (!objects.empty()) {
@@ -182,7 +182,7 @@ void ScenePanel::click(Session& session, ImVec2 position) {
 
 void ScenePanel::useMouse(Session& session) {
     const ImGuiIO& io = ImGui::GetIO();
-    Document& document = session.document();
+    const SceneObjects& document = session.objects();
     const Vec2 pointer = toWorld(io.MousePos);
     if (ImGui::IsItemActivated()) {
         pressedAt_ = io.MousePos;
@@ -191,10 +191,11 @@ void ScenePanel::useMouse(Session& session) {
         } else {
             mouse_ = Mouse::Click;
             const auto frame = handleFrame(document, session.selection, session.tool, session.state.axes);
-            const auto handle = frame ? handleAt(*frame, handleSize(), session.tool, pointer) : TransformHandle::None;
+            // The objects of a running game are only looked at here.
+            const auto handle = frame && !session.game() ? handleAt(*frame, handleSize(), session.tool, pointer) : TransformHandle::None;
             session.finishChange();
             if (handle != TransformHandle::None && !session.drag) {
-                session.drag.emplace(document, session.selection, session.tool, handle, session.state.axes,
+                session.drag.emplace(session.document(), session.selection, session.tool, handle, session.state.axes,
                                      handleSize(), pointer);
                 mouse_ = Mouse::Handle;
             }
@@ -252,8 +253,8 @@ void ScenePanel::useMouse(Session& session) {
 }
 
 void ScenePanel::drawHandles(Session& session, ImDrawList& list) {
-    const auto frame = handleFrame(session.document(), session.selection, session.tool, session.state.axes);
-    if (!frame || session.tool == TransformTool::Select) {
+    const auto frame = handleFrame(session.objects(), session.selection, session.tool, session.state.axes);
+    if (!frame || session.tool == TransformTool::Select || session.game()) {
         return;
     }
     const HandleSize size = handleSize();
@@ -297,7 +298,7 @@ void ScenePanel::drawHandles(Session& session, ImDrawList& list) {
 }
 
 void ScenePanel::drawOverlay(Session& session, ImDrawList& list) {
-    Document& document = session.document();
+    const SceneObjects& document = session.objects();
     const float unit = ImGui::GetFontSize();
     const std::vector<Id64> selected = session.selection.existing(document);
 
@@ -398,7 +399,7 @@ Result<void> ScenePanel::render(Session& session) {
     if (!visible_ || texture_ == dalmatian::TextureId::None) {
         return {};
     }
-    corgi::World& world = session.document().world();
+    corgi::World& world = session.objects().world();
     auto& rendering = *world.service<dalmatian::RenderingService>();
     dalmatian::Renderer2D& renderer = rendering.renderer();
     const dalmatian::RenderTarget target{texture_, size_, dalmatian::TextureFormat::Rgba8};

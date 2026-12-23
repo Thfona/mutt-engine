@@ -58,6 +58,9 @@ private:
 class CommandScope {
 public:
     CommandScope(Document& document, std::string name);
+    // Tries out values in the running game. Nothing is remembered, so this cannot be undone or cancelled, and objects and
+    // components cannot be created or removed.
+    CommandScope(SceneObjects& running, std::string name);
     ~CommandScope();
     CommandScope(const CommandScope&) = delete;
     CommandScope& operator=(const CommandScope&) = delete;
@@ -90,11 +93,13 @@ private:
     // Called before something is deleted, because that can empty references anywhere.
     void touchAll();
     void fail(Error error);
+    bool refuseWhileRunning();
     Places places() const;
     // What changed since the scope was opened.
     Result<Command> finish() const;
 
-    Document& document_;
+    SceneObjects& scene_;
+    Document* document_ = nullptr;  // not for a running game
     std::string name_;
     // The data of every object that may have changed, as it was. Empty for new objects. In order of the first change.
     std::vector<std::pair<Id64, std::optional<collie::Object>>> before_;

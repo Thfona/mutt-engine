@@ -39,6 +39,8 @@ public:
     void click(std::string_view label, std::string_view window = {});
     void doubleClick(std::string_view label, std::string_view window = {});
     void rightClick(std::string_view label, std::string_view window = {});
+    // Brings a panel to the front by its tab.
+    void clickTab(const char* panel);
     bool has(std::string_view label, std::string_view window = {}) const;
     ImVec2 centerOf(std::string_view label, std::string_view window = {}) const;
     ImRect areaOf(std::string_view label, std::string_view window = {}) const;

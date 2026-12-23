@@ -13,8 +13,8 @@ namespace {
 
 using corgi::GameObject;
 
-dalmatian::RenderingService& rendering(const Document& document) {
-    return *document.world().service<dalmatian::RenderingService>();
+dalmatian::RenderingService& rendering(const SceneObjects& scene) {
+    return *scene.world().service<dalmatian::RenderingService>();
 }
 
 IconKind kindOf(const GameObject& object) {
@@ -30,20 +30,20 @@ void add(std::vector<Id64>& list, Id64 id) {
     }
 }
 
-std::vector<Id64> query(const Document& document, const Rect& area, const PickOptions& options, bool circle) {
+std::vector<Id64> query(const SceneObjects& scene, const Rect& area, const PickOptions& options, bool circle) {
     std::vector<Id64> result;
     if (options.iconRadius) {
         const float radius = *options.iconRadius;
         const Rect around{area.x - radius, area.y - radius, area.width + 2 * radius, area.height + 2 * radius};
-        const std::vector<SceneIcon> icons = sceneIcons(document, around);
+        const std::vector<SceneIcon> icons = sceneIcons(scene, around);
         for (auto it = icons.rbegin(); it != icons.rend(); ++it) {
             if (!circle || distance(it->position, area.min()) <= radius) {
                 add(result, it->id);
             }
         }
     }
-    for (const auto handle : rendering(document).drawnIn(area)) {
-        if (const GameObject* object = document.world().find(handle)) {
+    for (const auto handle : rendering(scene).drawnIn(area)) {
+        if (const GameObject* object = scene.world().find(handle)) {
             add(result, object->fileId());
         }
     }
@@ -52,15 +52,15 @@ std::vector<Id64> query(const Document& document, const Rect& area, const PickOp
 
 }  // namespace
 
-std::vector<SceneIcon> sceneIcons(const Document& document, const Rect& area) {
+std::vector<SceneIcon> sceneIcons(const SceneObjects& scene, const Rect& area) {
     std::unordered_set<Id64> drawn;
-    for (const auto handle : rendering(document).drawnIn(area)) {
-        if (const GameObject* object = document.world().find(handle)) {
+    for (const auto handle : rendering(scene).drawnIn(area)) {
+        if (const GameObject* object = scene.world().find(handle)) {
             drawn.insert(object->fileId());
         }
     }
     std::vector<SceneIcon> icons;
-    for (const auto& root : document.scene().roots()) {
+    for (const auto& root : scene.scene().roots()) {
         forEachInTree(*root, [&](const GameObject& object) {
             const Vec2 position = object.transform().worldPosition();
             if (object.activeInHierarchy() && area.contains(position) && !drawn.contains(object.fileId())) {
@@ -71,12 +71,12 @@ std::vector<SceneIcon> sceneIcons(const Document& document, const Rect& area) {
     return icons;
 }
 
-std::vector<Id64> objectsAt(const Document& document, Vec2 point, const PickOptions& options) {
-    return query(document, {point.x, point.y, 0, 0}, options, true);
+std::vector<Id64> objectsAt(const SceneObjects& scene, Vec2 point, const PickOptions& options) {
+    return query(scene, {point.x, point.y, 0, 0}, options, true);
 }
 
-std::vector<Id64> objectsIn(const Document& document, const Rect& area, const PickOptions& options) {
-    return query(document, area, options, false);
+std::vector<Id64> objectsIn(const SceneObjects& scene, const Rect& area, const PickOptions& options) {
+    return query(scene, area, options, false);
 }
 
 Id64 nextUnder(std::span<const Id64> objects, Id64 current) {
@@ -87,11 +87,11 @@ Id64 nextUnder(std::span<const Id64> objects, Id64 current) {
     return it == objects.end() || it + 1 == objects.end() ? objects.front() : *(it + 1);
 }
 
-std::optional<Rect> boundsOf(const Document& document, std::span<const Id64> ids) {
+std::optional<Rect> boundsOf(const SceneObjects& scene, std::span<const Id64> ids) {
     std::vector<Handle<GameObject>> handles;
     std::vector<Vec2> points;
     for (const Id64 id : ids) {
-        if (GameObject* object = document.find(id)) {
+        if (GameObject* object = scene.find(id)) {
             forEachInTree(*object, [&](GameObject& item) {
                 handles.push_back(item.handle());
                 if (&item == object) {
@@ -103,7 +103,7 @@ std::optional<Rect> boundsOf(const Document& document, std::span<const Id64> ids
     if (points.empty()) {
         return std::nullopt;
     }
-    if (const auto drawn = rendering(document).drawnBounds(handles)) {
+    if (const auto drawn = rendering(scene).drawnBounds(handles)) {
         if (points.size() == 1) {
             return drawn;  // the position can be far away from what is drawn
         }

@@ -9,6 +9,8 @@
 
 #include "mutt/dalmatian/view.h"
 #include "mutt/shepherd/inspection.h"
+#include "mutt/shepherd/log_view.h"
+#include "imgui_internal.h"
 #include "mutt/shepherd/scene_queries.h"
 #include "session.h"
 
@@ -110,6 +112,50 @@ private:
     Mouse mouse_ = Mouse::None;
     ImVec2 pressedAt_{};
     std::optional<ImVec2> lastClick_;
+};
+
+// Shows the running game. See docs/specs/shepherd.md §5.
+class GamePanel {
+public:
+    explicit GamePanel(dalmatian::GpuDevice& gpu) : gpu_(gpu) {}
+    ~GamePanel();
+    GamePanel(const GamePanel&) = delete;
+    GamePanel& operator=(const GamePanel&) = delete;
+
+    void draw(Session& session, const TextureLookup& textures);
+    // Between beginFrame and endFrame of the device only.
+    void render(Session& session);
+
+    // The game gets the input of the user.
+    bool isFocused() const { return focused_; }
+    bool isHovered() const { return hovered_; }
+    // In the next frame. The panel then also comes to the front.
+    void focus() { focusNext_ = true; }
+    // Where the game is in the window of the program.
+    ImRect shownArea() const { return shown_; }
+
+private:
+    void prepareTexture(dalmatian::PixelSize size);
+
+    dalmatian::GpuDevice& gpu_;
+    dalmatian::TextureId texture_ = dalmatian::TextureId::None;
+    dalmatian::PixelSize size_;
+    ImRect shown_{};
+    bool focused_ = false;
+    bool hovered_ = false;
+    bool focusNext_ = false;
+};
+
+// See docs/specs/shepherd.md §4.8.
+class LogPanel {
+public:
+    void draw(Session& session, LogHistory& log);
+
+private:
+    LogFilter filter_;
+    std::vector<LogEntry> entries_;
+    std::uint64_t version_ = ~std::uint64_t{0};
+    std::uint64_t selected_ = 0;
 };
 
 }  // namespace mutt::shepherd::ui

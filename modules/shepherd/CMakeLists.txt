@@ -3,10 +3,14 @@ mutt_add_module(shepherd
   SOURCES
     src/command.cpp
     src/document.cpp
+    src/game_platform.cpp
     src/history.cpp
     src/inspection.cpp
+    src/log_view.cpp
     src/object_commands.cpp
+    src/play_session.cpp
     src/project_files.cpp
+    src/scene_objects.cpp
     src/scene_queries.cpp
     src/selection.cpp
     src/transform_tool.cpp
@@ -44,9 +48,11 @@ add_custom_target(mutt_shepherd_resources DEPENDS "${MUTT_INTERFACE_FONT_HEADER}
 # The panels. They only show state and send commands.
 set(MUTT_SHEPHERD_UI_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/editor.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/game_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/gui.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/hierarchy_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/inspector_panel.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/log_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/scene_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/sdl_gui.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/session.cpp"
@@ -74,6 +80,8 @@ if(MUTT_BUILD_TESTS)
     SOURCES
       tests/document_tests.cpp
       tests/history_tests.cpp
+      tests/play_tests.cpp
+      tests/log_view_tests.cpp
       tests/inspection_tests.cpp
       tests/object_command_tests.cpp
       tests/project_file_tests.cpp
@@ -81,6 +89,7 @@ if(MUTT_BUILD_TESTS)
       tests/transform_tool_tests.cpp
       tests/undo_tests.cpp
     LIBRARIES mutt_terrier)
+  target_compile_definitions(mutt_shepherd_tests PRIVATE MUTT_SAMPLES_FOLDER="${PROJECT_SOURCE_DIR}/samples")
 endif()
 
 if(MUTT_BUILD_TESTS)

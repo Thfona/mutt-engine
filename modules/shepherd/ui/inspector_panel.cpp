@@ -345,7 +345,7 @@ InspectorPanel::Edit InspectorPanel::assetControl(Session& session, const Proper
 InspectorPanel::Edit InspectorPanel::referenceControl(Session& session, const PropertyType& type,
                                                       const Values& values) {
     Edit result;
-    const Document& document = session.document();
+    const SceneObjects& document = session.objects();
     const bool mixed = !allEqual(values);
     const Var& value = back(values);
     const std::string preview = mixed ? mixedText : value.isNull() ? "None" : referenceLabel(document, value);
@@ -489,7 +489,7 @@ InspectorPanel::Edit InspectorPanel::control(Session& session, const Property& p
 // --- Panel ---
 
 void InspectorPanel::drawProperty(Session& session, const ComponentGroup& group, const Property& property) {
-    const Values values = propertyValues(session.document(), group, property);
+    const Values values = propertyValues(session.objects(), group, property);
     if (values.empty()) {
         return;
     }
@@ -504,7 +504,7 @@ void InspectorPanel::drawProperty(Session& session, const ComponentGroup& group,
         open = ImGui::TreeNodeEx("##fold", ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_NoTreePushOnOpen);
         ImGui::SameLine(0.0f, 0.0f);
     }
-    if (differs) {
+    if (differs && isPartOfScene(property)) {
         boldText(property.label);
     } else {
         ImGui::TextUnformatted(property.label.c_str());
@@ -515,17 +515,19 @@ void InspectorPanel::drawProperty(Session& session, const ComponentGroup& group,
     ImGui::TableNextColumn();
     if (open) {
         ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x);
+        ImGui::BeginDisabled(property.readOnly);
         if (const Edit edit = control(session, property, property.type, values)) {
             session.change("Change " + property.label, [&](CommandScope& scope) {
-                changeProperty(scope, session.document(), group, property, *edit);
+                changeProperty(scope, session.objects(), group, property, *edit);
             });
         }
+        ImGui::EndDisabled();
         ImGui::PopItemWidth();
     } else {
         ImGui::TextDisabled("...");
     }
     ImGui::TableNextColumn();
-    if (differs && resetButton("##reset")) {
+    if (differs && isPartOfScene(property) && resetButton("##reset")) {
         session.change("Reset " + property.label,
                        [&](CommandScope& scope) { resetProperty(scope, group, property); });
     }
@@ -540,7 +542,8 @@ void InspectorPanel::drawComponent(Session& session, const ComponentGroup& group
     const std::string header = (group.isTransform ? "" : "   ") + title + "###header";
     const bool open = ImGui::CollapsingHeader(header.c_str(),
                                               ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_AllowOverlap);
-    const bool menu = !group.isTransform && ImGui::BeginPopupContextItem("Component menu");
+    const bool playing = session.game() != nullptr;
+    const bool menu = !group.isTransform && !playing && ImGui::BeginPopupContextItem("Component menu");
     if (menu) {
         if (ImGui::MenuItem("Remove component")) {
             session.later([&session, group] {
@@ -556,7 +559,7 @@ void InspectorPanel::drawComponent(Session& session, const ComponentGroup& group
     }
     if (!group.isTransform) {
         ImGui::SameLine(ImGui::GetTreeNodeToLabelSpacing() + ImGui::GetStyle().WindowPadding.x * 0.5f);
-        const std::vector<bool> enabled = enabledValues(session.document(), group);
+        const std::vector<bool> enabled = enabledValues(session.objects(), group);
         bool on = !enabled.empty() && enabled.back();
         ImGui::PushItemFlag(ImGuiItemFlags_MixedValue, std::ranges::find(enabled, !on) != enabled.end());
         const ImVec2 padding = ImGui::GetStyle().FramePadding;
@@ -570,10 +573,12 @@ void InspectorPanel::drawComponent(Session& session, const ComponentGroup& group
         ImGui::PopItemFlag();
         ImGui::SetItemTooltip("Enabled");
         ImGui::SameLine(right - size);
+        ImGui::BeginDisabled(playing);
         if (ImGui::Button("x", {size, 0})) {
             ImGui::OpenPopup("Remove");
         }
         ImGui::SetItemTooltip("Remove component");
+        ImGui::EndDisabled();
         if (ImGui::BeginPopup("Remove")) {
             if (ImGui::MenuItem(("Remove " + title).c_str())) {
                 session.later([&session, group, title] {
@@ -599,7 +604,8 @@ void InspectorPanel::drawComponent(Session& session, const ComponentGroup& group
         ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.58f);
         ImGui::TableSetupColumn("Reset", ImGuiTableColumnFlags_WidthFixed, size);
         for (const Property& property : group.type->properties) {
-            if (isPartOfScene(property)) {
+            // Others, such as the velocity of a body, only mean something while the game runs.
+            if (isPartOfScene(property) || playing) {
                 drawProperty(session, group, property);
             }
         }
@@ -613,7 +619,10 @@ void InspectorPanel::drawComponent(Session& session, const ComponentGroup& group
         }
         ImGui::EndTable();
     }
-    for (const std::string& name : unusedProperties(session.document(), group)) {
+    if (playing) {
+        return;
+    }
+    for (const std::string& name : unusedProperties(session.objects(), group)) {
         ImGui::PushID(name.c_str());
         ImGui::AlignTextToFramePadding();
         ImGui::TextDisabled("%s (unused)", name.c_str());
@@ -632,7 +641,7 @@ void InspectorPanel::drawComponent(Session& session, const ComponentGroup& group
 }
 
 void InspectorPanel::drawObjects(Session& session, const std::vector<Id64>& objects) {
-    const Document& document = session.document();
+    const SceneObjects& document = session.objects();
     const GameObject& last = *document.find(objects.back());
     const auto mixed = [&](auto value) {
         return std::ranges::any_of(objects, [&](Id64 id) { return value(*document.find(id)) != value(last); });
@@ -762,7 +771,7 @@ void InspectorPanel::drawAddComponent(Session& session, const std::vector<Id64>&
 void InspectorPanel::draw(Session& session, const TextureLookup& textures) {
     textures_ = &textures;
     if (ImGui::Begin("Inspector")) {
-        const std::vector<Id64> objects = session.selection.existing(session.document());
+        const std::vector<Id64> objects = session.selection.existing(session.objects());
         if (objects.empty()) {
             ImGui::TextDisabled("Nothing is selected.");
         } else {
@@ -771,12 +780,14 @@ void InspectorPanel::draw(Session& session, const TextureLookup& textures) {
             ImGui::PushID(static_cast<int>(objects.size()));
             drawObjects(session, objects);
             int number = 0;
-            for (const ComponentGroup& group : commonComponents(session.document(), objects)) {
+            for (const ComponentGroup& group : commonComponents(session.objects(), objects)) {
                 ImGui::PushID(number++);
                 drawComponent(session, group);
                 ImGui::PopID();
             }
-            drawAddComponent(session, objects);
+            if (!session.game()) {
+                drawAddComponent(session, objects);
+            }
             ImGui::PopID();
             ImGui::PopID();
         }

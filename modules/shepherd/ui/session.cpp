@@ -7,9 +7,19 @@
 #include "mutt/beagle/log.h"
 #include "mutt/engine/engine.h"
 #include "mutt/engine/window_settings.h"
+#include "mutt/husky/script_service.h"
 #include "mutt/shepherd/object_commands.h"
 
 namespace mutt::shepherd::ui {
+
+namespace {
+
+std::string currentText(const Document& document) {
+    auto text = document.text();
+    return text ? std::move(text).value() : std::string();
+}
+
+}  // namespace
 
 void Notices::warn(std::string text) {
     MUTT_LOG_WARN("shepherd", "{}", text);
@@ -81,7 +91,7 @@ Result<std::unique_ptr<Session>> Session::open(newfoundland::Platform& platform,
         options.modules = host.modules();
     }
     std::unique_ptr<Session> session(new Session(platform, notices));
-    MUTT_TRY_ASSIGN(session->engine_, Engine::create(platform, std::move(options)));
+    MUTT_TRY_ASSIGN(session->engine_, Engine::create(*session->gamePlatform_, std::move(options)));
     session->document_ = std::make_unique<Document>(*session->engine_);
     session->state = loadProjectState(files, folder);
     if (const auto window = readWindowSettings(session->engine_->project())) {
@@ -104,6 +114,7 @@ Result<std::unique_ptr<Session>> Session::open(newfoundland::Platform& platform,
 Session::~Session() {
     drag.reset();
     scope_.reset();
+    play_.reset();
 }
 
 void Session::change(const std::string& name, const std::function<void(CommandScope&)>& make) {
@@ -112,7 +123,8 @@ void Session::change(const std::string& name, const std::function<void(CommandSc
         return;
     }
     if (!scope_) {
-        scope_ = std::make_unique<CommandScope>(*document_, name);
+        scope_ = play_ ? std::make_unique<CommandScope>(static_cast<SceneObjects&>(*play_), name)
+                       : std::make_unique<CommandScope>(*document_, name);
         scopeControl_ = control;
     }
     make(*scope_);
@@ -136,6 +148,35 @@ void Session::endFrame() {
     }
 }
 
+void Session::play(bool project) {
+    stop();
+    finishChange();
+    if (isBusy() || !canPlay()) {
+        return;
+    }
+    auto started = project ? PlaySession::playProject(*engine_) : PlaySession::playScene(*engine_, *document_);
+    if (!started) {
+        notices_.warn(std::move(started).error().withContext("the game could not start").text());
+        return;
+    }
+    play_ = std::move(started).value();
+    textBeforePlaying_ = currentText(*document_);
+    renaming = {};
+}
+
+void Session::stop() {
+    if (!play_) {
+        return;
+    }
+    finishChange();
+    play_.reset();
+#if MUTT_DEV
+    if (currentText(*document_) != textBeforePlaying_) {
+        MUTT_LOG_ERROR("shepherd", "the open scene changed while the game ran. This is a mistake in the editor");
+    }
+#endif
+}
+
 void Session::finishChange() {
     if (scope_) {
         notices_.check(scope_->commit());
@@ -145,6 +186,11 @@ void Session::finishChange() {
 
 void Session::reloadScripts(const std::vector<std::string>& paths) {
     document_->reloadScripts(paths);
+    if (play_) {
+        play_->world().service<husky::ScriptService>()->reload(paths);
+        // Values of properties that are gone move to another place in the file.
+        textBeforePlaying_ = currentText(*document_);
+    }
     for (const std::string& path : paths) {
         MUTT_LOG_INFO("shepherd", "{} has changed and was loaded again", path);
     }
@@ -172,19 +218,19 @@ void Session::createObject(const std::string& name, Id64 parent,
 }
 
 void Session::deleteSelection() {
-    if (!isBusy() && !selection.existing(*document_).empty()) {
+    if (canEdit() && !selection.existing(*document_).empty()) {
         notices_.check(deleteObjects(*document_, selection.ids()));
     }
 }
 
 void Session::duplicateSelection() {
-    if (!isBusy() && !selection.existing(*document_).empty()) {
+    if (canEdit() && !selection.existing(*document_).empty()) {
         selectCreated(duplicateObjects(*document_, selection.ids()));
     }
 }
 
 bool Session::copySelection() {
-    if (isBusy() || selection.existing(*document_).empty()) {
+    if (!canEdit() || selection.existing(*document_).empty()) {
         return false;
     }
     const auto text = copyObjects(*document_, selection.ids());
@@ -202,7 +248,7 @@ void Session::cutSelection() {
 }
 
 void Session::paste() {
-    if (isBusy()) {
+    if (!canEdit()) {
         return;
     }
     // Other text on the clipboard is not a mistake.
@@ -213,20 +259,20 @@ void Session::paste() {
 
 void Session::selectAll() {
     std::vector<Id64> all;
-    for (const auto& root : document_->scene().roots()) {
+    for (const auto& root : objects().scene().roots()) {
         forEachInTree(*root, [&](const corgi::GameObject& object) { all.push_back(object.fileId()); });
     }
     selection.set(std::move(all));
 }
 
 void Session::undo() {
-    if (!isBusy()) {
+    if (canEdit()) {
         notices_.check(document_->undo());
     }
 }
 
 void Session::redo() {
-    if (!isBusy()) {
+    if (canEdit()) {
         notices_.check(document_->redo());
     }
 }

@@ -23,7 +23,7 @@ public:
     void clear() { ids_.clear(); }
 
     // Without the objects that do not exist right now.
-    std::vector<Id64> existing(const Document& document) const;
+    std::vector<Id64> existing(const SceneObjects& scene) const;
 
 private:
     std::vector<Id64> ids_;
@@ -31,6 +31,6 @@ private:
 
 // The objects without those that have an ancestor in the list, in tree order. Changing or copying these also covers the
 // others, once.
-std::vector<Id64> topmost(const Document& document, std::span<const Id64> ids);
+std::vector<Id64> topmost(const SceneObjects& scene, std::span<const Id64> ids);
 
 }  // namespace mutt::shepherd

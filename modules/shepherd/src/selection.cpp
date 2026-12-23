@@ -35,13 +35,13 @@ void Selection::toggle(Id64 id) {
     }
 }
 
-std::vector<Id64> Selection::existing(const Document& document) const {
+std::vector<Id64> Selection::existing(const SceneObjects& scene) const {
     std::vector<Id64> result = ids_;
-    std::erase_if(result, [&](Id64 id) { return !document.find(id); });
+    std::erase_if(result, [&](Id64 id) { return !scene.find(id); });
     return result;
 }
 
-std::vector<Id64> topmost(const Document& document, std::span<const Id64> ids) {
+std::vector<Id64> topmost(const SceneObjects& scene, std::span<const Id64> ids) {
     const std::unordered_set<Id64> wanted(ids.begin(), ids.end());
     std::vector<Id64> result;
     const auto visit = [&](const auto& self, const GameObject& object) -> void {
@@ -53,7 +53,7 @@ std::vector<Id64> topmost(const Document& document, std::span<const Id64> ids) {
             self(self, *child);
         }
     };
-    for (const auto& root : document.scene().roots()) {
+    for (const auto& root : scene.scene().roots()) {
         visit(visit, *root);
     }
     return result;

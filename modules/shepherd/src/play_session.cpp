@@ -1,0 +1,47 @@
+#include "mutt/shepherd/play_session.h"
+
+#include "mutt/dalmatian/rendering_service.h"
+#include "mutt/shepherd/document.h"
+
+namespace mutt::shepherd {
+
+PlaySession::PlaySession(Engine& engine) : SceneObjects(engine.createWorld(corgi::WorldMode::Play)), engine_(engine) {
+    engine_.loop().resume();
+}
+
+PlaySession::~PlaySession() { engine_.loop().resume(); }
+
+Result<std::unique_ptr<PlaySession>> PlaySession::playScene(Engine& engine, const Document& document) {
+    MUTT_TRY_ASSIGN(const std::string text, document.text());
+    std::unique_ptr<PlaySession> session(new PlaySession(engine));
+    MUTT_TRY(session->world().loadSceneText(text, document.path()));
+    return session;
+}
+
+Result<std::unique_ptr<PlaySession>> PlaySession::playProject(Engine& engine) {
+    const std::string& scene = engine.project().startScene;
+    if (scene.empty()) {
+        return Error(ErrorCode::NotFound, "the project file has no startScene");
+    }
+    std::unique_ptr<PlaySession> session(new PlaySession(engine));
+    MUTT_TRY(session->world().loadScene(scene));
+    return session;
+}
+
+void PlaySession::setTarget(const dalmatian::RenderTarget& target) {
+    world().service<dalmatian::RenderingService>()->setTarget(target);
+}
+
+bool PlaySession::update(double elapsedSeconds) { return !engine_.loop().update(world(), elapsedSeconds).quit; }
+
+void PlaySession::draw() { engine_.loop().draw(world()); }
+
+void PlaySession::setSuspended(bool suspended) {
+    if (suspended) {
+        engine_.loop().suspend();
+    } else {
+        engine_.loop().resume();
+    }
+}
+
+}  // namespace mutt::shepherd

@@ -73,8 +73,8 @@ std::vector<Found> componentsOf(const GameObject& object) {
     return result;
 }
 
-Component* find(const Document& document, const ComponentGroup::Target& target) {
-    const GameObject* object = document.find(target.object);
+Component* find(const SceneObjects& scene, const ComponentGroup::Target& target) {
+    const GameObject* object = scene.find(target.object);
     if (!object) {
         return nullptr;
     }
@@ -112,18 +112,18 @@ bool matches(const Component& component, const collie::PropertyType& type) {
 
 }  // namespace
 
-std::vector<ComponentGroup> commonComponents(const Document& document, std::span<const Id64> objects) {
+std::vector<ComponentGroup> commonComponents(const SceneObjects& scene, std::span<const Id64> objects) {
     std::vector<ComponentGroup> groups;
-    if (objects.empty() || !document.find(objects.back())) {
+    if (objects.empty() || !scene.find(objects.back())) {
         return groups;
     }
     std::vector<std::vector<Found>> others;
     for (const Id64 id : objects.first(objects.size() - 1)) {
-        if (const GameObject* object = document.find(id)) {
+        if (const GameObject* object = scene.find(id)) {
             others.push_back(componentsOf(*object));
         }
     }
-    const GameObject& last = *document.find(objects.back());
+    const GameObject& last = *scene.find(objects.back());
     for (const Found& found : componentsOf(last)) {
         const std::string file = found.script.substr(found.script.rfind('/') + 1);
         ComponentGroup group{.name = found.name,
@@ -151,21 +151,21 @@ std::vector<ComponentGroup> commonComponents(const Document& document, std::span
 
 bool isPartOfScene(const collie::Property& property) { return !property.readOnly && !property.transient; }
 
-std::vector<Var> propertyValues(const Document& document, const ComponentGroup& group,
+std::vector<Var> propertyValues(const SceneObjects& scene, const ComponentGroup& group,
                                 const collie::Property& property) {
     std::vector<Var> values;
     for (const auto& target : group.targets) {
-        if (const Component* component = find(document, target)) {
+        if (const Component* component = find(scene, target)) {
             values.push_back(property.get(collie::TypeInfo::pointer(*component)));
         }
     }
     return values;
 }
 
-std::vector<bool> enabledValues(const Document& document, const ComponentGroup& group) {
+std::vector<bool> enabledValues(const SceneObjects& scene, const ComponentGroup& group) {
     std::vector<bool> values;
     for (const auto& target : group.targets) {
-        if (const Component* component = find(document, target)) {
+        if (const Component* component = find(scene, target)) {
             values.push_back(component->enabled());
         }
     }
@@ -186,11 +186,11 @@ std::string pathOf(const ComponentGroup& group, const collie::Property& property
 
 }  // namespace
 
-void changeProperty(CommandScope& edit, const Document& document, const ComponentGroup& group,
+void changeProperty(CommandScope& edit, const SceneObjects& scene, const ComponentGroup& group,
                     const collie::Property& property, const Change& change) {
     const std::string path = pathOf(group, property);
     for (const auto& target : group.targets) {
-        if (const Component* component = find(document, target)) {
+        if (const Component* component = find(scene, target)) {
             edit.object(target.object)
                 .set(target.component, path, change(property.get(collie::TypeInfo::pointer(*component))));
         }
@@ -204,9 +204,9 @@ void resetProperty(CommandScope& edit, const ComponentGroup& group, const collie
     }
 }
 
-std::vector<std::string> unusedProperties(const Document& document, const ComponentGroup& group) {
+std::vector<std::string> unusedProperties(const SceneObjects& scene, const ComponentGroup& group) {
     std::vector<std::string> names;
-    if (const Component* component = group.targets.empty() ? nullptr : find(document, group.targets.front())) {
+    if (const Component* component = group.targets.empty() ? nullptr : find(scene, group.targets.front())) {
         for (const auto& [name, value] : component->unusedProperties()) {
             names.push_back(name);
         }
@@ -298,9 +298,9 @@ std::vector<std::string> namedChoices(Engine& engine, std::string_view list) {
     return {};
 }
 
-std::vector<ReferenceChoice> referenceChoices(const Document& document, const collie::PropertyType& type) {
+std::vector<ReferenceChoice> referenceChoices(const SceneObjects& scene, const collie::PropertyType& type) {
     std::vector<ReferenceChoice> choices;
-    for (const auto& root : document.scene().roots()) {
+    for (const auto& root : scene.scene().roots()) {
         forEachInTree(*root, [&](const GameObject& object) {
             if (type.kind == Kind::Object) {
                 choices.push_back({object.name(), toVar(object)});
@@ -316,8 +316,8 @@ std::vector<ReferenceChoice> referenceChoices(const Document& document, const co
     return choices;
 }
 
-std::optional<Var> referenceTo(const Document& document, const collie::PropertyType& type, Id64 id) {
-    const GameObject* object = document.find(id);
+std::optional<Var> referenceTo(const SceneObjects& scene, const collie::PropertyType& type, Id64 id) {
+    const GameObject* object = scene.find(id);
     if (!object) {
         return std::nullopt;
     }
@@ -337,13 +337,13 @@ std::optional<Var> referenceTo(const Document& document, const collie::PropertyT
     return std::nullopt;
 }
 
-std::string referenceLabel(const Document& document, const Var& value) {
+std::string referenceLabel(const SceneObjects& scene, const Var& value) {
     if (const auto* reference = value.get<collie::ObjectRef>()) {
-        const auto* object = document.world().find(Handle<GameObject>{reference->index, reference->generation});
+        const auto* object = scene.world().find(Handle<GameObject>{reference->index, reference->generation});
         return object ? object->name() : "Missing";
     }
     if (const auto* reference = value.get<collie::ComponentRef>()) {
-        const auto* component = document.world().find(Handle<Component>{reference->index, reference->generation});
+        const auto* component = scene.world().find(Handle<Component>{reference->index, reference->generation});
         return component ? std::format("{} ({})", component->gameObject().name(), component->typeName()) : "Missing";
     }
     return {};

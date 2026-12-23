@@ -59,9 +59,13 @@ public:
     // The box around what these objects draw. Empty if they draw nothing.
     std::optional<Rect> drawnBounds(std::span<const Handle<corgi::GameObject>> objects, float alpha = 1.0f);
 
+    // Takes the place of the window, for the Game view of the editor.
+    void setTarget(std::optional<RenderTarget> target) { target_ = target; }
+
     // --- Used by the systems of Dalmatian ---
 
-    // Starts a frame and draws the world from its camera to the window.
+    // Without a target, this starts a frame and draws the world from its camera to the window. With one, it draws there,
+    // and whoever set it begins and ends the frame.
     void drawToWindow(float alpha);
     void finish();
     // The window in this frame. Empty if nothing can be drawn. Modules that draw after the world use it.
@@ -80,6 +84,7 @@ private:
     RenderingSettings settings_;
     std::vector<std::unique_ptr<RenderSource>> sources_;
     RenderList list_;
+    std::optional<RenderTarget> target_;
     std::optional<RenderTarget> window_;
     bool inFrame_ = false;
     std::optional<View> view_;

@@ -44,11 +44,17 @@ Editor::Editor(newfoundland::Platform& platform, newfoundland::WindowId window, 
       gpu_(gpu),
       options_(std::move(options)),
       start_(platform, window),
-      scene_(gpu) {
+      scene_(gpu),
+      game_(gpu) {
+    beagle::logger().addSink(log_);
     recent_.load(platform_.files(), options_.userFolder);
     ImGui::GetIO().IniFilename = nullptr;
     if (const auto layout = platform_.files().readText(joinPath(options_.userFolder, layoutFile))) {
         ImGui::LoadIniSettingsFromMemory(layout->c_str(), layout->size());
+        // A layout from an older version has no place for panels that are new.
+        for (const char* panel : {"Hierarchy", "Scene", "Game", "Inspector", "Log"}) {
+            resetLayout_ = resetLayout_ || layout->find(std::format("[Window][{}]", panel)) == std::string::npos;
+        }
     }
     if (!options_.project.empty()) {
         next_ = [this] { openProject(options_.project); };
@@ -58,6 +64,7 @@ Editor::Editor(newfoundland::Platform& platform, newfoundland::WindowId window, 
 Editor::~Editor() {
     closeProject();
     saveLayout();
+    beagle::logger().removeSink(log_.get());
 }
 
 void Editor::saveLayout() {
@@ -75,6 +82,7 @@ void Editor::saveLayout() {
 
 void Editor::closeProject() {
     if (session_) {
+        session_->stop();
         session_->finishChange();
         session_->drag.reset();
         notices_.check(session_->saveState());
@@ -107,12 +115,14 @@ void Editor::openProject(const std::string& folder, bool evenIfLocked) {
 }
 
 void Editor::newScene() {
+    session_->stop();
     session_->finishChange();
     session_->selection.clear();
     session_->document().create();
 }
 
 void Editor::openScene(const std::string& path) {
+    session_->stop();
     session_->finishChange();
     if (notices_.check(session_->document().open(path))) {
         session_->selection.clear();
@@ -148,12 +158,133 @@ void Editor::saveAs(Action then) {
     openDialog_ = saveSceneTitle;
 }
 
+// --- Playing ---
+
+void Editor::startGame(bool project) {
+    session_->later([this, project] {
+        session_->play(project);
+        if (session_->game()) {
+            lastGameFrame_ = platform_.ticksNs();
+            game_.focus();
+        }
+    });
+}
+
+void Editor::stopGame() {
+    session_->finishChange();
+    next_ = [this] {
+        const bool wasFocused = game_.isFocused();
+        session_->stop();
+        if (wasFocused) {
+            ImGui::SetWindowFocus("Scene");
+        }
+    };
+}
+
+void Editor::togglePause() {
+    session_->game()->setSuspended(!session_->game()->isSuspended());
+}
+
+void Editor::updateGame() {
+    PlaySession* game = session_->game();
+    const std::uint64_t now = platform_.ticksNs();
+    const double elapsed = static_cast<double>(now - lastGameFrame_) * 1e-9;
+    lastGameFrame_ = now;
+    session_->gamePlatform().route({.focused = game && game_.isFocused() && windowFocused_,
+                                    .hovered = game_.isHovered(),
+                                    .running = game && !game->isSuspended()});
+    if (game && !game->update(elapsed)) {
+        session_->finishChange();
+        session_->stop();
+    }
+}
+
+void Editor::playShortcuts() {
+    const auto pressed = [](ImGuiKeyChord chord) { return ImGui::IsKeyChordPressed(chord); };
+    if (pressed(ImGuiKey_F5) && !session_->game() && session_->canPlay()) {
+        startGame(false);
+    } else if (pressed(ImGuiMod_Shift | ImGuiKey_F5) && !session_->game() && session_->canPlay()) {
+        startGame(true);
+    } else if (session_->game() && pressed(ImGuiKey_F6)) {
+        togglePause();
+    } else if (session_->game() && pressed(ImGuiKey_F7)) {
+        session_->game()->step();
+    } else if (session_->game() && pressed(ImGuiMod_Shift | ImGuiKey_Escape)) {
+        stopGame();
+    }
+}
+
+void Editor::playBar() {
+    const PlaySession* game = session_->game();
+    const bool paused = game && game->isSuspended();
+    const ImVec4 color = paused ? Colors::paused : Colors::playing;
+    if (game) {
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, {color.x * 0.45f, color.y * 0.45f, color.z * 0.45f, 1.0f});
+    }
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float height = ImGui::GetFrameHeight() + style.WindowPadding.y;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {style.WindowPadding.x, style.WindowPadding.y * 0.5f});
+    const bool open = ImGui::BeginViewportSideBar("##play", ImGui::GetMainViewport(), ImGuiDir_Up, height,
+                                                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings);
+    ImGui::PopStyleVar();
+    if (open) {
+        const auto button = [](const char* label, bool enabled, const char* tooltip) {
+            ImGui::BeginDisabled(!enabled);
+            const bool pressed = ImGui::Button(label);
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled)) {
+                ImGui::SetTooltip("%s", tooltip);
+            }
+            ImGui::SameLine();
+            return pressed;
+        };
+        const bool canStart = !game && session_->canPlay();
+        const bool lacksModules = !session_->canPlay();
+        const char* lacking = "This editor was built without the modules of the project.";
+        if (button("Play scene", canStart, lacksModules ? lacking : "Run the open scene (F5)")) {
+            startGame(false);
+        }
+        if (button("Play project", canStart,
+                   lacksModules ? lacking : "Run the project from its first scene, as it is on disk (Shift+F5)")) {
+            startGame(true);
+        }
+        if (button(paused ? "Resume###pause" : "Pause###pause", game != nullptr, "Stop or continue the time (F6)")) {
+            togglePause();
+        }
+        if (button("Step", paused, "Run one step while paused (F7)")) {
+            session_->game()->step();
+        }
+        if (button("Stop", game != nullptr, "End the game (Shift+Escape)")) {
+            stopGame();
+        }
+        if (game) {
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(paused ? "Paused. Changes are lost when the game stops."
+                                          : "Playing. Changes are lost when the game stops.");
+        }
+    }
+    ImGui::End();
+    if (game) {
+        ImGui::PopStyleColor();
+        const ImGuiViewport& viewport = *ImGui::GetMainViewport();
+        const ImVec2 end{viewport.Pos.x + viewport.Size.x, viewport.Pos.y + viewport.Size.y};
+        ImGui::GetForegroundDrawList()->AddRect(viewport.Pos, end, ImGui::GetColorU32(color), 0.0f,
+                                                std::max(2.0f, ImGui::GetFontSize() * 0.15f));
+    }
+}
+
 // --- Frame ---
 
 void Editor::handleEvents() {
     for (const auto& event : platform_.events()) {
         if (std::holds_alternative<newfoundland::QuitEvent>(event)) {
             whenSaved([this] { finished_ = true; });
+        } else if (const auto* focus = std::get_if<newfoundland::WindowFocusEvent>(&event)) {
+            windowFocused_ = focus->focused;
+            if (focus->focused) {
+                // The user probably comes back from another program that has changed files.
+                lastDiskCheck_ = 0;
+            }
         } else if (const auto* chosen = std::get_if<newfoundland::FolderChosenEvent>(&event)) {
             start_.folderChosen(*chosen);
         }
@@ -167,7 +298,8 @@ void Editor::handleEvents() {
         if (const auto scripts = session_->engine().assets().reloadChanged("Script"); !scripts.empty()) {
             session_->reloadScripts(scripts);
         }
-        if (session_->document().isChangedOnDisk()) {
+        // While a game runs, the scene cannot be exchanged. The question comes when it has stopped.
+        if (!session_->game() && session_->document().isChangedOnDisk()) {
             openDialog_ = changedOnDisk;
         }
     }
@@ -188,7 +320,9 @@ void Editor::update() {
             next_ = [this, folder = *chosen] { openProject(folder); };
         }
     } else {
+        updateGame();
         menuBar();
+        playBar();
         banner();
         const ImGuiID dockspace = ImGui::DockSpaceOverViewport(ImGui::GetID("Dockspace"));
         if (std::exchange(resetLayout_, false) || ImGui::DockBuilderGetNode(dockspace)->IsLeafNode()) {
@@ -197,6 +331,8 @@ void Editor::update() {
         hierarchy_.draw(*session_);
         inspector_.draw(*session_, options_.textures);
         scene_.draw(*session_, options_.textures);
+        game_.draw(*session_, options_.textures);
+        logPanel_.draw(*session_, *log_);
         shortcuts();
         session_->endFrame();
         if (saveIn_ > 0 && --saveIn_ == 0) {
@@ -216,6 +352,7 @@ void Editor::update() {
 
 void Editor::render() {
     if (session_) {
+        game_.render(*session_);
         if (const auto drawn = scene_.render(*session_); !drawn) {
             beagle::logger().writeRepeating("shepherd.draw", beagle::Severity::Error, "shepherd", drawn.error().text());
         }
@@ -227,9 +364,13 @@ void Editor::defaultLayout(ImGuiID dockspace) {
     ImGui::DockBuilderSetNodeSize(dockspace, ImGui::GetMainViewport()->WorkSize);
     ImGuiID center = dockspace;
     const ImGuiID right = ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, 0.25f, nullptr, &center);
+    const ImGuiID bottom = ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, 0.27f, nullptr, &center);
     const ImGuiID left = ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, 0.22f, nullptr, &center);
+    // Below the Hierarchy and the Scene view, but not below the Inspector.
     ImGui::DockBuilderDockWindow("Hierarchy", left);
     ImGui::DockBuilderDockWindow("Scene", center);
+    ImGui::DockBuilderDockWindow("Game", center);
+    ImGui::DockBuilderDockWindow("Log", bottom);
     ImGui::DockBuilderDockWindow("Inspector", right);
     ImGui::DockBuilderFinish(dockspace);
 }
@@ -260,6 +401,8 @@ void Editor::menuBar() {
     }
     Session& session = *session_;
     const History& history = session.document().history();
+    // The open scene stays as it is while a game runs.
+    const bool playing = session.game() != nullptr;
     if (ImGui::BeginMenu("File")) {
         if (ImGui::MenuItem("New scene", "Ctrl+N")) {
             whenSaved([this] { newScene(); });
@@ -292,27 +435,27 @@ void Editor::menuBar() {
     if (ImGui::BeginMenu("Edit")) {
         const std::string undo = history.nextUndo() ? "Undo " + history.nextUndo()->name : "Undo";
         const std::string redo = history.nextRedo() ? "Redo " + history.nextRedo()->name : "Redo";
-        if (ImGui::MenuItem((undo + "###undo").c_str(), "Ctrl+Z", false, history.nextUndo() != nullptr)) {
+        if (ImGui::MenuItem((undo + "###undo").c_str(), "Ctrl+Z", false, history.nextUndo() && !playing)) {
             session.later([&session] { session.undo(); });
         }
-        if (ImGui::MenuItem((redo + "###redo").c_str(), "Ctrl+Y", false, history.nextRedo() != nullptr)) {
+        if (ImGui::MenuItem((redo + "###redo").c_str(), "Ctrl+Y", false, history.nextRedo() && !playing)) {
             session.later([&session] { session.redo(); });
         }
         ImGui::Separator();
-        const bool any = !session.selection.existing(session.document()).empty();
-        if (ImGui::MenuItem("Cut", "Ctrl+X", false, any)) {
+        const bool any = !session.selection.existing(session.objects()).empty();
+        if (ImGui::MenuItem("Cut", "Ctrl+X", false, any && !playing)) {
             session.later([&session] { session.cutSelection(); });
         }
-        if (ImGui::MenuItem("Copy", "Ctrl+C", false, any)) {
+        if (ImGui::MenuItem("Copy", "Ctrl+C", false, any && !playing)) {
             session.copySelection();
         }
-        if (ImGui::MenuItem("Paste", "Ctrl+V")) {
+        if (ImGui::MenuItem("Paste", "Ctrl+V", false, !playing)) {
             session.later([&session] { session.paste(); });
         }
-        if (ImGui::MenuItem("Duplicate", "Ctrl+D", false, any)) {
+        if (ImGui::MenuItem("Duplicate", "Ctrl+D", false, any && !playing)) {
             session.later([&session] { session.duplicateSelection(); });
         }
-        if (ImGui::MenuItem("Delete", "Delete", false, any)) {
+        if (ImGui::MenuItem("Delete", "Delete", false, any && !playing)) {
             session.later([&session] { session.deleteSelection(); });
         }
         ImGui::Separator();
@@ -321,6 +464,26 @@ void Editor::menuBar() {
         }
         if (ImGui::MenuItem("Show selection", "F", false, any)) {
             session.frameSelection = true;
+        }
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Play")) {
+        const bool canStart = !playing && session.canPlay();
+        const bool paused = playing && session.game()->isSuspended();
+        if (ImGui::MenuItem("Play scene", "F5", false, canStart)) {
+            startGame(false);
+        }
+        if (ImGui::MenuItem("Play project", "Shift+F5", false, canStart)) {
+            startGame(true);
+        }
+        if (ImGui::MenuItem("Pause", "F6", paused, playing)) {
+            togglePause();
+        }
+        if (ImGui::MenuItem("Step", "F7", false, paused)) {
+            session.game()->step();
+        }
+        if (ImGui::MenuItem("Stop", "Shift+Escape", false, playing)) {
+            stopGame();
         }
         ImGui::EndMenu();
     }
@@ -338,6 +501,10 @@ void Editor::shortcuts() {
         return;
     }
     Session& session = *session_;
+    playShortcuts();
+    if (game_.isFocused()) {
+        return;  // all other keys are for the game
+    }
     const auto pressed = [](ImGuiKeyChord chord) { return ImGui::IsKeyChordPressed(chord); };
     if (pressed(ImGuiMod_Ctrl | ImGuiKey_S)) {
         // The text of a field that is being edited belongs to the scene that is saved.
@@ -370,7 +537,7 @@ void Editor::shortcuts() {
         session.selectAll();
     } else if (pressed(ImGuiKey_Delete)) {
         session.later([&session] { session.deleteSelection(); });
-    } else if (pressed(ImGuiKey_F2)) {
+    } else if (pressed(ImGuiKey_F2) && !session.game()) {
         const std::vector<Id64> selected = session.selection.existing(session.document());
         session.renaming = selected.empty() ? Id64{} : selected.back();
     } else if (pressed(ImGuiKey_F)) {

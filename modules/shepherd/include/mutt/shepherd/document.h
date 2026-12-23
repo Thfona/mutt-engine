@@ -1,25 +1,22 @@
 #pragma once
 
-#include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 
 #include "mutt/corgi/world.h"
 #include "mutt/engine/engine.h"
 #include "mutt/shepherd/history.h"
+#include "mutt/shepherd/scene_objects.h"
 
 namespace mutt::shepherd {
 
 // The open scene and its history. Every change goes through a CommandScope. See docs/specs/shepherd.md §3.
-class Document {
+class Document final : public SceneObjects {
 public:
     // Starts with an empty scene. The engine must outlive the document.
     explicit Document(Engine& engine, HistoryLimits limits = {});
-    Document(const Document&) = delete;
-    Document& operator=(const Document&) = delete;
 
     // --- Files. Opening clears the history, so unsaved changes must be dealt with first ---
 
@@ -44,12 +41,6 @@ public:
 
     // --- Content ---
 
-    corgi::World& world() const { return *world_; }
-    corgi::Scene& scene() const { return world_->scene(); }
-    // Objects are tracked by file ID, because one that is deleted and restored gets a new handle. nullptr if there is
-    // none with this ID.
-    corgi::GameObject* find(Id64 id) const;
-
     // Takes over what changed script files declare now. The asset manager must have loaded them. Not while a CommandScope
     // is open. Problems are logged.
     void reloadScripts(std::span<const std::string> paths);
@@ -70,14 +61,12 @@ private:
     Result<std::string> filePath(const std::string& path) const;
 
     Engine& engine_;
-    std::unique_ptr<corgi::World> world_;
     std::string path_;
     // The file as it was last read or written.
     std::string fileText_;
     std::optional<newfoundland::FileStamp> fileStamp_;
     History history_;
     bool editing_ = false;
-    mutable std::unordered_map<Id64, Handle<corgi::GameObject>> byId_;
 };
 
 }  // namespace mutt::shepherd
