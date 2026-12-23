@@ -5,7 +5,7 @@
 |---|---|
 | Document | Software Requirements Specification |
 | Project | 2D Game Engine |
-| Version | 1.7 |
+| Version | 1.8 |
 | Status | Approved for M0 to M2; later milestones in draft |
 | Last updated | December 22, 2026 |
 | Target platforms | Windows, Linux |
@@ -75,7 +75,7 @@ Each requirement is assigned to the milestone in which it must first be verified
 | M1 | Editor core | The same level is built entirely in the editor, with undo, play mode, and saving. | 25 | 14 | 0 |
 | M2 | Shippable | A small complete game with UI, audio, saves, and prefabs is exported and runs on clean Windows and Linux machines. | 32 | 29 | 0 |
 | M3 | Breadth | An RPG or strategy sample adds Tiled import, pathfinding, and lighting. | 1 | 13 | 0 |
-| Later | Unscheduled | Not assigned to a release. | 0 | 0 | 6 |
+| Later | Unscheduled | Not assigned to a release. | 0 | 0 | 5 |
 
 ## 1.7 Platform Coverage by Milestone
 
@@ -2003,13 +2003,9 @@ The animation system should support events or callbacks triggered during animati
 
 **ANI-006 — Skeletal Animation**
 
-- Priority: Could
-- Status: Deferred
-- Milestone: Later
+- Status: Retired
 
-The engine could support skeletal 2D animation in a later development phase.
-
-*Verification:* To be defined when the requirement is scheduled.
+Withdrawn. Skeletal animation is not needed.
 
 ---
 
@@ -2998,6 +2994,10 @@ All M0, M1, and M2 requirements are confirmed, and so are their decisions. Chang
 ---
 
 # 27. Revision History
+
+## Version 1.8
+
+- Retired ANI-006 (skeletal animation), which is not needed.
 
 ## Version 1.7
 
