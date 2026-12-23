@@ -49,8 +49,6 @@ Time carries over between frames. After a slow frame, the clip moves to where it
 
 ## 3. Later milestones
 
-- **Later.** Skeletal animation.
-
 ### 3.1 M2: States
 
 A `.states` file describes when to change clips:
@@ -119,4 +117,3 @@ A clip frame can name an event: `{ "region": [0, 0, 32, 32], "duration": 0.1, "e
 | ANI-003 | §2 |
 | ANI-004 | §3.1 |
 | ANI-005 | §3.2 |
-| ANI-006 | §3 |

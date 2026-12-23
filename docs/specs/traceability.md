@@ -18,7 +18,7 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS_v1.0.md) is owned by
 | [Boxer](boxer.md) | 17 | 1 | 2 | 0 | 0 | 20 |
 | [Husky](husky.md) | 13 | 3 | 1 | 0 | 0 | 17 |
 | [Dachshund](dachshund.md) | 4 | 1 | 2 | 1 | 2 | 10 |
-| [Poodle](poodle.md) | 3 | 0 | 2 | 0 | 1 | 6 |
+| [Poodle](poodle.md) | 3 | 0 | 2 | 0 | 0 | 5 |
 | [Greyhound](greyhound.md) | 7 | 0 | 2 | 0 | 0 | 9 |
 | [Basset](basset.md) | 0 | 0 | 9 | 1 | 0 | 10 |
 | [Papillon](papillon.md) | 0 | 0 | 8 | 2 | 0 | 10 |
@@ -27,7 +27,7 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS_v1.0.md) is owned by
 | [Whippet](whippet.md) | 1 | 0 | 0 | 0 | 0 | 1 |
 | [Shepherd](shepherd.md) | 0 | 23 | 3 | 0 | 0 | 26 |
 | [Terrier](terrier.md) | 6 | 0 | 0 | 0 | 0 | 6 |
-| **Total** | 128 | 39 | 61 | 14 | 6 | 248 |
+| **Total** | 128 | 39 | 61 | 14 | 5 | 247 |
 
 ## M0
 
@@ -300,8 +300,7 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS_v1.0.md) is owned by
 | REN-022* | Isometric Tilemaps | [Dachshund](dachshund.md) |
 | REN-025* | Shadows and Normal Maps | [Dalmatian](dalmatian.md) |
 | REN-026* | Post-Processing | [Dalmatian](dalmatian.md) |
-| ANI-006* | Skeletal Animation | [Poodle](poodle.md) |
 
 ## Retired requirements
 
-These IDs were merged into others or withdrawn, and have no owner: SER-007, TEC-007, OBJ-018, REN-010, REN-011, PHY-001, DBG-003, DBG-007, BLD-007.
+These IDs were merged into others or withdrawn, and have no owner: SER-007, TEC-007, OBJ-018, REN-010, REN-011, PHY-001, ANI-006, DBG-003, DBG-007, BLD-007.
