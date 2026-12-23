@@ -122,9 +122,9 @@ bool clampNumber(T& value, const std::optional<double>& min, const std::optional
 
 bool isMissing(const PropertyType& type) {
     if (type.kind == Kind::Array) {
-    return (type.kind == Kind::Enum || type.kind == Kind::Struct || type.kind == Kind::Shared) && !type.type;
+        return type.element && isMissing(*type.element);
     }
-    return (type.kind == Kind::Enum || type.kind == Kind::Struct) && !type.type;
+    return (type.kind == Kind::Enum || type.kind == Kind::Struct || type.kind == Kind::Shared) && !type.type;
 }
 
 }  // namespace
