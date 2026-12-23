@@ -33,7 +33,7 @@ std::vector<GameSize> gameSizes(newfoundland::PixelSize projectWindow);
 GameArea fitGame(const GameSize& choice, newfoundland::PixelSize panel);
 
 // Passes everything on, except that the game's window is an area of the editor's, and that the game gets input only
-// while it has the focus. Keys that are held when the focus goes count as released, and those that are held when it
+// while it has the focus. The game does not notice when another panel has the focus instead. Keys that are held when the focus goes count as released, and those that are held when it
 // returns as pressed.
 class GamePlatform final : public newfoundland::Platform {
 public:
@@ -58,6 +58,8 @@ public:
     newfoundland::PixelSize windowSize(newfoundland::WindowId) const override { return area_.size; }
 
     newfoundland::FileSystem& files() override { return platform_.files(); }
+    std::string keyLabel(newfoundland::Key key) const override { return platform_.keyLabel(key); }
+    std::string buttonLabel(newfoundland::GamepadButton button) const override { return platform_.buttonLabel(button); }
     std::uint64_t ticksNs() const override { return platform_.ticksNs(); }
     void showError(std::string_view title, std::string_view text) override { platform_.showError(title, text); }
     std::string clipboardText() override { return platform_.clipboardText(); }
@@ -73,6 +75,7 @@ public:
 
 private:
     struct Gamepad {
+        std::string name;
         std::set<newfoundland::GamepadButton> buttons;
         std::map<newfoundland::GamepadAxis, float> axes;
         friend bool operator==(const Gamepad&, const Gamepad&) = default;
@@ -82,6 +85,9 @@ private:
         std::set<newfoundland::MouseButton> mouseButtons;
         std::map<newfoundland::GamepadId, Gamepad> gamepads;
         Vec2 pointer;  // in the game's pixels
+        bool windowFocused = true;
+        // The same with nothing held.
+        Devices released() const;
         void apply(const newfoundland::PlatformEvent& event);
     };
     Vec2 toGame(Vec2 window) const;

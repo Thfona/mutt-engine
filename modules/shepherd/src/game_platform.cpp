@@ -66,9 +66,23 @@ void GamePlatform::Devices::apply(const PlatformEvent& event) {
         change(gamepads[press->gamepad].buttons, press->button, press->down);
     } else if (const auto* axis = std::get_if<GamepadAxisEvent>(&event)) {
         gamepads[axis->gamepad].axes[axis->axis] = axis->value;
+    } else if (const auto* found = std::get_if<GamepadConnectedEvent>(&event)) {
+        gamepads[found->gamepad].name = found->name;
+    } else if (const auto* focus = std::get_if<WindowFocusEvent>(&event)) {
+        windowFocused = focus->focused;
     } else if (const auto* gone = std::get_if<GamepadDisconnectedEvent>(&event)) {
         gamepads.erase(gone->gamepad);
     }
+}
+
+GamePlatform::Devices GamePlatform::Devices::released() const {
+    Devices result;
+    result.pointer = pointer;
+    result.windowFocused = windowFocused;
+    for (const auto& [id, gamepad] : gamepads) {
+        result.gamepads[id].name = gamepad.name;
+    }
+    return result;
 }
 
 Vec2 GamePlatform::toGame(Vec2 window) const {
@@ -102,7 +116,9 @@ void GamePlatform::route(const Focus& focus) {
         } else if (!std::holds_alternative<MouseWheelEvent>(event) &&
                    !std::holds_alternative<GamepadButtonEvent>(event) &&
                    !std::holds_alternative<GamepadAxisEvent>(event) &&
-                   !std::holds_alternative<GamepadDisconnectedEvent>(event)) {
+                   !std::holds_alternative<GamepadConnectedEvent>(event) &&
+                   !std::holds_alternative<GamepadDisconnectedEvent>(event) &&
+                   !std::holds_alternative<WindowFocusEvent>(event)) {
             continue;  // about the window or the editor
         }
         real_.apply(forGame);
@@ -118,8 +134,13 @@ std::span<const PlatformEvent> GamePlatform::pumpEvents() {
         known_.apply(event);
     }
     // What changed while the game did not listen.
-    const Devices none{.keys = {}, .mouseButtons = {}, .gamepads = {}, .pointer = known_.pointer};
-    const Devices& wanted = focused_ ? real_ : none;
+    Devices wanted = focused_ ? real_ : real_.released();
+    if (!focused_) {
+        wanted.pointer = known_.pointer;
+    }
+    if (wanted.windowFocused != known_.windowFocused) {
+        current_.emplace_back(WindowFocusEvent{wanted.windowFocused});
+    }
     if (wanted.pointer != known_.pointer) {
         current_.emplace_back(MouseMoveEvent{wanted.pointer, {}});
     }
@@ -147,9 +168,17 @@ std::span<const PlatformEvent> GamePlatform::pumpEvents() {
         const GamepadId id = entry.first;
         const Gamepad& gamepad = entry.second;
         const auto it = known_.gamepads.find(id);
+        if (it == known_.gamepads.end()) {
+            current_.emplace_back(GamepadConnectedEvent{id, gamepad.name});
+        }
         const Gamepad before = it != known_.gamepads.end() ? it->second : Gamepad{};
         compare(before.buttons, gamepad.buttons,
                 [id](GamepadButton button, bool down) { return GamepadButtonEvent{id, button, down}; });
+        for (const auto& entryBefore : before.axes) {
+            if (entryBefore.second != 0.0f && !gamepad.axes.contains(entryBefore.first)) {
+                current_.emplace_back(GamepadAxisEvent{id, entryBefore.first, 0.0f});
+            }
+        }
         for (const auto& [axis, value] : gamepad.axes) {
             const auto old = before.axes.find(axis);
             if (old == before.axes.end() || old->second != value) {

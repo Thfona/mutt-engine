@@ -63,6 +63,22 @@ void Runtime::push(lua_State* L, const Var& var) {
     }
 }
 
+void LuaCallback::call(collie::ComponentRef self, const collie::VarList& arguments) const {
+    const Handle<corgi::Component> handle{self.index, self.generation};
+    if (!dynamic_cast<const Script*>(runtime_.world().find(handle))) {
+        return;
+    }
+    runtime_.run([&](lua_State* L) {
+        luaL_checkstack(L, static_cast<int>(arguments.size()) + 2, "too many arguments");
+        function_.push(L);
+        Runtime::pushInstance(L, *static_cast<const Script*>(runtime_.world().find(handle)));
+        for (const Var& argument : arguments) {
+            runtime_.push(L, argument);
+        }
+        lua_call(L, static_cast<int>(arguments.size()) + 1, 0);
+    });
+}
+
 Var Runtime::read(lua_State* L, int index, const PropertyType& type) {
     index = lua_absindex(L, index);
     luaL_checkstack(L, 6, "too many nested values");
@@ -115,15 +131,25 @@ Var Runtime::read(lua_State* L, int index, const PropertyType& type) {
             return collie::ObjectRef{handle->index, handle->generation};
         }
         case Kind::Component: {
+            // Scripts pass themselves as self, which is a table.
+            const Script* script = actual == LUA_TTABLE ? findScript(L, index) : nullptr;
             const HandleData* handle = testHandle(L, index);
-            if (!handle || !handle->component) {
+            if (!script && (!handle || !handle->component)) {
                 return fail();
             }
-            const corgi::Component& component = checkComponent(L, index);
+            const corgi::Component& component =
+                script ? static_cast<const corgi::Component&>(*script) : checkComponent(L, index);
             if (type.type && !(component.type() && component.type()->isA(*type.type))) {
                 return fail();
             }
-            return collie::ComponentRef{handle->index, handle->generation};
+            return collie::ComponentRef{component.handle().index, component.handle().generation};
+        }
+        case Kind::Callback: {
+            if (actual != LUA_TFUNCTION) {
+                return fail();
+            }
+            lua_pushvalue(L, index);
+            return std::shared_ptr<collie::Opaque>(std::make_shared<LuaCallback>(*this, keep(L)));
         }
         case Kind::Asset: {
             if (actual != LUA_TSTRING) {

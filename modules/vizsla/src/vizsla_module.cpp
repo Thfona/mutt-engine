@@ -13,6 +13,7 @@ public:
     Phase phase() const override { return Phase::Input; }
     void run(corgi::World&, const corgi::FrameTime& time) override {
         input_.beginFrame(platform_.events(), time.paused);
+        input_.notify();
     }
 
 private:
@@ -35,6 +36,32 @@ private:
 }  // namespace
 
 void VizslaModule::registerTypes(collie::TypeRegistry& registry) {
+    using collie::Attr;
+    registry.event<GamepadConnected>("GamepadConnected")
+        .description("Sent on the world channel when a gamepad was connected.")
+        .property("name", &GamepadConnected::name, Attr::tooltip("The name of the gamepad"));
+    registry.event<GamepadDisconnected>("GamepadDisconnected")
+        .description("Sent on the world channel when a gamepad was removed.")
+        .property("name", &GamepadDisconnected::name, Attr::tooltip("The name of the gamepad"));
+    registry.enum_<ActionType>("ActionType")
+        .description("What an action gives.")
+        .value("button", ActionType::Button)
+        .value("axis", ActionType::Axis)
+        .value("vector", ActionType::Vector);
+    registry.struct_<BindingNames>("Binding")
+        .description("One binding of an action. It has either binding, or both negative and positive.")
+        .property("binding", &BindingNames::binding, Attr::tooltip("The input, such as \"key:Space\""))
+        .property("negative", &BindingNames::negative, Attr::tooltip("The input towards -1, for an axis of two inputs"))
+        .property("positive", &BindingNames::positive, Attr::tooltip("The input towards 1, for an axis of two inputs"));
+    registry.struct_<ListenOptions>("ListenOptions")
+        .description("What Input.listen waits for.")
+        .property("type", &ListenOptions::type,
+                  Attr::tooltip("The type of the action that the input is for. It decides what a stick gives: one "
+                                "direction, an axis, or the whole stick"))
+        .property("device", &ListenOptions::device,
+                  Attr::tooltip("\"keyboard\", \"mouse\", or \"gamepad\". Any of them if empty"))
+        .property("cancel", &ListenOptions::cancel, Attr::tooltip("An input that stops waiting"));
+
     registry.service<InputService>("Input")
         .description("The actions of the project file, and the mouse.")
         .method("isDown", &InputService::isDown, {"action"}, "Whether a button action is held now.")
@@ -52,7 +79,27 @@ void VizslaModule::registerTypes(collie::TypeRegistry& registry) {
         .method("mouseDelta", &InputService::mouseDelta, {},
                 "The movement of the pointer in pixels, over the same time as wasPressed.")
         .method("mouseWheel", &InputService::mouseWheel, {},
-                "The movement of the wheel, over the same time as wasPressed. Positive is away from the player.");
+                "The movement of the wheel, over the same time as wasPressed. Positive is away from the player.")
+        .method("lastDevice", &InputService::lastDevice, {},
+                "The device that was used last: \"keyboard\", \"mouse\", or \"gamepad\".")
+        .method("pushContext", &InputService::pushContext, {"self", "context"},
+                "Activates an input context above the others from the next frame, until popContext or until the script "
+                "is destroyed.")
+        .method("popContext", &InputService::popContext, {"self", "context"},
+                "Ends an input context that this script has activated, from the next frame.")
+        .method("bindings", &InputService::bindings, {"action"}, "The bindings of an action, in order.")
+        .method("listen", &InputService::listen, {"self", "options", "handler"},
+                "Waits for the next key, button, or stick movement, and calls handler(self, binding) with its name, or "
+                "with nil if it was the one that cancels. The input does nothing else.")
+        .method("conflicts", &InputService::conflicts, {"action", "binding"},
+                "The names of other actions in the same context that already use an input.")
+        .method("rebind", &InputService::rebind, {"action", "index", "binding", "part"},
+                "Replaces a binding of an action and saves it for the player. The part is \"negative\" or "
+                "\"positive\", for an axis of two inputs.")
+        .method("resetBindings", &InputService::resetBindings, {"action"},
+                "Restores the bindings of the project, for all actions if none is given.")
+        .method("displayName", &InputService::displayName, {"binding"},
+                "The name of an input for players. Keys are named as on the player's keyboard.");
 }
 
 Result<void> VizslaModule::configure(const collie::Value& section) {
@@ -61,7 +108,7 @@ Result<void> VizslaModule::configure(const collie::Value& section) {
 }
 
 void VizslaModule::addSystems(corgi::World& world) {
-    auto& input = world.addService<InputService>(world, settings_);
+    auto& input = world.addService<InputService>(world, platform_, settings_);
     world.addSystem<ReadInput>(input, platform_);
     world.addSystem<EndFixedStep>(input);
 }

@@ -10,6 +10,12 @@ namespace mutt::greyhound {
 struct TimeSettings {
     float fixedRate = 60.0f;  // steps per second
     int maxFixedSteps = 8;    // per frame
+    bool pauseWhenUnfocused = false;
+};
+
+// Sent on the world channel.
+struct FocusChanged {
+    bool focused = true;
 };
 
 // What scripts know as Time. There is one per world.
@@ -27,7 +33,8 @@ public:
     Result<void> setTimeScale(float scale);
     // Whether the current frame is paused.
     bool paused() const { return time_.paused; }
-    // Takes effect at the start of the next frame, so that a frame is never half paused.
+    // Takes effect at the start of the next frame, so that a frame is never half paused. A pause because the window has
+    // lost the focus is separate from this one.
     void setPaused(bool paused) { requestedPause_ = paused; }
 
     const TimeSettings& settings() const { return settings_; }
@@ -44,6 +51,7 @@ private:
     double dropped_ = 0.0;
     float timeScale_ = 1.0f;
     bool requestedPause_ = false;
+    bool unfocused_ = false;
 };
 
 // What scripts know as Game.

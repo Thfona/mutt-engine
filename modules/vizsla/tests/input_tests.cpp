@@ -2,9 +2,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include <filesystem>
 #include <functional>
 
 #include "mutt/basenji/assert.h"
+#include "mutt/basenji/id.h"
 #include "mutt/corgi/corgi_module.h"
 #include "mutt/corgi/game_object.h"
 #include "mutt/vizsla/input_service.h"
@@ -48,15 +50,19 @@ struct Scene {
     std::unique_ptr<corgi::World> world;
     double accumulator = 0.0;
     corgi::FrameTime time;
+    std::string user;
 
-    Scene() {
+    // The user folder keeps what the player has changed.
+    explicit Scene(const char* settings = section, std::string userFolder = {}) : user(std::move(userFolder)) {
         basenji::setMainThread();
         corgi::CorgiModule core;
         core.registerTypes(registry);
         module.registerTypes(registry);
-        REQUIRE(registry.finish().ok());
-        assets = std::make_unique<labrador::AssetManager>(platform.files(), labrador::AssetFolders{});
-        REQUIRE(module.configure(*collie::parse(section)).ok());
+        const auto finished = registry.finish();
+        INFO((finished ? std::string() : finished.error().text()));
+        REQUIRE(finished.ok());
+        assets = std::make_unique<labrador::AssetManager>(platform.files(), labrador::AssetFolders{{}, user});
+        REQUIRE(module.configure(*collie::parse(settings)).ok());
         world = std::make_unique<corgi::World>(registry, *assets);
         module.addSystems(*world);
     }
@@ -76,6 +82,16 @@ struct Scene {
             world->runPhase(Phase::PhysicsEvents, time);
         }
         world->runPhase(Phase::Update, time);
+    }
+    void key(Key key, bool down) {
+        platform.push(KeyEvent{key, down});
+        frame();
+    }
+    // Something that owns contexts and listens, as a script would.
+    Handle<corgi::Component> owner(const char* name = "Owner") {
+        corgi::GameObject& object = *world->scene().createObject(name);
+        world->runPhase(Phase::Structure, time);
+        return object.transform().handle();
     }
     void stick(GamepadAxis x, float valueX, GamepadAxis y, float valueY, GamepadId pad = 1) {
         platform.push(GamepadAxisEvent{pad, x, valueX});
@@ -284,4 +300,423 @@ TEST_CASE("mistakes in the project file name the action") {
     CHECK_THAT(problem(R"({"actions": {"jump": {"type": "button", "bindings": ["pad:LeftStickX"]}}})"),
                ContainsSubstring("axis"));
     CHECK_THAT(problem(R"({"deadZone": 1})"), ContainsSubstring("deadZone"));
+}
+
+// --- Contexts ---
+
+namespace {
+
+constexpr const char* contexts = R"({
+  "actions": {
+    "jump": {"type": "button", "bindings": ["key:Space"]},
+    "fire": {"type": "button", "bindings": ["key:F", "mouse:Left"]},
+    "move": {"type": "axis", "bindings": [{"negative": "key:A", "positive": "key:D"}, "pad:LeftStickX"]}
+  },
+  "contexts": {
+    "vehicle": {"actions": {"brake": {"type": "button", "bindings": ["key:Space"]},
+                            "move": {"type": "axis", "bindings": ["pad:RightStickX"]}}},
+    "photo": {"blocks": "all", "actions": {"shoot": {"type": "button", "bindings": ["key:P"]}}},
+    "radio": {"blocks": "nothing", "actions": {"talk": {"type": "button", "bindings": ["key:F"]}}}
+  }
+})";
+
+// Remembers what it was called with. The text is empty for a call without one.
+class Recorder final : public collie::Callback {
+public:
+    explicit Recorder(std::vector<std::string>& calls) : calls_(calls) {}
+    void call(collie::ComponentRef, const collie::VarList& arguments) const override {
+        const auto* text = arguments.at(0).get<std::string>();
+        calls_.push_back(text ? *text : "");
+    }
+
+private:
+    std::vector<std::string>& calls_;
+};
+
+struct Listening : Scene {
+    std::vector<std::string> calls;
+    Handle<corgi::Component> script;
+    explicit Listening(const char* settings = section) : Scene(settings), script(owner()) {}
+    void listen(ListenOptions options = {}) {
+        REQUIRE(input().listen(script, std::move(options), std::make_shared<Recorder>(calls)).ok());
+    }
+};
+
+// A folder that is deleted afterwards.
+struct TemporaryFolder {
+    std::string path =
+        (std::filesystem::temp_directory_path() / ("mutt-input-" + Id64::random().toString())).generic_string();
+    ~TemporaryFolder() {
+        std::error_code ignored;
+        std::filesystem::remove_all(path, ignored);
+    }
+};
+
+class FixedFilter final : public InputFilter {
+public:
+    Decision decision;
+    Decision decide(const PlatformEvent*) override { return decision; }
+};
+
+}  // namespace
+
+TEST_CASE("a context blocks what it uses, everything, or nothing for the contexts below") {
+    Scene scene(contexts);
+    const auto script = scene.owner();
+    const auto press = [&](const char* context) {
+        if (context) {
+            REQUIRE(scene.input().pushContext(script, context).ok());
+        }
+        scene.frame();
+        scene.platform.push(KeyEvent{Key::Space, true});
+        scene.platform.push(KeyEvent{Key::F, true});
+        scene.frame();
+        std::string pressed;
+        for (const char* action : {"jump", "brake", "fire", "talk"}) {
+            pressed += *scene.input().isDown(action) ? std::string(action) + " " : "";
+        }
+        scene.platform.push(KeyEvent{Key::Space, false});
+        scene.platform.push(KeyEvent{Key::F, false});
+        scene.frame();
+        if (context) {
+            REQUIRE(scene.input().popContext(script, context).ok());
+        }
+        return pressed;
+    };
+    CHECK(press(nullptr) == "jump fire ");
+    CHECK(press("vehicle") == "brake fire ");
+    CHECK(press("photo") == "");
+    CHECK(press("radio") == "jump fire talk ");
+    CHECK(press(nullptr) == "jump fire ");
+}
+
+TEST_CASE("a key that is held while the context changes counts only after it was released") {
+    Scene scene(contexts);
+    const auto script = scene.owner();
+    scene.key(Key::Space, true);
+    REQUIRE(*scene.input().isDown("jump"));
+
+    REQUIRE(scene.input().pushContext(script, "vehicle").ok());
+    CHECK(*scene.input().isDown("jump"));  // the frame ends as it began
+    scene.frame();
+    CHECK_FALSE(*scene.input().isDown("jump"));
+    CHECK(*scene.input().wasReleased("jump"));
+    CHECK_FALSE(*scene.input().isDown("brake"));
+
+    scene.key(Key::Space, false);
+    scene.key(Key::Space, true);
+    CHECK(*scene.input().wasPressed("brake"));
+
+    REQUIRE(scene.input().popContext(script, "vehicle").ok());
+    scene.frame();
+    CHECK(*scene.input().wasReleased("brake"));
+    CHECK_FALSE(*scene.input().isDown("jump"));
+    scene.key(Key::Space, false);
+    scene.key(Key::Space, true);
+    CHECK(*scene.input().wasPressed("jump"));
+}
+
+TEST_CASE("a stick that is held while the context changes must return to the centre") {
+    Scene scene(contexts);
+    const auto script = scene.owner();
+    scene.stick(GamepadAxis::RightStickX, 1.0f, GamepadAxis::RightStickY, 0.0f);
+    scene.frame();
+    REQUIRE(scene.input().pushContext(script, "vehicle").ok());
+    scene.frame();
+    CHECK(*scene.input().axis("move") == 0.0f);
+    scene.stick(GamepadAxis::RightStickX, 0.0f, GamepadAxis::RightStickY, 0.0f);
+    scene.frame();
+    scene.stick(GamepadAxis::RightStickX, 1.0f, GamepadAxis::RightStickY, 0.0f);
+    scene.frame();
+    CHECK(*scene.input().axis("move") == Approx(1.0f));
+}
+
+TEST_CASE("the newest context that has an action of a name is asked, and a path names one") {
+    Scene scene(contexts);
+    const auto script = scene.owner();
+    scene.key(Key::D, true);
+    CHECK(*scene.input().axis("move") == 1.0f);
+
+    REQUIRE(scene.input().pushContext(script, "vehicle").ok());
+    scene.frame();
+
+    CHECK(*scene.input().axis("move") == 0.0f);
+    CHECK(*scene.input().axis("default/move") == 1.0f);
+    CHECK(scene.input().bindings("vehicle/move")->at(0).binding == "pad:RightStickX");
+    CHECK_FALSE(scene.input().axis("vehicle/jump").ok());
+}
+
+TEST_CASE("a context ends with the last script that uses it") {
+    Scene scene(contexts);
+    const auto first = scene.owner("First");
+    const auto second = scene.owner("Second");
+    REQUIRE(scene.input().pushContext(first, "photo").ok());
+    REQUIRE(scene.input().pushContext(second, "photo").ok());
+    const auto reachesGameplay = [&] {
+        scene.frame();
+        scene.key(Key::Space, true);
+        const bool down = *scene.input().isDown("jump");
+        scene.key(Key::Space, false);
+        return down;
+    };
+    CHECK_FALSE(reachesGameplay());
+    scene.world->scene().find("First")->destroy();
+    scene.world->runPhase(Phase::Structure, scene.time);
+    CHECK_FALSE(reachesGameplay());
+    scene.world->scene().find("Second")->destroy();
+    scene.world->runPhase(Phase::Structure, scene.time);
+    CHECK(reachesGameplay());
+}
+
+TEST_CASE("only contexts of the project can be turned on") {
+    using Catch::Matchers::ContainsSubstring;
+    Scene scene(contexts);
+    const auto script = scene.owner();
+    CHECK_THAT(scene.input().pushContext(script, "boat").error().text(), ContainsSubstring("\"boat\""));
+    CHECK_FALSE(scene.input().pushContext(script, "default").ok());
+    CHECK_FALSE(scene.input().pushContext(script, "ui").ok());
+    CHECK_FALSE(scene.input().pushContext({}, "vehicle").ok());
+    CHECK_THAT(problem(R"({"contexts": {"boat": {"blocks": "some"}}})"),
+               ContainsSubstring("\"boat\"") && ContainsSubstring("blocks"));
+    CHECK_THAT(problem(R"({"contexts": {"default": {"actions": {}}}})"), ContainsSubstring("default"));
+    CHECK_THAT(problem(R"({"contexts": {"ui": {"actions": {"uiUp": {"type": "axis", "bindings": []}}}}})"),
+               ContainsSubstring("uiUp"));
+}
+
+TEST_CASE("the filter of the UI keeps the pointer or everything from gameplay") {
+    Scene scene(contexts);
+    FixedFilter filter;
+    scene.input().setFilter(&filter);
+    const auto press = [&](InputFilter::Decision decision) {
+        filter.decision = decision;
+        scene.frame();
+        scene.platform.push(MouseButtonEvent{MouseButton::Left, true});
+        scene.platform.push(MouseMoveEvent{{5, 5}, {5, 5}});
+        scene.platform.push(MouseWheelEvent{{0, 1}});
+        scene.platform.push(KeyEvent{Key::Space, true});
+        scene.frame();
+        std::string seen;
+        seen += *scene.input().isDown("fire") ? "fire " : "";
+        seen += *scene.input().isDown("jump") ? "jump " : "";
+        seen += *scene.input().isDown("uiAccept") ? "accept " : "";
+        seen += scene.input().mouseWheel() != 0 ? "wheel " : "";
+        seen += scene.input().mouseDelta() != Vec2{} ? "move" : "";
+        scene.platform.push(MouseButtonEvent{MouseButton::Left, false});
+        scene.platform.push(KeyEvent{Key::Space, false});
+        scene.frame();
+        return seen;
+    };
+    CHECK(press({}) == "fire jump wheel move");
+    CHECK(press({.uiActive = true}) == "fire accept wheel move");
+    CHECK(press({.blockPointer = true}) == "jump move");
+    CHECK(press({.uiActive = true, .blockAll = true}) == "accept ");
+}
+
+// --- Changing bindings ---
+
+TEST_CASE("a listener hears the next input, which does nothing else") {
+    Listening scene;
+    scene.key(Key::Space, true);
+    scene.listen();
+    scene.platform.push(KeyEvent{Key::Space, true, true});  // a key that is held repeats
+    scene.frame();
+    CHECK(scene.calls.empty());
+    scene.key(Key::Space, false);
+
+    scene.platform.push(MouseButtonEvent{MouseButton::Left, true});
+    scene.frame();
+    CHECK(scene.calls == std::vector<std::string>{"mouse:Left"});
+    CHECK_FALSE(*scene.input().isDown("jump"));
+    scene.platform.push(MouseButtonEvent{MouseButton::Left, false});
+    scene.frame();
+    scene.platform.push(MouseButtonEvent{MouseButton::Left, true});
+    scene.frame();
+    CHECK(*scene.input().wasPressed("jump"));
+    CHECK(scene.calls.size() == 1);
+}
+
+TEST_CASE("the type of the action decides what a stick gives to a listener") {
+    Listening scene;
+    const auto [type, expected] = GENERATE(std::pair{ActionType::Button, "pad:LeftStickDown"},
+                                           std::pair{ActionType::Axis, "pad:LeftStickY"},
+                                           std::pair{ActionType::Vector, "pad:LeftStick"});
+    scene.listen(ListenOptions{.type = type, .device = {}, .cancel = {}});
+    scene.stick(GamepadAxis::LeftStickX, 0.3f, GamepadAxis::LeftStickY, -0.4f);
+    scene.frame();
+    CHECK(scene.calls.empty());
+    scene.stick(GamepadAxis::LeftStickX, 0.3f, GamepadAxis::LeftStickY, -0.8f);
+    scene.frame();
+    CHECK(scene.calls == std::vector<std::string>{expected});
+    CHECK(*scene.input().vector("aim") == Vec2{});
+}
+
+TEST_CASE("a listener can wait for one device, and can be cancelled from any") {
+    Listening scene;
+    const ListenOptions options{.type = ActionType::Button, .device = "gamepad", .cancel = "key:Escape"};
+    scene.listen(options);
+    scene.key(Key::Space, true);
+    CHECK(scene.calls.empty());
+    CHECK(*scene.input().wasPressed("jump"));
+    scene.key(Key::Escape, true);
+    CHECK(scene.calls == std::vector<std::string>{""});
+
+    scene.listen(options);
+    scene.platform.push(GamepadButtonEvent{1, GamepadButton::North, true});
+    scene.frame();
+    CHECK(scene.calls == std::vector<std::string>{"", "pad:North"});
+    CHECK_FALSE(scene.input().listen(scene.script, ListenOptions{ActionType::Button, "wheel", {}}, nullptr).ok());
+}
+
+TEST_CASE("a listener ends with its script") {
+    Listening scene;
+    scene.listen();
+    scene.world->scene().find("Owner")->destroy();
+    scene.world->runPhase(Phase::Structure, scene.time);
+    scene.key(Key::Space, true);
+    CHECK(scene.calls.empty());
+    CHECK(*scene.input().wasPressed("jump"));
+}
+
+TEST_CASE("a changed binding works at once and after a restart, and can be reset") {
+    const TemporaryFolder folder{};
+    {
+        Scene scene(contexts, folder.path);
+        REQUIRE(scene.input().rebind("jump", 1, "key:W", {}).ok());
+        REQUIRE(scene.input().rebind("default/move", 1, "pad:LeftStickLeft", "negative").ok());
+        scene.key(Key::W, true);
+        CHECK(*scene.input().wasPressed("jump"));
+        scene.key(Key::Space, true);
+        CHECK(*scene.input().isDown("jump"));
+        scene.key(Key::W, false);
+        CHECK_FALSE(*scene.input().isDown("jump"));
+    }
+    {
+        Scene scene(contexts, folder.path);
+        CHECK(scene.input().bindings("jump")->at(0).binding == "key:W");
+        CHECK(scene.input().bindings("move")->at(0).negative == "pad:LeftStickLeft");
+        CHECK(scene.input().bindings("move")->at(0).positive == "key:D");
+        scene.stick(GamepadAxis::LeftStickX, -1.0f, GamepadAxis::LeftStickY, 0.0f);
+        scene.frame();
+        CHECK(*scene.input().axis("move") == Approx(-1.0f));
+        REQUIRE(scene.input().resetBindings("jump").ok());
+        CHECK(scene.input().bindings("jump")->at(0).binding == "key:Space");
+        CHECK(scene.input().bindings("move")->at(0).negative == "pad:LeftStickLeft");
+        REQUIRE(scene.input().resetBindings({}).ok());
+    }
+    Scene scene(contexts, folder.path);
+    CHECK(scene.input().bindings("move")->at(0).negative == "key:A");
+}
+
+TEST_CASE("saved bindings survive an update of the game, and those that no longer fit are ignored") {
+    const TemporaryFolder folder;
+    {
+        Scene scene(contexts, folder.path);
+        REQUIRE(scene.input().rebind("jump", 1, "key:W", {}).ok());
+        REQUIRE(scene.input().rebind("fire", 1, "key:G", {}).ok());
+        REQUIRE(scene.input().rebind("brake", 1, "key:B", {}).ok());
+    }
+
+    // "fire" is another type now, the vehicle is gone, and "crouch" is new.
+    Scene scene(R"({"actions": {
+        "jump": {"type": "button", "bindings": ["key:Space"]},
+        "fire": {"type": "vector", "bindings": ["pad:LeftStick"]},
+        "crouch": {"type": "button", "bindings": ["key:C"]}}})", folder.path);
+
+    CHECK(scene.input().bindings("jump")->at(0).binding == "key:W");
+    CHECK(scene.input().bindings("fire")->at(0).binding == "pad:LeftStick");
+    CHECK(scene.input().bindings("crouch")->at(0).binding == "key:C");
+}
+
+TEST_CASE("bindings that do not suit the action are refused") {
+    using Catch::Matchers::ContainsSubstring;
+    Scene scene;
+    CHECK_THAT(scene.input().rebind("jump", 9, "key:W", {}).error().text(), ContainsSubstring("no number 9"));
+    CHECK_THAT(scene.input().rebind("jump", 1, "key:Nope", {}).error().text(), ContainsSubstring("key:Nope"));
+    CHECK_THAT(scene.input().rebind("jump", 1, "pad:LeftStick", {}).error().text(), ContainsSubstring("vector"));
+    CHECK_THAT(scene.input().rebind("jump", 1, "key:W", "negative").error().text(), ContainsSubstring("parts"));
+    CHECK_FALSE(scene.input().rebind("nope", 1, "key:W", {}).ok());
+    CHECK(scene.input().bindings("jump")->at(0).binding == "key:Space");
+}
+
+TEST_CASE("conflicts are found within one context, also between a stick and its directions") {
+    Scene scene(contexts);
+    using Names = std::vector<std::string>;
+    CHECK(*scene.input().conflicts("jump", "key:F") == Names{"fire"});
+    CHECK(*scene.input().conflicts("jump", "key:A") == Names{"move"});
+    CHECK(*scene.input().conflicts("jump", "pad:LeftStickLeft") == Names{"move"});
+    CHECK(*scene.input().conflicts("jump", "pad:LeftStickUp") == Names{});
+    CHECK(*scene.input().conflicts("jump", "key:Space") == Names{});
+    CHECK(*scene.input().conflicts("jump", "key:P") == Names{});
+}
+
+TEST_CASE("inputs are named as on the player's keyboard and gamepad") {
+    Scene scene;
+    scene.platform.setKeyLabel(Key::Y, "Z");
+    scene.platform.setButtonLabel(GamepadButton::South, "Cross");
+    CHECK(*scene.input().displayName("key:Y") == "Z");
+    CHECK(*scene.input().displayName("key:LeftShift") == "Left Shift");
+    CHECK(*scene.input().displayName("mouse:Left") == "Left mouse button");
+    CHECK(*scene.input().displayName("pad:South") == "Cross");
+    CHECK(*scene.input().displayName("pad:DPadUp") == "D-Pad Up");
+    CHECK(*scene.input().displayName("pad:RightStickLeft") == "Right Stick Left");
+    CHECK_FALSE(scene.input().displayName("Space").ok());
+}
+
+// --- Devices ---
+
+TEST_CASE("losing the focus releases everything, and what is still held must be pressed again") {
+    Scene scene;
+    scene.platform.push(KeyEvent{Key::Space, true});
+    scene.platform.push(GamepadButtonEvent{1, GamepadButton::South, true});
+    scene.frame();
+    REQUIRE(*scene.input().isDown("jump"));
+
+    scene.platform.push(WindowFocusEvent{false});
+    scene.platform.push(MouseMoveEvent{{9, 9}, {3, 3}});
+    scene.platform.push(MouseWheelEvent{{0, 1}});
+    scene.frame();
+    CHECK(*scene.input().wasReleased("jump"));
+    CHECK(scene.input().mouseDelta() == Vec2{});
+    CHECK(scene.input().mouseWheel() == 0.0f);
+    scene.platform.push(GamepadAxisEvent{1, GamepadAxis::RightTrigger, 1.0f});
+    scene.key(Key::Space, true);
+    CHECK_FALSE(*scene.input().isDown("jump"));
+
+    scene.platform.push(WindowFocusEvent{true});
+    scene.frame();
+    CHECK_FALSE(*scene.input().isDown("jump"));
+    scene.platform.push(GamepadButtonEvent{1, GamepadButton::South, false});
+    scene.platform.push(GamepadButtonEvent{1, GamepadButton::South, true});
+    scene.frame();
+    CHECK(*scene.input().wasPressed("jump"));
+}
+
+TEST_CASE("the last used device is known, and a stick at rest does not count") {
+    Scene scene;
+    CHECK(scene.input().lastDevice() == "keyboard");
+    scene.platform.push(GamepadAxisEvent{1, GamepadAxis::LeftStickX, 0.1f});
+    scene.frame();
+    CHECK(scene.input().lastDevice() == "keyboard");
+    scene.platform.push(GamepadAxisEvent{1, GamepadAxis::LeftStickX, 0.5f});
+    scene.frame();
+    CHECK(scene.input().lastDevice() == "gamepad");
+    scene.platform.push(MouseMoveEvent{{1, 1}, {1, 1}});
+    scene.frame();
+    CHECK(scene.input().lastDevice() == "mouse");
+}
+
+TEST_CASE("scripts are told when a gamepad is connected or removed") {
+    Scene scene;
+    std::vector<std::string> seen;
+    corgi::Component& listener = *scene.world->find(scene.owner());
+    scene.world->events().subscribe<GamepadConnected>(
+        listener, [&](const GamepadConnected& event) { seen.push_back("+" + event.name); });
+    scene.world->events().subscribe<GamepadDisconnected>(
+        listener, [&](const GamepadDisconnected& event) { seen.push_back("-" + event.name); });
+    scene.platform.push(GamepadConnectedEvent{4, "Pad"});
+    scene.frame();
+    CHECK(seen == std::vector<std::string>{"+Pad"});
+    scene.platform.push(GamepadDisconnectedEvent{4});
+    scene.frame();
+    CHECK(seen == std::vector<std::string>{"+Pad", "-Pad"});
 }

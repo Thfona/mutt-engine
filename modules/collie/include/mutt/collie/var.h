@@ -46,6 +46,15 @@ public:
 
 struct Var;
 using VarList = std::vector<Var>;
+
+// A function of a script, given to the engine to be called later.
+class Callback : public Opaque {
+public:
+    // The function receives the component first, which is a script, and then the arguments. Errors are logged. Must not
+    // be called after the component or its world is gone.
+    virtual void call(ComponentRef self, const VarList& arguments) const = 0;
+};
+
 // Fields of a registered struct, in any order.
 struct VarStruct {
     std::vector<std::pair<std::string, Var>> fields;

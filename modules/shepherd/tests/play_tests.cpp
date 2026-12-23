@@ -117,9 +117,36 @@ TEST_CASE("a gamepad is centred when the focus goes") {
     Routed f;
     f.frame({GamepadAxisEvent{3, GamepadAxis::LeftStickX, 0.5f}, GamepadButtonEvent{3, GamepadButton::South, true}});
     const auto lost = f.frame({}, {});
-    REQUIRE(lost.size() == 1);
-    CHECK(std::get<GamepadDisconnectedEvent>(lost[0]).gamepad == 3);
+    REQUIRE(lost.size() == 2);
+    CHECK_FALSE(std::get<GamepadButtonEvent>(lost[0]).down);
+    CHECK(std::get<GamepadAxisEvent>(lost[1]).value == 0.0f);
     CHECK(f.frame({}).size() == 2);
+}
+
+TEST_CASE("a game learns which gamepads are connected when it starts, and does not lose them with the focus") {
+    Routed f;
+    f.route({GamepadConnectedEvent{3, "Pad"}}, {.running = false});
+
+    const auto first = f.frame({});
+    REQUIRE(first.size() == 1);
+    CHECK(std::get<GamepadConnectedEvent>(first[0]).name == "Pad");
+    CHECK(f.frame({}, {}).empty());
+    CHECK(f.frame({}).empty());
+
+    const auto unplugged = f.frame({GamepadDisconnectedEvent{3}}, {});
+    REQUIRE(unplugged.size() == 1);
+    CHECK(std::get<GamepadDisconnectedEvent>(unplugged[0]).gamepad == 3);
+}
+
+TEST_CASE("the game notices that the window loses the focus, but not that another panel has it") {
+    Routed f;
+    CHECK(f.frame({}, {}).empty());
+    const auto lost = f.frame({WindowFocusEvent{false}}, {});
+    REQUIRE(lost.size() == 1);
+    CHECK_FALSE(std::get<WindowFocusEvent>(lost[0]).focused);
+    const auto gained = f.frame({WindowFocusEvent{true}});
+    REQUIRE(gained.size() == 1);
+    CHECK(std::get<WindowFocusEvent>(gained[0]).focused);
 }
 
 TEST_CASE("a fixed size or shape is shown as large as the panel allows") {

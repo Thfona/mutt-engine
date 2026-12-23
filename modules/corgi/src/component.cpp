@@ -32,6 +32,13 @@ void Component::setEnabled(bool enabled) {
     }
 }
 
+std::weak_ptr<const void> Component::lifetime() const {
+    if (!lifetime_ && !removed_) {
+        lifetime_ = std::make_shared<char>();
+    }
+    return lifetime_;
+}
+
 bool Component::isDestroyed() const {
     return destroyed_ || object_->isDestroyed();
 }

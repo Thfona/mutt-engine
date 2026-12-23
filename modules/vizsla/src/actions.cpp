@@ -2,9 +2,15 @@
 
 #include <algorithm>
 #include <format>
+#include <utility>
 
 namespace mutt::vizsla {
 namespace {
+
+using newfoundland::GamepadAxis;
+using newfoundland::GamepadButton;
+using newfoundland::Key;
+using newfoundland::MouseButton;
 
 Error invalid(std::string text) { return Error(ErrorCode::InvalidData, std::move(text)); }
 
@@ -17,39 +23,54 @@ Result<Source> readSource(const collie::Value& value) {
 }
 
 bool isStickAxis(const Source& source) {
-    const auto* axis = std::get_if<newfoundland::GamepadAxis>(&source);
-    return axis && *axis != newfoundland::GamepadAxis::LeftTrigger && *axis != newfoundland::GamepadAxis::RightTrigger;
+    const auto* axis = std::get_if<GamepadAxis>(&source);
+    return axis && *axis != GamepadAxis::LeftTrigger && *axis != GamepadAxis::RightTrigger;
 }
 
-Result<Binding> readBinding(const collie::Value& value, ActionType type) {
-    if (const collie::Object* object = value.asObject()) {
-        const collie::Value* negative = object->find("negative");
-        const collie::Value* positive = object->find("positive");
-        if (type != ActionType::Axis || !negative || !positive || object->size() != 2) {
-            return invalid("only an axis can have a binding with several parts, which are \"negative\" and \"positive\"");
-        }
-        MUTT_TRY_ASSIGN(const Source up, readSource(*positive));
-        MUTT_TRY_ASSIGN(const Source down, readSource(*negative));
-        for (const Source& part : {up, down}) {
-            if (std::holds_alternative<Stick>(part) || isStickAxis(part)) {
-                return invalid("\"negative\" and \"positive\" must be buttons or triggers");
-            }
-        }
-        return Binding{up, down};
+constexpr std::pair<std::string_view, Stick> sticks[] = {{"LeftStick", Stick::Left}, {"RightStick", Stick::Right}};
+constexpr std::pair<std::string_view, StickDirection::Side> sides[] = {{"Up", StickDirection::Side::Up},
+                                                                       {"Down", StickDirection::Side::Down},
+                                                                       {"Left", StickDirection::Side::Left},
+                                                                       {"Right", StickDirection::Side::Right}};
+
+GamepadAxis axisOf(Stick stick, bool horizontal) {
+    if (stick == Stick::Left) {
+        return horizontal ? GamepadAxis::LeftStickX : GamepadAxis::LeftStickY;
     }
-    MUTT_TRY_ASSIGN(const Source source, readSource(value));
-    const bool stick = std::holds_alternative<Stick>(source);
-    if (type == ActionType::Vector && !stick) {
-        return invalid(std::format("\"{}\" is not a stick, which a vector needs", *value.asString()));
-    }
-    if (type != ActionType::Vector && stick) {
-        return invalid(std::format("\"{}\" can only be bound to a vector", *value.asString()));
-    }
-    if (type == ActionType::Button && isStickAxis(source)) {
-        return invalid(std::format("\"{}\" can only be bound to an axis", *value.asString()));
-    }
-    return Binding{source, std::nullopt};
+    return horizontal ? GamepadAxis::RightStickX : GamepadAxis::RightStickY;
 }
+
+bool isHorizontal(StickDirection direction) {
+    return direction.side == StickDirection::Side::Left || direction.side == StickDirection::Side::Right;
+}
+
+// The stick that a source is a part of.
+std::optional<Stick> stickOf(const Source& source) {
+    if (const auto* stick = std::get_if<Stick>(&source)) {
+        return *stick;
+    }
+    if (const auto* direction = std::get_if<StickDirection>(&source)) {
+        return direction->stick;
+    }
+    if (isStickAxis(source)) {
+        const auto axis = std::get<GamepadAxis>(source);
+        return axis == GamepadAxis::LeftStickX || axis == GamepadAxis::LeftStickY ? Stick::Left : Stick::Right;
+    }
+    return std::nullopt;
+}
+
+// The axis that a source moves along. Empty for a whole stick.
+std::optional<GamepadAxis> axisOf(const Source& source) {
+    if (const auto* direction = std::get_if<StickDirection>(&source)) {
+        return axisOf(direction->stick, isHorizontal(*direction));
+    }
+    const auto* axis = std::get_if<GamepadAxis>(&source);
+    return axis ? std::optional(*axis) : std::nullopt;
+}
+
+constexpr std::size_t firstMouseButton = static_cast<std::size_t>(Key::Count);
+constexpr std::size_t firstGamepadButton = firstMouseButton + static_cast<std::size_t>(MouseButton::Count);
+constexpr std::size_t firstGamepadAxis = firstGamepadButton + static_cast<std::size_t>(GamepadButton::Count);
 
 Result<Action> readAction(const std::string& name, const collie::Value& value) {
     Action action{name, ActionType::Button, {}};
@@ -80,6 +101,79 @@ Result<Action> readAction(const std::string& name, const collie::Value& value) {
     return action;
 }
 
+Result<void> readActions(const collie::Value& value, std::vector<Action>& actions) {
+    if (!value.asObject()) {
+        return invalid(std::format("input: \"actions\" must be an object, but it is {}", value.typeName()));
+    }
+    for (const auto& [name, description] : *value.asObject()) {
+        auto action = readAction(name, description);
+        if (!action) {
+            return std::move(action).error().withContext(std::format("input: action \"{}\"", name));
+        }
+        // The project can replace the built-in actions of the UI.
+        const auto it = std::ranges::find(actions, name, &Action::name);
+        if (it != actions.end()) {
+            if (it->type != action->type) {
+                return invalid(std::format("input: action \"{}\" is used by the UI, which needs another type", name));
+            }
+            *it = std::move(action).value();
+        } else {
+            actions.push_back(std::move(action).value());
+        }
+    }
+    return {};
+}
+
+Result<Blocks> readBlocks(const collie::Value& value) {
+    constexpr std::pair<const char*, Blocks> choices[] = {
+        {"nothing", Blocks::Nothing}, {"bound", Blocks::Bound}, {"all", Blocks::All}};
+    for (const auto& [name, blocks] : choices) {
+        if (value == collie::Value(name)) {
+            return blocks;
+        }
+    }
+    return invalid("\"blocks\" must be \"nothing\", \"bound\", or \"all\"");
+}
+
+Result<void> readContext(const std::string& name, const collie::Value& value, InputSettings& settings) {
+    if (name == defaultContext) {
+        return invalid("the actions of the default context belong into \"actions\", outside of \"contexts\"");
+    }
+    if (!value.asObject()) {
+        return invalid(std::format("expected an object, but got {}", value.typeName()));
+    }
+    auto it = std::ranges::find(settings.contexts, name, &InputContext::name);
+    if (it == settings.contexts.end()) {
+        it = settings.contexts.insert(it, InputContext{name, Blocks::Bound, {}});
+    }
+    for (const auto& [key, entry] : *value.asObject()) {
+        if (key == "actions") {
+            MUTT_TRY(readActions(entry, it->actions));
+        } else if (key == "blocks" && name != uiContext) {
+            MUTT_TRY_ASSIGN(it->blocks, readBlocks(entry));
+        } else {
+            return invalid(std::format("unknown entry \"{}\"", key));
+        }
+    }
+    return {};
+}
+
+InputContext builtInUi() {
+    using Side = StickDirection::Side;
+    const auto direction = [](const char* name, Key key, GamepadButton button, Side side) {
+        return Action{name, ActionType::Button,
+                      {{key, std::nullopt}, {button, std::nullopt}, {StickDirection{Stick::Left, side}, std::nullopt}}};
+    };
+    return {std::string(uiContext), Blocks::Bound,
+            {direction("uiUp", Key::Up, GamepadButton::DPadUp, Side::Up),
+             direction("uiDown", Key::Down, GamepadButton::DPadDown, Side::Down),
+             direction("uiLeft", Key::Left, GamepadButton::DPadLeft, Side::Left),
+             direction("uiRight", Key::Right, GamepadButton::DPadRight, Side::Right),
+             {"uiAccept", ActionType::Button,
+              {{Key::Enter, std::nullopt}, {Key::Space, std::nullopt}, {GamepadButton::South, std::nullopt}}},
+             {"uiCancel", ActionType::Button, {{Key::Escape, std::nullopt}, {GamepadButton::East, std::nullopt}}}}};
+}
+
 }  // namespace
 
 Result<Source> parseSource(std::string_view name) {
@@ -96,11 +190,15 @@ Result<Source> parseSource(std::string_view name) {
                 return Source(*button);
             }
         } else if (device == "pad") {
-            if (input == "LeftStick") {
-                return Source(Stick::Left);
-            }
-            if (input == "RightStick") {
-                return Source(Stick::Right);
+            for (const auto& [stickName, stick] : sticks) {
+                if (input == stickName) {
+                    return Source(stick);
+                }
+                for (const auto& [sideName, side] : sides) {
+                    if (input.starts_with(stickName) && input.substr(stickName.size()) == sideName) {
+                        return Source(StickDirection{stick, side});
+                    }
+                }
             }
             if (const auto button = newfoundland::findGamepadButton(input)) {
                 return Source(*button);
@@ -113,8 +211,121 @@ Result<Source> parseSource(std::string_view name) {
     return invalid(std::format("there is no input called \"{}\"", name));
 }
 
+std::string sourceName(const Source& source) {
+    struct Name {
+        std::string operator()(Key key) const { return std::format("key:{}", newfoundland::keyName(key)); }
+        std::string operator()(MouseButton button) const {
+            return std::format("mouse:{}", newfoundland::mouseButtonName(button));
+        }
+        std::string operator()(GamepadButton button) const {
+            return std::format("pad:{}", newfoundland::gamepadButtonName(button));
+        }
+        std::string operator()(GamepadAxis axis) const {
+            return std::format("pad:{}", newfoundland::gamepadAxisName(axis));
+        }
+        std::string operator()(Stick stick) const {
+            return std::format("pad:{}", sticks[static_cast<std::size_t>(stick)].first);
+        }
+        std::string operator()(StickDirection direction) const {
+            return (*this)(direction.stick) + std::string(sides[static_cast<std::size_t>(direction.side)].first);
+        }
+    };
+    return std::visit(Name{}, source);
+}
+
+bool overlap(const Source& a, const Source& b) {
+    if (a == b) {
+        return true;
+    }
+    if (const auto stick = stickOf(a); !stick || stick != stickOf(b)) {
+        return false;
+    }
+    if (std::holds_alternative<Stick>(a) || std::holds_alternative<Stick>(b)) {
+        return true;
+    }
+    // Two different directions are never used together, but an axis has both.
+    return axisOf(a) == axisOf(b) &&
+           !(std::holds_alternative<StickDirection>(a) && std::holds_alternative<StickDirection>(b));
+}
+
+InputSet inputsOf(const Source& source) {
+    struct Inputs {
+        InputSet operator()(Key key) const { return one(static_cast<std::size_t>(key)); }
+        InputSet operator()(MouseButton button) const {
+            return one(firstMouseButton + static_cast<std::size_t>(button));
+        }
+        InputSet operator()(GamepadButton button) const {
+            return one(firstGamepadButton + static_cast<std::size_t>(button));
+        }
+        InputSet operator()(GamepadAxis axis) const { return one(firstGamepadAxis + static_cast<std::size_t>(axis)); }
+        InputSet operator()(Stick stick) const { return (*this)(axisOf(stick, true)) | (*this)(axisOf(stick, false)); }
+        InputSet operator()(StickDirection direction) const {
+            return (*this)(axisOf(direction.stick, isHorizontal(direction)));
+        }
+        static InputSet one(std::size_t index) { return InputSet().set(index); }
+    };
+    return std::visit(Inputs{}, source);
+}
+
+InputSet allMouseButtons() {
+    return inputsOf(MouseButton::Left) | inputsOf(MouseButton::Middle) | inputsOf(MouseButton::Right);
+}
+
+Result<void> checkBinding(const Binding& binding, ActionType type) {
+    if (binding.negative) {
+        if (type != ActionType::Axis) {
+            return invalid("only an axis can have a binding with several parts, which are \"negative\" and \"positive\"");
+        }
+        for (const Source& part : {binding.positive, *binding.negative}) {
+            if (std::holds_alternative<Stick>(part) || isStickAxis(part)) {
+                return invalid("\"negative\" and \"positive\" must be buttons, triggers, or directions of a stick");
+            }
+        }
+        return {};
+    }
+    const bool stick = std::holds_alternative<Stick>(binding.positive);
+    if (type == ActionType::Vector && !stick) {
+        return invalid(std::format("\"{}\" is not a stick, which a vector needs", sourceName(binding.positive)));
+    }
+    if (type != ActionType::Vector && stick) {
+        return invalid(std::format("\"{}\" can only be bound to a vector", sourceName(binding.positive)));
+    }
+    if (type == ActionType::Button && isStickAxis(binding.positive)) {
+        return invalid(std::format("\"{}\" can only be bound to an axis", sourceName(binding.positive)));
+    }
+    return {};
+}
+
+Result<Binding> readBinding(const collie::Value& value, ActionType type) {
+    Binding binding;
+    if (const collie::Object* object = value.asObject()) {
+        const collie::Value* negative = object->find("negative");
+        const collie::Value* positive = object->find("positive");
+        if (!negative || !positive || object->size() != 2) {
+            return invalid("a binding with several parts needs \"negative\" and \"positive\", and nothing else");
+        }
+        MUTT_TRY_ASSIGN(binding.positive, readSource(*positive));
+        MUTT_TRY_ASSIGN(binding.negative, readSource(*negative));
+    } else {
+        MUTT_TRY_ASSIGN(binding.positive, readSource(value));
+    }
+    MUTT_TRY(checkBinding(binding, type));
+    return binding;
+}
+
+collie::Value writeBinding(const Binding& binding) {
+    if (!binding.negative) {
+        return sourceName(binding.positive);
+    }
+    collie::Object parts;
+    parts.set("negative", sourceName(*binding.negative));
+    parts.set("positive", sourceName(binding.positive));
+    return parts;
+}
+
 Result<InputSettings> readInputSettings(const collie::Value& section) {
     InputSettings settings;
+    settings.contexts = {{std::string(defaultContext), Blocks::Bound, {}}, builtInUi()};
     const collie::Object* object = section.asObject();
     if (!object) {
         return invalid(std::format("input: expected an object, but got {}", section.typeName()));
@@ -125,13 +336,13 @@ Result<InputSettings> readInputSettings(const collie::Value& section) {
                 return invalid("input: deadZone must be a number from 0 to less than 1");
             }
             settings.deadZone = static_cast<float>(value.number());
-        } else if (key == "actions" && value.asObject()) {
-            for (const auto& [name, description] : *value.asObject()) {
-                auto action = readAction(name, description);
-                if (!action) {
-                    return std::move(action).error().withContext(std::format("input: action \"{}\"", name));
+        } else if (key == "actions") {
+            MUTT_TRY(readActions(value, settings.contexts[0].actions));
+        } else if (key == "contexts" && value.asObject()) {
+            for (const auto& [name, context] : *value.asObject()) {
+                if (auto result = readContext(name, context, settings); !result) {
+                    return std::move(result).error().withContext(std::format("input: context \"{}\"", name));
                 }
-                settings.actions.push_back(std::move(action).value());
             }
         } else {
             return invalid(std::format("input: unknown or invalid entry \"{}\"", key));

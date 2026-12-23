@@ -13,7 +13,13 @@ void GreyhoundModule::registerTypes(collie::TypeRegistry& registry) {
         .property("fixedRate", &TimeSettings::fixedRate, Attr::min(1), Attr::max(1000),
                   Attr::tooltip("Fixed steps per second"))
         .property("maxFixedSteps", &TimeSettings::maxFixedSteps, Attr::min(1), Attr::max(1000),
-                  Attr::tooltip("The most fixed steps in one frame. Beyond this, the game slows down"));
+                  Attr::tooltip("The most fixed steps in one frame. Beyond this, the game slows down"))
+        .property("pauseWhenUnfocused", &TimeSettings::pauseWhenUnfocused,
+                  Attr::tooltip("Pause the game while another window has the focus"));
+
+    registry.event<FocusChanged>("FocusChanged")
+        .description("Sent on the world channel when the window gets or loses the focus.")
+        .property("focused", &FocusChanged::focused, Attr::tooltip("Whether the window has the focus now"));
 
     registry.service<TimeService>("Time")
         .description("The time of the game. Units are seconds.")

@@ -72,6 +72,8 @@ private:
     int reference_ = LUA_NOREF;
 };
 
+class Runtime;
+
 // A Lua value that passes through an event unchanged.
 class LuaValue final : public collie::Opaque {
 public:
@@ -80,6 +82,17 @@ public:
 
 private:
     LuaRef reference_;
+};
+
+// A Lua function that another module calls later.
+class LuaCallback final : public collie::Callback {
+public:
+    LuaCallback(Runtime& runtime, LuaRef function) : runtime_(runtime), function_(std::move(function)) {}
+    void call(collie::ComponentRef self, const collie::VarList& arguments) const override;
+
+private:
+    Runtime& runtime_;
+    LuaRef function_;
 };
 
 enum class Callback { Create, Enable, Start, FixedUpdate, Update, Disable, Destroy, Count };
@@ -113,8 +126,6 @@ struct Script::Instance {
     std::shared_ptr<const ScriptClass> type;
     LuaRef table;
 };
-
-class Runtime;
 
 // A member that is read and written like a variable.
 struct Field {

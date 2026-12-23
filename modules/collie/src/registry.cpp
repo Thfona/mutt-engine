@@ -49,6 +49,7 @@ std::string PropertyType::name() const {
         case Kind::Component: return type ? type->name : "Component";
         case Kind::Asset: return assetType;
         case Kind::Array: return "list of " + element->name();
+        case Kind::Callback: return "function";
         case Kind::Raw: return "data";
         case Kind::Any: return "any";
     }

@@ -296,6 +296,7 @@ void World::finishComponent(Component& component) {
     if (has(component.callbacks_, Callbacks::Destroy)) {
         component.OnDestroy();
     }
+    component.lifetime_.reset();
 }
 
 void World::restart(std::span<Component* const> components, const std::function<void(Component&)>& change) {
