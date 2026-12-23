@@ -57,7 +57,7 @@ struct KeyEvent {
 // Positions are in pixels from the top left of the window, with Y down.
 struct MouseMoveEvent {
     Vec2 position;
-    Vec2 delta;
+    Vec2 delta{};
 };
 struct MouseButtonEvent {
     MouseButton button;
