@@ -297,10 +297,11 @@ TEST_CASE("buttons show their state") {
     constexpr PixelSize part{100, 150};
     UiScene ui(part);
     ui.canvas->setModal(true);
-    // A coloured image, a white rectangle, and one with an image of its own for each state.
+    // A coloured image, a white rectangle, and one with an image of its own for each state. Without their borders of 4
+    // pixels, they are whole multiples of the images, so that no pixel is exactly between two texels, where GPUs differ.
     std::array<papillon::UIButton*, 3> buttons{};
     for (int i = 0; i < 3; ++i) {
-        auto& image = ui.image({10, 10 + 45 * static_cast<float>(i), 80, 35}, i == 1 ? nullptr : "res://panel.png");
+        auto& image = ui.image({10, 10 + 45 * static_cast<float>(i), 80, 40}, i == 1 ? nullptr : "res://panel.png");
         image.setBorder({4, 4, 4, 4});
         buttons[static_cast<std::size_t>(i)] = image.gameObject().addComponent<papillon::UIButton>();
     }
