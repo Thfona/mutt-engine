@@ -193,7 +193,17 @@ void AssetsPanel::acceptMove(Session& session, const std::string& folder) {
         if (ImGui::AcceptDragDropPayload(draggedAssets)) {
             moveTo(session, folder);
         }
+        acceptObjects(session, folder);
         ImGui::EndDragDropTarget();
+    }
+}
+
+void AssetsPanel::acceptObjects(Session& session, const std::string& folder) {
+    if (session.game()) {
+        return;
+    }
+    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(draggedObjects)) {
+        session.createPrefabs(draggedIds(*payload), folder);
     }
 }
 
@@ -324,6 +334,11 @@ void AssetsPanel::files(Session& session, const TextureLookup& textures) {
     }
     if (!scrollTo_.empty() && std::ranges::find(shown, scrollTo_) == shown.end()) {
         scrollTo_.clear();
+    }
+    if (search_.empty() && ImGui::BeginDragDropTargetCustom(ImGui::GetCurrentWindow()->InnerRect,
+                                                            ImGui::GetID("New prefab"))) {
+        acceptObjects(session, folder_);
+        ImGui::EndDragDropTarget();
     }
     // The empty space stands for the folder.
     if (ImGui::IsWindowHovered() && !ImGui::IsAnyItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {

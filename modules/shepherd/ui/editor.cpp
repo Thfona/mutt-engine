@@ -127,8 +127,19 @@ void Editor::openAsset(const Session::OpenRequest& request) {
     const std::string file =
         joinPath(session_->engine().project().folder, request.path.substr(std::string_view("res://").size()));
     if (type == "Scene") {
-        if (request.path != session_->document().path()) {
+        const Document& document = session_->document();
+        if (request.path != document.scenePath()) {
             whenSaved([this, path = request.path] { openScene(path); });
+        } else if (document.isPrefab()) {
+            whenPrefabSaved([this] { notices_.check(session_->document().closePrefab()); });
+        }
+    } else if (type == corgi::PrefabAsset::assetTypeName) {
+        if (request.path != session_->document().path()) {
+            whenPrefabSaved([this, path = request.path] {
+                session_->stop();
+                session_->finishChange();
+                notices_.check(session_->document().openPrefab(path));
+            });
         }
     } else if (type == "Script" && !preferences_.scriptCommand.empty()) {
         notices_.check(platform_.runCommand(commandFor(preferences_.scriptCommand, file, request.line)));
@@ -147,12 +158,59 @@ void Editor::whenSaved(Action action) {
     if (session_) {
         session_->finishChange();
     }
-    if (!session_ || !session_->document().isChanged()) {
+    if (!session_ || session_->document().unsavedPaths().empty()) {
         next_ = std::move(action);
         return;
     }
+    leavingPrefab_ = false;
     afterSaving_ = std::move(action);
     openDialog_ = unsaved;
+}
+
+void Editor::whenPrefabSaved(Action action) {
+    session_->finishChange();
+    if (!session_->document().isPrefab() || !session_->document().isChanged()) {
+        next_ = std::move(action);
+        return;
+    }
+    leavingPrefab_ = true;
+    afterSaving_ = std::move(action);
+    openDialog_ = unsaved;
+}
+
+void Editor::saveAll(Action then) {
+    Document& document = session_->document();
+    for (const std::string& path : document.unsavedPaths()) {
+        if (path.ends_with(".prefab") && (!notices_.check(document.openPrefab(path)) || !notices_.check(document.save()))) {
+            return;
+        }
+    }
+    if (document.unsavedPaths().empty()) {
+        next_ = std::move(then);
+    } else if (notices_.check(document.closePrefab())) {
+        save(std::move(then));
+    }
+}
+
+void Editor::prefabBar() {
+    const Document& document = session_->document();
+    if (!document.isPrefab()) {
+        return;
+    }
+    const float height = ImGui::GetFrameHeight() + ImGui::GetStyle().WindowPadding.y;
+    const ImVec4 color = ImGui::ColorConvertU32ToFloat4(Colors::prefab);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, {color.x * 0.3f, color.y * 0.3f, color.z * 0.3f, 1.0f});
+    if (ImGui::BeginViewportSideBar("##prefab", ImGui::GetMainViewport(), ImGuiDir_Up, height,
+                                    ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings)) {
+        if (ImGui::Button("Back to scene")) {
+            whenPrefabSaved([this] { notices_.check(session_->document().closePrefab()); });
+        }
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::Text("Editing the prefab %s. Saving it changes all of its instances.", document.path().c_str());
+    }
+    ImGui::End();
+    ImGui::PopStyleColor();
 }
 
 void Editor::save(Action then) {
@@ -351,6 +409,7 @@ void Editor::update() {
         menuBar();
         playBar();
         banner();
+        prefabBar();
         const ImGuiID dockspace = ImGui::DockSpaceOverViewport(ImGui::GetID("Dockspace"));
         if (std::exchange(resetLayout_, false) || ImGui::DockBuilderGetNode(dockspace)->IsLeafNode()) {
             defaultLayout(dockspace);
@@ -469,10 +528,11 @@ void Editor::menuBar() {
         if (ImGui::MenuItem("Open scene...", "Ctrl+O")) {
             openDialog_ = openSceneTitle;
         }
-        if (ImGui::MenuItem("Save scene", "Ctrl+S")) {
+        const bool prefab = session.document().isPrefab();
+        if (ImGui::MenuItem(prefab ? "Save prefab###save" : "Save scene###save", "Ctrl+S")) {
             save();
         }
-        if (ImGui::MenuItem("Save scene as...")) {
+        if (ImGui::MenuItem("Save scene as...", nullptr, false, !prefab)) {
             saveAs();
         }
         ImGui::Separator();
@@ -679,14 +739,33 @@ void Editor::unsavedDialog() {
     if (!beginDialog(unsaved)) {
         return;
     }
-    dialogText("The scene has changes that are not saved.");
+    const std::vector<std::string> paths = session_->document().unsavedPaths();
+    if (leavingPrefab_) {
+        dialogText("The prefab has changes that are not saved.");
+    } else if (paths.size() <= 1 && !session_->document().isPrefab()) {
+        dialogText("The scene has changes that are not saved.");
+    } else {
+        std::string names;
+        for (const std::string& path : paths) {
+            names += "\n" + (path.empty() ? std::string("New scene") : path);
+        }
+        dialogText("These files have changes that are not saved:" + names);
+    }
     if (dialogButton("Save")) {
         ImGui::CloseCurrentPopup();
-        save(std::exchange(afterSaving_, {}));
+        Action then = std::exchange(afterSaving_, {});
+        leavingPrefab_ ? save(std::move(then)) : saveAll(std::move(then));
     }
     if (dialogButton("Discard")) {
         ImGui::CloseCurrentPopup();
         next_ = std::exchange(afterSaving_, {});
+        if (leavingPrefab_) {
+            next_ = [this, then = std::move(next_)] {
+                if (notices_.check(session_->document().discardPrefab())) {
+                    then();
+                }
+            };
+        }
     }
     if (dialogButton("Cancel") || escape()) {
         ImGui::CloseCurrentPopup();

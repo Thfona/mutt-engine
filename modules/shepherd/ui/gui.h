@@ -27,6 +27,8 @@ inline constexpr const char* draggedObjects = "MUTT_OBJECTS";  // an array of Id
 inline constexpr const char* draggedAssets = "MUTT_ASSETS";    // paths, each with a line break after it
 // The paths of files that are being dragged. Empty if it is something else, or nullptr.
 std::vector<std::string> draggedPaths(const ImGuiPayload* payload);
+// The objects that are being dragged.
+std::vector<Id64> draggedIds(const ImGuiPayload& payload);
 void dragPaths(const std::vector<std::string>& paths);
 
 // Finds what Dear ImGui needs to show a texture of the engine.
@@ -56,6 +58,7 @@ struct Colors {
     static constexpr ImU32 yAxis = IM_COL32(110, 200, 80, 255);
     static constexpr ImU32 both = IM_COL32(240, 200, 60, 255);
     static constexpr ImU32 bounds = IM_COL32(90, 170, 255, 255);
+    static constexpr ImU32 prefab = IM_COL32(125, 190, 255, 255);
     static constexpr ImU32 active = IM_COL32(255, 255, 255, 255);
     static constexpr ImVec4 playing{0.25f, 0.75f, 0.4f, 1.0f};
     static constexpr ImVec4 paused{0.9f, 0.65f, 0.2f, 1.0f};

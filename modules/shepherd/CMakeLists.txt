@@ -102,6 +102,7 @@ if(MUTT_BUILD_TESTS)
       tests/document_tests.cpp
       tests/history_tests.cpp
       tests/play_tests.cpp
+      tests/prefab_tests.cpp
       tests/log_view_tests.cpp
       tests/inspection_tests.cpp
       tests/object_command_tests.cpp
@@ -126,6 +127,7 @@ if(MUTT_BUILD_TESTS)
     SOURCES
       tests/ui_driver.cpp
       tests/ui_asset_tests.cpp
+      tests/ui_prefab_tests.cpp
       tests/ui_tile_tests.cpp
       tests/ui_tests.cpp
       ${MUTT_SHEPHERD_UI_SOURCES}

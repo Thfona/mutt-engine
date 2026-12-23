@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -11,6 +12,7 @@
 #include "mutt/shepherd/document.h"
 #include "mutt/shepherd/game_platform.h"
 #include "mutt/shepherd/play_session.h"
+#include "mutt/shepherd/prefab_commands.h"
 #include "mutt/shepherd/project_files.h"
 #include "mutt/shepherd/run_editor.h"
 #include "mutt/shepherd/selection.h"
@@ -152,6 +154,16 @@ public:
     // Shows a result of a command that creates objects by selecting them.
     void selectCreated(const Result<std::vector<Id64>>& created);
 
+    // --- Prefabs ---
+
+    // What an instance has in another way than its prefab. Without a change that is still being made.
+    const std::vector<corgi::PrefabDifference>& differences(Id64 instance);
+    using Differences = std::vector<corgi::PrefabDifference>;
+    // Both run at the end of the frame.
+    void revert(Id64 instance, Differences differences);
+    void apply(Id64 instance, Differences differences);
+    void createPrefabs(const std::vector<Id64>& objects, const std::string& folder);
+
     // The Hierarchy starts to rename this object.
     Id64 renaming;
     // The Scene view shows the selection in the next frame.
@@ -166,6 +178,8 @@ private:
         std::function<Result<void>(collie::Object)> save;
         ImGuiID control = 0;
     };
+    // Looks at another part of the world when a prefab or the scene takes the place of the other.
+    void followPage();
     // Scripts that have a new version.
     void reloadScripts(const labrador::FileChanges& changes);
     void readWindowShape();
@@ -186,6 +200,17 @@ private:
     std::optional<Draft> draft_;
     float scriptTimeLimit_ = 5.0f;
     std::vector<std::function<void()>> later_;
+    struct View {
+        Vec2 position;
+        float height = 0.0f;
+    };
+    int page_ = 0;
+    std::map<int, View> views_;  // of the files that are not shown
+    struct KnownDifferences {
+        std::uint64_t revision = 0;
+        std::vector<corgi::PrefabDifference> list;
+    };
+    std::map<Id64, KnownDifferences> differences_;
 };
 
 }  // namespace mutt::shepherd::ui

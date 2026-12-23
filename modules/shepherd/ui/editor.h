@@ -78,6 +78,10 @@ private:
     void openAsset(const Session::OpenRequest& request);
     // Runs the action once unsaved changes are saved or given up. Not at all if the user cancels.
     void whenSaved(Action action);
+    // The same for the prefab that is open, if there is one.
+    void whenPrefabSaved(Action action);
+    void saveAll(Action then);
+    void prefabBar();
     // Asks for a name first if there is none. The action runs after the scene was saved.
     void save(Action then = {});
     void saveAs(Action then = {});
@@ -114,6 +118,7 @@ private:
     // Projects and scenes change between frames only.
     Action next_;
     Action afterSaving_;       // of the unsaved changes dialog
+    bool leavingPrefab_ = false;  // that dialog is only about the open prefab
     Action afterNaming_;       // of the save dialog
     std::string lockedFolder_;
     const char* openDialog_ = nullptr;

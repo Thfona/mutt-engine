@@ -47,6 +47,8 @@ public:
     void clickPage(const char* page, const char* panel);
     bool has(std::string_view label, std::string_view window = {}) const;
     ImVec2 centerOf(std::string_view label, std::string_view window = {}) const;
+    // The last of several controls with the same label.
+    ImVec2 lastCenterOf(std::string_view label, std::string_view window) const;
     ImRect areaOf(std::string_view label, std::string_view window = {}) const;
     // Scrolls down in a window until the control can be seen.
     void reveal(std::string_view label, const char* window);

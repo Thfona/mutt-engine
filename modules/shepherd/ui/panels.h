@@ -29,6 +29,8 @@ private:
     void row(Session& session, corgi::GameObject& object, std::size_t index);
     void click(Session& session, Id64 id);
     void drop(Session& session, Id64 parent, int index, const ImGuiPayload& payload);
+    void dropAssets(Session& session, Id64 parent);
+    void prefabMenu(Session& session, const corgi::GameObject& object);
     void createMenu(Session& session, Id64 parent);
     bool matches(const corgi::GameObject& object);
 
@@ -66,6 +68,8 @@ private:
     void select(Session& session, const std::string& path, const std::vector<std::string>& shown);
     void moveTo(Session& session, const std::string& folder);
     void acceptMove(Session& session, const std::string& folder);
+    // Makes prefabs of objects from the Hierarchy.
+    void acceptObjects(Session& session, const std::string& folder);
     void createMenu(Session& session);
     void fileMenu(Session& session, const std::string& path);
     void folderRow(Session& session, const std::string& folder);
@@ -152,6 +156,14 @@ private:
     void drawComponent(Session& session, const ComponentGroup& group);
     void drawProperty(Session& session, const ComponentGroup& group, const collie::Property& property);
     void drawAddComponent(Session& session, const std::vector<Id64>& objects);
+    // What the shown objects have in another way than their prefabs.
+    std::vector<const corgi::PrefabDifference*> differencesOf(Session& session, const ComponentGroup& group,
+                                                              const std::string& property) const;
+    // A mark beside the control that was drawn last, with a menu to use the prefab again or to change it.
+    void prefabMark(Session& session, const std::vector<const corgi::PrefabDifference*>& differences);
+    // The entries of that menu.
+    void prefabItems(Session& session, const std::vector<const corgi::PrefabDifference*>& differences);
+    void drawInstance(Session& session, const corgi::GameObject& object);
     void drawAssets(Session& session, const TextureLookup& textures);
 
     PropertyControls controls_;

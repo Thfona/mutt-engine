@@ -18,6 +18,113 @@ using collie::Property;
 using collie::Var;
 using corgi::GameObject;
 
+using corgi::PrefabDifference;
+
+std::vector<const PrefabDifference*> InspectorPanel::differencesOf(Session& session, const ComponentGroup& group,
+                                                                   const std::string& property) const {
+    std::vector<const PrefabDifference*> result;
+    for (const ComponentGroup::Target& target : group.targets) {
+        const GameObject* instance = session.game() ? nullptr : instanceOf(session.document(), target.object);
+        if (!instance) {
+            continue;
+        }
+        const Id64 component = group.isTransform ? Id64{} : target.component;
+        for (const PrefabDifference& difference : session.differences(instance->fileId())) {
+            const bool added = difference.kind == PrefabDifference::Kind::AddedComponent && property == "enabled";
+            const bool changed = difference.kind == PrefabDifference::Kind::Property && difference.property == property;
+            if (difference.object == target.object && difference.component == component && (added || changed)) {
+                result.push_back(&difference);
+            }
+        }
+    }
+    return result;
+}
+
+namespace {
+
+// Beside the control that was drawn last.
+void drawPrefabMark() {
+    const ImVec2 low = ImGui::GetItemRectMin();
+    const float width = std::max(2.0f, ImGui::GetFontSize() * 0.15f);
+    ImGui::GetWindowDrawList()->AddRectFilled({low.x - width * 2.0f, low.y}, {low.x - width, ImGui::GetItemRectMax().y},
+                                              Colors::prefab);
+}
+
+}  // namespace
+
+void InspectorPanel::prefabMark(Session& session, const std::vector<const PrefabDifference*>& differences) {
+    if (differences.empty()) {
+        return;
+    }
+    drawPrefabMark();
+    if (ImGui::BeginPopupContextItem("Prefab menu")) {
+        prefabItems(session, differences);
+        ImGui::EndPopup();
+    }
+}
+
+void InspectorPanel::prefabItems(Session& session, const std::vector<const PrefabDifference*>& differences) {
+    const auto each = [&](auto action) {
+        for (const PrefabDifference* difference : differences) {
+            const Id64 owner = difference->object;
+            if (const GameObject* instance = instanceOf(session.document(), owner)) {
+                (session.*action)(instance->fileId(), {*difference});
+            }
+        }
+    };
+    if (ImGui::MenuItem("Revert")) {
+        each(&Session::revert);
+    }
+    // Several objects cannot all give the prefab their value.
+    if (ImGui::MenuItem("Apply to prefab", nullptr, false, differences.size() == 1)) {
+        each(&Session::apply);
+    }
+}
+
+void InspectorPanel::drawInstance(Session& session, const GameObject& object) {
+    const GameObject* instance = session.game() ? nullptr : instanceOf(session.document(), object.fileId());
+    if (!instance) {
+        return;
+    }
+    const Id64 id = instance->fileId();
+    const Session::Differences& all = session.differences(id);
+    if (instance == &object) {
+        const std::string path = prefabPathOf(object);
+        ImGui::AlignTextToFramePadding();
+        ImGui::PushStyleColor(ImGuiCol_Text, Colors::prefab);
+        ImGui::TextUnformatted(path.empty() ? "Instance of a missing prefab" : ("Instance of " + nameOf(path)).c_str());
+        ImGui::PopStyleColor();
+        ImGui::BeginDisabled(path.empty());
+        if (ImGui::Button("Open prefab")) {
+            session.opening = Session::OpenRequest{path};
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(all.empty());
+        if (ImGui::Button("Revert all")) {
+            session.revert(id, all);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Apply all")) {
+            session.apply(id, all);
+        }
+        ImGui::EndDisabled();
+    }
+    // What is not there any more has no control of its own.
+    int number = 0;
+    for (const PrefabDifference& difference : all) {
+        const bool component = difference.kind == PrefabDifference::Kind::RemovedComponent;
+        if (difference.object != object.fileId() || (!component && difference.kind != PrefabDifference::Kind::RemovedObject)) {
+            continue;
+        }
+        ImGui::PushID(number++);
+        ImGui::Selectable(("Removed " + (component ? collie::labelFor(difference.name) : difference.name)).c_str());
+        ImGui::SetItemTooltip("Right-click to bring it back, or to remove it from the prefab");
+        prefabMark(session, {&difference});
+        ImGui::PopID();
+    }
+}
+
 void InspectorPanel::drawProperty(Session& session, const ComponentGroup& group, const Property& property) {
     const PropertyControls::Values values = propertyValues(session.objects(), group, property);
     if (values.empty()) {
@@ -42,6 +149,8 @@ void InspectorPanel::drawProperty(Session& session, const ComponentGroup& group,
     if (!property.tooltip.empty()) {
         ImGui::SetItemTooltip("%s", property.tooltip.c_str());
     }
+    const bool own = group.own && group.own->findProperty(property.name) == &property;
+    prefabMark(session, differencesOf(session, group, (own ? "properties." : "") + property.name));
     ImGui::TableNextColumn();
     if (open) {
         ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x);
@@ -73,14 +182,21 @@ void InspectorPanel::drawComponent(Session& session, const ComponentGroup& group
     const bool open = ImGui::CollapsingHeader(header.c_str(),
                                               ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_AllowOverlap);
     const bool playing = session.game() != nullptr;
-    const bool menu = !group.isTransform && !playing && ImGui::BeginPopupContextItem("Component menu");
-    if (menu) {
+    const auto fromPrefab = group.isTransform ? std::vector<const PrefabDifference*>()
+                                              : differencesOf(session, group, "enabled");
+    if (!fromPrefab.empty()) {
+        drawPrefabMark();
+    }
+    if (!group.isTransform && !playing && ImGui::BeginPopupContextItem("Component menu")) {
         if (ImGui::MenuItem("Remove component")) {
             session.later([&session, group] {
                 CommandScope edit(session.document(), "Remove " + group.title);
                 removeComponents(edit, group);
                 session.notices().check(edit.commit());
             });
+        }
+        if (!fromPrefab.empty()) {
+            prefabItems(session, fromPrefab);
         }
         ImGui::EndPopup();
     }
@@ -190,6 +306,13 @@ void InspectorPanel::drawObjects(Session& session, const std::vector<Id64>& obje
             setAll(name, property, on);
         }
         ImGui::PopItemFlag();
+        ComponentGroup group{.isTransform = true};
+        for (const Id64 id : objects) {
+            group.targets.push_back({id, {}});
+        }
+        ImGui::PushID(property);
+        prefabMark(session, differencesOf(session, group, property));
+        ImGui::PopID();
     };
     check("##active", "Change Active", "active", [](const GameObject& object) { return object.active(); });
     ImGui::SetItemTooltip("Active");
@@ -215,6 +338,9 @@ void InspectorPanel::drawObjects(Session& session, const std::vector<Id64>& obje
         ImGui::TextUnformatted(problem.c_str());
         ImGui::PopTextWrapPos();
         ImGui::PopStyleColor();
+    }
+    if (objects.size() == 1) {
+        drawInstance(session, last);
     }
     ImGui::Spacing();
 }

@@ -42,11 +42,11 @@ struct PrefabEditor : HeadlessEditor {
         edit.object(id(object)).set(path, std::move(value));
         ok(edit.commit());
     }
-    int order(std::string_view name) const { return find(name).getComponent<dalmatian::SpriteRenderer>()->order; }
+    int order(std::string_view name) const { return find(name).getComponent<dalmatian::SpriteRenderer>()->order(); }
     std::vector<PrefabDifference> differences(std::string_view name) const {
         return ok(corgi::findDifferences(find(name)));
     }
-    std::string file(const std::string& name) const { return ok(engine.engine().assets().readText("res://" + name)); }
+    std::string file(const std::string& name) const { return ok(document.engine().assets().readText("res://" + name)); }
 };
 
 }  // namespace
@@ -265,9 +265,10 @@ TEST_CASE("a prefab that another program changed cannot get its old commands bac
     editor.set("Turret", "active", false);
     PrefabEditor::ok(editor.document.save());
     PrefabEditor::ok(editor.document.closePrefab());
+    const labrador::AssetManager& assets = editor.document.engine().assets();
     std::string text = editor.file("tank.prefab");
     text.replace(text.find("\"Turret\""), 8, "\"Cannon\"");
-    editor.engine.write("tank.prefab", text);
+    REQUIRE(assets.files().writeAtomic(assets.folders().project + "/tank.prefab", std::string_view(text)).ok());
     CHECK_FALSE(editor.document.undo().ok());
     CHECK(editor.document.isPrefab());
     CHECK(editor.document.scene().find("Cannon"));

@@ -186,6 +186,14 @@ std::vector<std::string> draggedPaths(const ImGuiPayload* payload) {
     return paths;
 }
 
+std::vector<Id64> draggedIds(const ImGuiPayload& payload) {
+    std::vector<Id64> ids(static_cast<std::size_t>(payload.DataSize) / sizeof(Id64));
+    if (!ids.empty()) {
+        std::memcpy(ids.data(), payload.Data, ids.size() * sizeof(Id64));
+    }
+    return ids;
+}
+
 void dragPaths(const std::vector<std::string>& paths) {
     std::string text;
     for (const std::string& path : paths) {
