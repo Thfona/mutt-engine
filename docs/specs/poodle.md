@@ -82,11 +82,14 @@ self.animator:trigger("attack")
 ```
 
 - `Animator` gains a `states` property, used instead of `clip`. `animator.state` gives the current state and can be read only.
-- Parameters are numbers, `true` or `false`, or triggers. A trigger stays set until a transition uses it, or until the end of the frame.
-- Each frame, transitions are checked in the order listed, and the first whose conditions all hold is taken. This repeats until none applies, up to eight times.
-- `atEnd` waits for the clip to finish. `*` means any state except the target itself.
-- `speedFrom` multiplies the clip's speed by a parameter.
-- Calling `play` on an animator with states is an error, because the two would compete.
+- Parameters are numbers, `true` or `false`, or triggers. A trigger stays set until a transition uses it, or until the transitions have been checked once.
+- Each frame, after the clip has moved on, transitions are checked in the order listed, and the first whose conditions all hold is taken. This repeats until none applies, up to eight times.
+- `atEnd` waits for the clip to finish, so it never applies to a clip that loops. With `when` as well, both are needed. A transition without either is an error. `*` means any state except the target itself.
+- A condition is `[trigger]`, or `[parameter, comparison, value]` with `==`, `!=`, `<`, `<=`, `>`, or `>=`. Only the first two work with `true` and `false`.
+- A state always begins with the first frame of its clip, also if the state before used the same clip.
+- `speedFrom` multiplies the clip's speed by a parameter. Below zero, it counts as zero.
+- Calling `play` on an animator with states is an error, because the two would compete. So is assigning `clip` once the states are in use.
+- When the file changes while the game runs, the current state and the parameters are kept where they still exist.
 
 The editor shows a `.states` file as lists of states and transitions, not as a diagram (DEC-063).
 
@@ -98,6 +101,7 @@ A clip frame can name an event: `{ "region": [0, 0, 32, 32], "duration": 0.1, "e
 - Starting a clip sends the event of its first frame.
 - When a clip without looping ends, the object receives `AnimationFinished { clip }`.
 - Events are sent in step 5, after every animator has advanced.
+- A clip that repeats more than 100 times in one frame sends the events of only 100 passes.
 
 ## 4. Tests
 

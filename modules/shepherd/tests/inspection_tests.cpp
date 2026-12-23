@@ -86,6 +86,8 @@ TEST_CASE("every property can be read, changed, reset, and undone") {
                                      "data\4\0\0\0\x80\x80\x80\x80", 48);
     HeadlessEditor editor({.files = {{"square.png", whiteSquare()}, {"a.lua", "return {}"}, {"a.ttf", font},
                                      {"a.wav", std::string(sound)},
+                                     {"a.states", R"({"format": "mutt.states", "version": 1, "start": "a",
+                                                      "states": {"a": {"clip": {"path": "res://a.anim"}}}})"},
                                      {"a.anim", R"({"format": "mutt.animation", "version": 1,
                                          "texture": {"path": "res://square.png"},
                                          "frames": [{"region": [0, 0, 8, 8], "duration": 0.1}]})"},

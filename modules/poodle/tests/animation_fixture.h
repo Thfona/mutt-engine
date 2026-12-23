@@ -10,7 +10,9 @@
 
 #include "mutt/beagle/log.h"
 #include "mutt/corgi/corgi_module.h"
+#include "mutt/corgi/events.h"
 #include "mutt/corgi/game_object.h"
+#include "mutt/corgi/transform.h"
 #include "mutt/dalmatian/dalmatian_module.h"
 #include "mutt/dalmatian/image.h"
 #include "mutt/dalmatian/sprite_renderer.h"
@@ -42,7 +44,9 @@ struct Animation {
         for (corgi::Module* item : modules) {
             item->registerTypes(registry);
         }
-        REQUIRE(registry.finish().ok());
+        const auto finished = registry.finish();
+        INFO((finished ? std::string() : finished.error().text()));
+        REQUIRE(finished.ok());
         REQUIRE(rendering.configure({}).ok());
         assets = std::make_unique<labrador::AssetManager>(
             files, labrador::AssetFolders{root.generic_string(), (root / "user").generic_string()});
@@ -72,12 +76,14 @@ struct Animation {
         REQUIRE(files.writeAtomic((root / name).generic_string(), text).ok());
         REQUIRE(assets->openIndex(labrador::IndexSource::Scan).ok());
     }
-    // One frame of 16 pixels for each duration.
-    labrador::AssetRef<Clip> clip(const std::string& name, const std::vector<std::string>& durations, bool loop) {
+    // One frame of 16 pixels for each duration. Events are the names for the frames, empty for none.
+    labrador::AssetRef<Clip> clip(const std::string& name, const std::vector<std::string>& durations, bool loop,
+                                  const std::vector<std::string>& events = {}) {
         std::string frames;
         for (std::size_t i = 0; i < durations.size(); ++i) {
             frames += (i ? ", " : "") + std::string(R"({"region": [)") + std::to_string(i * 16) +
-                      R"(, 0, 16, 16], "duration": )" + durations[i] + "}";
+                      R"(, 0, 16, 16], "duration": )" + durations[i] +
+                      (i < events.size() && !events[i].empty() ? ", \"event\": \"" + events[i] + "\"" : "") + "}";
         }
         write(name, R"({"format": "mutt.anim", "version": 1, "texture": {"path": "res://hero.png"}, "loop": )" +
                         std::string(loop ? "true" : "false") + ", \"frames\": [" + frames + "]}");
@@ -87,7 +93,7 @@ struct Animation {
         GameObject* object = world->scene().createObject("Hero");
         object->addComponent<dalmatian::SpriteRenderer>();
         auto* animator = object->addComponent<Animator>();
-        animator->setClip(clip);
+        REQUIRE(animator->setClip(clip).ok());
         return *animator;
     }
     void frame(float delta, bool paused = false) {
@@ -103,6 +109,18 @@ struct Animation {
     void begin() {
         frame(0);
         frame(0);
+    }
+};
+
+// Notes the events of an animator in the order in which they arrive.
+struct Heard {
+    std::vector<std::string> names;
+    explicit Heard(Animator& animator) {
+        corgi::EventChannel& channel = animator.gameObject().events();
+        corgi::Component& owner = animator.transform();
+        channel.subscribe<AnimationEvent>(owner, [this](const AnimationEvent& event) { names.push_back(event.name); });
+        channel.subscribe<AnimationFinished>(
+            owner, [this](const AnimationFinished& event) { names.push_back("end of " + event.clip.path()); });
     }
 };
 

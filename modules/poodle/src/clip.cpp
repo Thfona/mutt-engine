@@ -36,6 +36,12 @@ Result<Clip::Frame> readFrame(const collie::Value& value, double start) {
         return invalid("duration must be a number of seconds greater than zero");
     }
     frame.end = start + duration->number();
+    if (const collie::Value* event = object->find("event")) {
+        if (!event->asString() || event->asString()->empty()) {
+            return invalid("event must be the name of an event");
+        }
+        frame.event = *event->asString();
+    }
     return frame;
 }
 
