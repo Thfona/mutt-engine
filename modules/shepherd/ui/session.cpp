@@ -94,6 +94,12 @@ Result<std::unique_ptr<Session>> Session::open(newfoundland::Platform& platform,
     }
     std::unique_ptr<Session> session(new Session(platform, notices));
     MUTT_TRY_ASSIGN(session->engine_, Engine::create(*session->gamePlatform_, std::move(options)));
+    if (host.editorModules) {
+        session->editorModules_ = host.editorModules();
+        for (const auto& module : session->editorModules_) {
+            module->registerControls(session->customControls_);
+        }
+    }
     session->document_ = std::make_unique<Document>(*session->engine_);
     session->document_->onFilesChanged(
         [raw = session.get()](const labrador::FileChanges& changes) {

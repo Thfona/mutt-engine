@@ -84,10 +84,11 @@ std::string UiDriver::makeProject(const std::string& name) {
     return project;
 }
 
-void UiDriver::start(const std::string& project) {
+void UiDriver::start(const std::string& project, EditorHost host) {
     ui::EditorOptions options;
     options.userFolder = path("user");
     options.project = project;
+    options.host = std::move(host);
     options.textures = [this](dalmatian::TextureId id) {
         return gui_ ? gui_->texture(id) : static_cast<ImTextureID>(static_cast<std::uint32_t>(id));
     };

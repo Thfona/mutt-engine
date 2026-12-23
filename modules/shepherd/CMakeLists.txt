@@ -5,6 +5,7 @@ mutt_add_module(shepherd
     src/asset_data.cpp
     src/command.cpp
     src/document.cpp
+    src/editor_module.cpp
     src/game_platform.cpp
     src/history.cpp
     src/inspection.cpp
@@ -74,6 +75,7 @@ set(MUTT_SHEPHERD_UI_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/tiles_panel.cpp")
 
 mutt_add_imgui(mutt_imgui)
+add_library(mutt::imgui ALIAS mutt_imgui)
 add_library(mutt_shepherd_ui STATIC ui/run_editor.cpp ${MUTT_SHEPHERD_UI_SOURCES})
 target_link_libraries(mutt_shepherd_ui
   PUBLIC mutt_shepherd
@@ -129,6 +131,7 @@ if(MUTT_BUILD_TESTS)
     SOURCES
       tests/ui_driver.cpp
       tests/ui_asset_tests.cpp
+      tests/ui_control_tests.cpp
       tests/ui_prefab_tests.cpp
       tests/ui_tile_tests.cpp
       tests/ui_tests.cpp

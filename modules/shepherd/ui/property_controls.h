@@ -14,7 +14,7 @@ namespace mutt::shepherd::ui {
 
 // One control for each type of property, for the Inspector and every window with settings.
 // See docs/specs/shepherd.md §4.4.
-class PropertyControls {
+class PropertyDrawer {
 public:
     static constexpr const char* mixedText = "mixed";
     using Values = std::vector<collie::Var>;

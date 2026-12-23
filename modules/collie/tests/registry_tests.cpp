@@ -128,7 +128,7 @@ TEST_CASE("properties carry what the editor shows") {
     class Special final : public Body {};
     registry.component<Body>("Body")
         .category("Physics")
-        .property("maxGroundAngle", &Body::maxGroundAngle, Attr::step(0.5))
+        .property("maxGroundAngle", &Body::maxGroundAngle, Attr::step(0.5), Attr::control("angle"))
         .property("layer", &Body::layer, Attr::label("Collides as"), Attr::choices("collisionLayers"), Attr::multiline());
     registry.component<Special>("Special").base<Body>();
     REQUIRE(registry.finish().ok());
@@ -137,6 +137,7 @@ TEST_CASE("properties carry what the editor shows") {
     CHECK(type.category == "Physics");
     CHECK(type.findProperty("maxGroundAngle")->label == "Max Ground Angle");
     CHECK(type.findProperty("maxGroundAngle")->step == 0.5);
+    CHECK(type.findProperty("maxGroundAngle")->control == "angle");
     CHECK(type.findProperty("layer")->label == "Collides as");
     CHECK(type.findProperty("layer")->choices == "collisionLayers");
     CHECK(type.findProperty("layer")->multiline);

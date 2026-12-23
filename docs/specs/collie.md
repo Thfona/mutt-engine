@@ -108,6 +108,7 @@ Unknown component types and properties are kept and written back when saving, wi
 | `step` | Amount a number changes when dragged |
 | `multiline` | Large text field |
 | `choices` | Name of a list, such as `renderLayers` or `collisionLayers`, that fills a drop-down |
+| `control` | From M2: name of a [custom control](shepherd.md#93-m2-custom-property-controls). Without such a control, the usual one is shown |
 
 Import settings and project sections are registered as structs, so the Inspector can edit them in the same way.
 

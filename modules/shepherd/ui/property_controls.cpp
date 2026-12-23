@@ -35,7 +35,7 @@ public:
             const ImVec2 low = ImGui::GetItemRectMin();
             const ImVec2 padding = ImGui::GetStyle().FramePadding;
             ImGui::GetWindowDrawList()->AddText({low.x + padding.x, low.y + padding.y},
-                                                ImGui::GetColorU32(ImGuiCol_TextDisabled), PropertyControls::mixedText);
+                                                ImGui::GetColorU32(ImGuiCol_TextDisabled), PropertyDrawer::mixedText);
         }
     }
     MixedScope(const MixedScope&) = delete;
@@ -78,7 +78,7 @@ std::string shortName(const std::string& path) {
 
 }  // namespace
 
-PropertyControls::Edit PropertyControls::numberControl(const char* id, const Property& property, bool whole,
+PropertyDrawer::Edit PropertyDrawer::numberControl(const char* id, const Property& property, bool whole,
                                                    const Values& values) {
     const MixedScope mixed(!allEqual(values), id);
     // A slider over a very large range could not be used.
@@ -106,7 +106,7 @@ PropertyControls::Edit PropertyControls::numberControl(const char* id, const Pro
 }
 
 // Vec2 and Rect. Each number is a control of its own, so that the others can stay different.
-PropertyControls::Edit PropertyControls::partsControl(const Property& property, const Values& values) {
+PropertyDrawer::Edit PropertyDrawer::partsControl(const Property& property, const Values& values) {
     const bool rect = back(values).get<Rect>() != nullptr;
     const auto part = [](Var& value, int index) -> float* {
         if (auto* vector = std::get_if<Vec2>(&value.data)) {
@@ -153,7 +153,7 @@ PropertyControls::Edit PropertyControls::partsControl(const Property& property, 
     return result;
 }
 
-PropertyControls::Edit PropertyControls::structControl(Session& session, const PropertyType& type, const Values& values) {
+PropertyDrawer::Edit PropertyDrawer::structControl(Session& session, const PropertyType& type, const Values& values) {
     Edit result;
     if (!type.type) {
         return result;
@@ -193,7 +193,7 @@ PropertyControls::Edit PropertyControls::structControl(Session& session, const P
     return result;
 }
 
-PropertyControls::Edit PropertyControls::arrayControl(Session& session, const Property& property, const PropertyType& type,
+PropertyDrawer::Edit PropertyDrawer::arrayControl(Session& session, const Property& property, const PropertyType& type,
                                                   const Values& values) {
     const auto sizeOf = [](const Var& value) {
         const auto* list = value.get<collie::VarList>();
@@ -285,7 +285,7 @@ PropertyControls::Edit PropertyControls::arrayControl(Session& session, const Pr
     return result;
 }
 
-PropertyControls::Edit PropertyControls::assetControl(Session& session, const PropertyType& type, const Values& values) {
+PropertyDrawer::Edit PropertyDrawer::assetControl(Session& session, const PropertyType& type, const Values& values) {
     Edit result;
     const auto pathOf = [](const Var& value) {
         const auto* asset = value.get<collie::AssetPointer>();
@@ -341,7 +341,7 @@ PropertyControls::Edit PropertyControls::assetControl(Session& session, const Pr
     return result;
 }
 
-PropertyControls::Edit PropertyControls::referenceControl(Session& session, const PropertyType& type,
+PropertyDrawer::Edit PropertyDrawer::referenceControl(Session& session, const PropertyType& type,
                                                       const Values& values) {
     Edit result;
     const SceneObjects& document = session.objects();
@@ -378,7 +378,7 @@ PropertyControls::Edit PropertyControls::referenceControl(Session& session, cons
     return result;
 }
 
-PropertyControls::Edit PropertyControls::control(Session& session, const Property& property, const PropertyType& type,
+PropertyDrawer::Edit PropertyDrawer::control(Session& session, const Property& property, const PropertyType& type,
                                              const Values& values) {
     const Var& value = back(values);
     const bool mixed = !allEqual(values);
@@ -407,6 +407,14 @@ PropertyControls::Edit PropertyControls::control(Session& session, const Propert
         ImGui::PopItemWidth();
         ImGui::EndGroup();
         return result;
+    }
+
+    if (const PropertyControl* custom = session.customControls().find(property, type)) {
+        PropertyEdit edit(session.engine().registry(), property, value, mixed);
+        ImGui::BeginGroup();
+        (*custom)(edit);
+        ImGui::EndGroup();
+        return edit.result() ? Edit([changed = *edit.result()](const Var&) { return changed; }) : std::nullopt;
     }
 
     // A list of names, from an enum or from the project.
@@ -487,7 +495,7 @@ PropertyControls::Edit PropertyControls::control(Session& session, const Propert
 
 // --- Data of files ---
 
-void PropertyControls::References::begin(labrador::AssetManager& assets) {
+void PropertyDrawer::References::begin(labrador::AssetManager& assets) {
     // Another project has other assets.
     if (assets_ != &assets) {
         assets_ = &assets;
@@ -497,13 +505,13 @@ void PropertyControls::References::begin(labrador::AssetManager& assets) {
     std::erase_if(known_, [&](const auto& entry) { return entry.second.frame < frame_ - 1; });
 }
 
-Result<Var> PropertyControls::References::object(const collie::FileReference&) {
+Result<Var> PropertyDrawer::References::object(const collie::FileReference&) {
     return Error(ErrorCode::InvalidData, "settings cannot refer to objects");
 }
 
-Result<Var> PropertyControls::References::component(const collie::FileReference& reference) { return object(reference); }
+Result<Var> PropertyDrawer::References::component(const collie::FileReference& reference) { return object(reference); }
 
-Result<Var> PropertyControls::References::asset(const collie::AssetReference& reference, const std::string& assetType) {
+Result<Var> PropertyDrawer::References::asset(const collie::AssetReference& reference, const std::string& assetType) {
     const auto [entry, isNew] = known_.try_emplace(assetType + "\n" + reference.id.toString() + "\n" + reference.path);
     if (isNew) {
         entry->second.asset = assets_->loadUntyped(reference, assetType, "the editor");
@@ -512,7 +520,7 @@ Result<Var> PropertyControls::References::asset(const collie::AssetReference& re
     return Var(entry->second.asset);
 }
 
-bool PropertyControls::drawData(Session& session, const collie::TypeInfo& type, collie::Object& data,
+bool PropertyDrawer::drawData(Session& session, const collie::TypeInfo& type, collie::Object& data,
                                 std::span<const std::string_view> hidden) {
     bool changed = false;
     if (!ImGui::BeginTable("Properties", 3, ImGuiTableFlags_SizingFixedFit)) {

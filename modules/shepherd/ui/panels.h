@@ -129,7 +129,7 @@ private:
     bool action(const std::string& name, collie::Object& data);
     bool inputChoice(const char* id, std::string& input, vizsla::ActionType type);
 
-    PropertyControls controls_;
+    PropertyDrawer controls_;
     int page_ = 0;
     ImGuiID renaming_ = 0;
     std::string newName_;
@@ -166,7 +166,7 @@ private:
     void drawInstance(Session& session, const corgi::GameObject& object);
     void drawAssets(Session& session, const TextureLookup& textures);
 
-    PropertyControls controls_;
+    PropertyDrawer controls_;
     std::string search_;
 };
 

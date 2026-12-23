@@ -28,7 +28,7 @@ public:
     // A project with a white image of one world unit, square.png. Returns its folder.
     std::string makeProject(const std::string& name = "game");
     // Starts the editor, with a project or on the start screen.
-    void start(const std::string& project = {});
+    void start(const std::string& project = {}, EditorHost host = {});
     // Ends it like closing the program.
     void stop();
     // Ends it like a crash after the last copy of unsaved work.

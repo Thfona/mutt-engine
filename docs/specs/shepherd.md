@@ -413,7 +413,22 @@ void MyEditorModule::registerControls(PropertyControls& controls) {
 
 The control receives the current value and returns a new one. Undo, resetting, overrides, and mixed values work without extra code, because the Inspector still makes the change.
 
+`MyEditorModule` derives from `EditorModule`. A control by type is for registered structs and enums, also inside lists and other structs. If a property has both, the name goes before the type. If the editor has no control with the name, for example because it is the standard editor, it shows the usual one.
+
 Editor code for a game's module goes in a separate target, `my_module_editor`, passed to `mutt_add_game(... EDITOR_MODULES my_module_editor)`. It is never part of the game.
+
+```cmake
+if(TARGET mutt::shepherd_ui)         # this copy of the engine has the editor
+    add_library(my_module_editor STATIC src/my_module_editor.cpp)
+    target_link_libraries(my_module_editor PRIVATE my_module mutt::shepherd mutt::imgui)
+endif()
+```
+
+```cpp
+MUTT_GAME_EDITOR_MODULE(my_module_editor, my_game::MyEditorModule);
+```
+
+`samples/cpp_module` has a control for the speed of its component.
 
 ### 9.4 M2: UI editing
 

@@ -9,7 +9,7 @@
 #include "mutt/corgi/module.h"
 #include "mutt/shepherd/run_editor.h"
 
-@MUTT_DECLARATIONS@
+@MUTT_DECLARATIONS@@MUTT_EDITOR_DECLARATIONS@
 namespace {
 
 std::vector<std::unique_ptr<mutt::corgi::Module>> createModules() {
@@ -17,8 +17,13 @@ std::vector<std::unique_ptr<mutt::corgi::Module>> createModules() {
 @MUTT_CREATIONS@    return modules;
 }
 
+std::vector<std::unique_ptr<mutt::shepherd::EditorModule>> createEditorModules() {
+    std::vector<std::unique_ptr<mutt::shepherd::EditorModule>> modules;
+@MUTT_EDITOR_CREATIONS@    return modules;
+}
+
 int run(const std::vector<std::string>& arguments) {
-    return mutt::shepherd::runEditor(arguments, {.modules = createModules});
+    return mutt::shepherd::runEditor(arguments, {.modules = createModules, .editorModules = createEditorModules});
 }
 
 }  // namespace

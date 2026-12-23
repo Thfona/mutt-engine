@@ -57,6 +57,8 @@ public:
     // What the panels show: the running game, or else the open scene.
     const SceneObjects& objects() const { return play_ ? static_cast<const SceneObjects&>(*play_) : *document_; }
     Notices& notices() const { return notices_; }
+    // What the game adds to its editor.
+    const PropertyControls& customControls() const { return customControls_; }
     // The size of the game's window, which decides how much a camera shows.
     dalmatian::PixelSize windowShape() const { return windowShape_; }
     Selection selection;
@@ -191,6 +193,8 @@ private:
     Notices& notices_;
     std::unique_ptr<GamePlatform> gamePlatform_;
     std::unique_ptr<Engine> engine_;
+    std::vector<std::unique_ptr<EditorModule>> editorModules_;
+    PropertyControls customControls_;
     std::unique_ptr<Document> document_;
     std::unique_ptr<PlaySession> play_;
     std::string textBeforePlaying_;

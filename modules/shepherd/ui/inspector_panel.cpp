@@ -126,7 +126,7 @@ void InspectorPanel::drawInstance(Session& session, const GameObject& object) {
 }
 
 void InspectorPanel::drawProperty(Session& session, const ComponentGroup& group, const Property& property) {
-    const PropertyControls::Values values = propertyValues(session.objects(), group, property);
+    const PropertyDrawer::Values values = propertyValues(session.objects(), group, property);
     if (values.empty()) {
         return;
     }
@@ -155,7 +155,7 @@ void InspectorPanel::drawProperty(Session& session, const ComponentGroup& group,
     if (open) {
         ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x);
         ImGui::BeginDisabled(property.readOnly);
-        if (const PropertyControls::Edit edit = controls_.control(session, property, property.type, values)) {
+        if (const PropertyDrawer::Edit edit = controls_.control(session, property, property.type, values)) {
             session.change("Change " + property.label, [&](CommandScope& scope) {
                 changeProperty(scope, session.objects(), group, property, *edit);
             });
@@ -320,7 +320,7 @@ void InspectorPanel::drawObjects(Session& session, const std::vector<Id64>& obje
     const bool differentNames = mixed([](const GameObject& object) { return object.name(); });
     std::string name = differentNames ? std::string() : last.name();
     ImGui::SetNextItemWidth(-FLT_MIN);
-    if (textField("##name", name, false, differentNames ? PropertyControls::mixedText : nullptr)) {
+    if (textField("##name", name, false, differentNames ? PropertyDrawer::mixedText : nullptr)) {
         setAll("Rename", "name", name);
     }
     check("Run while paused", "Change Run While Paused", "runWhilePaused",
