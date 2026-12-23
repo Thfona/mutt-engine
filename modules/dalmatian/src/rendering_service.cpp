@@ -176,13 +176,18 @@ void RenderingService::drawToWindow(float alpha) {
     window_.reset();
     inFrame_ = false;
     renderer_.resetStatistics();
-    auto window = renderer_.gpu().beginFrame();
-    if (!window) {
-        beagle::logger().writeRepeating("dalmatian.frame", beagle::Severity::Error, "dalmatian", window.error().text());
-        return;
+    if (target_) {
+        window_ = target_;
+    } else {
+        auto window = renderer_.gpu().beginFrame();
+        if (!window) {
+            beagle::logger().writeRepeating("dalmatian.frame", beagle::Severity::Error, "dalmatian",
+                                            window.error().text());
+            return;
+        }
+        inFrame_ = true;
+        window_ = *window;
     }
-    inFrame_ = true;
-    window_ = *window;
     if (!window_) {
         return;  // minimized
     }
@@ -202,11 +207,11 @@ void RenderingService::drawToWindow(float alpha) {
 }
 
 void RenderingService::finish() {
+    window_.reset();
     if (!inFrame_) {
         return;
     }
     inFrame_ = false;
-    window_.reset();
     if (const auto result = renderer_.gpu().endFrame(); !result) {
         beagle::logger().writeRepeating("dalmatian.frame", beagle::Severity::Error, "dalmatian", result.error().text());
     }
@@ -220,6 +225,8 @@ View RenderingService::lastView() const {
     return camera ? camera->view(1.0f) : View{};
 }
 
-PixelSize RenderingService::lastSize() const { return size_.value_or(renderer_.gpu().windowSize()); }
+PixelSize RenderingService::lastSize() const {
+    return size_ ? *size_ : target_ ? target_->size : renderer_.gpu().windowSize();
+}
 
 }  // namespace mutt::dalmatian

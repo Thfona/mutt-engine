@@ -1,0 +1,29 @@
+#pragma once
+
+#include <memory>
+#include <unordered_map>
+
+#include "mutt/corgi/world.h"
+
+namespace mutt::shepherd {
+
+// The objects that the panels show: those of the open scene, or those of the running game. Objects are tracked by file
+// ID, because one that is deleted and restored gets a new handle. The running game has the same IDs as the scene that it
+// was started from.
+class SceneObjects {
+public:
+    explicit SceneObjects(std::unique_ptr<corgi::World> world) : world_(std::move(world)) {}
+    SceneObjects(const SceneObjects&) = delete;
+    SceneObjects& operator=(const SceneObjects&) = delete;
+
+    corgi::World& world() const { return *world_; }
+    corgi::Scene& scene() const { return world_->scene(); }
+    // nullptr if there is none with this ID.
+    corgi::GameObject* find(Id64 id) const;
+
+private:
+    std::unique_ptr<corgi::World> world_;
+    mutable std::unordered_map<Id64, Handle<corgi::GameObject>> byId_;
+};
+
+}  // namespace mutt::shepherd

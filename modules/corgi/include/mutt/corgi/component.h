@@ -51,6 +51,14 @@ public:
     std::string_view typeName() const;
     // What must be on the same object. By default, what the type declares.
     virtual std::span<const collie::Requirement> requirements() const;
+    // Properties of this component alone, such as those that a script declares. nullptr if it cannot have any. They can
+    // change with the other properties. Files keep them in an object called "properties" beside the others.
+    virtual const collie::TypeInfo* ownProperties() const { return nullptr; }
+    // Values in the file that match none of them. They are kept when the scene is saved.
+    const collie::Object& unusedProperties() const { return unusedProperties_; }
+    void removeUnusedProperty(std::string_view name) { unusedProperties_.erase(name); }
+    // Why the component cannot work, for the editor. Empty if all is well.
+    virtual std::string problem() const { return {}; }
     Id64 fileId() const { return fileId_; }
     // Higher for components created later. Used to keep the order of equal elements stable.
     std::uint64_t creationIndex() const { return creationIndex_; }
@@ -103,6 +111,7 @@ private:
     bool destroyed_ = false;  // waits for step 6
     bool removed_ = false;    // about to be freed
     collie::Object unknownProperties_;
+    collie::Object unusedProperties_;
 };
 
 }  // namespace mutt::corgi

@@ -160,6 +160,7 @@ ProjectState loadProjectState(const FileSystem& files, const std::string& projec
     read(*file, "showIcons", state.showIcons);
     read(*file, "showColliders", state.showColliders);
     state.axes = text(*file, "axes") == "object" ? HandleAxes::Object : HandleAxes::World;
+    state.gameSize = text(*file, "gameSize");
     read(*file, "snap", state.snap.enabled);
     read(*file, "snapGrid", state.snap.grid, true);
     read(*file, "snapRotation", state.snap.rotation, true);
@@ -177,6 +178,7 @@ Result<void> saveProjectState(const FileSystem& files, const std::string& projec
     file.set("showIcons", state.showIcons);
     file.set("showColliders", state.showColliders);
     file.set("axes", state.axes == HandleAxes::Object ? "object" : "world");
+    file.set("gameSize", state.gameSize);
     file.set("snap", state.snap.enabled);
     file.set("snapGrid", state.snap.grid);
     file.set("snapRotation", state.snap.rotation);

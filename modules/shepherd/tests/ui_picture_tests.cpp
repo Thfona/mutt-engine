@@ -76,3 +76,41 @@ TEST_CASE("the start screen is drawn") {
     keep(picture, "editor-start.png");
     CHECK(std::ranges::adjacent_find(picture.pixels, std::ranges::not_equal_to()) != picture.pixels.end());
 }
+
+TEST_CASE("the Game view shows the running game through its own camera") {
+    UiDriver ui(true);
+    ui.start(ui.makeProject());
+    const std::string_view components[] = {"SpriteRenderer"};
+    const Id64 box = *createObject(ui.document(), "Box", {}, {}, components);
+    {
+        CommandScope edit(ui.document(), "Picture");
+        edit.object(box)
+            .set("SpriteRenderer.sprite", collie::AssetPointer(ui.document().world().assets().loadUntyped(
+                                              {{}, "res://square.png"}, "Texture", "a test")))
+            .set("SpriteRenderer.tint", Color{1, 0, 0, 1})
+            .set("transform.scale", Vec2{2, 2});
+        REQUIRE(edit.commit().ok());
+    }
+    ui.session().selection.set({box});
+    ui.session().state.gameSize = "16:9";
+    MUTT_LOG_WARN("script", "\"Box\" is only a square");
+    ui.key(ImGuiKey_F5);
+    ui.frames(5);
+
+    const dalmatian::Image picture = ui.picture();
+    keep(picture, "playing.png");
+
+    const ImRect game = ui.editor().gamePanel().shownArea();
+    CHECK(pixel(picture, game.GetCenter()) == std::array{255, 0, 0});
+    CHECK(pixel(picture, {game.Min.x + 20, game.Min.y + 20}) != std::array{255, 0, 0});
+    CHECK(game.GetWidth() / game.GetHeight() > 1.7f);
+    CHECK(ui.log().errorCount() == 0);
+
+    // The Scene view shows the game as well, through the camera of the editor.
+    ui.key(ImGuiKey_F6);
+    ui.clickTab("Scene");
+    ui.frames(3);
+    REQUIRE(ui.has("View", "Scene"));
+    keep(ui.picture(), "playing-scene.png");
+    CHECK(pixel(ui.picture(), ui.editor().scenePanel().toWindow({0.6f, 0.3f})) == std::array{255, 0, 0});
+}

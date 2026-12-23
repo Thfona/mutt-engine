@@ -69,7 +69,16 @@ void clearDeadReferences(Scene& scene) {
                     continue;
                 }
                 void* pointer = collie::TypeInfo::pointer(*component);
-                for (const collie::Property& property : component->type()->properties) {
+                std::vector<const collie::Property*> properties;
+                for (const collie::TypeInfo* type : {component->type(), component->ownProperties()}) {
+                    if (type) {
+                        for (const collie::Property& property : type->properties) {
+                            properties.push_back(&property);
+                        }
+                    }
+                }
+                for (const collie::Property* item : properties) {
+                    const collie::Property& property = *item;
                     if (property.readOnly) {
                         continue;
                     }
@@ -246,10 +255,11 @@ Result<void> SceneReader::changeProperties(Component& component, const Object& v
     }
     component.unknownProperties_ = {};
     for (const auto& [name, value] : values) {
-        if (!type->findProperty(name)) {
+        if (!type->findProperty(name) && !(component.ownProperties() && name == ownPropertiesKey)) {
             component.unknownProperties_.set(name, value);
         }
     }
+    setOwnProperties(component, values);
     return {};
 }
 

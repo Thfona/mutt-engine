@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include <memory>
 #include <span>
 #include <string>
@@ -10,6 +11,7 @@
 namespace mutt::husky {
 
 class Runtime;
+struct ScriptClass;
 
 // The text of a .lua file.
 struct ScriptAsset {
@@ -27,8 +29,10 @@ public:
     const labrador::AssetRef<ScriptAsset>& script() const { return script_; }
     // Refused once the script has started to run.
     Result<void> setScript(labrador::AssetRef<ScriptAsset> script);
-    // Empty while a scene is only edited, because no script file is run then.
     std::span<const collie::Requirement> requirements() const override;
+    // What the script declares. Empty if there is no script, or if it does not load.
+    const collie::TypeInfo* ownProperties() const override;
+    std::string problem() const override;
 
 protected:
     corgi::Callbacks callbacks() const override;
@@ -47,8 +51,21 @@ private:
 
     // Loads the file and makes the instance if that has not happened. nullptr if the file does not load.
     const Instance* prepare() const;
+    // What the file declares. nullptr if it does not load.
+    const ScriptClass* scriptClass() const;
+
+    // --- Values of the declared properties ---
+
+    collie::Var value(const std::string& name) const;
+    Result<void> setValue(const std::string& name, const collie::Var& given);
+    // The last value that was set, or the default.
+    collie::Var storedValue(const collie::Property& property) const;
+    // Before the instance goes: takes over what the script changed without an assignment.
+    void keepLiveValues();
 
     labrador::AssetRef<ScriptAsset> script_;
+    // Those that differ from their defaults. They stay when the script is loaded again.
+    std::map<std::string, collie::Var> values_;
     mutable std::unique_ptr<Instance> instance_;
 };
 

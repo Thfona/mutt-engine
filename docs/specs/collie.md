@@ -113,7 +113,13 @@ Import settings and project sections are registered as structs, so the Inspector
 
 ### 5.2 M1: Types from scripts
 
-Husky creates a type for each script file from its declared properties. These types use the same metadata as C++ types but can be replaced when the script changes. Values that no longer match any property are kept in the scene file, and shown in the Inspector as unused with a button to remove them.
+Husky creates a type for each script file from its declared properties. These types use the same metadata as C++ types but can be replaced when the script changes. A component returns its type from `ownProperties()`. In a scene file, the values are nested under `properties` within those of the component:
+
+```json
+{ "type": "Script", "properties": { "script": { "$asset": "…", "path": "res://player.lua" }, "properties": { "speed": 8 } } }
+```
+
+Values that no longer match any property are kept in the scene file, and shown in the Inspector as unused with a button to remove them.
 
 ### 5.3 M2: Migrations
 

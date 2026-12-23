@@ -2,25 +2,23 @@
 
 #include "mutt/basenji/assert.h"
 #include "mutt/dalmatian/camera.h"
+#include "mutt/husky/script_service.h"
 
 namespace mutt::shepherd {
 
-using corgi::GameObject;
-
 Document::Document(Engine& engine, HistoryLimits limits)
-    : engine_(engine), world_(engine.createWorld(corgi::WorldMode::Edit)), history_(limits) {
+    : SceneObjects(engine.createWorld(corgi::WorldMode::Edit)), engine_(engine), history_(limits) {
     history_.clear();
 }
 
 void Document::replaced(std::string path) {
     path_ = std::move(path);
-    byId_.clear();
     history_.clear();
 }
 
 void Document::create() {
     MUTT_ASSERT_MSG(!editing_, "a command is still open");
-    const auto result = world_->loadSceneText(R"({"format": "mutt.scene", "version": 1, "objects": []})", "");
+    const auto result = world().loadSceneText(R"({"format": "mutt.scene", "version": 1, "objects": []})", "");
     MUTT_ASSERT_MSG(result.ok(), "an empty scene could not be loaded");
     scene().createObject("Camera")->addComponent<dalmatian::Camera>();
     replaced("");
@@ -31,7 +29,7 @@ Result<void> Document::open(const std::string& path) {
     MUTT_ASSERT_MSG(!editing_, "a command is still open");
     // Read directly, because the asset manager could still have an older version.
     MUTT_TRY_ASSIGN(std::string text, engine_.assets().readText(path));
-    MUTT_TRY(world_->loadSceneText(text, path));
+    MUTT_TRY(world().loadSceneText(text, path));
     replaced(path);
     remember(std::move(text));
     return {};
@@ -96,20 +94,9 @@ Result<void> Document::saveAs(const std::string& path) {
     return {};
 }
 
-GameObject* Document::find(Id64 id) const {
-    const auto lookUp = [&]() -> GameObject* {
-        const auto it = byId_.find(id);
-        GameObject* object = it != byId_.end() ? world_->find(it->second) : nullptr;
-        return object && !object->isDestroyed() && object->fileId() == id ? object : nullptr;
-    };
-    if (GameObject* object = lookUp()) {
-        return object;
-    }
-    byId_.clear();
-    for (const auto& root : scene().roots()) {
-        forEachInTree(*root, [&](GameObject& object) { byId_.emplace(object.fileId(), object.handle()); });
-    }
-    return lookUp();
+void Document::reloadScripts(std::span<const std::string> paths) {
+    MUTT_ASSERT_MSG(!editing_, "a command is still open");
+    world().service<husky::ScriptService>()->reload(paths);
 }
 
 Result<void> Document::apply(const Command& command, bool forward) {

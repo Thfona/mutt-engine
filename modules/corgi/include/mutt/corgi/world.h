@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <typeindex>
@@ -110,11 +111,22 @@ public:
         }
     }
 
+    // Calls the function for every component, also for inactive ones. It must not add or remove any.
+    template <class Function>
+    void forEachComponent(Function&& function) {
+        components_.forEach([&](Handle<Component>, Component* component) { function(*component); });
+    }
+
     // Edit mode only. Frees everything that was destroyed. In play mode, this happens in step 6 of the frame.
     void applyDestruction();
     // Edit mode only. Elements that are otherwise equal are drawn in creation order, which is tree order in a scene that
     // was just loaded. After objects were moved or restored, this makes the edited scene look the same.
     void orderByTree();
+
+    // Play mode, between frames. Runs OnDisable and OnDestroy, ends the subscriptions, calls the function, and then runs
+    // OnCreate and OnEnable again. OnStart follows in the next frame. The function can change how the component behaves,
+    // such as its script. A component that has not run yet only gets the function.
+    void restart(std::span<Component* const> components, const std::function<void(Component&)>& change);
 
     // --- Events ---
 

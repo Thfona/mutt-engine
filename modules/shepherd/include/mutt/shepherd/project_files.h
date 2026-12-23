@@ -46,6 +46,8 @@ struct ProjectState {
     bool showGrid = true;
     bool showIcons = true;
     bool showColliders = true;
+    // The name of one of gameSizes.
+    std::string gameSize{};
     HandleAxes axes = HandleAxes::World;
     SnapSettings snap{};
     friend bool operator==(const ProjectState&, const ProjectState&) = default;

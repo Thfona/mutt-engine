@@ -227,6 +227,7 @@ int emitObject(Runtime& runtime, lua_State* L) {
     return 0;
 }
 int emitWorld(Runtime& runtime, lua_State* L) {
+    runtime.refuseWhileDeclaring("World.emit");
     emitOn(runtime, L, runtime.world().events(), 1);
     return 0;
 }
@@ -243,7 +244,7 @@ int defineEvent(Runtime& runtime, lua_State* L) {
             fields.push_back(*field.get<std::string>());
         }
     }
-    orThrow(runtime.world().eventDispatcher().define(name, std::move(fields)));
+    runtime.defineEvent(name, std::move(fields));
     return 0;
 }
 
@@ -362,6 +363,11 @@ const BuiltIn builtIns[] = {
     {{"World", "emit", "World.emit(event, data)", "Sends an event on the world channel."}, bound<emitWorld>},
     {{"World", "subscribe", "World.subscribe(self, event, handler)", "Calls handler(self, event) for events on the world channel. Returns the subscription."}, bound<subscribeWorld>},
     {{"World", "defineEvent", "World.defineEvent(name, fields)", "Declares an event and the names of its fields. Doing so again with the same fields does nothing."}, bound<defineEvent>},
+
+    {{"Property", "object", "Property.object()", "Declares a script property that refers to a GameObject."}, bound<propertyObject>},
+    {{"Property", "component", "Property.component(type)", "Declares a script property that refers to a component of a type."}, bound<propertyComponent>},
+    {{"Property", "asset", "Property.asset(type)", "Declares a script property that names an asset, such as a \"Texture\". Its value is the path."}, bound<propertyAsset>},
+    {{"Property", "array", "Property.array(item)", "Declares a script property that is a list. The item is an example of what it holds, such as 0 or Vec2.zero."}, bound<propertyArray>},
 
     {{"Log", "debug", "Log.debug(text)", "Writes a message that is only shown in development builds."}, bound<log<beagle::Severity::Debug>>},
     {{"Log", "info", "Log.info(text)", "Writes a message to the log."}, bound<log<beagle::Severity::Info>>},
@@ -576,6 +582,7 @@ int Runtime::callMethod(Runtime& runtime, lua_State* L) {
     Reflected* object = nullptr;
     int first = 1;
     if (service) {
+        runtime.refuseWhileDeclaring(name);
         object = runtime.world_.findService(type.cppType);
         if (!object) {
             throw ScriptError{type.name + " is not available in this world"};
@@ -689,6 +696,7 @@ int Runtime::handleNewIndex(Runtime& runtime, lua_State* L) {
 int Runtime::serviceIndex(Runtime& runtime, lua_State* L) {
     const auto& type = *static_cast<const TypeInfo*>(lua_touserdata(L, lua_upvalueindex(2)));
     if (const Field* field = findMember(L, lua_upvalueindex(1))) {
+        runtime.refuseWhileDeclaring(field->name);
         Reflected* service = runtime.world_.findService(type.cppType);
         if (!service) {
             throw ScriptError{type.name + " is not available in this world"};
@@ -703,6 +711,9 @@ int Runtime::serviceIndex(Runtime& runtime, lua_State* L) {
 int Runtime::serviceNewIndex(Runtime& runtime, lua_State* L) {
     const auto& type = *static_cast<const TypeInfo*>(lua_touserdata(L, lua_upvalueindex(2)));
     const Field* field = findMember(L, lua_upvalueindex(1));
+    if (field) {
+        runtime.refuseWhileDeclaring(field->name);
+    }
     Reflected* service = runtime.world_.findService(type.cppType);
     if (!field || !service) {
         noMember(L, type.name);
@@ -713,8 +724,14 @@ int Runtime::serviceNewIndex(Runtime& runtime, lua_State* L) {
 
 // --- Script instances ------------------------------------------------------------------------------------------------
 
-// Upvalues: the table that the file returned, and the members that the engine adds.
+// Upvalues: the table that the file returned, the members that the engine adds, and the declared properties.
 int Runtime::instanceIndex(Runtime& runtime, lua_State* L) {
+    if (findProperty(L, lua_upvalueindex(3))) {
+        pushValues(L, 1);
+        lua_pushvalue(L, 2);
+        lua_rawget(L, -2);
+        return 1;
+    }
     lua_pushvalue(L, 2);
     if (lua_gettable(L, lua_upvalueindex(1)) != LUA_TNIL) {
         return 1;
@@ -726,7 +743,17 @@ int Runtime::instanceIndex(Runtime& runtime, lua_State* L) {
     return 1;
 }
 
+// Upvalues: the members that the engine adds, and the declared properties.
 int Runtime::instanceNewIndex(Runtime& runtime, lua_State* L) {
+    if (const collie::Property* property = findProperty(L, lua_upvalueindex(2))) {
+        Script& script = runtime.checkScript(L, 1);
+        try {
+            orThrow(property->set(TypeInfo::pointer(script), runtime.read(L, 3, property->type)));
+        } catch (ScriptError& error) {
+            throw ScriptError{property->name + ": " + error.text};
+        }
+        return 0;
+    }
     if (const Field* field = findMember(L, lua_upvalueindex(1))) {
         setField(runtime, L, *field, runtime.checkScript(L, 1), 3);
         return 0;
@@ -775,7 +802,7 @@ void Runtime::addBindings(lua_State* L) {
     lua_setfield(L, -2, "__metatable");
     lua_pop(L, 1);
 
-    for (const char* name : {"World", "Log"}) {
+    for (const char* name : {"World", "Log", "Property"}) {
         lua_newtable(L);
         addBuiltInFunctions(L, name);
         makeReadOnly(L, name);

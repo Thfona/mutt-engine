@@ -41,6 +41,7 @@ public:
     // nullptr on the start screen.
     Session* session() const { return session_.get(); }
     ScenePanel& scenePanel() { return scene_; }
+    GamePanel& gamePanel() { return game_; }
     const Notices& notices() const { return notices_; }
 
 private:
@@ -49,6 +50,12 @@ private:
     void handleEvents();
     void menuBar();
     void shortcuts();
+    void playShortcuts();
+    void playBar();
+    void updateGame();
+    void startGame(bool project);
+    void stopGame();
+    void togglePause();
     void defaultLayout(ImGuiID dockspace);
     void banner();
     void dialogs();
@@ -82,6 +89,11 @@ private:
     std::unique_ptr<Session> session_;
     HierarchyPanel hierarchy_;
     ScenePanel scene_;
+    GamePanel game_;
+    LogPanel logPanel_;
+    std::shared_ptr<LogHistory> log_ = std::make_shared<LogHistory>();
+    std::uint64_t lastGameFrame_ = 0;
+    bool windowFocused_ = true;
     InspectorPanel inspector_;
 
     // Projects and scenes change between frames only.

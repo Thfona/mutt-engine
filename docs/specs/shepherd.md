@@ -13,7 +13,7 @@ Shepherd is the visual editor. This spec covers M1 and M2 in detail and serves a
 
 | Part | Contents | Uses Dear ImGui |
 |---|---|---|
-| `mutt_shepherd` | Documents, commands, selection, clipboard, handles, snapping, tile tools, project handling | No |
+| `mutt_shepherd` | Documents, commands, selection, clipboard, handles, snapping, tile tools, project handling, the running game | No |
 | `mutt_shepherd_ui` | Panels, menus, shortcuts, and the main loop, which `runEditor` starts | Yes |
 | `shepherd` | A `main` that calls `runEditor` | No |
 
@@ -257,7 +257,7 @@ This panel arranges existing images. It does not draw them, in line with SCP-004
 
 ### 4.8 Log and Stats
 
-**Log** lists messages with filters for severity, category, and text. Repeated messages are grouped with a count. Clicking a message selects the object or asset it names.
+**Log** lists the last 5,000 messages with filters for severity, category, and text. The same message several times in a row is shown once, with a count. Clicking a message selects the object or asset it names. Messages put names of objects in quotes, and the first one that exists in the scene is used. A right click copies the message.
 
 **Stats** shows a graph of frame time, and the counters from [Beagle](beagle.md#31-m1-statistics), such as draw calls and object count.
 
@@ -277,13 +277,17 @@ This panel arranges existing images. It does not draw them, in line with SCP-004
 
 - The Game view shows the game through its own camera, at the size of the panel. It can also be set to a fixed resolution or shape.
 - The game receives input only while the Game view has focus. Clicking it gives focus, and Shift+Escape always returns it to the editor.
+- What is held when the focus goes counts as released. It counts as pressed again when the focus returns, and when a paused game takes a step. The keys F5, F6, and F7 never reach the game.
 - Pointer positions are converted, so the game sees the Game view as its whole window.
+- The Scene view shows the running game through the editor's camera. Objects can be selected there, but not moved.
 - `user://` points to `.mutt-cache/user`, so testing does not touch a player's real saves.
 - `Game.quit()` stops playing.
 
-**Inspecting.** The Hierarchy and Inspector switch to the running game and update live. Values can be changed to try things out, but these changes are not commands and are lost on Stop. A coloured border and a label make this mode obvious.
+**Inspecting.** The Hierarchy and Inspector switch to the running game and update live. Values can be changed to try things out, but these changes are not commands and are lost on Stop. Objects and components cannot be created, moved in the tree, or removed. Properties that are not part of a scene, such as the velocity of a body, are shown as well. A coloured border and a label make this mode obvious.
 
 The scene document cannot be edited while playing. Scripts and assets can, and changes to asset settings are still ordinary commands that can be undone. Both reload as described in [husky.md §6.2](husky.md#62-m1-hot-reload) and [labrador.md §4.1](labrador.md#41-m1-import-and-reimport).
+
+**How it runs.** The engine is given a platform that passes everything on to the real one, but reports only the events meant for the game and the size of the Game view. The game is drawn to a texture, so nothing in the runtime knows about the editor.
 
 **Stopping** destroys the running world. The scene document was never involved, so it is unchanged. In development builds, a check compares the serialized scene with its state before playing.
 
@@ -390,6 +394,7 @@ Most tests use the `mutt_shepherd` library without a window.
 - After playing for 100 frames and stopping, the serialized scene is identical to before.
 - A scene saved by the editor loads in Whippet with the same property values.
 - Every property type can be read, changed, reset, and undone through its control's logic.
+- The sample game is played for 100 frames with input. The scene is unchanged afterwards.
 - The panels are used through their controls, by label, with a simulated pointer and keyboard. One test creates a project, builds a scene, saves it, and runs it.
 - Handles move, rotate, and scale one and several objects correctly, including a selected parent and child. Snapped positions are exact multiples of the grid.
 - Duplicated groups refer to their own copies.

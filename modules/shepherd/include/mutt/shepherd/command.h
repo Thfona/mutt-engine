@@ -22,7 +22,8 @@ public:
     Id64 id() const { return id_; }
 
     // The path is "name", "active", "runWhilePaused", or a component and its property, such as "transform.position",
-    // "SpriteRenderer.tint", or "SpriteRenderer.enabled". Values go through the same setters as everywhere else.
+    // "SpriteRenderer.tint", or "SpriteRenderer.enabled". The properties that a script declares are found under
+    // "properties", such as "Script.properties.speed". Values go through the same setters as everywhere else.
     ObjectEdit& set(std::string_view path, collie::Var value);
     // The same for one of several components of a type.
     ObjectEdit& set(Id64 component, std::string_view property, collie::Var value);
@@ -35,6 +36,8 @@ public:
     // Also adds what the component requires. Empty if it cannot be added.
     Id64 addComponent(std::string_view type);
     ObjectEdit& removeComponent(Id64 component);
+    // Deletes a saved value that belongs to no property of the component any more.
+    ObjectEdit& removeUnusedProperty(Id64 component, std::string_view name);
     // Together with its descendants.
     void destroy();
 
@@ -55,6 +58,9 @@ private:
 class CommandScope {
 public:
     CommandScope(Document& document, std::string name);
+    // Tries out values in the running game. Nothing is remembered, so this cannot be undone or cancelled, and objects and
+    // components cannot be created or removed.
+    CommandScope(SceneObjects& running, std::string name);
     ~CommandScope();
     CommandScope(const CommandScope&) = delete;
     CommandScope& operator=(const CommandScope&) = delete;
@@ -87,11 +93,13 @@ private:
     // Called before something is deleted, because that can empty references anywhere.
     void touchAll();
     void fail(Error error);
+    bool refuseWhileRunning();
     Places places() const;
     // What changed since the scope was opened.
     Result<Command> finish() const;
 
-    Document& document_;
+    SceneObjects& scene_;
+    Document* document_ = nullptr;  // not for a running game
     std::string name_;
     // The data of every object that may have changed, as it was. Empty for new objects. In order of the first change.
     std::vector<std::pair<Id64, std::optional<collie::Object>>> before_;

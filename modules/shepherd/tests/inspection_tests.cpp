@@ -221,3 +221,124 @@ TEST_CASE("objects with a missing asset or an unknown component have a problem")
     const auto groups = commonComponents(editor.document, Ids{editor.id("Alien")});
     CHECK(group(groups, "Spaceship").type == nullptr);
 }
+
+namespace {
+
+terrier::HeadlessOptions scripts() {
+    terrier::HeadlessOptions options;
+    options.files = {
+        {"player.lua", "return { requires = { 'Rigidbody' }, properties = { { 'speed', 6 }, { 'target', Property.object() } } }"},
+        {"health.lua", "return { properties = { { 'lives', 3, integer = true } } }"},
+        {"broken.lua", "return +"}};
+    return options;
+}
+
+// An object with these scripts.
+Id64 createWithScripts(HeadlessEditor& editor, const std::string& name, const std::vector<const char*>& paths) {
+    CommandScope edit(editor.document, "Create");
+    auto object = edit.createObject(name);
+    for (const char* path : paths) {
+        object.set(object.addComponent("Script"), "script", editor.asset(path, "Script"));
+    }
+    REQUIRE(edit.commit().ok());
+    return object.id();
+}
+
+}  // namespace
+
+TEST_CASE("properties of a script are changed, reset, and undone like others") {
+    HeadlessEditor editor(scripts());
+    const Id64 a = createWithScripts(editor, "A", {"res://player.lua"});
+    const std::string before = editor.text();
+    const auto groups = commonComponents(editor.document, Ids{a});
+    const ComponentGroup& script = group(groups, "Script");
+    CHECK(script.title == "Player (Script)");
+    const collie::Property& speed = *script.own->findProperty("speed");
+    const auto run = [&](auto change) {
+        CommandScope edit(editor.document, "Change");
+        change(edit);
+        REQUIRE(edit.commit().ok());
+    };
+
+    run([&](CommandScope& edit) {
+        changeProperty(edit, editor.document, script, speed, [](const collie::Var&) { return collie::Var(8.0); });
+    });
+    CHECK(propertyValues(editor.document, script, speed) == std::vector<collie::Var>{8.0});
+    const std::string changed = editor.text();
+    CHECK(changed != before);
+
+    run([&](CommandScope& edit) { resetProperty(edit, script, speed); });
+    CHECK(editor.text() == before);
+    REQUIRE(editor.document.undo().ok());
+    CHECK(editor.text() == changed);
+    REQUIRE(editor.document.undo().ok());
+    CHECK(editor.text() == before);
+
+    // The same with a path.
+    run([&](CommandScope& edit) { edit.object(a).set("Script.properties.speed", 9.0); });
+    CHECK(propertyValues(editor.document, script, speed) == std::vector<collie::Var>{9.0});
+}
+
+TEST_CASE("choosing a script adds the components that it needs, in one step") {
+    HeadlessEditor editor(scripts());
+    const Id64 a = editor.create("A");
+    const std::string before = editor.text();
+
+    CommandScope edit(editor.document, "Add Script");
+    edit.object(a).set(edit.object(a).addComponent("Script"), "script", editor.asset("res://player.lua", "Script"));
+    REQUIRE(edit.commit().ok());
+
+    CHECK(names(commonComponents(editor.document, Ids{a})) ==
+          std::vector<std::string>{"Transform", "Script", "Rigidbody"});
+    REQUIRE(editor.document.undo().ok());
+    CHECK(editor.text() == before);
+}
+
+TEST_CASE("components of several objects belong together if they run the same script") {
+    HeadlessEditor editor(scripts());
+    const Id64 a = createWithScripts(editor, "A", {"res://health.lua", "res://player.lua"});
+    const Id64 b = createWithScripts(editor, "B", {"res://player.lua"});
+
+    const auto groups = commonComponents(editor.document, Ids{a, b});
+
+    const ComponentGroup& script = group(groups, "Script");
+    CHECK(script.targets.size() == 2);
+    REQUIRE(script.own->properties.size() == 2);
+    CHECK(script.own->properties.front().name == "speed");
+    CHECK(names(groups) == std::vector<std::string>{"Transform", "Script", "Rigidbody"});
+}
+
+TEST_CASE("a value that its script no longer declares can be removed") {
+    HeadlessEditor editor(scripts());
+    const Id64 a = createWithScripts(editor, "A", {"res://player.lua"});
+    {
+        CommandScope edit(editor.document, "Change");
+        edit.object(a).set("Script.properties.speed", 9.0);
+        REQUIRE(edit.commit().ok());
+    }
+    const std::string file = editor.engine.projectFolder() + "/player.lua";
+    REQUIRE(editor.engine.platform().files().writeAtomic(file, std::string_view("return {}")).ok());
+    const std::vector<std::string> paths{"res://player.lua"};
+    REQUIRE(editor.engine.engine().assets().reload(paths.front()).ok());
+    editor.document.reloadScripts(paths);
+
+    const ComponentGroup script = group(commonComponents(editor.document, Ids{a}), "Script");
+    CHECK(unusedProperties(editor.document, script) == std::vector<std::string>{"speed"});
+    const std::string before = editor.text();
+    CommandScope edit(editor.document, "Remove speed");
+    removeUnusedProperty(edit, script, "speed");
+    REQUIRE(edit.commit().ok());
+
+    CHECK(unusedProperties(editor.document, script).empty());
+    CHECK(editor.text().find("speed") == std::string::npos);
+    REQUIRE(editor.document.undo().ok());
+    CHECK(editor.text() == before);
+}
+
+TEST_CASE("an object whose script has a mistake shows a problem") {
+    HeadlessEditor editor(scripts());
+    createWithScripts(editor, "Good", {"res://player.lua"});
+    createWithScripts(editor, "Bad", {"res://broken.lua"});
+    CHECK(problemOf(editor.find("Good")).empty());
+    CHECK(problemOf(editor.find("Bad")).find("res://broken.lua has a mistake") == 0);
+}

@@ -64,6 +64,10 @@ std::string AssetManager::importerFor(std::string_view extension) const {
     return {};
 }
 
+bool AssetManager::hasType(std::string_view typeName) const {
+    return std::ranges::find(loaders_, typeName, &ErasedLoader::typeName) != loaders_.end();
+}
+
 Result<void> AssetManager::openIndex(IndexSource source) {
     if (source == IndexSource::Saved) {
         MUTT_TRY_ASSIGN(index_, AssetIndex::load(files_, folders_.project));
@@ -156,6 +160,8 @@ std::shared_ptr<AssetSlot> AssetManager::loadUntyped(const collie::AssetReferenc
     slot->path_ = entry->path;
     slot->typeName_ = typeName;
     byPath_.emplace(entry->path, slots_.insert(slot));
+    const auto stamp = stampOf(entry->path);
+    watches_[entry->path] = {stamp, stamp};
     slot->loading_ = true;
     auto result = loadInto(*slot, *entry);
     slot->loading_ = false;
@@ -180,6 +186,60 @@ Result<void> AssetManager::loadInto(AssetSlot& slot, const AssetEntry& entry) {
     return {};
 }
 
+std::optional<FileStamp> AssetManager::stampOf(const std::string& path) const {
+    const auto parsed = parseVirtualPath(path);
+    return parsed && parsed->root == Root::Res ? files_.stamp(joinPath(folders_.project, parsed->relative)) : std::nullopt;
+}
+
+Result<void> AssetManager::reload(const std::string& path) {
+    MUTT_ASSERT_MAIN_THREAD();
+    const auto it = byPath_.find(path);
+    if (it == byPath_.end()) {
+        return {};
+    }
+    // The stamp is taken first, so that a change during the load is found by the next check.
+    const auto stamp = stampOf(path);
+    watches_[path] = {stamp, stamp};
+    const std::shared_ptr<AssetSlot> slot = *slots_.get(it->second);
+    MUTT_TRY_ASSIGN(const AssetEntry entry, resolve({{}, path}, slot->typeName_));
+    auto dependencies = std::exchange(slot->dependencies_, {});
+    slot->loading_ = true;
+    auto result = loadInto(*slot, entry);
+    slot->loading_ = false;
+    if (!result) {
+        slot->dependencies_ = std::move(dependencies);
+        return result;
+    }
+    slot->loaded_ = true;
+    return {};
+}
+
+std::vector<std::string> AssetManager::reloadChanged(std::string_view typeName) {
+    std::vector<std::string> ready;
+    slots_.forEach([&](Handle<AssetSlot>, const std::shared_ptr<AssetSlot>& slot) {
+        if (slot->typeName() != typeName) {
+            return;
+        }
+        Watch& watch = watches_[slot->path()];
+        const auto now = stampOf(slot->path());
+        // A file that is missing for a moment is often being replaced.
+        if (now && now != watch.read && now == watch.seen) {
+            ready.push_back(slot->path());
+        }
+        watch.seen = now;
+    });
+    std::ranges::sort(ready);
+    std::erase_if(ready, [&](const std::string& path) {
+        const auto result = reload(path);
+        if (!result) {
+            MUTT_LOG_ERROR("labrador", "could not load the new version of {}: {}. The old one is still used", path,
+                           result.error().text());
+        }
+        return !result;
+    });
+    return ready;
+}
+
 Handle<AssetSlot> AssetManager::findHandle(const AssetSlot* slot) const {
     if (!slot) {
         return {};
@@ -200,6 +260,7 @@ void AssetManager::collect() {
         });
         for (const Handle<AssetSlot> handle : unused) {
             byPath_.erase((*slots_.get(handle))->path());
+            watches_.erase((*slots_.get(handle))->path());
             slots_.erase(handle);
             changed = true;
         }

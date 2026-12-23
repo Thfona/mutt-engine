@@ -115,26 +115,30 @@ return Player
 
 - Properties are a list, not a table with named keys, because Lua does not keep the order of keys. A list gives the Inspector and scene files a fixed order (DEC-041).
 - The default value sets the type. References, assets, and arrays have no obvious default, so they use `Property`.
-- Values are set as fields on the instance before `OnCreate`. Assigning one of the wrong type is an error.
+- Values are fields of the instance from before `OnCreate`. Assigning one of the wrong type is an error, and a number outside its limits is clamped with a warning. They are not stored in the instance's own table, so `rawset` refuses their names.
+- The value of an asset property is its path, as elsewhere in Lua. Every object has its own copy of an array.
+- `integer = true` allows whole numbers only. An unknown option, a name that is used twice, or a default outside its limits is an error when the script loads.
 - `min`, `max`, `step`, `tooltip`, and `label` work as they do in C++.
 - A property cannot use a reserved name from [lua-api.md §1.1](lua-api.md#11-script-instances).
 - A saved value of the wrong type is replaced by the default, with a warning.
 
-**Reading properties in the editor.** The editor needs a script's properties without running the game. It runs the file once in a separate Lua state, and reads the returned table. In that state `require` works, `World.defineEvent` does nothing, and any other service call is an error. Code at the top level of a script should therefore only define things.
+**Reading properties in the editor.** The editor needs a script's properties without running the game. It runs the file once in a separate Lua state, and reads the returned table. In that state `require` works, `World.defineEvent` does nothing, and any other service call is an error. Code at the top level of a script should therefore only define things. `requires` is read in the same way, so choosing a script in the Inspector adds the components that it needs.
 
 ### 6.2 M1: Hot reload
 
 When a script file changes, Husky reloads it and every script that uses it through `require`.
 
-1. Load the new version of all affected files. If any fails, log the error and keep every old version running.
-2. At the start of the next frame, for each affected instance: store its property values, run OnDisable and OnDestroy, and cancel its subscriptions.
+1. Load the new version of all affected files. If one that worked before fails, log the error and keep every old version running.
+2. Between two frames, for each affected instance: store its property values, run OnDisable and OnDestroy, and cancel its subscriptions.
 3. Create the new instance, restore the values of properties that still exist with the same type, then run OnCreate and OnEnable. OnStart runs in step 2 of the frame.
 
-All other state is discarded, including state inside required files. Events defined by a reloaded file are defined again. In an edit-mode world, only the property list is updated.
+All other state is discarded, including state inside required files. Events defined by a reloaded file are defined again, also with other fields. Lua code that kept the table of an old instance can no longer use it as one. In an edit-mode world, only the property list is updated, and values that no longer match a property are kept as [unused](collie.md#52-m1-types-from-scripts).
+
+A script that did not load when the game started can be corrected while it runs. Its saved values are then used if they are plain data. References are empty until the game is started again, because the scene file is no longer there to look them up.
 
 ### 6.3 M1: Endless loop protection
 
-Development builds check the time every 100,000 Lua instructions. A call that has run for 5 seconds is stopped with a script error showing where it was. The limit is a preference, and 0 turns it off for debugging. Release builds have no check.
+Development builds check the time every 100,000 Lua instructions. A call that has run for 5 seconds is stopped with a script error showing where it was. The error cannot be held back with `pcall`. The limit is a preference, and 0 turns it off for debugging. Release builds have no check.
 
 ### 6.4 M2: Coroutines and timers
 

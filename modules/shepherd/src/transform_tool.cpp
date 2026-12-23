@@ -20,7 +20,7 @@ Vec2 directionOr(Vec2 vector, Vec2 fallback) {
 }
 
 // The topmost selected object that is or contains the most recently selected one.
-std::size_t primaryOf(const Document& document, const Selection& selection, const std::vector<Id64>& top) {
+std::size_t primaryOf(const SceneObjects& document, const Selection& selection, const std::vector<Id64>& top) {
     const std::vector<Id64> selected = selection.existing(document);
     for (const GameObject* object = selected.empty() ? nullptr : document.find(selected.back()); object;
          object = object->parent()) {
@@ -32,7 +32,7 @@ std::size_t primaryOf(const Document& document, const Selection& selection, cons
     return 0;
 }
 
-std::string commandName(const Document& document, TransformTool tool, const std::vector<Id64>& top) {
+std::string commandName(const SceneObjects& document, TransformTool tool, const std::vector<Id64>& top) {
     const char* verb = tool == TransformTool::Move ? "Move" : tool == TransformTool::Rotate ? "Rotate" : "Scale";
     return top.size() == 1 ? std::format("{} {}", verb, document.find(top.front())->name())
                            : std::format("{} {} Objects", verb, top.size());
@@ -40,7 +40,7 @@ std::string commandName(const Document& document, TransformTool tool, const std:
 
 }  // namespace
 
-std::optional<HandleFrame> handleFrame(const Document& document, const Selection& selection, TransformTool tool,
+std::optional<HandleFrame> handleFrame(const SceneObjects& document, const Selection& selection, TransformTool tool,
                                        HandleAxes axes) {
     const std::vector<Id64> top = topmost(document, selection.ids());
     if (top.empty()) {

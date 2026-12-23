@@ -196,7 +196,7 @@ Every component has `gameObject` (read-only), `enabled`, `:destroy()`, and `:isV
 
 | Addition | Specified in |
 |---|---|
-| `Script.properties`, `Property.object()`, `Property.component(type)`, `Property.asset(type)`, `Property.array(default)` | [husky.md §6.1](husky.md#61-m1-script-properties) |
+| `Script.properties`, `Property.object()`, `Property.component(type)`, `Property.asset(type)`, `Property.array(item)` | [husky.md §6.1](husky.md#61-m1-script-properties) |
 | `Script.requires` | [corgi.md §7.1](corgi.md#71-m1-component-requirements) |
 | `object:setParent(parent, options)` | [corgi.md §7.2](corgi.md#72-m1-reparenting) |
 | `friction` and `restitution` on colliders and `Tilemap` | [boxer.md §7.1](boxer.md#71-m1-materials) |

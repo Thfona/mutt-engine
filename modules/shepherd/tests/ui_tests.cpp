@@ -19,6 +19,7 @@ using Names = std::vector<std::string>;
 namespace {
 
 constexpr ImGuiKeyChord ctrl = ImGuiMod_Ctrl;
+constexpr ImGuiKeyChord shift = ImGuiMod_Shift;
 
 Names rootNames(Document& document) {
     Names names;
@@ -447,4 +448,202 @@ TEST_CASE("the interface uses Anta, and other fonts for characters that it lacks
     CHECK(baked.FindGlyphNoFallback('A')->SourceIdx == 0);
     REQUIRE(baked.FindGlyphNoFallback(0x2192));  // an arrow
     CHECK(baked.FindGlyphNoFallback(0x2192)->SourceIdx > 0);
+}
+
+TEST_CASE("the Inspector shows and changes what a script declares, also after the file changes") {
+    UiDriver ui;
+    const std::string project = ui.makeProject();
+    const auto write = [&](const std::string& text) {
+        REQUIRE(ui.platform().files().writeAtomic(project + "/player.lua", std::string_view(text)).ok());
+    };
+    write("return { properties = { { 'title', 'hero' } } }");
+    ui.start(project);
+    const Id64 hero = *createObject(ui.document(), "Hero", {}, {});
+    ui.session().selection.set({hero});
+    ui.frames(2);
+    ui.click("Add component", "Inspector");
+    ui.type("player");
+    ui.click("res://player.lua", "List");
+    ui.frames(2);
+
+    ui.fill("##text", "champion", "Inspector");
+    ui.key(ImGuiKey_Enter);
+    CHECK(ui.document().text()->find("\"title\": \"champion\"") != std::string::npos);
+
+    // Found after two checks, a second apart.
+    write("return { properties = { { 'lives', 3 } } }");
+    for (int i = 0; i < 3; ++i) {
+        ui.platform().advance(1'000'000'000);
+        ui.frames(1);
+    }
+    ui.frames(2);
+    REQUIRE(ui.has("x", "Inspector"));
+    CHECK(ui.document().text()->find("\"title\": \"champion\"") != std::string::npos);
+    CHECK(ui.document().find(hero)->allComponents().back()->ownProperties()->properties.front().name == "lives");
+    CHECK(ui.log().errorCount() == 0);
+}
+
+// --- Playing ---
+
+namespace {
+
+// Moves by 3 units per second, or by 60 while the action "go" is held.
+constexpr const char* runner = R"(
+local Runner = { properties = { { "speed", 3 } } }
+function Runner:OnUpdate(dt)
+    local speed = Input.isDown("go") and 60 or self.speed
+    self.transform.position = self.transform.position + Vec2(speed * dt, 0)
+end
+return Runner
+)";
+
+Id64 startWithRunner(UiDriver& ui) {
+    const std::string project = ui.makeProject();
+    const auto& files = ui.platform().files();
+    REQUIRE(files.writeAtomic(project + "/runner.lua", std::string_view(runner)).ok());
+    REQUIRE(files.writeAtomic(project + "/project.mutt", std::string_view(R"({
+        "format": "mutt.project", "version": 1, "name": "game",
+        "sections": {"input": {"actions": {"go": {"type": "button", "bindings": ["key:G"]}}}}})")).ok());
+    ui.start(project);
+    const std::string_view components[] = {"Script"};
+    const Id64 hero = *createObject(ui.document(), "Hero", {}, {}, components);
+    CommandScope edit(ui.document(), "Choose script");
+    edit.object(hero).set("Script.script", collie::AssetPointer(ui.document().world().assets().loadUntyped(
+                                               {{}, "res://runner.lua"}, "Script", "a test")));
+    REQUIRE(edit.commit().ok());
+    ui.session().selection.set({hero});
+    ui.frames(2);
+    return hero;
+}
+
+float xOf(const SceneObjects& objects, Id64 id) { return objects.find(id)->transform().position().x; }
+
+}  // namespace
+
+TEST_CASE("a scene is played, paused, stepped, and stopped with the keyboard") {
+    UiDriver ui;
+    const Id64 hero = startWithRunner(ui);
+    const std::string before = *ui.document().text();
+
+    ui.key(ImGuiKey_F5);
+    ui.frames(60);
+    REQUIRE(ui.session().game());
+    CHECK(xOf(*ui.session().game(), hero) > 2.0f);
+
+    ui.key(ImGuiKey_F6);
+    const float paused = xOf(*ui.session().game(), hero);
+    ui.frames(30);
+    CHECK(xOf(*ui.session().game(), hero) == paused);
+    ui.key(ImGuiKey_F7);
+    CHECK(xOf(*ui.session().game(), hero) == Catch::Approx(paused + 0.05f));
+    ui.key(ImGuiKey_F6);
+    ui.frames(10);
+    // There is no jump by the time that the game was paused.
+    CHECK(xOf(*ui.session().game(), hero) < paused + 1.0f);
+
+    ui.key(shift | ImGuiKey_Escape);
+    ui.frames(2);
+    CHECK_FALSE(ui.session().game());
+    CHECK(*ui.document().text() == before);
+    CHECK(ui.session().selection.contains(hero));
+    for (const auto& message : ui.log().messages()) {
+        INFO(message.text);
+        CHECK(message.severity != beagle::Severity::Error);
+    }
+}
+
+TEST_CASE("the game gets the keyboard only while its view has the focus") {
+    UiDriver ui;
+    const Id64 hero = startWithRunner(ui);
+    ui.click("Play scene");
+    ui.frames(3);
+    const auto speedOf = [&] {
+        const float start = xOf(*ui.session().game(), hero);
+        ui.frames(60);
+        return xOf(*ui.session().game(), hero) - start;
+    };
+    ui.platform().push(newfoundland::KeyEvent{newfoundland::Key::G, true});
+    CHECK(speedOf() > 50.0f);
+
+    ui.click("Hero###object", "Hierarchy");
+    CHECK(speedOf() < 5.0f);
+
+    ui.clickAt(ui.editor().gamePanel().shownArea().GetCenter());
+    CHECK(speedOf() > 50.0f);
+}
+
+TEST_CASE("while a game runs, the Inspector changes the game and not the scene") {
+    UiDriver ui;
+    const Id64 hero = startWithRunner(ui);
+    const std::string before = *ui.document().text();
+    ui.key(ImGuiKey_F5);
+    ui.key(ImGuiKey_F6);
+    CHECK_FALSE(ui.has("Add component", "Inspector"));
+
+    ui.fill("##name", "Changed", "Inspector");
+    ui.key(ImGuiKey_Enter);
+    ui.click("Changed###object", "Hierarchy");
+    ui.key(ImGuiKey_Delete);
+    ui.frames(2);
+
+    REQUIRE(ui.session().game()->find(hero));
+    CHECK(ui.session().game()->find(hero)->name() == "Changed");
+    CHECK(*ui.document().text() == before);
+    ui.click("Stop");
+    ui.frames(2);
+    CHECK_FALSE(ui.session().game());
+    CHECK(ui.document().find(hero)->name() == "Hero");
+}
+
+TEST_CASE("a script that is saved while the game runs takes effect and keeps the values of its properties") {
+    UiDriver ui;
+    const Id64 hero = startWithRunner(ui);
+    ui.key(ImGuiKey_F5);
+    ui.frames(5);
+    const std::string stopped = "return { properties = { { 'speed', 3 }, { 'extra', true } } }";
+    REQUIRE(ui.platform().files().writeAtomic(ui.path("game") + "/runner.lua", std::string_view(stopped)).ok());
+    for (int i = 0; i < 3; ++i) {
+        ui.platform().advance(1'000'000'000);
+        ui.frames(1);
+    }
+    const float x = xOf(*ui.session().game(), hero);
+    ui.frames(30);
+    CHECK(xOf(*ui.session().game(), hero) == x);
+    ui.key(shift | ImGuiKey_Escape);
+    ui.frames(2);
+    CHECK(ui.log().errorCount() == 0);
+}
+
+TEST_CASE("clicking a message in the Log selects the object that it names") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    const Id64 door = *createObject(ui.document(), "Door", {}, {});
+    MUTT_LOG_WARN("script", "\"Door\" is locked");
+    ui.frames(3);
+    ui.fill("##search", "locked", "Log");
+    ui.frames(2);
+    const ImRect list = ui.areaOf("##search", "Log");
+    ui.clickAt({list.Min.x - 100.0f, list.Max.y + 20.0f});
+    CHECK(ui.session().selection.contains(door));
+}
+
+TEST_CASE("the Scene view shows the running game, but does not move its objects") {
+    UiDriver ui;
+    const Id64 hero = startWithRunner(ui);
+    ui.key(ImGuiKey_F5);
+    ui.key(ImGuiKey_F6);
+    ui.clickTab("Scene");
+    ui.frames(3);
+    REQUIRE(ui.has("View", "Scene"));
+    REQUIRE_FALSE(ui.has("View", "Game"));
+
+    const auto position = [&] { return ui.session().game()->find(hero)->transform().position(); };
+    const Vec2 before = position();
+    const ImVec2 at = ui.editor().scenePanel().toWindow(before);
+    ui.session().selection.clear();
+    ui.clickAt(at);
+    CHECK(ui.session().selection.contains(hero));
+    ui.drag(at, {at.x + 100, at.y});
+    CHECK(position() == before);
+    CHECK_FALSE(ui.session().drag);
 }

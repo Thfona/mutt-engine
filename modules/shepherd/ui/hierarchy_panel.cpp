@@ -128,7 +128,9 @@ void HierarchyPanel::row(Session& session, GameObject& object, std::size_t index
         }
         pressed_ = {};
     }
-    if (ImGui::BeginPopupContextItem()) {
+    // The running game is only looked at here.
+    const bool playing = session.game() != nullptr;
+    if (!playing && ImGui::BeginPopupContextItem()) {
         if (ImGui::IsWindowAppearing() && !selected) {
             session.selection.set({id});
         }
@@ -161,7 +163,7 @@ void HierarchyPanel::row(Session& session, GameObject& object, std::size_t index
         if (!session.selection.contains(id)) {
             session.selection.set({id});
         }
-        const std::vector<Id64> dragged = topmost(session.document(), session.selection.ids());
+        const std::vector<Id64> dragged = topmost(session.objects(), session.selection.ids());
         ImGui::SetDragDropPayload(draggedObjects, dragged.data(), dragged.size() * sizeof(Id64));
         if (dragged.size() == 1) {
             ImGui::TextUnformatted(object.name().c_str());
@@ -170,7 +172,7 @@ void HierarchyPanel::row(Session& session, GameObject& object, std::size_t index
         }
         ImGui::EndDragDropSource();
     }
-    if (ImGui::BeginDragDropTarget()) {
+    if (!playing && ImGui::BeginDragDropTarget()) {
         constexpr auto peek = ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect;
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(draggedObjects, peek)) {
             // The edges of a row mean the place before or after it, and the middle means inside.
@@ -232,15 +234,18 @@ void HierarchyPanel::row(Session& session, GameObject& object, std::size_t index
 }
 
 void HierarchyPanel::draw(Session& session) {
-    Document& document = session.document();
+    const SceneObjects& objects = session.objects();
+    const bool playing = session.game() != nullptr;
     if (!ImGui::Begin("Hierarchy")) {
         ImGui::End();
         return;
     }
+    ImGui::BeginDisabled(playing);
     if (ImGui::Button("+")) {
         ImGui::OpenPopup("Create");
     }
     ImGui::SetItemTooltip("Create an object");
+    ImGui::EndDisabled();
     if (ImGui::BeginPopup("Create")) {
         createMenu(session, {});
         ImGui::EndPopup();
@@ -250,7 +255,7 @@ void HierarchyPanel::draw(Session& session) {
     ImGui::InputTextWithHint("##search", "Search", &search_);
     shown_.clear();
     if (!search_.empty()) {
-        for (const auto& root : document.scene().roots()) {
+        for (const auto& root : objects.scene().roots()) {
             matches(*root);
         }
     }
@@ -262,13 +267,13 @@ void HierarchyPanel::draw(Session& session) {
         lastSelection_ = selected;
         scroll_ = !ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows);
         for (const Id64 id : selected) {
-            const GameObject* object = document.find(id);
+            const GameObject* object = objects.find(id);
             for (object = object ? object->parent() : nullptr; object; object = object->parent()) {
                 opening_.insert(object->fileId());
             }
         }
     }
-    if (const GameObject* object = document.find(session.renaming)) {
+    if (const GameObject* object = objects.find(session.renaming)) {
         editing_ = session.renaming;
         name_ = object->name();
         renameStarted_ = true;
@@ -282,7 +287,7 @@ void HierarchyPanel::draw(Session& session) {
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {ImGui::GetStyle().ItemSpacing.x, 0.0f});
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {ImGui::GetStyle().FramePadding.x, 2.0f});
     nextOrder_.clear();
-    const auto roots = document.scene().roots();
+    const auto roots = objects.scene().roots();
     for (std::size_t i = 0; i < roots.size(); ++i) {
         row(session, *roots[i], i);
     }
@@ -298,13 +303,13 @@ void HierarchyPanel::draw(Session& session) {
     if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
         session.selection.clear();
     }
-    if (ImGui::BeginDragDropTarget()) {
+    if (!playing && ImGui::BeginDragDropTarget()) {
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(draggedObjects)) {
             drop(session, {}, -1, *payload);
         }
         ImGui::EndDragDropTarget();
     }
-    if (ImGui::BeginPopupContextItem("Rest menu")) {
+    if (!playing && ImGui::BeginPopupContextItem("Rest menu")) {
         createMenu(session, {});
         ImGui::Separator();
         if (ImGui::MenuItem("Paste", "Ctrl+V")) {

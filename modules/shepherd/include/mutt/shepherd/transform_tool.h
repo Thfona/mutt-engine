@@ -41,7 +41,7 @@ struct HandleSize {
 };
 
 // Empty if nothing that exists is selected.
-std::optional<HandleFrame> handleFrame(const Document& document, const Selection& selection, TransformTool tool,
+std::optional<HandleFrame> handleFrame(const SceneObjects& document, const Selection& selection, TransformTool tool,
                                        HandleAxes axes);
 // The handle at a world position.
 TransformHandle handleAt(const HandleFrame& frame, const HandleSize& size, TransformTool tool, Vec2 point);

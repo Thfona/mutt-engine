@@ -195,6 +195,12 @@ void UiDriver::clickAt(ImVec2 position) {
 
 void UiDriver::click(std::string_view label, std::string_view window) { clickAt(centerOf(label, window)); }
 
+void UiDriver::clickTab(const char* panel) {
+    const ImGuiWindow* window = ImGui::FindWindowByName(panel);
+    REQUIRE(window);
+    clickAt(window->DC.DockTabItemRect.GetCenter());
+}
+
 void UiDriver::doubleClick(std::string_view label, std::string_view window) {
     ImGui::GetIO().MouseDoubleClickTime = 0.3f;
     moveTo(centerOf(label, window));

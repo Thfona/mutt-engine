@@ -20,6 +20,9 @@ protected:
     Callbacks callbacks() const override { return Callbacks::None; }
 };
 
+// The object in a file that holds Component::ownProperties.
+inline constexpr const char* ownPropertiesKey = "properties";
+
 // Builds the objects of a scene file in an empty scene.
 struct SceneReader final : private collie::ReferenceReader {
     explicit SceneReader(Scene& target) : scene(target) {}
@@ -45,6 +48,8 @@ private:
     Result<void> createComponent(GameObject& object, const collie::Value& value);
     Result<void> changeObject(GameObject& object, const collie::Object& data);
     Result<void> changeProperties(Component& component, const collie::Object& values);
+    // The values are those of the whole component. Never fails, because a script can change after a scene was saved.
+    void setOwnProperties(Component& component, const collie::Object& values);
 
     Result<collie::Var> object(const collie::FileReference& reference) override;
     Result<collie::Var> component(const collie::FileReference& reference) override;

@@ -9,6 +9,8 @@
 #include "gui.h"
 #include "mutt/shepherd/command.h"
 #include "mutt/shepherd/document.h"
+#include "mutt/shepherd/game_platform.h"
+#include "mutt/shepherd/play_session.h"
 #include "mutt/shepherd/project_files.h"
 #include "mutt/shepherd/run_editor.h"
 #include "mutt/shepherd/selection.h"
@@ -49,12 +51,25 @@ public:
     newfoundland::Platform& platform() const { return platform_; }
     Engine& engine() const { return *engine_; }
     Document& document() const { return *document_; }
+    // What the panels show: the running game, or else the open scene.
+    const SceneObjects& objects() const { return play_ ? static_cast<const SceneObjects&>(*play_) : *document_; }
     Notices& notices() const { return notices_; }
     // The size of the game's window, which decides how much a camera shows.
     dalmatian::PixelSize windowShape() const { return windowShape_; }
     Selection selection;
     ProjectState state;
     TransformTool tool = TransformTool::Move;
+
+    // --- Playing. Between frames only, because the panels hold on to objects while they are drawn ---
+
+    // The project starts from the files on disk, and otherwise the open scene runs with its unsaved changes.
+    void play(bool project);
+    void stop();
+    // nullptr while no game runs.
+    PlaySession* game() const { return play_.get(); }
+    // A project that needs modules which this editor lacks cannot be played.
+    bool canPlay() const { return engine_->missingModules().empty(); }
+    GamePlatform& gamePlatform() const { return *gamePlatform_; }
 
     // --- One command for as long as the user holds a control ---
 
@@ -67,7 +82,12 @@ public:
     void finishChange();
     // Whether a control or a handle is being used, so that no other command can start.
     bool isBusy() const { return scope_ != nullptr || drag.has_value(); }
+    // Whether a command of a menu can change the open scene.
+    bool canEdit() const { return !isBusy() && !play_; }
     std::optional<TransformDrag> drag;
+
+    // Script files that another program has changed. Not while something is being changed.
+    void reloadScripts(const std::vector<std::string>& paths);
 
     // Runs at the end of the frame, because objects must not come or go while a panel goes through them. Dropped if a
     // control or a handle is still being used then.
@@ -95,12 +115,16 @@ public:
     Result<void> saveState();
 
 private:
-    Session(newfoundland::Platform& platform, Notices& notices) : platform_(platform), notices_(notices) {}
+    Session(newfoundland::Platform& platform, Notices& notices)
+        : platform_(platform), notices_(notices), gamePlatform_(std::make_unique<GamePlatform>(platform)) {}
 
     newfoundland::Platform& platform_;
     Notices& notices_;
+    std::unique_ptr<GamePlatform> gamePlatform_;
     std::unique_ptr<Engine> engine_;
     std::unique_ptr<Document> document_;
+    std::unique_ptr<PlaySession> play_;
+    std::string textBeforePlaying_;
     dalmatian::PixelSize windowShape_{1280, 720};
     std::unique_ptr<CommandScope> scope_;
     ImGuiID scopeControl_ = 0;

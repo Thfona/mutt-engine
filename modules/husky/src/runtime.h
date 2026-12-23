@@ -5,14 +5,18 @@
 #include <lualib.h>
 
 #include <array>
+#include <chrono>
 #include <deque>
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include "mutt/basenji/assert.h"
 #include "mutt/collie/registry.h"
@@ -90,10 +94,23 @@ struct ScriptClass {
     corgi::Callbacks callbacks = corgi::Callbacks::None;
     int executionOrder = 0;
     std::vector<collie::Requirement> requirements;
+    // Its properties read and write the values of a Script.
+    collie::TypeInfo own;
+    std::deque<collie::TypeInfo> choices;  // of the properties that have them
+    LuaRef propertyTable;                  // from the name to the Property. Empty if there are none
+
+    void pushPropertyTable(lua_State* L) const {
+        if (propertyTable) {
+            propertyTable.push(L);
+        } else {
+            lua_pushnil(L);
+        }
+    }
 };
 
 struct Script::Instance {
-    const ScriptClass* type = nullptr;
+    // Kept while a new version of the file is loaded.
+    std::shared_ptr<const ScriptClass> type;
     LuaRef table;
 };
 
@@ -122,6 +139,7 @@ public:
     std::optional<std::string> attempt(Function&& function) {
         lua_State* L = current_;
         MUTT_ASSERT_MAIN_THREAD();
+        const CallScope scope(*this);
         const int top = lua_gettop(L);
         if (!lua_checkstack(L, 8)) {
             return "stack overflow";
@@ -163,6 +181,24 @@ public:
     Script* findScript(lua_State* L, int index) const;
     Script& checkScript(lua_State* L, int index) const;
     void collectGarbage();
+    bool reload(std::span<const std::string> paths);
+    void setTimeLimit(std::chrono::milliseconds limit) { timeLimit_ = limit; }
+
+    // Whether files are only read for what they declare, because the world is in edit mode.
+    bool isDeclaring() const { return world_.isEditMode(); }
+    // Throws if so, because the game does not run then.
+    void refuseWhileDeclaring(std::string_view name) const;
+    void defineEvent(const std::string& name, std::vector<std::string> fields);
+
+    // --- Properties of scripts (properties.cpp) ---
+
+    // Checks the type of a value, and turns whole numbers into others where needed.
+    Result<collie::Var> convert(const collie::PropertyType& type, collie::Var value) const;
+    void setInstanceValue(const Script::Instance& instance, const std::string& name, const collie::Var& value);
+    std::optional<collie::Var> instanceValue(const Script::Instance& instance, const collie::Property& property);
+    // The property that the key at index 2 names. The table comes from ScriptClass and may be nil. The result must not
+    // be used before the script is known to exist, because a table can outlive its class.
+    static const collie::Property* findProperty(lua_State* L, int properties);
 
     // --- Conversion ---
 
@@ -222,7 +258,32 @@ private:
         enum class State { New, Loading, Done, Failed } state = State::New;
         labrador::AssetRef<ScriptAsset> asset;
         LuaRef result;
+        std::set<std::string> uses;  // what it loaded through require
     };
+
+    // Notes when the outermost call into Lua began, and when it ends.
+    class CallScope {
+    public:
+        explicit CallScope(Runtime& runtime) : runtime_(runtime) {
+            if (runtime_.callDepth_++ == 0) {
+                runtime_.callStart_ = std::chrono::steady_clock::now();
+            }
+        }
+        ~CallScope() {
+            if (--runtime_.callDepth_ == 0 && runtime_.timedOut_) {
+                runtime_.timedOut_ = false;
+                setCheckInterval(runtime_.state_->L, checkInterval);
+            }
+        }
+        CallScope(const CallScope&) = delete;
+        CallScope& operator=(const CallScope&) = delete;
+
+    private:
+        Runtime& runtime_;
+    };
+    static constexpr int checkInterval = 100'000;  // instructions
+    static void setCheckInterval(lua_State* L, int instructions);
+    static void checkTime(lua_State* L, lua_Debug* info);
 
     template <class Function>
     static int runAttempt(Runtime&, lua_State* L) {
@@ -232,15 +293,26 @@ private:
         return 0;
     }
     static int addTrace(lua_State* L);
-    static void report(const std::string& error);
+    void report(const std::string& error) const;
 
     void openLibraries(lua_State* L);   // sandbox.cpp
     void addValueTypes(lua_State* L);   // values.cpp
     void addBindings(lua_State* L);     // bindings.cpp
     void protectGlobals(lua_State* L);  // sandbox.cpp
+    static void addPropertyTypes(lua_State* L);  // properties.cpp
 
     void loadClass(lua_State* L, ScriptClass& type);
     void readRequirements(lua_State* L, int table, ScriptClass& type) const;
+    void readProperties(lua_State* L, int table, ScriptClass& type);
+    void createValues(lua_State* L, const Script& script, const ScriptClass& type, int instance);
+    static void pushValues(lua_State* L, int instance);
+    // The files, and everything that uses them.
+    std::set<std::string> usersOf(std::span<const std::string> paths) const;
+    // Loads files and classes again. Keeps every old one if any that worked fails.
+    bool replaceFiles(const std::set<std::string>& paths);
+    void restartScripts(const std::set<std::string>& paths);
+    // The table of an old instance no longer stands for its component.
+    void forgetInstance(const Script::Instance& instance);
 
     void pushHandle(lua_State* L, HandleData data, const LuaRef& metatable);
     // Fills the table on top of the stack with the members of a type.
@@ -267,7 +339,14 @@ private:
     bool closing_ = false;
 
     std::map<std::string, File> files_;
-    std::map<std::string, std::unique_ptr<ScriptClass>> classes_;
+    std::map<std::string, std::shared_ptr<const ScriptClass>> classes_;
+    std::vector<std::string> loading_;  // the files that are running now, from the outermost
+    // Events that files defined while they were loaded again. They count once all files have loaded.
+    std::optional<std::map<std::string, std::vector<std::string>>> newEvents_;
+    int callDepth_ = 0;
+    bool timedOut_ = false;
+    std::chrono::steady_clock::time_point callStart_;
+    std::chrono::milliseconds timeLimit_{5000};
     std::deque<Field> fields_;
     LuaRef objectMetatable_;
     std::unordered_map<const collie::TypeInfo*, LuaRef> componentMetatables_;
@@ -297,6 +376,11 @@ float checkNumber(lua_State* L, int index);
 void makeReadOnly(lua_State* L, const char* name);
 // Whether the names of engine members and callbacks, which scripts cannot use for their own fields.
 bool isReservedName(std::string_view name);
+// Declare the types of script properties. Listed in the reference.
+int propertyObject(Runtime&, lua_State* L);
+int propertyComponent(Runtime& runtime, lua_State* L);
+int propertyAsset(Runtime& runtime, lua_State* L);
+int propertyArray(Runtime&, lua_State* L);
 // Adds the functions that are listed in the reference to the table on top of the stack.
 void addBuiltInFunctions(lua_State* L, std::string_view owner);
 
