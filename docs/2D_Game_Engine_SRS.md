@@ -5,9 +5,9 @@
 |---|---|
 | Document | Software Requirements Specification |
 | Project | 2D Game Engine |
-| Version | 1.9 |
+| Version | 1.10 |
 | Status | Approved for M0 to M3 |
-| Last updated | December 22, 2026 |
+| Last updated | December 23, 2026 |
 | Target platforms | Windows, Linux |
 
 ---
@@ -73,7 +73,7 @@ Each requirement is assigned to the milestone in which it must first be verified
 |---|---|---|---|---|---|
 | M0 | Runtime | A Lua-scripted platformer level runs from a hand-written scene file on Windows and Linux. | 121 | 7 | 0 |
 | M1 | Editor core | The same level is built entirely in the editor, with undo, play mode, and saving. | 25 | 14 | 0 |
-| M2 | Shippable | A small complete game with UI, audio, saves, and prefabs is exported and runs on clean Windows and Linux machines. | 32 | 29 | 0 |
+| M2 | Shippable | A small complete game with UI, audio, saves, and prefabs is exported and runs on clean Windows and Linux machines. | 33 | 29 | 0 |
 | M3 | Breadth | An RPG or strategy sample adds Tiled import, pathfinding, and lighting. | 1 | 13 | 0 |
 
 ## 1.7 Platform Coverage by Milestone
@@ -1738,6 +1738,16 @@ Bodies and character controllers shall move across adjacent solid tiles without 
 
 *Verification:* A character and a sliding box cross 100 adjacent tiles at constant speed with no unexpected contacts.
 
+**PHY-022 — Moving Platforms**
+
+- Priority: Must
+- Status: Confirmed
+- Milestone: M2
+
+Character controllers shall be carried by moving and rotating bodies that they stand on.
+
+*Verification:* A character that gives no movement input keeps its place on platforms that move sideways, move up and down, and rotate.
+
 ---
 
 # 11. Input Requirements (INP)
@@ -2824,7 +2834,7 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-012 | Test framework | Catch2 | Confirmed | M0 |
 | DEC-013 | C++ standard | C++20 | Confirmed | M0 |
 | DEC-014 | Runtime/editor isolation | Play mode runs on a copy of the scene, discarded on stop | Confirmed | M1 |
-| DEC-015 | Performance targets | Targets in NFR-003 and NFR-004. Reference machine: the Windows development PC with an AMD Ryzen 7 5700X3D and an AMD RX 9070. Low-end test machine: integrated graphics, to be chosen before M2 | Confirmed | M0 |
+| DEC-015 | Performance targets | Targets in NFR-003 and NFR-004. Reference machine: the Windows development PC with an AMD Ryzen 7 5700X3D and an AMD RX 9070. Low-end test machine: the developer's Linux laptop, with its model and graphics to be recorded before M2 | Confirmed | M0 |
 | DEC-016 | Audio library | SDL_mixer (SDL3 version) | Confirmed | M2 |
 | DEC-017 | Box2D version | Pinned to 3.2.0 | Confirmed | M0 |
 | DEC-018 | Lua implementation | Standard Lua 5.4 | Confirmed | M0 |
@@ -2977,6 +2987,11 @@ All requirements are confirmed, and so are their decisions. Changes to them foll
 ---
 
 # 27. Revision History
+
+## Version 1.10
+
+- Added PHY-022 (moving platforms) to M2.
+- Chose the low-end test machine in DEC-015.
 
 ## Version 1.9
 

@@ -104,7 +104,6 @@ Headless runs use a mixer with no device, which tests advance by exact amounts. 
 ## 6. Later milestones
 
 - **Positional audio (M3).** An `AudioListener` component, with volume and panning based on distance.
-- **Later.** Effects such as echo and low-pass filters.
 
 ## 7. Tests
 

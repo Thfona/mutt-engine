@@ -47,7 +47,7 @@ The SRS approves M0 to M3. The specs are detailed as far as M2:
 
 ## Needed before M2 can finish
 
-M2 cannot be finished without **a low-end test machine** with integrated graphics (DEC-015). A spec cannot settle this.
+The low-end test machine is a Linux laptop (DEC-015). Its processor, graphics, and Linux version must be recorded in the SRS. It needs a Vulkan driver and glibc 2.39 or later (DEC-059).
 
 ## Decisions behind these specs
 

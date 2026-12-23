@@ -151,8 +151,6 @@ The `physics` channel shows collider outlines coloured by body type, triggers, c
 
 ## 7. Later milestones
 
-- **Later.** Joints, and characters carried by moving platforms.
-
 ### 7.1 M1: Materials
 
 Every collider and `Tilemap` gains two properties:
@@ -176,7 +174,7 @@ Character controllers ignore both, because their movement is set directly. Share
 
 A jump has upward velocity, so it is never cancelled by snapping. On ground steeper than `maxGroundAngle`, none of this applies: the character is not grounded, and gravity slides it down.
 
-**Games seen from above.** These rules assume that down is towards the ground. In a top-down game, a wall below the character would count as ground, and the character would stick to slanted walls. `hasGround`, `true` by default, turns this off (DEC-068). When it is `false`, every surface is a wall, `grounded` is always `false`, and the three changes above and one-way platforms do not apply.
+**Games seen from above.** These rules assume that down is towards the ground. In a top-down game, a wall below the character would count as ground, and the character would stick to slanted walls. `hasGround`, `true` by default, turns this off (DEC-068). When it is `false`, every surface is a wall, `grounded` is always `false`, and the three changes above, one-way platforms, and moving platforms do not apply.
 
 Slope tiles join their neighbours without catching, as described in [dachshund.md §5.4](dachshund.md#54-m2-slopes-and-one-way-tiles).
 
@@ -205,7 +203,33 @@ A one-way collider cannot be a trigger. Raycasts and overlap queries see it like
 
 **Prototype this first.** The approach follows from reading Box2D's source, but it has not been tried. Characters on fast platforms and on platforms next to walls are the cases most likely to need changes.
 
+### 7.4 M2: Moving platforms
+
+A character standing on a body moves with it (PHY-022). `move` remembers which body the character stands on. After each physics step, before the new poses are stored:
+
+1. Boxer compares that body's pose before and after the step, and works out how far the point under the character moved. This includes rotation, although the character itself stays upright.
+2. The character is moved by that distance with the same algorithm as `move`, so a wall or ceiling still stops it.
+
+Doing this after the step has two benefits. The order in which the platform's script and the character's script run does not matter, and both are blended the same way when drawn, so the character does not jitter.
+
+- It works for kinematic and dynamic bodies. A platform is usually a kinematic `Rigidbody` that a script moves in `OnFixedUpdate`.
+- `teleport` on a platform leaves the character behind.
+- The result of `move` gains `groundVelocity`, the velocity of the surface under the character. A jump does not keep the platform's speed by itself, but a script can add it:
+
+  ```lua
+  if result.grounded and Input.wasPressed("jump") then
+      velocity = Vec2(velocity.x + result.groundVelocity.x, 14)
+  end
+  ```
+
+- A character pressed between a platform and a ceiling stays where it is and overlaps the platform, until there is room to push it out.
+
+**Prototype this together with one-way platforms.** The two meet when a one-way platform rises: the platform moves into the character before the character is carried up. This must not count as passing through from below.
+
 ## 8. Tests
+
+- In M2: a character with no input keeps its place on a platform that moves sideways, moves up and down, or rotates. The result is the same whichever script runs first.
+- In M2: a wall stops a character that a platform carries into it. A rising one-way platform carries the character.
 
 - Each body type responds correctly to gravity, forces, and collisions. An impulse on a known mass gives the expected velocity.
 - A fast body stops at a thin wall. A fast character does too.
@@ -244,3 +268,4 @@ A one-way collider cannot be a trigger. Raycasts and overlap queries see it like
 | PHY-018 | §3 |
 | PHY-019 | §7.3 |
 | PHY-020 | §7.2 |
+| PHY-022 | §7.4 |
