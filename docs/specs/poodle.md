@@ -43,7 +43,7 @@ The `Animator` component controls the `SpriteRenderer` on the same object. Witho
 | `animator:stop()` | Stops on the current frame |
 | `animator:isPlaying()` | False once a clip without looping has ended |
 
-Animation advances in step 5, after `OnUpdate`, so a clip started in a script appears in the same frame. It uses game time and stops when the game is paused, unless the object is set to run while paused.
+Animation advances in step 5, after `OnUpdate`, so a clip started in a script appears in the same frame. It uses game time and stops when the game is paused, unless the object is marked `runWhilePaused`.
 
 Time carries over between frames. After a slow frame, the clip moves to where it should be, skipping frames if needed, so its speed does not depend on frame rate.
 

@@ -5,7 +5,7 @@
 |---|---|
 | Document | Software Requirements Specification |
 | Project | 2D Game Engine |
-| Version | 1.2 |
+| Version | 1.3 |
 | Status | Approved for M0; later milestones in draft |
 | Last updated | December 22, 2026 |
 | Target platforms | Windows, Linux, macOS |
@@ -2852,7 +2852,7 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-012 | Test framework | Catch2 | Confirmed | M0 |
 | DEC-013 | C++ standard | C++20 | Confirmed | M0 |
 | DEC-014 | Runtime/editor isolation | Play mode runs on a copy of the scene, discarded on stop | Confirmed | M1 |
-| DEC-015 | Performance targets | Targets in NFR-003 and NFR-004. Reference machine: the Windows development PC with an AMD RX 9070 (processor to be recorded). Low-end test machine: integrated graphics, to be chosen before M2 | Confirmed | M0 |
+| DEC-015 | Performance targets | Targets in NFR-003 and NFR-004. Reference machine: the Windows development PC with an AMD Ryzen 7 5700X3D and an AMD RX 9070. Low-end test machine: integrated graphics, to be chosen before M2 | Confirmed | M0 |
 | DEC-016 | Audio library | SDL_mixer (SDL3 version) | Confirmed | M2 |
 | DEC-017 | Box2D version | Pinned to 3.2.0 | Confirmed | M0 |
 | DEC-018 | Lua implementation | Standard Lua 5.4 | Confirmed | M0 |
@@ -2967,6 +2967,10 @@ All M0 requirements and decisions are confirmed. Changes to them follow Section 
 ---
 
 # 27. Revision History
+
+## Version 1.3
+
+- Recorded the reference machine's processor in DEC-015.
 
 ## Version 1.2
 

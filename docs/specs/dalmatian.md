@@ -68,6 +68,17 @@ Blending uses premultiplied alpha. Textures are converted when loaded, which avo
 
 M0 draws one camera. With no camera, the screen is cleared and a warning is logged once.
 
+Scripts use the `Screen` service for the camera in use:
+
+| Function | Result |
+|---|---|
+| `camera()` | The camera in use, or empty |
+| `size()` | Window size in pixels |
+| `toWorld(point)` | World position of a screen position |
+| `fromWorld(point)` | Screen position of a world position |
+
+`toWorld` and `fromWorld` use the camera's position from the last drawn frame, which is what the player sees.
+
 Following happens in step 5 and uses the target's blended pose, the same one that will be drawn in step 7 (DEC-031). In M0 the camera follows exactly.
 
 ## 5. Shaders

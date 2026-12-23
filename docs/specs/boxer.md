@@ -79,7 +79,18 @@ Each event is sent to both objects, with `self` and `other` filled in from the r
 | `overlapBox`, `overlapCircle`, `overlapPoint` | Colliders in the area |
 | `castBox`, `castCircle` | Nearest hit along a path |
 
-Queries accept a list of layers and can include triggers, which are skipped by default. They see the world as of the last physics step.
+Every query takes optional settings:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `layers` | All | Names of the layers to include |
+| `includeTriggers` | `false` | Also report triggers |
+| `ignore` | None | A GameObject to skip, together with its descendants |
+
+- A hit has `gameObject`, `collider`, `point`, `normal`, and `distance`.
+- Boxes in queries are not rotated.
+- Queries see the world as of the last physics step. `Physics.gravity` can be read and changed.
+- An unknown layer name is an error.
 
 ## 5. Character controller
 
@@ -98,6 +109,16 @@ end
 ```
 
 `move` takes a velocity and a time step. It returns the velocity left after collisions, along with `grounded`, `hitWall`, `hitCeiling`, and `groundNormal`. The script applies gravity itself.
+
+| Property | Default | Meaning |
+|---|---|---|
+| `size` | `[0.8, 1.8]` | Width and height of the capsule. The height must be at least the width |
+| `offset` | `[0, 0]` | Centre of the capsule, relative to the object |
+| `layer` | `"default"` | Collision layer |
+| `maxGroundAngle` | `50` | Steepest surface that counts as ground, in degrees |
+| `grounded` | | Result of the last `move`. Read-only |
+
+`move` belongs in `OnFixedUpdate`. Calling it elsewhere works but moves the character outside the fixed step, so development builds log a warning.
 
 **Algorithm.** Repeat up to five times, stopping when movement is negligible:
 

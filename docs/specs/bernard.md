@@ -13,7 +13,7 @@ Bernard delivers the finished game. It turns a project into a folder that runs o
 1. Check the project: every referenced asset exists and loads.
 2. Collect the start scene and everything it refers to, plus folders listed in the project's `alwaysInclude` setting. Scripts can build paths at runtime, which Bernard cannot detect.
 3. Copy the prebuilt release version of Whippet for the current platform, renamed after the game.
-4. Write the assets as loose files or one archive, with the ID-to-path index.
+4. Write the assets as loose files or one archive, with the asset index from [labrador.md §2.1](labrador.md#21-asset-index).
 5. Add required libraries and third-party licence notices.
 6. On macOS, build an `.app` bundle, then sign and notarize it with the developer's credentials. Credentials are read from the system keychain and are never stored in the project.
 

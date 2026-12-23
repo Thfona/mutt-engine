@@ -20,25 +20,25 @@ whippet --project <folder> [options]
 | `--scene <path>` | Start with this scene instead of `startScene` |
 | `--headless` | No window or GPU |
 | `--frames <n>` | Exit after n frames |
+| `--build-index` | Create the [asset index](labrador.md#21-asset-index) and exit, without a window |
 | `--gpu <name>` | `d3d12`, `vulkan`, or `metal` |
 | `--log-level <level>` | Lowest severity to log |
 
-Release builds accept only `--gpu` and `--log-level`, so players cannot load other content into an exported game by passing arguments.
+When `project.mutt` is in the same folder as the program, as in an exported game, only `--gpu` and `--log-level` are accepted. Players therefore cannot load other content by passing arguments. This applies to every build type.
 
 ## 2. Startup
 
 1. Start logging and the platform layer.
 2. Find and read `project.mutt`.
-3. Start the engine and its modules.
-4. Create the window and GPU device, unless headless.
-5. Load the first scene and run the loop until the window closes or the game quits.
+3. Create the window from the [`window` settings](mutt.md#61-window-settings) and the GPU device, unless headless. Then start the engine and its modules.
+4. Create the first scene's world, load the scene, and run the loop until the window closes or the game quits.
 
 If a step fails, Whippet logs the reason, shows a message box unless headless, and exits.
 
 | Exit code | Meaning |
 |---|---|
 | 0 | Normal exit |
-| 1 | Invalid arguments or project |
+| 1 | Invalid arguments or project, or no asset index in a release build |
 | 2 | No usable display or GPU |
 | 3 | The first scene failed to load |
 
@@ -46,12 +46,26 @@ If a step fails, Whippet logs the reason, shows a message box unless headless, a
 
 `samples/platformer` is the M0 exit test: a hand-written scene with a tilemap level, an animated player using the character controller, coins, a goal that loads a second scene, a following camera, and keyboard and gamepad control.
 
+### 3.1 Sample assets
+
+| Asset | Source |
+|---|---|
+| Player, tiles, coin, goal | Simple original pixel art, drawn by the script `samples/platformer/tools/make_art.py` |
+| Font | Silkscreen Regular from the [Google Fonts repository](https://github.com/google/fonts/tree/main/ofl/silkscreen), under the SIL Open Font License 1.1 |
+
+- Tiles are 32 × 32 pixels, which is one world unit at the default `pixelsPerUnit`. The player has idle, run, and jump animations.
+- The PNG files are committed along with the script, so building or running the sample does not need Python. The script always produces the same images.
+- The font's licence is committed next to it as `OFL.txt`. The repository's own licence does not cover the font.
+- The font is loaded but not drawn in M0 (DEC-028).
+- No other third-party assets are used. The art is a placeholder and can be replaced without code changes, as long as the file names and frame sizes stay the same.
+
 ## 4. Tests
 
 - Whippet builds and runs with Shepherd excluded.
 - The sample runs headless for 600 frames in CI without errors.
 - By hand: the sample can be completed on Windows and Linux.
-- A missing project and an invalid scene return the documented exit codes.
+- A missing project, a missing index, and an invalid scene return the documented exit codes.
+- With `project.mutt` beside the program, `--scene` and `--project` are refused.
 
 ## 5. Requirements owned
 

@@ -26,7 +26,7 @@ function Coin:OnUpdate(dt)
 end
 
 function Coin:onTouched(event)
-    if not self.collected and event.other:getName() == "Player" then
+    if not self.collected and event.other.name == "Player" then
         self.collected = true
         self.gameObject:destroy()
     end
@@ -42,19 +42,10 @@ return Coin
 
 ## 2. API
 
-| Need | Example |
-|---|---|
-| Component on this object | `self:getComponent("Rigidbody")` |
-| Another script on this object | `self:getScript("res://scripts/health.lua")`, which returns its instance |
-| Property | `body.mass = 2` |
-| Method | `body:applyImpulse(Vec2(0, 5))` |
-| Find an object | `Scene.find("Door")` |
-| Create an object | `Scene.createObject("Bullet")` |
-| Change scene | `Scene.load("res://scenes/level2.scene")` |
-| Events | `self:subscribe("DoorOpened", fn)`, `World.emit("DoorOpened", {door = d})` |
-| Services | `Input`, `Physics`, `Time`, `Log`, `Camera` |
+The complete M0 API is in [lua-api.md](lua-api.md). The rules behind it are:
 
-`subscribe` listens to the script's own object. `World.subscribe(self, name, fn)` listens to the world channel. Lua can declare new event types with `World.defineEvent("DoorOpened", {"door"})`; emitting an undeclared event or field is an error.
+- Properties are read and written as fields, and methods are called with a colon. Services such as `Physics` use a dot.
+- Everything except the script and event functions comes from Collie's registry. Husky itself provides only what depends on Lua functions or tables: script files, `subscribe`, `World.defineEvent`, `getScript`, and `addScript`.
 
 **Values.** `Vec2`, `Rect`, and `Color` cannot be modified in place. `self.transform.position.x = 5` would otherwise change a temporary copy and silently do nothing. Instead it raises an error suggesting `self.transform.position = Vec2(5, y)`.
 
