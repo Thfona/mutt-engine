@@ -1,0 +1,5 @@
+# Problems of other libraries that ThreadSanitizer reports. Never add the engine's own code here.
+
+# D-Bus, which SDL uses on Linux, takes two of its own locks in one order when SDL starts and in the other when it
+# quits. Both happen on the main thread, one after the other, so they cannot block each other.
+deadlock:libdbus-1.so

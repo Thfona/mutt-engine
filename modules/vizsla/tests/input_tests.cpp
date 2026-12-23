@@ -245,6 +245,27 @@ TEST_CASE("mouse movement adds up until it is read") {
     CHECK(fixedWheel == 3.0f);
 }
 
+TEST_CASE("unplugging a gamepad releases what is held on it, and plugging it in again restores control") {
+    Scene scene;
+    scene.platform.push(GamepadButtonEvent{1, GamepadButton::South, true});
+    scene.platform.push(GamepadAxisEvent{1, GamepadAxis::LeftStickX, 1.0f});
+    scene.platform.push(GamepadAxisEvent{2, GamepadAxis::LeftStickX, -0.5f});
+    scene.frame();
+    CHECK(scene.input().isDown("jump").value());
+    CHECK(scene.input().axis("move").value() > 0.9f);
+
+    scene.platform.push(GamepadDisconnectedEvent{1});
+    scene.frame();
+    CHECK_FALSE(scene.input().isDown("jump").value());
+    CHECK(scene.input().wasReleased("jump").value());
+    CHECK(scene.input().axis("move").value() < 0.0f);  // the other gamepad still counts
+
+    // SDL gives it a new number.
+    scene.platform.push(GamepadButtonEvent{3, GamepadButton::South, true});
+    scene.frame();
+    CHECK(scene.input().wasPressed("jump").value());
+}
+
 TEST_CASE("unknown actions and actions of another type are errors") {
     Scene scene;
     CHECK_THAT(scene.input().wasPressed("nope").error().text(), Catch::Matchers::ContainsSubstring("\"nope\""));

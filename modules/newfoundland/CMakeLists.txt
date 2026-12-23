@@ -21,6 +21,7 @@ endif()
 mutt_add_tests(newfoundland
   SOURCES
     tests/file_system_tests.cpp
+    tests/gamepad_tests.cpp
     tests/platform_tests.cpp
   LIBRARIES SDL3::SDL3)
 if(MUTT_BUILD_TESTS)

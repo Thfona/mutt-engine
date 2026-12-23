@@ -1,0 +1,85 @@
+#include <SDL3/SDL.h>
+
+#include <catch2/catch_test_macros.hpp>
+#include <variant>
+#include <vector>
+
+#include "mutt/basenji/assert.h"
+#include "mutt/newfoundland/platform.h"
+
+using namespace mutt;
+using namespace mutt::newfoundland;
+
+// Uses the real SDL platform without a display, and gamepads that SDL simulates.
+
+namespace {
+
+SDL_JoystickID plugIn() {
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Test Gamepad";
+    const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
+    REQUIRE(id != 0);
+    return id;
+}
+
+// The state of the south button in the events of this gamepad. Others may be connected to the computer.
+std::vector<bool> presses(Platform& platform, SDL_JoystickID id) {
+    std::vector<bool> result;
+    for (const PlatformEvent& event : platform.pumpEvents()) {
+        const auto* button = std::get_if<GamepadButtonEvent>(&event);
+        if (button && button->gamepad == id && button->button == GamepadButton::South) {
+            result.push_back(button->down);
+        }
+    }
+    return result;
+}
+
+int disconnections(Platform& platform, SDL_JoystickID id) {
+    int count = 0;
+    for (const PlatformEvent& event : platform.pumpEvents()) {
+        const auto* removed = std::get_if<GamepadDisconnectedEvent>(&event);
+        count += removed && removed->gamepad == id;
+    }
+    return count;
+}
+
+void setSouth(SDL_JoystickID id, bool down) {
+    SDL_Joystick* joystick = SDL_GetJoystickFromID(id);
+    REQUIRE(joystick);  // the platform opened it
+    REQUIRE(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, down));
+}
+
+}  // namespace
+
+TEST_CASE("a gamepad works when it is plugged in after the start, and again after it was unplugged") {
+    basenji::setMainThread();
+    SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+    auto platform = createSdlPlatform();
+    REQUIRE(platform.ok());
+    (*platform)->pumpEvents();
+
+    for (int i = 0; i < 2; ++i) {
+        const SDL_JoystickID id = plugIn();
+        (*platform)->pumpEvents();
+        setSouth(id, true);
+        CHECK(presses(**platform, id) == std::vector<bool>{true});
+        REQUIRE(SDL_DetachVirtualJoystick(id));
+        CHECK(disconnections(**platform, id) == 1);
+    }
+}
+
+TEST_CASE("a gamepad that is present at the start works") {
+    basenji::setMainThread();
+    SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+    REQUIRE(SDL_InitSubSystem(SDL_INIT_GAMEPAD));
+    const SDL_JoystickID id = plugIn();
+    auto platform = createSdlPlatform();
+    REQUIRE(platform.ok());
+    (*platform)->pumpEvents();
+    setSouth(id, true);
+    CHECK(presses(**platform, id) == std::vector<bool>{true});
+}
