@@ -89,9 +89,15 @@ struct FolderChosenEvent {
     std::string error{};              // set if the system could not show a dialog
 };
 
+// Files or folders from another program, which were dropped on the window together.
+struct FilesDroppedEvent {
+    std::vector<std::string> paths;
+    Vec2 position{};  // in pixels of the window
+};
+
 using PlatformEvent = std::variant<QuitEvent, WindowResizedEvent, WindowFocusEvent, KeyEvent, MouseMoveEvent,
                                    MouseButtonEvent, MouseWheelEvent, GamepadButtonEvent, GamepadAxisEvent,
-                                   GamepadDisconnectedEvent, FolderChosenEvent>;
+                                   GamepadDisconnectedEvent, FolderChosenEvent, FilesDroppedEvent>;
 
 class Platform {
 public:
@@ -120,6 +126,11 @@ public:
     virtual Result<void> setClipboardText(const std::string& text) = 0;
     // Returns at once. The answer arrives as a FolderChosenEvent. The folder is where the dialog starts, if possible.
     virtual void openFolderDialog(WindowId window, const std::string& folder) = 0;
+    // Opens a file in the program that the system uses for its kind.
+    virtual Result<void> openExternally(const std::string& path) = 0;
+    // Starts a program with its arguments, and does not wait for it. No shell is involved, so that the name of a file
+    // cannot run anything.
+    virtual Result<void> runCommand(const std::vector<std::string>& arguments) = 0;
 };
 
 // Needs no window, GPU, or display. Tests push events into it and control its clock. Files are real.
@@ -138,6 +149,11 @@ public:
     Result<void> setClipboardText(const std::string& text) override;
     // Reports that there is no dialog, as on a system without one.
     void openFolderDialog(WindowId window, const std::string& folder) override;
+    // Both only remember what they were asked to do.
+    Result<void> openExternally(const std::string& path) override;
+    Result<void> runCommand(const std::vector<std::string>& arguments) override;
+    const std::vector<std::string>& openedFiles() const { return openedFiles_; }
+    const std::vector<std::vector<std::string>>& commands() const { return commands_; }
 
     std::string windowTitle(WindowId window) const;
     // The event is returned by the next call to pumpEvents.
@@ -155,6 +171,8 @@ private:
     std::vector<std::string> shownErrors_;
     std::unordered_map<WindowId, std::string> titles_;
     std::string clipboard_;
+    std::vector<std::string> openedFiles_;
+    std::vector<std::vector<std::string>> commands_;
 };
 
 Result<std::unique_ptr<Platform>> createSdlPlatform();

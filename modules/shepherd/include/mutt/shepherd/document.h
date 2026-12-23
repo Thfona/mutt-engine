@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -45,10 +46,20 @@ public:
     // is open. Problems are logged.
     void reloadScripts(std::span<const std::string> paths);
 
+    // --- Files of the project ---
+
+    // Carries out the moves and texts of a command, and adds it to the history. It is all or nothing. The open scene
+    // follows its file, and the asset manager and the project settings are up to date afterwards.
+    Result<void> changeFiles(Command command);
+    // Called after each change to files that this document made, also by undo and redo.
+    void onFilesChanged(std::function<void(const labrador::FileChanges&)> listener) { listener_ = std::move(listener); }
+    Engine& engine() const { return engine_; }
+
     // --- History ---
 
     const History& history() const { return history_; }
-    // Does nothing if there is no such command. Refused while a CommandScope is open.
+    // Does nothing if there is no such command. Refused while a CommandScope is open. If other programs have changed the
+    // files of a command, it is forgotten, and the error says why.
     Result<void> undo();
     Result<void> redo();
 
@@ -58,6 +69,9 @@ private:
     void replaced(std::string path);
     void remember(std::string text);
     Result<void> apply(const Command& command, bool forward);
+    Result<void> applyFiles(const Command& command, bool forward);
+    // Renamed layers get their current names.
+    void renameLayers();
     Result<std::string> filePath(const std::string& path) const;
 
     Engine& engine_;
@@ -66,6 +80,7 @@ private:
     std::string fileText_;
     std::optional<newfoundland::FileStamp> fileStamp_;
     History history_;
+    std::function<void(const labrador::FileChanges&)> listener_;
     bool editing_ = false;
 };
 

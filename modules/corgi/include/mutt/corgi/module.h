@@ -19,7 +19,8 @@ public:
     virtual std::string_view projectSection() const { return {}; }
     virtual void registerTypes(collie::TypeRegistry&) {}
     virtual void registerLoaders(labrador::AssetManager&) {}
-    // Receives an empty object if the section is missing.
+    // Receives an empty object if the section is missing. The editor calls it again when the user changes the settings.
+    // They are for worlds that are created later.
     virtual Result<void> configure(const collie::Value&) { return {}; }
     virtual void addSystems(World&) {}
     virtual void shutdown() {}

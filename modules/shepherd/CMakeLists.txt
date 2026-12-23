@@ -1,6 +1,7 @@
 # All editing logic, without a user interface, so that tests can make real edits. See docs/specs/shepherd.md §1.
 mutt_add_module(shepherd
   SOURCES
+    src/asset_commands.cpp
     src/command.cpp
     src/document.cpp
     src/game_platform.cpp
@@ -10,6 +11,7 @@ mutt_add_module(shepherd
     src/object_commands.cpp
     src/play_session.cpp
     src/project_files.cpp
+    src/project_settings.cpp
     src/scene_objects.cpp
     src/scene_queries.cpp
     src/selection.cpp
@@ -78,6 +80,7 @@ target_link_libraries(shepherd PRIVATE mutt_shepherd_ui mutt_compiler)
 if(MUTT_BUILD_TESTS)
   mutt_add_tests(shepherd
     SOURCES
+      tests/asset_command_tests.cpp
       tests/document_tests.cpp
       tests/history_tests.cpp
       tests/play_tests.cpp
@@ -85,6 +88,7 @@ if(MUTT_BUILD_TESTS)
       tests/inspection_tests.cpp
       tests/object_command_tests.cpp
       tests/project_file_tests.cpp
+      tests/project_settings_tests.cpp
       tests/scene_query_tests.cpp
       tests/transform_tool_tests.cpp
       tests/undo_tests.cpp

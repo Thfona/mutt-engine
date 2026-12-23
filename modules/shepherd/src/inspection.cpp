@@ -286,13 +286,12 @@ bool matchesSearch(std::string_view name, std::string_view search) {
 
 std::vector<std::string> namedChoices(Engine& engine, std::string_view list) {
     if (list == "renderLayers") {
-        const auto settings = collie::readStruct<dalmatian::RenderingSettings>(
-            engine.registry(), engine.project().section("rendering"), "rendering");
+        const auto settings =
+            dalmatian::readRenderingSettings(engine.registry(), engine.project().section("rendering"));
         return settings ? settings->layers : std::vector<std::string>();
     }
     if (list == "collisionLayers") {
-        const auto settings = collie::readStruct<boxer::PhysicsSettings>(engine.registry(),
-                                                                         engine.project().section("physics"), "physics");
+        const auto settings = boxer::readPhysicsSettings(engine.registry(), engine.project().section("physics"));
         return settings ? settings->layers : std::vector<std::string>();
     }
     return {};

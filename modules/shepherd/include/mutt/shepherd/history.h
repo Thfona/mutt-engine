@@ -18,10 +18,31 @@ struct ObjectPatch {
     std::optional<corgi::ObjectState> after{};
 };
 
+// A file or folder that was moved. The .meta file goes along. Paths start in the project folder. Creating something moves
+// it out of the trash, and deleting it moves it there, so that undo never destroys what is in a file.
+struct FileMove {
+    std::string from;
+    std::string to;
+};
+
+// The content of a text file, such as import settings or the project file.
+struct TextPatch {
+    std::string path;
+    std::string before;
+    std::string after;
+};
+
 // One step in the Edit menu. See docs/specs/shepherd.md §3.2.
 struct Command {
     std::string name;
     std::vector<ObjectPatch> objects{};
+    // Files are changed on disk at once. First all moves, in this order, and then the texts.
+    std::vector<FileMove> moves{};
+    std::vector<TextPatch> texts{};
+
+    // Otherwise the open scene stays the same, and counts as saved if it did before.
+    bool changesScene() const { return !objects.empty(); }
+    bool changesFiles() const { return !moves.empty() || !texts.empty(); }
 
     // Roughly how much memory it needs, in bytes.
     std::size_t size() const;
@@ -45,6 +66,9 @@ public:
     // Move past the command that the functions above return.
     void stepBack();
     void stepForward();
+    // Forget these commands, because they cannot be carried out any more.
+    void dropUndo();
+    void dropRedo();
 
     void clear();
     void markSaved() { saved_ = current(); }
@@ -61,9 +85,12 @@ private:
         Command command;
         std::size_t size;
         std::uint64_t serial;
+        bool changesScene;
     };
-    // Names the state after the last command that was not undone. A state that is gone for good is never named again.
-    std::uint64_t current() const { return position_ > 0 ? entries_[position_ - 1].serial : base_; }
+    void drop(std::size_t index);
+    // Names the state of the scene after the last command that was not undone. A state that is gone for good is never
+    // named again.
+    std::uint64_t current() const;
 
     HistoryLimits limits_;
     std::deque<Entry> entries_;

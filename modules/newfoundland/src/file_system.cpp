@@ -131,6 +131,58 @@ Result<void> FileSystem::remove(const std::string& path) const {
     return {};
 }
 
+Result<void> FileSystem::removeAll(const std::string& path) const {
+    // A link to a folder goes here, so that the files behind it stay.
+    if (SDL_RemovePath(path.c_str()) || !isFolder(path)) {
+        return remove(path);
+    }
+    MUTT_TRY_ASSIGN(const auto entries, list(path));
+    for (const FolderEntry& entry : entries) {
+        MUTT_TRY(removeAll(joinPath(path, entry.name)));
+    }
+    return remove(path);
+}
+
+Result<void> FileSystem::move(const std::string& from, const std::string& to) const {
+    if (!SDL_GetPathInfo(from.c_str(), nullptr)) {
+        return Error(ErrorCode::NotFound, "\"" + from + "\" does not exist");
+    }
+#ifdef _WIN32
+    // Upper and lower case are the same here, so a file that only changes these finds itself.
+    const bool sameFile = from != to && SDL_strcasecmp(from.c_str(), to.c_str()) == 0;
+#else
+    constexpr bool sameFile = false;
+#endif
+    if (!sameFile && SDL_GetPathInfo(to.c_str(), nullptr)) {
+        return Error(ErrorCode::AlreadyExists, "\"" + to + "\" exists already");
+    }
+    if (!SDL_RenamePath(from.c_str(), to.c_str())) {
+        return sdlError(ErrorCode::Io, "could not move " + from + " to " + to);
+    }
+    return {};
+}
+
+Result<void> FileSystem::copy(const std::string& from, const std::string& to) const {
+    if (SDL_GetPathInfo(to.c_str(), nullptr)) {
+        return Error(ErrorCode::AlreadyExists, "\"" + to + "\" exists already");
+    }
+    if (isFolder(from)) {
+        if (to.starts_with(from + "/")) {
+            return Error(ErrorCode::InvalidArgument, "a folder cannot be copied into itself");
+        }
+        MUTT_TRY_ASSIGN(const auto entries, list(from));
+        MUTT_TRY(createFolder(to));
+        for (const FolderEntry& entry : entries) {
+            MUTT_TRY(copy(joinPath(from, entry.name), joinPath(to, entry.name)));
+        }
+        return {};
+    }
+    if (!SDL_CopyFile(from.c_str(), to.c_str())) {
+        return sdlError(ErrorCode::Io, "could not copy " + from);
+    }
+    return {};
+}
+
 Result<std::string> FileSystem::userDataFolder(const std::string& game) const {
     char* folder = SDL_GetPrefPath(nullptr, game.c_str());
     if (!folder) {

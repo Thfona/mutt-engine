@@ -105,18 +105,11 @@ void DalmatianModule::registerLoaders(labrador::AssetManager& assets) {
 }
 
 Result<void> DalmatianModule::configure(const collie::Value& section) {
-    MUTT_TRY_ASSIGN(settings_, collie::readStruct<RenderingSettings>(*registry_, section, "rendering"));
-    const auto& layers = settings_.layers;
-    if (layers.empty()) {
-        return Error(ErrorCode::InvalidData, "rendering.layers must have at least one name");
+    MUTT_TRY_ASSIGN(settings_, readRenderingSettings(*registry_, section));
+    // Worlds hold on to it when the settings change.
+    if (!renderer_) {
+        MUTT_TRY_ASSIGN(renderer_, Renderer2D::create(gpu_));
     }
-    for (auto it = layers.begin(); it != layers.end(); ++it) {
-        if (it->empty() || std::find(layers.begin(), it, *it) != it) {
-            return Error(ErrorCode::InvalidData,
-                         std::format("rendering.layers contains an empty or repeated name: \"{}\"", *it));
-        }
-    }
-    MUTT_TRY_ASSIGN(renderer_, Renderer2D::create(gpu_));
     return {};
 }
 

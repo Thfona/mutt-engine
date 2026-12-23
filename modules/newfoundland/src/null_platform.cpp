@@ -53,6 +53,16 @@ void NullPlatform::openFolderDialog(WindowId, const std::string&) {
     push(FolderChosenEvent{{}, "there is no display"});
 }
 
+Result<void> NullPlatform::openExternally(const std::string& path) {
+    openedFiles_.push_back(path);
+    return {};
+}
+
+Result<void> NullPlatform::runCommand(const std::vector<std::string>& arguments) {
+    commands_.push_back(arguments);
+    return {};
+}
+
 void NullPlatform::push(PlatformEvent event) {
     queued_.push_back(std::move(event));
 }

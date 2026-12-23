@@ -108,6 +108,8 @@ public:
         addLoader<T>(std::move(importer), std::move(extensions), std::move(loader));
         loaders_.back().settingsType = std::move(settingsType);
     }
+    // Whether a file with this name would become an asset.
+    bool canLoad(std::string_view path) const { return !importerFor(extensionOf(path)).empty(); }
     // Reports problems with the loaders themselves, such as two for one extension.
     Result<void> checkLoaders() const;
 

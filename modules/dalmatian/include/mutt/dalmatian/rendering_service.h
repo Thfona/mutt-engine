@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "mutt/basenji/handle.h"
+#include "mutt/collie/aliases.h"
 #include "mutt/corgi/world.h"
 #include "mutt/dalmatian/renderer2d.h"
 #include "mutt/dalmatian/sprite_renderer.h"
@@ -19,7 +20,10 @@ namespace mutt::dalmatian {
 struct RenderingSettings {
     float pixelsPerUnit = 32.0f;
     std::vector<std::string> layers{"default"};
+    // Old names of layers.
+    collie::Aliases aliases{};
 };
+Result<RenderingSettings> readRenderingSettings(const collie::TypeRegistry& registry, const collie::Value& section);
 
 struct CollectContext {
     // Anything outside this world area can be left out.
@@ -42,6 +46,8 @@ public:
 
     float pixelsPerUnit() const { return settings_.pixelsPerUnit; }
     const RenderingSettings& settings() const { return settings_; }
+    // For the scene in the editor, while the settings of the project are changed.
+    void setSettings(const RenderingSettings& settings);
     // The place of a layer in the drawing order. An unknown name is reported once and becomes "default".
     int layerIndex(const LayerName& layer, const corgi::Component& user) const;
     void addSource(std::unique_ptr<RenderSource> source) { sources_.push_back(std::move(source)); }
@@ -82,6 +88,7 @@ private:
     corgi::World& world_;
     Renderer2D& renderer_;
     RenderingSettings settings_;
+    int settingsVersion_ = 0;
     std::vector<std::unique_ptr<RenderSource>> sources_;
     RenderList list_;
     std::optional<RenderTarget> target_;

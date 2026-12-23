@@ -9,6 +9,7 @@ namespace {
 struct Scene : Rendering<NullGpuDevice> {
     using Rendering::Rendering;
     Scene() : Rendering(std::make_unique<NullGpuDevice>()) {}
+    explicit Scene(const char* section) : Rendering(std::make_unique<NullGpuDevice>(), section) {}
 
     // The sprites in the order in which they are drawn.
     std::vector<SpriteInstance> drawn() {
@@ -212,6 +213,28 @@ TEST_CASE("an unknown layer is reported once and drawn in the default one") {
     CHECK(scene.log->count(beagle::Severity::Error) == 1);
 }
 
+TEST_CASE("the old name of a renamed layer still leads to it") {
+    Scene scene(R"({"layers": ["back", "default", "front"], "aliases": {"near": "front", "far": "back"}})");
+    scene.camera();
+    const auto image = scene.texture("image.png", solid(8, 8, Color::white()));
+    scene.sprite(image, {1, 0}).setLayer("near");
+    scene.sprite(image, {2, 0}).setLayer("default");
+    scene.sprite(image, {3, 0}).setLayer("far");
+    CHECK(scene.order() == Order{3, 2, 1});
+    CHECK(scene.log->count(beagle::Severity::Error) == 0);
+}
+
+TEST_CASE("a new order of the layers applies to what is there already") {
+    Scene scene;
+    scene.camera();
+    const auto image = scene.texture("image.png", solid(8, 8, Color::white()));
+    scene.sprite(image, {1, 0}).setLayer("front");
+    scene.sprite(image, {2, 0}).setLayer("back");
+    CHECK(scene.order() == Order{2, 1});
+    scene.world->service<RenderingService>()->setSettings({.layers = {"front", "default", "back"}});
+    CHECK(scene.order() == Order{1, 2});
+}
+
 TEST_CASE("debug lines are drawn on top") {
     Scene scene;
     scene.camera();
@@ -232,6 +255,7 @@ TEST_CASE("invalid rendering settings are refused") {
     CHECK(configure("{}"));
     CHECK_FALSE(configure(R"({"layers": []})"));
     CHECK_FALSE(configure(R"({"layers": ["a", "a"]})"));
+    CHECK_FALSE(configure(R"({"layers": ["a"], "aliases": {"old": "b"}})"));
     CHECK(gpu.programCount() == 0);
 }
 
