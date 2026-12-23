@@ -98,6 +98,9 @@ private:
     LogPanel logPanel_;
     AssetsPanel assetsPanel_;
     StatsPanel statsPanel_;
+    TilesPanel tilesPanel_;
+    AnimationPanel animationPanel_;
+    std::uint64_t lastFrame_ = 0;
     // Of the editor without the game.
     beagle::Statistics statistics_;
     ProjectSettingsWindow projectSettings_;

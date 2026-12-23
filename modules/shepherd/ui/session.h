@@ -14,6 +14,7 @@
 #include "mutt/shepherd/project_files.h"
 #include "mutt/shepherd/run_editor.h"
 #include "mutt/shepherd/selection.h"
+#include "mutt/shepherd/tile_tools.h"
 #include "mutt/shepherd/transform_tool.h"
 
 namespace mutt::shepherd::ui {
@@ -81,10 +82,28 @@ public:
     // Before anything else that needs the document.
     void finishChange();
     // Whether a control or a handle is being used, so that no other command can start.
-    bool isBusy() const { return scope_ != nullptr || draft_.has_value() || drag.has_value(); }
+    bool isBusy() const {
+        return scope_ != nullptr || draft_.has_value() || drag.has_value() || painting.stroke.has_value();
+    }
     // Whether a command of a menu can change the open scene.
     bool canEdit() const { return !isBusy() && !play_; }
     std::optional<TransformDrag> drag;
+
+    // --- Painting tiles ---
+
+    struct TilePainting {
+        // The mouse paints in the Scene view, instead of selecting objects.
+        bool on = false;
+        TileTool tool = TileTool::Brush;
+        TileBlock block{};
+        TileLayer layer{};
+        std::optional<TileStroke> stroke{};
+    };
+    TilePainting painting;
+    // The active layer. nullptr if painting is off, or if the scene cannot be edited.
+    dachshund::Tilemap* paintedMap() const;
+    // Gives up a drag and a stroke.
+    void cancelMouse();
 
     // What other programs did to the files of the project. Not while something is being changed.
     void filesChanged(const labrador::FileChanges& changes);

@@ -4,7 +4,10 @@
 #include <filesystem>
 #include <fstream>
 
+#include "mutt/shepherd/asset_commands.h"
+#include "mutt/shepherd/asset_data.h"
 #include "mutt/shepherd/object_commands.h"
+#include "mutt/shepherd/tile_tools.h"
 #include "ui_driver.h"
 
 using namespace mutt;
@@ -140,6 +143,72 @@ TEST_CASE("the Assets panel shows pictures of images, and the settings have thei
         ui.frames(2);
         keep(ui.picture(), std::string("editor_settings_") + page + ".png");
     }
+}
+
+namespace {
+
+// Eight tiles of 16 pixels, each with its own colour and a dark corner at the top left.
+std::string coloredTiles() {
+    dalmatian::Image image{{64, 32}, {}};
+    for (int y = 0; y < 32; ++y) {
+        for (int x = 0; x < 64; ++x) {
+            const int tile = y / 16 * 4 + x / 16;
+            const bool corner = x % 16 + y % 16 < 6;
+            for (const int part : {tile & 1 ? 255 : 60, tile & 2 ? 230 : 80, tile & 4 ? 240 : 70}) {
+                image.pixels.push_back(static_cast<std::byte>(corner ? 20 : part));
+            }
+            image.pixels.push_back(std::byte{255});
+        }
+    }
+    const auto png = dalmatian::encodePng(image);
+    REQUIRE(png.ok());
+    return {reinterpret_cast<const char*>(png->data()), png->size()};
+}
+
+}  // namespace
+
+TEST_CASE("the Tiles panel shows the palette, and the painted map has its tiles") {
+    UiDriver ui(true);
+    const std::string project = ui.makeProject();
+    REQUIRE(ui.platform().files().writeAtomic(project + "/tiles.png", std::string_view(coloredTiles())).ok());
+    ui.start(project);
+    REQUIRE(createTileset(ui.document(), "res://", "ground", "res://tiles.png", {16, 16}).ok());
+    REQUIRE(createClip(ui.document(), "res://", "walk", "res://tiles.png", {16, 16}).ok());
+    REQUIRE(setCollision(ui.document(), "res://ground.tileset", {0, 1, 5}, {.collision = dachshund::Tile::Collision::Full})
+                .ok());
+    REQUIRE(setCollision(ui.document(), "res://ground.tileset", {6},
+                         {dachshund::Tile::Collision::Polygon, {{0, 0}, {16, 0}, {16, 16}}}).ok());
+    const auto layer = addTilemap(ui.document(), "res://ground.tileset", {});
+    REQUIRE(layer.ok());
+    ui.clickTab("Tiles");
+    ui.key(ImGuiKey_B);
+    const ImRect palette = ui.areaOf("Palette", "Tiles/Tiles");
+    const auto tile = [&](int column, int row) {
+        return ImVec2{palette.Min.x + palette.GetWidth() * (static_cast<float>(column) + 0.5f) / 4.0f,
+                      palette.Min.y + palette.GetHeight() * (static_cast<float>(row) + 0.5f) / 2.0f};
+    };
+    ui.drag(tile(1, 0), tile(3, 1));
+    const auto cell = [&](float x, float y) {
+        const Vec2 size = findTilemap(ui.document(), layer->object, layer->component)->usedCellSize();
+        return ui.editor().scenePanel().toWindow({(x + 0.5f) * size.x, (y + 0.5f) * size.y});
+    };
+    ui.drag(cell(-6, 0), cell(3, 0));
+    ui.moveTo(cell(-5, 5));
+    ui.frames(3);
+    const dalmatian::Image painted = ui.picture();
+    keep(painted, "tiles.png");
+    CHECK(pixel(painted, cell(-6, 0)) == std::array{255, 80, 70});    // tile 1
+    CHECK(pixel(painted, cell(-6, -1)) == std::array{255, 80, 240});  // tile 5 below it
+    CHECK(pixel(painted, tile(1, 0)) == std::array{255, 80, 70});
+
+    ui.doubleClick("ground.tileset", "Files");
+    ui.frames(4);
+    ui.clickAt({ui.areaOf("Palette", "Tiles/Collision").Max.x - 60.0f, ui.areaOf("Palette", "Tiles/Collision").Max.y - 9.0f});
+    ui.frames(3);
+    keep(ui.picture(), "tileset.png");
+    ui.doubleClick("walk.anim", "Files");
+    ui.frames(6);
+    keep(ui.picture(), "animation.png");
 }
 
 #if MUTT_DEV

@@ -6,6 +6,7 @@
 #include "imgui_internal.h"
 #include "mutt/beagle/log.h"
 #include "mutt/boxer/outlines.h"
+#include "mutt/dachshund/cells.h"
 #include "mutt/dalmatian/camera.h"
 #include "mutt/dalmatian/rendering_service.h"
 #include "mutt/shepherd/object_commands.h"
@@ -31,17 +32,23 @@ Rect rectBetween(Vec2 a, Vec2 b) {
     return {std::min(a.x, b.x), std::min(a.y, b.y), std::abs(a.x - b.x), std::abs(a.y - b.y)};
 }
 
-// A button that stays pressed.
-bool toggle(const char* label, bool on, const char* tooltip) {
-    if (on) {
-        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
-    }
-    const bool pressed = ImGui::Button(label);
-    if (on) {
-        ImGui::PopStyleColor();
-    }
-    ImGui::SetItemTooltip("%s", tooltip);
-    return pressed;
+// The corners of some cells, from the top left clockwise.
+std::array<Vec2, 4> cornersOf(const dachshund::Tilemap& tilemap, const dachshund::CellArea& area) {
+    const Vec2 size = tilemap.usedCellSize();
+    const Affine2& matrix = tilemap.transform().worldMatrix();
+    const auto at = [&](std::int64_t x, std::int64_t y) {
+        return matrix.transformPoint({static_cast<float>(x) * size.x, static_cast<float>(y) * size.y});
+    };
+    const std::int64_t left = area.low.x;
+    const std::int64_t right = std::int64_t{area.high.x} + 1;
+    const std::int64_t bottom = area.low.y;
+    const std::int64_t top = std::int64_t{area.high.y} + 1;
+    return {at(left, top), at(right, top), at(right, bottom), at(left, bottom)};
+}
+
+dachshund::Cell cellAt(const dachshund::Tilemap& tilemap, Vec2 position) {
+    const auto [x, y] = tilemap.worldToCell(position);
+    return {x, y};
 }
 
 }  // namespace
@@ -96,8 +103,10 @@ void ScenePanel::toolbar(Session& session) {
                              Tool{"Move", TransformTool::Move, "Move (W)"},
                              Tool{"Rotate", TransformTool::Rotate, "Rotate (E)"},
                              Tool{"Scale", TransformTool::Scale, "Scale (R)"}}) {
-        if (toggle(tool.label, session.tool == tool.tool, tool.tooltip) && !session.drag) {
+        const bool on = session.tool == tool.tool && !session.painting.on;
+        if (toggle(tool.label, on, tool.tooltip) && !session.isBusy()) {
             session.tool = tool.tool;
+            session.painting.on = false;
         }
         ImGui::SameLine(0.0f, 2.0f);
     }
@@ -189,6 +198,9 @@ void ScenePanel::useMouse(Session& session) {
         pressedAt_ = io.MousePos;
         if (ImGui::IsMouseDown(ImGuiMouseButton_Middle) || ImGui::IsKeyDown(ImGuiKey_Space)) {
             mouse_ = Mouse::Pan;
+        } else if (session.painting.on) {
+            session.finishChange();
+            mouse_ = beginStroke(session, pointer) ? Mouse::Paint : Mouse::None;
         } else {
             mouse_ = Mouse::Click;
             const auto frame = handleFrame(document, session.selection, session.tool, session.state.axes);
@@ -216,6 +228,16 @@ void ScenePanel::useMouse(Session& session) {
             }
         }
     }
+    if (mouse_ == Mouse::Paint) {
+        if (!session.paintedMap() || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+            session.painting.stroke.reset();
+        }
+        if (!session.painting.stroke) {
+            mouse_ = Mouse::None;
+        } else if (ImGui::IsItemActive()) {
+            session.painting.stroke->moveTo(cellAt(*session.paintedMap(), pointer));
+        }
+    }
     if (ImGui::IsItemActive()) {
         if (mouse_ == Mouse::Pan) {
             session.state.viewPosition += Vec2{-io.MouseDelta.x, io.MouseDelta.y} * unitsPerPoint();
@@ -235,6 +257,8 @@ void ScenePanel::useMouse(Session& session) {
     if (finished == Mouse::Handle && session.drag) {
         session.notices().check(session.drag->commit());
         session.drag.reset();
+    } else if (finished == Mouse::Paint) {
+        finishStroke(session);
     } else if (finished == Mouse::Click) {
         click(session, pressedAt_);
     } else if (finished == Mouse::Box) {
@@ -253,9 +277,86 @@ void ScenePanel::useMouse(Session& session) {
     }
 }
 
+bool ScenePanel::beginStroke(Session& session, Vec2 pointer) {
+    Session::TilePainting& painting = session.painting;
+    const dachshund::Tilemap* tilemap = session.paintedMap();
+    if (!tilemap || session.isBusy()) {
+        return false;
+    }
+    const Rect seen = view_.bounds(size_);
+    const dachshund::Cell first = cellAt(*tilemap, seen.min());
+    auto visible = dachshund::CellArea::between(first, first);
+    for (const Vec2 corner : {seen.max(), Vec2{seen.x, seen.max().y}, Vec2{seen.max().x, seen.y}}) {
+        const dachshund::Cell cell = cellAt(*tilemap, corner);
+        visible = visible.including({cell, cell});
+    }
+    painting.stroke.emplace(session.document(), painting.layer, painting.tool, painting.block,
+                            cellAt(*tilemap, pointer), visible);
+    return true;
+}
+
+void ScenePanel::finishStroke(Session& session) {
+    Session::TilePainting& painting = session.painting;
+    if (painting.stroke->tool() != TileTool::Pick) {
+        const auto painted = painting.stroke->commit();
+        painting.stroke.reset();
+        session.notices().check(painted);
+        return;
+    }
+    const dachshund::CellArea area = painting.stroke->area();
+    painting.stroke.reset();
+    if (area.count() > TileStroke::mostCells) {
+        session.notices().warn("The area is too large.");
+        return;
+    }
+    // Nothing is gained by picking an empty area, so the tool stays for another try.
+    if (TileBlock block = blockOfMap(*session.paintedMap(), area); !block.isEmpty()) {
+        painting.block = std::move(block);
+        painting.tool = TileTool::Brush;
+    }
+}
+
+void ScenePanel::drawPainting(Session& session, const TextureLookup& textures, ImDrawList& list) {
+    const dachshund::Tilemap* tilemap = session.paintedMap();
+    if (!tilemap || (!ImGui::IsItemHovered() && mouse_ != Mouse::Paint)) {
+        return;
+    }
+    const Session::TilePainting& painting = session.painting;
+    const dachshund::Cell cell = cellAt(*tilemap, toWorld(ImGui::GetMousePos()));
+    const auto onScreen = [&](const dachshund::CellArea& area) {
+        std::array<ImVec2, 4> corners;
+        std::ranges::transform(cornersOf(*tilemap, area), corners.begin(), [&](Vec2 at) { return toWindow(at); });
+        return corners;
+    };
+    dachshund::CellArea area{cell, cell};
+    if (painting.stroke && (painting.tool == TileTool::Rectangle || painting.tool == TileTool::Pick)) {
+        area = painting.stroke->area();
+    } else if (painting.tool == TileTool::Brush) {
+        const TileBlock& block = painting.block;
+        area = dachshund::CellArea::between(cell, {cell.x + block.width - 1, cell.y - block.height + 1});
+        // What a click would paint. While the button is held, the map shows it already.
+        const dachshund::Tileset* tileset = tilemap->tileset().get();
+        if (!painting.stroke && tileset && area.count() <= 1024) {
+            const ImageFilter filter(list, tileset->texture());
+            for (int row = 0; row < block.height; ++row) {
+                for (int column = 0; column < block.width; ++column) {
+                    const dachshund::Cell target{area.low.x + column, area.low.y + row};
+                    if (const int tile = block.at(column, row); tile != dachshund::Tilemap::empty) {
+                        drawPart(list, textures, tileset->texture(), tileset->region(tile), onScreen({target, target}),
+                                 IM_COL32(255, 255, 255, 170));
+                    }
+                }
+            }
+        }
+    }
+    const auto corners = onScreen(area);
+    list.AddQuad(corners[0], corners[1], corners[2], corners[3],
+                 painting.tool == TileTool::Eraser ? Colors::xAxis : Colors::active, 2.0f);
+}
+
 void ScenePanel::drawHandles(Session& session, ImDrawList& list) {
     const auto frame = handleFrame(session.objects(), session.selection, session.tool, session.state.axes);
-    if (!frame || session.tool == TransformTool::Select || session.game()) {
+    if (!frame || session.tool == TransformTool::Select || session.painting.on || session.game()) {
         return;
     }
     const HandleSize size = handleSize();
@@ -395,13 +496,13 @@ void ScenePanel::draw(Session& session, const TextureLookup& textures) {
                 list.AddImage(ImTextureRef(image), origin_, end);
             }
             drawOverlay(session, list);
+            drawPainting(session, textures, list);
             list.PopClipRect();
         }
     }
     // A drag cannot go on in a panel that is hidden.
-    if (!visible_ && session.drag) {
-        session.drag->cancel();
-        session.drag.reset();
+    if (!visible_ && (session.drag || session.painting.stroke)) {
+        session.cancelMouse();
         mouse_ = Mouse::None;
     }
     ImGui::End();

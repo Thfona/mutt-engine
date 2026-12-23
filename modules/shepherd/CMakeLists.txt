@@ -53,6 +53,7 @@ add_custom_target(mutt_shepherd_resources DEPENDS "${MUTT_INTERFACE_FONT_HEADER}
 
 # The panels. They only show state and send commands.
 set(MUTT_SHEPHERD_UI_SOURCES
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/animation_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/assets_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/editor.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/game_panel.cpp"
@@ -66,7 +67,8 @@ set(MUTT_SHEPHERD_UI_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/session.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/settings_windows.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/start_screen.cpp"
-  "${CMAKE_CURRENT_SOURCE_DIR}/ui/stats_panel.cpp")
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/stats_panel.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/tiles_panel.cpp")
 
 mutt_add_imgui(mutt_imgui)
 add_library(mutt_shepherd_ui STATIC ui/run_editor.cpp ${MUTT_SHEPHERD_UI_SOURCES})
@@ -115,6 +117,7 @@ if(MUTT_BUILD_TESTS)
     SOURCES
       tests/ui_driver.cpp
       tests/ui_asset_tests.cpp
+      tests/ui_tile_tests.cpp
       tests/ui_tests.cpp
       ${MUTT_SHEPHERD_UI_SOURCES}
     LIBRARIES mutt_terrier mutt_imgui_testing mutt_newfoundland_interop mutt_dalmatian_interop)
