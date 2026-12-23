@@ -61,9 +61,7 @@ private:
     // Continues with the values that `arguments` pushes, until the next wait or the end.
     template <class Push>
     void resume(const std::shared_ptr<Task>& task, Push&& arguments);
-    void resume(const std::shared_ptr<Task>& task) {
-        resume(task, [](lua_State*) { return 0; });
-    }
+    void resume(const std::shared_ptr<Task>& task);
     void end(Task& task);
     void deliver(const std::shared_ptr<Task>& task);
     void advance(const std::shared_ptr<Task>& task, const corgi::FrameTime& time);

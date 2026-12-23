@@ -74,9 +74,9 @@ struct AudioService::Impl {
     bool device = false;
     SDL_PropertiesID options = 0;  // for starting a track, used again each time
     // Those for music come after the others.
-    std::vector<Voice> voices;
-    std::vector<SoundFinished> finished;
-    std::vector<float> mixed;
+    std::vector<Voice> voices{};
+    std::vector<SoundFinished> finished{};
+    std::vector<float> mixed{};
     double framesDue = 0.0;
 
     std::size_t firstMusic() const { return voices.size() - 2; }
