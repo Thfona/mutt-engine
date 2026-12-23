@@ -68,6 +68,7 @@ Some Linux systems have no dialog service. If a dialog cannot open, the editor a
 
 - Gamepad names on connection and removal, window focus, and system sleep arrive as platform events.
 - Files can be read from any thread. Everything else in this module stays on the main thread.
+- `hasSound` says whether sounds should be heard. It is false for the null platform, so tests are silent and need no device.
 - `keyLabel` returns a key's name on the player's own keyboard layout, and `buttonLabel` what is printed on a button of the gamepad that is connected.
 
 ## 4. Tests

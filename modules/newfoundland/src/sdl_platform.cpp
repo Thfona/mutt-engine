@@ -320,6 +320,7 @@ public:
     std::uint64_t ticksNs() const override { return SDL_GetTicksNS(); }
     FileSystem& files() override { return files_; }
 
+    bool hasSound() const override { return true; }
     void showError(std::string_view title, std::string_view text) override {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, std::string(title).c_str(), std::string(text).c_str(), nullptr);
     }

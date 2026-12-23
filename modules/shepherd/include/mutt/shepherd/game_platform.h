@@ -61,6 +61,7 @@ public:
     std::string keyLabel(newfoundland::Key key) const override { return platform_.keyLabel(key); }
     std::string buttonLabel(newfoundland::GamepadButton button) const override { return platform_.buttonLabel(button); }
     std::uint64_t ticksNs() const override { return platform_.ticksNs(); }
+    bool hasSound() const override { return platform_.hasSound(); }
     void showError(std::string_view title, std::string_view text) override { platform_.showError(title, text); }
     std::string clipboardText() override { return platform_.clipboardText(); }
     Result<void> setClipboardText(const std::string& text) override { return platform_.setClipboardText(text); }

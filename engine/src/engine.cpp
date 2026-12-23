@@ -4,6 +4,7 @@
 #include <ranges>
 
 #include "mutt/basenji/assert.h"
+#include "mutt/basset/basset_module.h"
 #include "mutt/beagle/log.h"
 #include "mutt/boxer/boxer_module.h"
 #include "mutt/corgi/corgi_module.h"
@@ -42,6 +43,7 @@ Result<void> Engine::start(EngineOptions options) {
     modules_.push_back(std::make_unique<poodle::PoodleModule>());
     modules_.push_back(std::make_unique<vizsla::VizslaModule>(platform_));
     modules_.push_back(std::make_unique<papillon::PapillonModule>());
+    modules_.push_back(std::make_unique<basset::BassetModule>(platform_));
     modules_.push_back(std::make_unique<husky::HuskyModule>());
     for (auto& module : options.modules) {
         modules_.push_back(std::move(module));

@@ -555,6 +555,18 @@ void World::updateLoading() {
 
 // --- Phases -----------------------------------------------------------------------------------------------------
 
+void World::setSuspended(bool suspended) {
+    if (suspended == suspended_) {
+        return;
+    }
+    suspended_ = suspended;
+    for (const auto& phase : systems_) {
+        for (const auto& system : phase) {
+            system->onSuspended(*this, suspended);
+        }
+    }
+}
+
 void World::runPhase(Phase phase, const FrameTime& time) {
     MUTT_ASSERT_MAIN_THREAD();
     MUTT_STAT_TIME(phaseTimers[static_cast<std::size_t>(phase)]);

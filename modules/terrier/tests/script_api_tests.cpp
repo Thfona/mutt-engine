@@ -14,6 +14,20 @@ using namespace mutt::terrier;
 
 namespace {
 
+// A sound of the given length, in a WAV file with one channel of 8 bits.
+std::string sound(double seconds) {
+    const auto size = static_cast<std::uint32_t>(seconds * 8000.0);
+    const auto number = [](std::uint32_t value, int bytes) {
+        std::string text;
+        for (int i = 0; i < bytes; ++i) {
+            text += static_cast<char>((value >> (8 * i)) & 0xFF);
+        }
+        return text;
+    };
+    return "RIFF" + number(36 + size, 4) + "WAVEfmt " + number(16, 4) + number(1, 2) + number(1, 2) + number(8000, 4) +
+           number(8000, 4) + number(1, 2) + number(8, 2) + "data" + number(size, 4) + std::string(size, '\xA0');
+}
+
 struct Game {
     HeadlessEngine engine;
 
@@ -37,6 +51,8 @@ struct Game {
             {"walk.anim", R"({"format": "mutt.anim", "version": 1, "texture": {"path": "res://image.png"},
                 "loop": false, "frames": [{"region": [0, 0, 32, 32], "duration": 0.1},
                                           {"region": [32, 0, 32, 32], "duration": 0.1}]})"},
+            {"beep.wav", sound(0.1)},
+            {"tune.wav", sound(1.0)},
             {"test.lua", script},
             {"empty.lua", "return {}"},
             {"test.scene", R"({"format": "mutt.scene", "version": 1, "objects": [
@@ -532,4 +548,48 @@ TEST_CASE("a pause menu made in Lua works with a mouse, a keyboard, and a gamepa
     CHECK_FALSE(engine.find("Menu")->active());
     CHECK(engine.log().errorCount() == 0);
     CHECK(engine.log().warningCount() == 0);
+}
+
+TEST_CASE("scripts play sounds and music") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnCreate()
+            self.source = self.gameObject:addComponent("AudioSource", { clip = "res://beep.wav", volume = 0.5 })
+            self:subscribe("SoundFinished", self.onFinished)
+        end
+        function Test:OnStart()
+            local source = self.source
+            assert(source.group == "effects" and source.volume == 0.5 and source.pitch == 1 and not source.loop)
+            source:play({ fade = 0.02 })
+            assert(source:isPlaying() and source.time == 0)
+            source:pause()
+            assert(not source:isPlaying())
+            source:resume()
+            source.time = 0.05
+            assert(source:isPlaying() and math.abs(source.time - 0.05) < 0.001)
+            source:fadeTo(0.25, 0.01)
+
+            Audio.playMusic("res://tune.wav")
+            Audio.playMusic("res://tune.wav", { fade = 0.5, loop = false })
+            Audio.playOnce("res://beep.wav")
+            Audio.playOnce("res://beep.wav", { volume = 0.5, pitch = 1.2, group = "ui", priority = 3 })
+            assert(math.abs(Audio.volume("music") - 0.8) < 0.001 and Audio.volume("master") == 1)
+            Audio.setVolume("music", 0.25)
+            assert(Audio.volume("music") == 0.25)
+            assert(not pcall(Audio.setVolume, "nothing", 1))
+            assert(not pcall(Audio.playOnce, "res://beep.wav", { group = "nothing" }))
+        end
+        function Test:onFinished(event)
+            assert(event.source == self.source and not event.source:isPlaying())
+            assert(event.source.volume == 0.25)
+            event.source:play()
+            event.source:stop()
+            event.source:play()
+            event.source:stop({ fade = 0.01 })
+            Audio.stopMusic()
+            Audio.stopMusic({ fade = 0 })
+            print("done")
+        end
+        return Test)lua");
+    game.finish(20);
 }

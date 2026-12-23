@@ -68,7 +68,7 @@ The target is 1,000 active bodies and 500 objects with Lua `OnUpdate` at a 99th-
 
 ## 5. Later milestones
 
-- **Editor control (M1).** `suspend`, `resume`, and `step`. A step runs exactly one fixed step followed by one update of the same length, whatever the time scale is, then suspends again. During a game pause, a step only updates the objects marked `runWhilePaused`. While suspended, events are not read, and only the Render phase runs.
+- **Editor control (M1).** `suspend`, `resume`, and `step`. A step runs exactly one fixed step followed by one update of the same length, whatever the time scale is, then suspends again. During a game pause, a step only updates the objects marked `runWhilePaused`. While suspended, events are not read, and only the Render phase runs. Systems whose work goes on without frames, such as sound, are told through `System::onSuspended`.
 - **Halves of a frame (M1).** `runFrame` is `update` followed by `draw`, which is the Render phase. Shepherd updates the game before it builds its panels and draws it afterwards, together with everything else in the window.
 
 ### 5.1 M2: Focus

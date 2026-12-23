@@ -124,6 +124,8 @@ public:
     virtual std::string keyLabel(Key key) const = 0;
     // What is printed on a button of the gamepad that was connected last, such as "A" or "Cross". Empty if unknown.
     virtual std::string buttonLabel(GamepadButton button) const = 0;
+    // Whether sounds should be heard. Tests let them advance with their own time instead.
+    virtual bool hasSound() const = 0;
     // Shows a message box and waits for it to close.
     virtual void showError(std::string_view title, std::string_view text) = 0;
 
@@ -154,6 +156,7 @@ public:
     FileSystem& files() override { return files_; }
     std::string keyLabel(Key key) const override;
     std::string buttonLabel(GamepadButton button) const override;
+    bool hasSound() const override { return false; }
     void showError(std::string_view title, std::string_view text) override;
     void setWindowTitle(WindowId window, const std::string& title) override;
     std::string clipboardText() override { return clipboard_; }

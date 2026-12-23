@@ -17,8 +17,8 @@ set(mutt_package_share "share/mutt")
 # wrapped in $<BUILD_INTERFACE:...> where they are linked.
 set(mutt_package_targets
   mutt_basenji mutt_beagle mutt_newfoundland mutt_collie mutt_labrador mutt_corgi mutt_greyhound mutt_dalmatian
-  mutt_boxer mutt_vizsla mutt_husky mutt_dachshund mutt_poodle mutt_papillon mutt_engine mutt_whippet
-  mutt_lua box2d SDL3-static SDL3_Headers mutt_sdl3_ttf mutt_harfbuzz freetype)
+  mutt_boxer mutt_vizsla mutt_husky mutt_dachshund mutt_poodle mutt_papillon mutt_basset mutt_engine mutt_whippet
+  mutt_lua box2d SDL3-static SDL3_Headers mutt_sdl3_ttf mutt_harfbuzz freetype mutt_sdl3_mixer)
 set(mutt_package_programs whippet)
 if(MUTT_BUILD_EDITOR)
   list(APPEND mutt_package_targets mutt_shepherd mutt_shepherd_ui mutt_imgui)
@@ -67,6 +67,7 @@ endif()
 install(FILES LICENSE DESTINATION licenses RENAME mutt.txt)
 install(FILES "${sdl3_SOURCE_DIR}/LICENSE.txt" DESTINATION licenses RENAME sdl3.txt)
 install(FILES "${sdl3_ttf_SOURCE_DIR}/LICENSE.txt" DESTINATION licenses RENAME sdl3-ttf.txt)
+install(FILES "${sdl3_mixer_SOURCE_DIR}/LICENSE.txt" DESTINATION licenses RENAME sdl3-mixer.txt)
 install(FILES "${freetype_SOURCE_DIR}/docs/FTL.TXT" DESTINATION licenses RENAME freetype.txt)
 install(FILES "${MUTT_HARFBUZZ_FOLDER}/COPYING" DESTINATION licenses RENAME harfbuzz.txt)
 install(FILES modules/dalmatian/resources/OFL.txt DESTINATION licenses RENAME anta-font.txt)

@@ -1,0 +1,475 @@
+#include "mutt/basset/audio_service.h"
+
+#include <algorithm>
+#include <cmath>
+#include <format>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "mixer.h"
+#include "mutt/basset/audio_source.h"
+#include "mutt/beagle/log.h"
+#include "mutt/corgi/game_object.h"
+#include "mutt/corgi/world.h"
+
+namespace mutt::basset {
+namespace {
+
+using ClipRef = labrador::AssetRef<AudioClip>;
+
+constexpr int silentFrequency = 48000;
+constexpr std::string_view master = "master";
+
+Error invalid(std::string text) { return Error(ErrorCode::InvalidArgument, std::move(text)); }
+Error unknownGroup(std::string_view name) { return invalid(std::format("there is no audio group \"{}\"", name)); }
+
+Result<void> checkClip(const ClipRef& clip) {
+    if (!clip.slot()) {
+        return invalid("there is no sound to play");
+    }
+    return {};
+}
+
+Result<void> checkFade(float seconds) {
+    if (!(seconds >= 0.0f) || !std::isfinite(seconds)) {
+        return invalid("a fade cannot take less than 0 seconds");
+    }
+    return {};
+}
+
+}  // namespace
+
+struct AudioService::Impl {
+    // How a sound should be heard. Follows the source, if it has one.
+    struct Sound {
+        ClipRef clip;
+        std::string group;
+        float volume = 1.0f;
+        float pitch = 1.0f;
+        bool loop = false;
+        int priority = 0;
+        Handle<corgi::Component> source{};
+    };
+    struct Voice {
+        MIX_Track* track = nullptr;
+        std::uint32_t serial = 0;
+        bool busy = false;
+        bool stopping = false;  // fades out
+        bool paused = false;    // by a script
+        Sound sound{};
+        // What the track was told last.
+        float gain = -1.0f;
+        float pitch = 1.0f;
+        bool loops = false;
+        bool halted = false;
+    };
+
+    corgi::World& world;
+    std::shared_ptr<MixerLibrary> library;
+    AudioSettings settings;
+    float masterVolume = 1.0f;
+    bool unfocused = false;
+    MIX_Mixer* mixer = nullptr;
+    bool device = false;
+    SDL_PropertiesID options = 0;  // for starting a track, used again each time
+    // Those for music come after the others.
+    std::vector<Voice> voices;
+    std::vector<SoundFinished> finished;
+    std::vector<float> mixed;
+    double framesDue = 0.0;
+
+    std::size_t firstMusic() const { return voices.size() - 2; }
+
+    Voice* find(VoiceId id) {
+        if (id.serial == 0 || id.index >= voices.size()) {
+            return nullptr;
+        }
+        Voice& voice = voices[id.index];
+        return voice.busy && voice.serial == id.serial ? &voice : nullptr;
+    }
+
+    static bool hasEnded(const Voice& voice) {
+        return !MIX_TrackPlaying(voice.track) && !MIX_TrackPaused(voice.track);
+    }
+
+    void free(Voice& voice) {
+        MIX_SetTrackAudio(voice.track, nullptr);  // which would keep it in memory
+        voice.busy = false;
+        voice.sound = {};
+    }
+
+    void stopNow(Voice& voice) {
+        MIX_StopTrack(voice.track, 0);
+        free(voice);
+    }
+
+    // Finds the sounds that have ended by themselves.
+    void collectEnded() {
+        for (Voice& voice : voices) {
+            if (voice.busy && hasEnded(voice)) {
+                if (!voice.stopping && voice.sound.source) {
+                    finished.push_back({voice.sound.source, voice.sound.clip});
+                }
+                free(voice);
+            }
+        }
+    }
+
+    float gainOf(const Sound& sound) const {
+        const auto group = settings.groups.find(sound.group);
+        return sound.volume * (group == settings.groups.end() ? 1.0f : group->second.volume);
+    }
+
+    // Whether a pause of the game stops it.
+    bool isHeld(const Sound& sound, bool gamePaused) const {
+        if (!gamePaused) {
+            return false;
+        }
+        const auto group = settings.groups.find(sound.group);
+        const corgi::Component* source = world.find(sound.source);
+        return !(group != settings.groups.end() && group->second.playsWhilePaused) &&
+               !(source && source->gameObject().runsWhilePaused());
+    }
+
+    // Tells the track what has changed.
+    void apply(Voice& voice, bool gamePaused) {
+        const Sound& sound = voice.sound;
+        if (const float gain = gainOf(sound); gain != voice.gain) {
+            voice.gain = gain;
+            MIX_SetTrackGain(voice.track, gain);
+        }
+        if (sound.pitch != voice.pitch) {
+            voice.pitch = sound.pitch;
+            MIX_SetTrackFrequencyRatio(voice.track, sound.pitch);
+        }
+        if (sound.loop != voice.loops && !voice.stopping) {
+            voice.loops = sound.loop;
+            MIX_SetTrackLoops(voice.track, sound.loop ? -1 : 0);
+        }
+        if (const bool halt = voice.paused || isHeld(sound, gamePaused); halt != voice.halted) {
+            voice.halted = halt;
+            if (halt) {
+                MIX_PauseTrack(voice.track);
+            } else {
+                MIX_ResumeTrack(voice.track);
+            }
+        }
+    }
+
+    // Fades are counted in frames of the sound, which pass faster with a higher pitch.
+    static std::int64_t fadeFrames(const Sound& sound, float seconds) {
+        return std::llround(static_cast<double>(seconds) * sound.clip->frequency() * static_cast<double>(sound.pitch));
+    }
+
+    void stop(Voice& voice, float fade) {
+        const std::int64_t frames = fadeFrames(voice.sound, fade);
+        if (frames <= 0 || voice.paused) {
+            stopNow(voice);
+        } else if (!voice.stopping) {
+            voice.stopping = true;
+            MIX_StopTrack(voice.track, frames);
+        }
+    }
+
+    // nullptr if every voice is busy with something more important.
+    Voice* chooseVoice(const Sound& sound) {
+        const std::span general(voices.data(), firstMusic());
+        const auto isFree = [](const Voice& voice) { return !voice.busy; };
+        auto found = std::ranges::find_if(general, isFree);
+        if (found == general.end()) {
+            collectEnded();
+            found = std::ranges::find_if(general, isFree);
+        }
+        if (found == general.end()) {
+            found = std::ranges::min_element(general, {}, [&](const Voice& voice) {
+                return std::pair(voice.sound.priority, gainOf(voice.sound));
+            });
+            if (found->sound.priority > sound.priority) {
+                return nullptr;
+            }
+        }
+        return &*found;
+    }
+
+    Result<void> start(Voice& voice, Sound sound, float fade) {
+        const AudioClip* clip = sound.clip.get();
+        const MixerLock lock(mixer);
+        if (voice.busy) {
+            stopNow(voice);
+        }
+        if (!MIX_SetTrackAudio(voice.track, clip->audio())) {
+            return mixerError(ErrorCode::InvalidData, "the sound cannot be played");
+        }
+        SDL_SetNumberProperty(options, MIX_PROP_PLAY_LOOPS_NUMBER, sound.loop ? -1 : 0);
+        SDL_SetNumberProperty(options, MIX_PROP_PLAY_LOOP_START_FRAME_NUMBER, clip->loopStart());
+        SDL_SetNumberProperty(options, MIX_PROP_PLAY_FADE_IN_FRAMES_NUMBER, fadeFrames(sound, fade));
+        if (!MIX_PlayTrack(voice.track, options)) {
+            return mixerError(ErrorCode::InvalidData, "the sound cannot be played");
+        }
+        ++voice.serial;
+        voice.busy = true;
+        voice.stopping = false;
+        voice.paused = false;
+        voice.halted = false;
+        voice.loops = sound.loop;
+        voice.sound = std::move(sound);
+        apply(voice, world.frameTime().paused);
+        return {};
+    }
+
+    void applyMaster() {
+        MIX_SetMixerGain(mixer, unfocused && settings.muteWhenUnfocused ? 0.0f : masterVolume);
+    }
+
+    // Lets time pass for a mixer without a device.
+    void generate(float seconds) {
+        framesDue += static_cast<double>(seconds) * silentFrequency;
+        const auto frames = static_cast<std::size_t>(framesDue);
+        framesDue -= static_cast<double>(frames);
+        mixed.resize(frames * 2);
+        if (!mixed.empty()) {
+            MIX_Generate(mixer, mixed.data(), static_cast<int>(mixed.size() * sizeof(float)));
+        }
+    }
+};
+
+AudioService::AudioService(corgi::World& world, std::shared_ptr<MixerLibrary> library, AudioSettings settings,
+                           AudioOutput output)
+    : impl_(std::make_unique<Impl>(Impl{.world = world, .library = std::move(library), .settings = std::move(settings)})) {
+    if (world.isEditMode()) {
+        return;
+    }
+    if (output == AudioOutput::Device) {
+        impl_->mixer = MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
+        impl_->device = impl_->mixer != nullptr;
+        if (!impl_->mixer) {
+            MUTT_LOG_WARN("basset", "{}", mixerError(ErrorCode::Unavailable, "the game is silent").text());
+        }
+    }
+    if (!impl_->mixer) {
+        const SDL_AudioSpec format{SDL_AUDIO_F32, 2, silentFrequency};
+        impl_->mixer = MIX_CreateMixer(&format);
+    }
+    if (!impl_->mixer) {
+        MUTT_LOG_ERROR("basset", "{}", mixerError(ErrorCode::Unavailable, "no sounds can be played").text());
+        return;
+    }
+    impl_->options = SDL_CreateProperties();
+    impl_->voices.resize(static_cast<std::size_t>(impl_->settings.voices) + 2);
+    for (Impl::Voice& voice : impl_->voices) {
+        voice.track = MIX_CreateTrack(impl_->mixer);
+    }
+}
+
+AudioService::~AudioService() {
+    if (impl_->mixer) {
+        MIX_DestroyMixer(impl_->mixer);  // with its tracks
+        SDL_DestroyProperties(impl_->options);
+    }
+}
+
+bool AudioService::hasGroup(std::string_view name) const { return impl_->settings.groups.contains(name); }
+
+std::span<const float> AudioService::mixed() const { return impl_->mixed; }
+
+Result<void> AudioService::playOnce(const ClipRef& clip, const std::optional<PlayOnceOptions>& given) {
+    MUTT_TRY(checkClip(clip));
+    const PlayOnceOptions options = given ? *given : PlayOnceOptions();
+    if (!(options.volume >= 0.0f && options.volume <= 1.0f)) {
+        return invalid("a volume must be from 0 to 1");
+    }
+    if (!(options.pitch >= 0.25f && options.pitch <= 4.0f)) {
+        return invalid("a pitch must be from 0.25 to 4");
+    }
+    if (!hasGroup(options.group)) {
+        return unknownGroup(options.group);
+    }
+    if (!impl_->mixer || !clip) {
+        return {};  // a problem with the file was already logged
+    }
+    Impl::Sound sound{.clip = clip, .group = options.group, .volume = options.volume, .pitch = options.pitch,
+                      .loop = false, .priority = options.priority};
+    if (Impl::Voice* voice = impl_->chooseVoice(sound)) {
+        return impl_->start(*voice, std::move(sound), 0.0f);
+    }
+    return {};
+}
+
+Result<void> AudioService::playMusic(const ClipRef& clip, const std::optional<MusicOptions>& given) {
+    MUTT_TRY(checkClip(clip));
+    const MusicOptions options = given ? *given : MusicOptions();
+    MUTT_TRY(checkFade(options.fade.value_or(0.0f)));
+    if (!impl_->mixer || !clip) {
+        return {};
+    }
+    impl_->collectEnded();
+    const std::span music = std::span(impl_->voices).subspan(impl_->firstMusic());
+    const auto isCurrent = [](const Impl::Voice& voice) { return voice.busy && !voice.stopping; };
+    const auto current = std::ranges::find_if(music, isCurrent);
+    if (current != music.end() && current->sound.clip == clip) {
+        return {};
+    }
+    // The other one is free, or fades out already.
+    Impl::Voice& next = current == music.begin() ? music[1] : music[0];
+    // Without other music, the beginning of the track is heard in full.
+    const float fade = options.fade.value_or(std::ranges::any_of(music, &Impl::Voice::busy) ? 1.0f : 0.0f);
+    const MixerLock lock(impl_->mixer);
+    if (current != music.end()) {
+        impl_->stop(*current, fade);
+    }
+    return impl_->start(next, {.clip = clip, .group = "music", .loop = options.loop}, fade);
+}
+
+Result<void> AudioService::stopMusic(const std::optional<FadeOptions>& options) {
+    const float fade = options ? options->fade.value_or(1.0f) : 1.0f;
+    MUTT_TRY(checkFade(fade));
+    if (impl_->mixer) {
+        for (Impl::Voice& voice : std::span(impl_->voices).subspan(impl_->firstMusic())) {
+            if (voice.busy) {
+                impl_->stop(voice, fade);
+            }
+        }
+    }
+    return {};
+}
+
+Result<float> AudioService::volume(const std::string& group) const {
+    if (group == master) {
+        return impl_->masterVolume;
+    }
+    const auto found = impl_->settings.groups.find(group);
+    if (found == impl_->settings.groups.end()) {
+        return unknownGroup(group);
+    }
+    return found->second.volume;
+}
+
+Result<void> AudioService::setVolume(const std::string& group, float volume) {
+    if (!(volume >= 0.0f && volume <= 1.0f)) {
+        return invalid("a volume must be from 0 to 1");
+    }
+    if (group == master) {
+        impl_->masterVolume = volume;
+        return {};
+    }
+    const auto found = impl_->settings.groups.find(group);
+    if (found == impl_->settings.groups.end()) {
+        return unknownGroup(group);
+    }
+    found->second.volume = volume;
+    return {};
+}
+
+Result<VoiceId> AudioService::play(const AudioSource& source, float fade) {
+    MUTT_TRY(checkClip(source.clip()));
+    if (!hasGroup(source.group())) {
+        return unknownGroup(source.group());
+    }
+    if (!impl_->mixer || !source.clip()) {
+        return VoiceId();
+    }
+    Impl::Sound sound{.clip = source.clip(), .group = source.group(), .volume = source.volume(),
+                      .pitch = source.pitch(), .loop = source.loop(), .priority = source.priority(),
+                      .source = source.handle()};
+    Impl::Voice* voice = impl_->chooseVoice(sound);
+    if (!voice) {
+        return VoiceId();
+    }
+    MUTT_TRY(impl_->start(*voice, std::move(sound), fade));
+    return VoiceId{static_cast<std::uint32_t>(voice - impl_->voices.data()), voice->serial};
+}
+
+void AudioService::stop(VoiceId id, float fade) {
+    if (Impl::Voice* voice = impl_->find(id)) {
+        impl_->stop(*voice, fade);
+    }
+}
+
+void AudioService::setPaused(VoiceId id, bool paused) {
+    if (Impl::Voice* voice = impl_->find(id)) {
+        voice->paused = paused;
+        impl_->apply(*voice, impl_->world.frameTime().paused);
+    }
+}
+
+bool AudioService::isPlaying(VoiceId id) const {
+    const Impl::Voice* voice = impl_->find(id);
+    return voice && !voice->paused && !voice->stopping && !Impl::hasEnded(*voice);
+}
+
+double AudioService::time(VoiceId id) const {
+    const Impl::Voice* voice = impl_->find(id);
+    return voice ? static_cast<double>(MIX_GetTrackPlaybackPosition(voice->track)) / voice->sound.clip->frequency() : 0.0;
+}
+
+void AudioService::setTime(VoiceId id, double seconds) {
+    if (const Impl::Voice* voice = impl_->find(id)) {
+        const AudioClip& clip = *voice->sound.clip;
+        const double time = std::clamp(seconds, 0.0, clip.duration());
+        MIX_SetTrackPlaybackPosition(voice->track, std::min(std::llround(time * clip.frequency()),
+                                                            static_cast<long long>(clip.frames())));
+    }
+}
+
+void AudioService::beginFrame(std::span<const newfoundland::PlatformEvent> events) {
+    for (const newfoundland::PlatformEvent& event : events) {
+        if (const auto* focus = std::get_if<newfoundland::WindowFocusEvent>(&event)) {
+            impl_->unfocused = !focus->focused;
+        }
+    }
+    if (!impl_->mixer) {
+        return;
+    }
+    impl_->collectEnded();
+    // Scripts that receive an event can start other sounds.
+    for (const SoundFinished& event : std::exchange(impl_->finished, {})) {
+        if (const corgi::Component* source = impl_->world.find(event.source); source && !source->isDestroyed()) {
+            source->gameObject().events().emit(event);
+        }
+    }
+}
+
+void AudioService::endFrame(const corgi::FrameTime& time) {
+    if (!impl_->mixer) {
+        return;
+    }
+    impl_->world.each<AudioSource>([&](AudioSource& source) {
+        if (!time.paused || source.gameObject().runsWhilePaused()) {
+            source.advance(time.unscaledDelta);
+        }
+    });
+    {
+        const MixerLock lock(impl_->mixer);
+        for (Impl::Voice& voice : impl_->voices) {
+            if (!voice.busy) {
+                continue;
+            }
+            if (const auto* source = dynamic_cast<const AudioSource*>(impl_->world.find(voice.sound.source))) {
+                voice.sound.group = source->group();
+                voice.sound.volume = source->volume();
+                voice.sound.pitch = source->pitch();
+                voice.sound.loop = source->loop();
+                voice.sound.priority = source->priority();
+            }
+            impl_->apply(voice, time.paused);
+        }
+        impl_->applyMaster();
+    }
+    if (!impl_->device) {
+        impl_->generate(time.unscaledDelta);
+    }
+}
+
+void AudioService::setSuspended(bool suspended) {
+    if (!impl_->device) {
+        return;  // it only advances with the frames
+    }
+    const auto id = static_cast<SDL_AudioDeviceID>(
+        SDL_GetNumberProperty(MIX_GetMixerProperties(impl_->mixer), MIX_PROP_MIXER_DEVICE_NUMBER, 0));
+    if (suspended ? !SDL_PauseAudioDevice(id) : !SDL_ResumeAudioDevice(id)) {
+        MUTT_LOG_WARN("basset", "the sound could not be paused or resumed: {}", SDL_GetError());
+    }
+}
+
+}  // namespace mutt::basset

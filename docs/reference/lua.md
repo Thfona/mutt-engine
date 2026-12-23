@@ -183,6 +183,30 @@ Plays an animation clip with the SpriteRenderer of its object.
 | `component:stop()` | nothing | Stops on the current frame. |
 | `component:isPlaying()` | boolean | False once a clip without looping has ended. |
 
+### AudioSource
+
+Plays one sound at a time.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `clip` | AudioClip path | The sound |
+| `group` | string | The group that controls its volume, such as "effects", "music", or "ui" |
+| `volume` | number | From 0 to 1. From 0 to 1 |
+| `pitch` | number | From 0.25 to 4. Also changes the speed. From 0.25 to 4 |
+| `loop` | boolean | Repeats until it is stopped |
+| `playOnStart` | boolean | Starts by itself |
+| `priority` | integer | Higher values are kept when too many sounds play |
+| `time` | number | The position in seconds. 0 without a sound |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `component:play(options: FadeOptions or nil)` | nothing | Starts the sound from its beginning. { fade = 0.5 } fades it in. |
+| `component:stop(options: FadeOptions or nil)` | nothing | Stops the sound. { fade = 0.5 } fades it out. |
+| `component:pause()` | nothing | Stops the sound for now. It keeps its position. |
+| `component:resume()` | nothing | Continues after a pause. |
+| `component:fadeTo(volume: number, seconds: number)` | nothing | Changes the volume gradually. |
+| `component:isPlaying()` | boolean | False when stopped, paused, or finished. |
+
 ### BoxCollider
 
 A rectangle.
@@ -487,6 +511,18 @@ Loads assets ahead of time.
 |---|---|---|
 | `Assets.loadAsync(paths: list of string)` | AssetLoad | Loads assets while the game keeps running, together with those they need. |
 
+### Audio
+
+Music, sounds without an object, and the volume of groups.
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `Audio.playOnce(clip: AudioClip path, options: PlayOnceOptions or nil)` | nothing | Plays a sound that no object owns, so it is heard to its end. |
+| `Audio.playMusic(clip: AudioClip path, options: MusicOptions or nil)` | nothing | Plays music in place of the current track, also during a change of scene. Does nothing if the clip is already playing. |
+| `Audio.stopMusic(options: FadeOptions or nil)` | nothing | Fades out the music, over 1 second by default. |
+| `Audio.volume(group: string)` | number | The volume of a group from 0 to 1. "master" affects everything. |
+| `Audio.setVolume(group: string, volume: number)` | nothing | Changes the volume of a group, from 0 to 1. "master" affects everything. |
+
 ### Game
 
 The running game.
@@ -673,6 +709,15 @@ Sent to the object of a UIButton when the pointer moved onto it. Focused is sent
 |---|---|---|
 | `button` | Component | The UIButton |
 
+### SoundFinished
+
+Sent to the object of an AudioSource when its sound has ended by itself.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `source` | Component | The AudioSource |
+| `clip` | AudioClip path | The sound that has ended |
+
 ### TriggerBegin
 
 A collider enters a trigger.
@@ -706,6 +751,14 @@ How an object gets another parent.
 | `keepLocal` | boolean | Keeps the local transform, which moves the object in the world |
 | `index` | integer or nil | The position among the new siblings, starting at 1. The last by default |
 
+### FadeOptions
+
+How a sound starts or stops.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `fade` | number or nil | Seconds from silence, or until it |
+
 ### MoveResult
 
 What happened when a character moved.
@@ -727,6 +780,26 @@ The place of a tile.
 |---|---|---|
 | `x` | integer | The column, which increases to the right |
 | `y` | integer | The row, which increases up |
+
+### PlayOnceOptions
+
+How Audio.playOnce plays a sound.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `volume` | number | From 0 to 1 |
+| `pitch` | number | From 0.25 to 4. Also changes the speed |
+| `group` | string | The group that controls its volume |
+| `priority` | integer | Higher values are kept when too many sounds play |
+
+### MusicOptions
+
+How Audio.playMusic plays a track.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `fade` | number or nil | Seconds. If empty, 1 to replace other music, and otherwise 0 |
+| `loop` | boolean | Whether it repeats until it is stopped |
 
 ### Binding
 

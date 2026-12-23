@@ -98,6 +98,32 @@ foreach(target freetype mutt_harfbuzz mutt_sdl3_ttf)
   endif()
 endforeach()
 
+# --- SDL_mixer ---
+# Only with its own readers for WAV and Ogg Vorbis (DEC-049). The others are always part of it.
+FetchContent_Declare(sdl3_mixer URL "${MUTT_SDL3_MIXER_URL}" URL_HASH "${MUTT_SDL3_MIXER_HASH}"
+  DOWNLOAD_EXTRACT_TIMESTAMP OFF SOURCE_SUBDIR no-cmake-project)
+FetchContent_MakeAvailable(sdl3_mixer)
+add_library(mutt_sdl3_mixer STATIC
+  "${sdl3_mixer_SOURCE_DIR}/src/SDL_mixer.c"
+  "${sdl3_mixer_SOURCE_DIR}/src/SDL_mixer_metadata_tags.c"
+  "${sdl3_mixer_SOURCE_DIR}/src/SDL_mixer_spatialization.c"
+  "${sdl3_mixer_SOURCE_DIR}/src/decoder_raw.c"
+  "${sdl3_mixer_SOURCE_DIR}/src/decoder_sinewave.c"
+  "${sdl3_mixer_SOURCE_DIR}/src/decoder_stb_vorbis.c"
+  "${sdl3_mixer_SOURCE_DIR}/src/decoder_wav.c")
+target_include_directories(mutt_sdl3_mixer
+  SYSTEM PUBLIC "$<BUILD_INTERFACE:${sdl3_mixer_SOURCE_DIR}/include>"
+  PRIVATE "${sdl3_mixer_SOURCE_DIR}/src")
+target_compile_definitions(mutt_sdl3_mixer PRIVATE DECODER_WAV DECODER_OGGVORBIS_STB
+  BUILD_SDL SDL_BUILD_MAJOR_VERSION=3 SDL_BUILD_MINOR_VERSION=2 SDL_BUILD_MICRO_VERSION=6)
+target_link_libraries(mutt_sdl3_mixer PUBLIC SDL3::SDL3)
+set_target_properties(mutt_sdl3_mixer PROPERTIES FOLDER third-party)
+if(MSVC)
+  target_compile_options(mutt_sdl3_mixer PRIVATE /w /utf-8)
+else()
+  target_compile_options(mutt_sdl3_mixer PRIVATE -w)
+endif()
+
 # --- Dear ImGui ---
 # It has no CMake project. modules/shepherd compiles it.
 if(MUTT_BUILD_EDITOR)
