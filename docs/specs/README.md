@@ -42,24 +42,27 @@ The SRS approves M0 and leaves later milestones in draft. The specs follow that:
 - **M0 behaviour** is specified in enough detail to implement.
 - **M1 to M3 behaviour** appears under "Later milestones" as direction. It should be detailed when its requirements are confirmed.
 
-## Decisions to review
+## Decisions behind these specs
 
-The SRS leaves these points open or does not mention them. The specs assume the choice shown. Accepted choices are added to the SRS Decisions Register with a DEC number. So far that is only the Y direction in P-01.
+These points were open when the specs were first written. All are now confirmed in the SRS Decisions Register, which holds the official wording. This table explains the reasons.
 
-| ID | Question | Choice in these specs | Reason |
+| Decision | Question | Answer | Reason |
 |---|---|---|---|
-| P-01 | Which way does Y point? | **Up (confirmed as DEC-024).** Still to review: one world unit is one metre, and angles are in degrees, counterclockwise. | Matches Box2D and ordinary maths. Godot and Tiled use Y-down, so Tiled maps are flipped on import. |
-| P-02 | What decodes images? | SDL's own PNG loader, which requires SDL 3.4.0 or later | M0 needs PNG and the SRS names no library. This adds no dependency. |
-| P-03 | What compiles HLSL? | SDL_shadercross, pinned to a commit | It outputs SPIR-V, DXIL, and MSL. It has no tagged releases, so a commit is the only exact pin TEC-008 allows. |
-| P-04 | What does "loads a font" mean in M0? | The font file is loaded and checked, but not drawn | SER-005 needs a font in M0, while text rendering (REN-013) is M2. |
-| P-05 | What renders text in M2? | SDL_ttf | It supports font fallback and SDL_GPU. ARC-004 should then list it too. |
-| P-06 | When does OnCreate run for objects created during play? | In step 6 of the frame. The handle works immediately. | Follows RUN-004 literally. Unlike Unity, a new object's OnCreate has not run when the creating call returns. |
-| P-07 | What position does a following camera use? | The interpolated position that will be drawn | RUN-004 updates cameras before interpolation. Following the raw physics position would make the player jitter on screen. |
-| P-08 | How do triggers and crates detect characters? | Each character controller also moves a hidden kinematic body | Box2D's character mover is not in the physics world, so nothing else could detect it. |
-| P-09 | Do characters block each other? | No | Follows from P-08. Box2D's mover cast cannot skip a single shape, so characters ignore every hidden body, including their own. |
-| P-10 | How are errors handled in C++? | Result values between modules, with no exceptions crossing a module boundary. Lua is compiled as C++. | Lua errors then unwind C++ code safely instead of jumping over destructors. |
-| P-11 | Can scripts create global variables? | No, assigning one is an error | Catches misspelled variable names. Scripts share code through `require`. |
-| P-12 | How are C++ game modules added? | Linked at build time, not loaded as plugins | Avoids a stable binary interface. Lua-only games need no C++ compiler. |
+| DEC-024 | Which way does Y point? | Up | Matches Box2D and ordinary maths. Godot and Tiled use Y-down, so Tiled maps are flipped on import. |
+| DEC-025 | What units are used? | One world unit is one metre. Angles are in degrees, counterclockwise. | Box2D is tuned for metres, and degrees are easier to read in files and the Inspector. |
+| DEC-026 | What decodes images? | SDL's own PNG loader, which requires SDL 3.4.0 or later | M0 needs PNG, and this adds no dependency. |
+| DEC-027 | What compiles HLSL? | SDL_shadercross, pinned to a commit | It outputs SPIR-V, DXIL, and MSL. It has no tagged releases, so a commit is the only exact pin TEC-008 allows. |
+| DEC-028 | What does "loads a font" mean in M0? | The font file is loaded and checked, but not drawn | SER-005 needs a font in M0, while text rendering (REN-013) is M2. |
+| DEC-029 | What renders text in M2? | SDL_ttf | It supports font fallback and SDL_GPU. ARC-004 now lists it too. |
+| DEC-030 | When does OnCreate run for objects created during play? | In step 6 of the frame. The handle works immediately. | Follows RUN-004 literally. Unlike Unity, a new object's OnCreate has not run when the creating call returns. |
+| DEC-031 | What position does a following camera use? | The interpolated position that will be drawn | RUN-004 updates cameras before interpolation. Following the raw physics position would make the player jitter on screen. |
+| DEC-032 | How do triggers and crates detect characters? | Each character controller also moves a hidden kinematic body | Box2D's character mover is not in the physics world, so nothing else could detect it. |
+| DEC-033 | Do characters block each other? | No | Follows from DEC-032. Box2D's mover cast cannot skip a single shape, so characters ignore every hidden body, including their own. |
+| DEC-034 | How are errors handled in C++? | Result values between modules, with no exceptions crossing a module boundary. Lua is compiled as C++. | Lua errors then unwind C++ code safely instead of jumping over destructors. |
+| DEC-035 | Can scripts create global variables? | No, assigning one is an error | Catches misspelled variable names. Scripts share code through `require`. |
+| DEC-036 | How are C++ game modules added? | Linked at build time, not loaded as plugins | Avoids a stable binary interface. Lua-only games need no C++ compiler. |
+
+A later choice that the SRS does not cover should be raised here first, then added to the register once it is accepted.
 
 ## Changing a spec
 

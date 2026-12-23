@@ -24,7 +24,7 @@ SDL_GPU runs on Direct3D 12 or Vulkan on Windows, Vulkan on Linux, and Metal on 
 
 ## 2. Textures and sprites
 
-A `Texture` is loaded from a PNG using SDL (P-02). The default filter is `nearest`, which suits pixel art.
+A `Texture` is loaded from a PNG using SDL (DEC-026). The default filter is `nearest`, which suits pixel art.
 
 A `Sprite` is a texture and a pixel region. Components refer to sprites rather than whole textures, so images can move into shared textures in M1 without changing any component. An image used directly acts as a sprite covering the whole texture.
 
@@ -68,7 +68,7 @@ Blending uses premultiplied alpha. Textures are converted when loaded, which avo
 
 M0 draws one camera. With no camera, the screen is cleared and a warning is logged once.
 
-Following happens in step 5 and uses the target's blended pose, the same one that will be drawn in step 7 (P-07). In M0 the camera follows exactly.
+Following happens in step 5 and uses the target's blended pose, the same one that will be drawn in step 7 (DEC-031). In M0 the camera follows exactly.
 
 ## 5. Shaders
 
@@ -98,7 +98,7 @@ These figures are starting estimates. Replace them with measurements once the be
 ## 7. Later milestones
 
 - **Texture packing (M1).** Small images are packed into shared textures on import, with borders that stop neighbours bleeding in.
-- **Text (M2).** SDL_ttf shapes UTF-8 text and supplies fallback fonts (P-05). Glyphs go through the normal batches.
+- **Text (M2).** SDL_ttf shapes UTF-8 text and supplies fallback fonts (DEC-029). Glyphs go through the normal batches.
 - **Camera controls and resolution (M2).** Zoom, rotation, bounds, and smoothing that does not depend on frame rate. The game draws at a reference resolution, then fits the window by letterbox, expand, or integer scaling.
 - **Effects (M3).** Vertical sorting, particles, custom shaders, and point and ambient lights. The editor compiles user shaders on import.
 - **Later.** Camera shake, shadows, normal maps, and post-processing chains.

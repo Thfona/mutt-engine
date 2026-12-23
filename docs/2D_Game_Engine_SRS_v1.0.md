@@ -5,7 +5,7 @@
 |---|---|
 | Document | Software Requirements Specification |
 | Project | 2D Game Engine |
-| Version | 1.1 |
+| Version | 1.2 |
 | Status | Approved for M0; later milestones in draft |
 | Last updated | December 22, 2026 |
 | Target platforms | Windows, Linux, macOS |
@@ -308,7 +308,7 @@ Engine subsystems shall have clearly defined responsibilities and shall minimize
 - Status: Confirmed
 - Milestone: M0
 
-External library implementation details shall be hidden behind engine-owned interfaces. Game developers shall not be required to use SDL3, SDL_mixer, Box2D, or Dear ImGui types when using public engine APIs.
+External library implementation details shall be hidden behind engine-owned interfaces. Game developers shall not be required to use SDL3, SDL_mixer, SDL_ttf, Box2D, or Dear ImGui types when using public engine APIs.
 
 *Verification:* An automated check finds no third-party headers included by public engine headers.
 
@@ -2862,6 +2862,18 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-022 | macOS testing | macOS is compiled from M0 and verified in M2 | Confirmed | M0 |
 | DEC-023 | Mac hardware | Own, borrowed, or rented Mac | Open | M2 |
 | DEC-024 | World axis direction | X points right and Y points up | Confirmed | M0 |
+| DEC-025 | World units and angles | One world unit is one metre in physics. Angles are in degrees, counterclockwise, in properties, files, and Lua | Confirmed | M0 |
+| DEC-026 | Image decoding | SDL's built-in PNG loader, which requires SDL 3.4.0 or later | Confirmed | M0 |
+| DEC-027 | Shader compiler | SDL_shadercross, pinned to an exact commit because it has no tagged releases | Confirmed | M0 |
+| DEC-028 | Font support in M0 | SER-005 is met by loading and checking a font file. Text is drawn from M2 (REN-013) | Confirmed | M0 |
+| DEC-029 | Text rendering library | SDL_ttf | Confirmed | M2 |
+| DEC-030 | OnCreate for objects created during play | Runs in step 6 of the frame (RUN-004). The object's handle is valid immediately | Confirmed | M0 |
+| DEC-031 | Camera follow position | Cameras follow the interpolated position that will be drawn, not the raw physics position | Confirmed | M0 |
+| DEC-032 | Character detection | Each character controller keeps a hidden kinematic body, so triggers and dynamic bodies can detect it | Confirmed | M0 |
+| DEC-033 | Collision between characters | Character controllers do not block each other | Confirmed | M0 |
+| DEC-034 | C++ error handling | Result values between modules, with no exceptions crossing a module boundary. Lua is compiled as C++ | Confirmed | M0 |
+| DEC-035 | Script globals | Scripts cannot create or change global variables, and share code through require | Confirmed | M0 |
+| DEC-036 | C++ game modules | Linked at build time, not loaded as plugins | Confirmed | M0 |
 
 ---
 
@@ -2928,6 +2940,9 @@ The following decisions have been explicitly confirmed:
 | Multithreading approach | Selective |
 | Rendering backend | SDL_GPU |
 | Audio library | SDL_mixer |
+| Image decoding | SDL's built-in PNG loader |
+| Text rendering | SDL_ttf, from M2 |
+| Shader compiler | SDL_shadercross |
 | Editor UI framework | Dear ImGui with docking |
 | Reflection | Explicit C++ property registration |
 | Scene and prefab format | JSON, designed for overrides and nesting |
@@ -2936,10 +2951,12 @@ The following decisions have been explicitly confirmed:
 | Game export | Current platform only at first |
 | Component lifecycle | Callback contract in OBJ-019 |
 | Frame order | Sequence in RUN-004 |
-| Coordinates | World units with Y pointing up, and a project-level pixels-per-unit setting |
+| Coordinates | World units with Y pointing up, and a project-level pixels-per-unit setting. One unit is one metre, and angles are in degrees |
 | C++ standard | C++20 |
 | Test framework | Catch2 |
 | JSON library | nlohmann/json |
+| C++ error handling | Result values; no exceptions across module boundaries |
+| C++ game modules | Linked at build time |
 | macOS | Compiled from M0, verified in M2 |
 | Delivery | Milestones M0 to M3 |
 
@@ -2950,6 +2967,12 @@ All M0 requirements and decisions are confirmed. Changes to them follow Section 
 ---
 
 # 27. Revision History
+
+## Version 1.2
+
+- Added DEC-025 to DEC-036, all confirmed. They settle the points the module specifications had left for review.
+- Added SDL_ttf to ARC-004, following DEC-029.
+- Updated the baseline in Section 26 to match.
 
 ## Version 1.1
 

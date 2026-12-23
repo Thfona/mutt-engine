@@ -60,7 +60,7 @@ if (const Texture* t = hero.get()) { /* ready */ }
 | Scene | Corgi | M0 |
 | Tileset | Dachshund | M0 |
 | Animation clip | Poodle | M0 |
-| Font | Labrador checks the header and keeps the bytes (P-04). Dalmatian takes over in M2 | M0 |
+| Font | Labrador checks the header and keeps the bytes (DEC-028). Dalmatian takes over in M2 | M0 |
 | Audio | Basset | M2 |
 | Prefab | Corgi | M2 |
 
