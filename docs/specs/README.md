@@ -43,7 +43,7 @@ The SRS approves M0 to M2, and leaves later milestones in draft. The specs follo
 - **M0 behaviour** is specified in enough detail to implement.
 - **M1 behaviour** is specified in the same detail, under "Later milestones" in each module and throughout [shepherd.md](shepherd.md).
 - **M2 behaviour** is specified in the same detail.
-- **M3 behaviour** appears as direction only. It should be detailed when its requirements are confirmed.
+- **M3 behaviour** appears as direction only. It should be detailed when its requirements are confirmed. Its requirements were checked against the M0 specs, and [mutt.md §8.1](mutt.md#81-m0) lists the rules that came from this.
 
 ## Needed before M2 can finish
 
@@ -102,6 +102,8 @@ These points were open when the specs for each milestone were first written. All
 | DEC-064 | Where is the user manual published? | As Markdown in the repository | No website to build or host yet. |
 | DEC-065 | What is the M2 sample game? | A new three-level platformer about a dog collecting bones, with original art and sound | The exit test needs a complete game. No outside licences apart from fonts. |
 | DEC-066 | Are exported Windows games signed? | Not by Mutt in M2 | No requirement asks for it, and it needs a paid certificate. Developers can sign the file themselves. |
+| DEC-067 | Are colours blended as stored, or converted to linear light first? | As stored, in sRGB | Transparency looks as it does in most image editors, and colours in files appear unchanged. Linear light mixes coloured lights more realistically, but makes ordinary transparency look different from the artist's image. It applies from M0, because changing it later would alter every transparent sprite. |
+| DEC-068 | How does `CharacterController` work in top-down games? | A `hasGround` setting turns off ground, slopes, snapping, and one-way platforms | Otherwise the slope handling added in M2 makes top-down characters stick to walls. |
 
 A later choice that the SRS does not cover should be raised here first, then added to the register once it is accepted.
 

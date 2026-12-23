@@ -378,6 +378,8 @@ Each stage leaves something that runs. Modules within a stage can be built in pa
 | 4 | Dalmatian, Boxer, Vizsla, Husky | A scripted sprite moves, collides, and responds to input |
 | 5 | Dachshund, Poodle, Whippet | The sample platformer: the M0 exit test |
 
+Some M0 rules exist only because later milestones depend on them, so nothing in M0 fails if they are missed. They are in [§2.3](#23-edit-mode), [dalmatian.md §1](dalmatian.md#1-layers-of-the-design), [dachshund.md §3](dachshund.md#3-drawing), and [corgi.md §1](corgi.md#1-object-model).
+
 Two parts carry the most risk and deserve an early prototype: compiling HLSL for all three platforms, and the character controller moving over tiles.
 
 ### 8.2 M1

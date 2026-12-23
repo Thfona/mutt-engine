@@ -176,6 +176,8 @@ Character controllers ignore both, because their movement is set directly. Share
 
 A jump has upward velocity, so it is never cancelled by snapping. On ground steeper than `maxGroundAngle`, none of this applies: the character is not grounded, and gravity slides it down.
 
+**Games seen from above.** These rules assume that down is towards the ground. In a top-down game, a wall below the character would count as ground, and the character would stick to slanted walls. `hasGround`, `true` by default, turns this off (DEC-068). When it is `false`, every surface is a wall, `grounded` is always `false`, and the three changes above and one-way platforms do not apply.
+
 Slope tiles join their neighbours without catching, as described in [dachshund.md §5.4](dachshund.md#54-m2-slopes-and-one-way-tiles).
 
 ### 7.3 M2: One-way platforms
@@ -214,6 +216,7 @@ A one-way collider cannot be a trigger. Raycasts and overlap queries see it like
 - The same scene simulated at 30 FPS and 144 FPS gives the same result after the same number of fixed steps.
 - Transform ownership matches §2.1 for every body type.
 - In M2: a character walks up and down a slope at constant speed without losing contact, stands still on it without creeping, and slides down a steeper one. Jumping from a slope works.
+- In M2: with `hasGround` off, a character slides along a slanted wall the same way in every direction.
 - In M2: a character jumps up through a one-way platform, lands on it, and drops through it. A crate thrown from below passes through and then lands. Walking into its side has no effect.
 - In M1: a body slides further with lower friction and bounces higher with higher restitution.
 

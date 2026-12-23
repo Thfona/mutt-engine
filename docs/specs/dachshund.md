@@ -46,7 +46,7 @@ M0 has one tile layer per component. Objects with several `Tilemap` components a
 
 ## 3. Drawing
 
-Each chunk keeps its sprite instances and rebuilds them only when its tiles change. Chunks outside the camera are skipped. Neighbouring tiles sample only inside their own region, so no gaps appear between them.
+Each chunk keeps its sprite instances, stored row by row, and rebuilds them only when its tiles change. A single row can then be drawn as its own item, which vertical sorting needs in M3 so that a character can walk behind a tree made of tiles. Chunks outside the camera are skipped. Neighbouring tiles sample only inside their own region, so no gaps appear between them.
 
 ## 4. Collision without seams
 
@@ -67,7 +67,7 @@ Boxer offers a `ChainCollider` interface for this, so Dachshund never uses Box2D
 
 ## 5. Later milestones
 
-- **Tiled import (M3).** Layers and object properties. Tiled uses Y-down, so rows are flipped.
+- **Tiled import (M3).** Layers and object properties. Tiled uses Y-down, so rows are flipped. Two differences need a design first: Tiled can mirror and rotate single tiles, which `cells` cannot store yet, and one Tiled layer can use several tilesets, while a `Tilemap` has one.
 - **Later.** Animated and isometric tiles.
 
 ### 5.1 M1: Several layers

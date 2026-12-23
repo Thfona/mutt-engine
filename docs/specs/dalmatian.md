@@ -20,6 +20,13 @@ Dalmatian draws sprites, and everything else that ends up on screen.
 
 `NullGpuDevice` accepts the same calls without a GPU, so tests can check the render list, draw order, and draw call count.
 
+Four rules apply from M0, because the effects planned for M3 depend on them:
+
+1. **An item in the render list is a run of one or more sprite instances** that share one place in the drawing order. Other modules can add items. A tilemap chunk is one item in M0, and a particle system can be one in M3.
+2. **The sort key is built and compared in one place.** Vertical sorting adds a value between `order` and creation order.
+3. **Drawing always goes to a given target**, which has its own size and pixel format, and never assumes the window. SDL_GPU fixes the target's format when a pipeline is created, so pipelines are looked up by shader, blend mode, and target format. Full-screen effects and lighting draw to a texture first.
+4. **Shaders are created from data.** `GpuDevice` receives the compiled code for its platform and the number of samplers and uniform buffers, which SDL_GPU requires. SDL_shadercross can write these numbers as JSON. The engine's own shaders are embedded, but they take the same path that shaders from a game will take.
+
 SDL_GPU runs on Direct3D 12 or Vulkan on Windows, Vulkan on Linux, and Metal on macOS. A command-line option can force a backend. If none works, the program reports it and exits.
 
 ## 2. Textures and sprites
@@ -55,6 +62,8 @@ After sorting, neighbours that share a texture, filter, blend mode, and shader b
 Objects outside the camera's view are skipped.
 
 Blending uses premultiplied alpha. Textures are converted when loaded, which avoids dark edges around transparent sprites.
+
+Tinting, filtering, and blending use colour values as they are stored, in sRGB, without converting them to linear light (DEC-067). Textures and the window therefore use formats without automatic sRGB conversion, such as `R8G8B8A8_UNORM` and SDL_GPU's `SDR` window setting. This must be settled in M0, because changing it later would change how every transparent sprite looks.
 
 ## 4. Cameras
 
@@ -108,7 +117,7 @@ These figures are starting estimates. Replace them with measurements once the be
 
 ## 7. Later milestones
 
-- **Effects (M3).** Vertical sorting, particles, custom shaders, and point and ambient lights. The editor compiles user shaders on import.
+- **Effects (M3).** Vertical sorting, particles, custom shaders, and point and ambient lights. The editor compiles user shaders on import. The four rules in §1 and the colour rule in §3 prepare for these. Lights multiply the stored colour values.
 - **Later.** Camera shake, shadows, normal maps, and post-processing chains.
 
 ### 7.1 M1: Texture packing
@@ -208,6 +217,9 @@ Images loaded in the background are sent to the GPU in strips of at most 8 MB pe
 - Reference images cover region, tint, transparency, flipping, layers, and a rotated and scaled child. At most 0.1% of pixels may differ by more than 2 out of 255 in any channel.
 - 10,000 sprites with one texture use fewer than 10 draw calls.
 - Mixed textures draw in the right order, checked with the null device.
+- An item with many instances keeps its place between two single sprites.
+- White at 50% alpha over black gives a grey of 128 out of 255, within 1.
+- The same scene drawn to two targets with different sizes and pixel formats is correct in both.
 - Moving the camera does not change world positions.
 - A followed object moving at constant speed stays still on screen at 144 FPS.
 - The benchmark scene meets the frame time target.
