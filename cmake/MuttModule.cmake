@@ -49,3 +49,20 @@ function(mutt_add_tests breed)
   catch_discover_tests(${ARG_TARGET} TEST_PREFIX "${breed}: " DISCOVERY_MODE PRE_TEST
     PROPERTIES LABELS "${labels}")
 endfunction()
+
+# mutt_embed_file(<file> <name> <header variable>)
+#
+# Makes a private header <name>.h that defines the bytes of the file as mutt::resources::<name>, and sets the variable
+# to its path. List the header among the sources of each target that includes it.
+function(mutt_embed_file file name header)
+  get_filename_component(file "${file}" ABSOLUTE)
+  set(output "${CMAKE_CURRENT_BINARY_DIR}/resources/${name}.h")
+  add_custom_command(
+    OUTPUT "${output}"
+    COMMAND "${CMAKE_COMMAND}" -DFILE=${file} -DHEADER=${output} -DNAME=${name}
+      -P "${PROJECT_SOURCE_DIR}/cmake/EmbedFile.cmake"
+    DEPENDS "${file}" "${PROJECT_SOURCE_DIR}/cmake/EmbedFile.cmake"
+    COMMENT "Embedding ${name}"
+    VERBATIM)
+  set(${header} "${output}" PARENT_SCOPE)
+endfunction()

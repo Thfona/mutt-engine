@@ -51,6 +51,10 @@ SDL provides both parts: `SDL_FlushIO` flushes to disk, and `SDL_RenamePath` rep
 | Function | Purpose |
 |---|---|
 | `scanFolder` | Lists files with size and modification time. Labrador uses it to detect changes |
+| `FileSystem::stamp` | Size and modification time of one file |
+| `FileSystem::lock` | Holds a file until it is released or the program ends, so that a second copy of the editor is noticed |
+| `WindowDesc::icon` | Picture of the window. On Windows, an icon in the program file is used instead, because it has every size |
+| `setWindowTitle` | Shows the scene and project |
 | `openFileDialog`, `openFolderDialog` | The system's own dialogs. SDL may answer on another thread, so results are passed on as platform events |
 | `openExternally` | Opens a file in its default program |
 | `runCommand` | Starts a program set in the user's preferences, without a shell, so file names cannot run commands |

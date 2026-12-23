@@ -192,3 +192,28 @@ TEST_CASE("invalid rendering settings are refused") {
     CHECK_FALSE(configure(R"({"layers": ["a", "a"]})"));
     CHECK(gpu.programCount() == 0);
 }
+
+TEST_CASE("the objects in an area are found from front to back by what they draw") {
+    Scene scene;
+    scene.camera();
+    const auto image = scene.texture("image.png", solid(32, 32, Color::white()));
+    SpriteRenderer& back = scene.sprite(image, {0, 0});
+    SpriteRenderer& front = scene.sprite(image, {0.5f, 0});
+    back.transform().setRotation(45);
+    scene.frame();  // new objects take part from the next frame on
+    auto& service = *back.world().service<RenderingService>();
+    const auto handles = [](auto&... sprites) {
+        return std::vector<Handle<corgi::GameObject>>{sprites.gameObject().handle()...};
+    };
+
+    CHECK(service.drawnIn({0.1f, 0, 0, 0}) == handles(front, back));
+    CHECK(service.drawnIn({-0.45f, 0.45f, 0, 0}).empty());  // a corner that turned away
+    CHECK(service.drawnIn({-5, -5, 4.5f, 10}) == handles(back));
+
+    CHECK(service.drawnBounds(handles(front)) == Rect{0, -0.5f, 1, 1});
+    CHECK_FALSE(service.drawnBounds({}));
+    const auto shapes = service.drawnShapes(handles(front, back));
+    REQUIRE(shapes.size() == 2);
+    REQUIRE(shapes[1].size() == 1);
+    CHECK(mutt::distance(shapes[1][0][0], {0, -std::sqrt(0.5f)}) < 1e-5f);
+}

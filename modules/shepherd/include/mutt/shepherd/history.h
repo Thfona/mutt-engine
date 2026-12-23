@@ -48,6 +48,8 @@ public:
 
     void clear();
     void markSaved() { saved_ = current(); }
+    // Counts as changed until the next save, because the file is not what was saved before.
+    void markUnsaved() { saved_ = ~std::uint64_t{0}; }
     // Whether anything differs from the state that was last saved.
     bool isChanged() const { return saved_ != current(); }
 

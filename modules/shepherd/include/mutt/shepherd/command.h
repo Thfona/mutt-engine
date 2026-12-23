@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -59,6 +60,8 @@ public:
     CommandScope& operator=(const CommandScope&) = delete;
 
     ObjectEdit object(Id64 id);
+    // Creates objects from their entries in a scene file. Their IDs must be new.
+    void insertObjects(std::span<const corgi::ObjectChange> objects);
     ObjectEdit createObject(std::string name, Id64 parent = {}, int index = -1);
 
     // The first mistake, if there was one.

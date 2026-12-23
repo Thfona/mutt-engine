@@ -1,0 +1,264 @@
+#include "mutt/shepherd/object_commands.h"
+
+#include <algorithm>
+#include <format>
+#include <unordered_map>
+
+#include "mutt/shepherd/selection.h"
+
+namespace mutt::shepherd {
+namespace {
+
+using collie::Array;
+using collie::Object;
+using collie::Value;
+using corgi::GameObject;
+
+constexpr int clipboardVersion = 1;
+constexpr const char* clipboardFormat = "mutt.clipboard";
+
+std::span<const std::unique_ptr<GameObject>> childrenOf(const Document& document, const GameObject* parent) {
+    return parent ? parent->children() : document.scene().roots();
+}
+
+std::size_t indexOf(const Document& document, const GameObject& object) {
+    const auto siblings = childrenOf(document, object.parent());
+    return static_cast<std::size_t>(
+        std::ranges::find(siblings, &object, [](const auto& sibling) { return sibling.get(); }) - siblings.begin());
+}
+
+std::string describe(const Document& document, std::string_view verb, std::span<const Id64> ids) {
+    const GameObject* only = ids.size() == 1 ? document.find(ids.front()) : nullptr;
+    return only ? std::format("{} {}", verb, only->name()) : std::format("{} {} Objects", verb, ids.size());
+}
+
+Result<Id64> idOf(const Object& object, std::string_view key) {
+    const Value* value = object.find(key);
+    const auto id = value && value->asString() ? Id64::parse(*value->asString()) : std::nullopt;
+    if (!id || !*id) {
+        return Error(ErrorCode::InvalidData, std::format("the copied data has no valid \"{}\"", key));
+    }
+    return *id;
+}
+
+// Gives copies their own identity.
+class Remapper {
+public:
+    explicit Remapper(const Document& document) : document_(document) {}
+
+    Result<Id64> add(Id64 old) {
+        const Id64 fresh = Id64::random();
+        if (!ids_.emplace(old, fresh).second) {
+            return Error(ErrorCode::InvalidData, "the copied data uses an ID twice");
+        }
+        return fresh;
+    }
+    // Empty for an ID outside the group.
+    Id64 find(Id64 old) const {
+        const auto it = ids_.find(old);
+        return it != ids_.end() ? it->second : Id64{};
+    }
+
+    // Works on plain data, so that references in components of unknown types are handled as well.
+    void references(Value& value) const {
+        if (Array* list = value.asArray()) {
+            for (Value& item : *list) {
+                references(item);
+            }
+            return;
+        }
+        Object* object = value.asObject();
+        if (!object) {
+            return;
+        }
+        const Value* target = object->find("$object");
+        if (!target) {
+            for (auto& [key, item] : *object) {
+                references(item);
+            }
+            return;
+        }
+        const auto old = target->asString() ? Id64::parse(*target->asString()) : std::nullopt;
+        if (!old) {
+            return;
+        }
+        if (const Id64 fresh = find(*old)) {
+            object->set("$object", fresh.toString());
+            if (const Value* component = object->find("component"); component && component->asString()) {
+                const auto oldComponent = Id64::parse(*component->asString());
+                if (const Id64 freshComponent = oldComponent ? find(*oldComponent) : Id64{}) {
+                    object->set("component", freshComponent.toString());
+                }
+            }
+        } else if (!document_.find(*old)) {
+            value = Value();
+        }
+    }
+
+private:
+    const Document& document_;
+    std::unordered_map<Id64, Id64> ids_;
+};
+
+}  // namespace
+
+Result<Id64> createObject(Document& document, std::string name, Id64 parentId, Vec2 position,
+                          std::span<const std::string_view> components) {
+    CommandScope edit(document, "Create " + name);
+    ObjectEdit object = edit.createObject(std::move(name), parentId);
+    const GameObject* parent = parentId ? document.find(parentId) : nullptr;
+    object.set("transform.position", parent ? parent->transform().toLocal(position) : position);
+    for (const std::string_view component : components) {
+        object.addComponent(component);
+    }
+    MUTT_TRY(edit.commit());
+    return object.id();
+}
+
+Result<void> deleteObjects(Document& document, std::span<const Id64> ids) {
+    const std::vector<Id64> top = topmost(document, ids);
+    CommandScope edit(document, describe(document, "Delete", top));
+    for (const Id64 id : top) {
+        edit.object(id).destroy();
+    }
+    return edit.commit();
+}
+
+Result<void> moveObjects(Document& document, std::span<const Id64> ids, Id64 parentId, int index, corgi::Keep keep) {
+    const std::vector<Id64> top = topmost(document, ids);
+    const GameObject* parent = parentId ? document.find(parentId) : nullptr;
+    const auto siblings = childrenOf(document, parent);
+    // The first one at this place that stays there.
+    Id64 before;
+    for (std::size_t i = index < 0 ? siblings.size() : static_cast<std::size_t>(index); i < siblings.size(); ++i) {
+        if (std::ranges::find(top, siblings[i]->fileId()) == top.end()) {
+            before = siblings[i]->fileId();
+            break;
+        }
+    }
+    CommandScope edit(document, describe(document, "Move", top));
+    for (const Id64 id : top) {
+        int place = -1;
+        if (before) {
+            const GameObject& object = *document.find(id);
+            place = static_cast<int>(indexOf(document, *document.find(before)));
+            // The index counts the siblings without the object itself.
+            if (object.parent() == parent && static_cast<int>(indexOf(document, object)) < place) {
+                --place;
+            }
+        }
+        edit.object(id).setParent(parentId, keep, place);
+    }
+    return edit.commit();
+}
+
+Result<std::string> copyObjects(const Document& document, std::span<const Id64> ids) {
+    Array list;
+    std::optional<Error> error;
+    for (const Id64 id : topmost(document, ids)) {
+        forEachInTree(*document.find(id), [&](const GameObject& object) {
+            auto data = corgi::writeObject(object);
+            if (!data) {
+                error = std::move(data).error();
+                return;
+            }
+            if (object.parent()) {
+                data->set("parent", object.parent()->fileId().toString());
+            }
+            list.push_back(std::move(data).value());
+        });
+    }
+    if (error) {
+        return *error;
+    }
+    Object file = collie::makeFile(clipboardFormat, clipboardVersion);
+    file.set("objects", std::move(list));
+    return collie::write(std::move(file));
+}
+
+bool isClipboardText(std::string_view text) {
+    // Cheap enough to ask in every frame, even if the clipboard holds a whole book.
+    return text.substr(0, 200).find(clipboardFormat) != std::string_view::npos;
+}
+
+Result<std::vector<Id64>> pasteObjects(Document& document, std::string_view text, std::string name) {
+    MUTT_TRY_ASSIGN(Object file, collie::parseFile(text, clipboardFormat, clipboardVersion));
+    Value* listed = file.find("objects");
+    Array* list = listed ? listed->asArray() : nullptr;
+    if (!list) {
+        return Error(ErrorCode::InvalidData, "the copied data has no objects");
+    }
+
+    Remapper remapper(document);
+    std::vector<Id64> originals;
+    for (Value& item : *list) {
+        Object* object = item.asObject();
+        if (!object) {
+            return Error(ErrorCode::InvalidData, "the copied data contains something that is not an object");
+        }
+        MUTT_TRY_ASSIGN(const Id64 old, idOf(*object, "id"));
+        MUTT_TRY_ASSIGN(const Id64 fresh, remapper.add(old));
+        originals.push_back(old);
+        object->set("id", fresh.toString());
+        Value* listedComponents = object->find("components");
+        Array none;
+        Array* components = listedComponents ? listedComponents->asArray() : nullptr;
+        for (Value& component : components ? *components : none) {
+            if (Object* data = component.asObject()) {
+                MUTT_TRY_ASSIGN(const Id64 oldId, idOf(*data, "id"));
+                MUTT_TRY_ASSIGN(const Id64 freshId, remapper.add(oldId));
+                data->set("id", freshId.toString());
+            }
+        }
+    }
+
+    std::vector<corgi::ObjectChange> changes;
+    std::vector<Id64> top;
+    // Where the next object goes under each parent.
+    std::unordered_map<Id64, std::size_t> next;
+    for (std::size_t i = 0; i < list->size(); ++i) {
+        Object& object = *(*list)[i].asObject();
+        remapper.references((*list)[i]);
+        corgi::ObjectChange change{remapper.find(originals[i]), corgi::ObjectState{}};
+        Id64 oldParent;
+        if (object.contains("parent")) {
+            MUTT_TRY_ASSIGN(oldParent, idOf(object, "parent"));
+            object.erase("parent");
+        }
+        change.state->parent = remapper.find(oldParent);
+        if (!change.state->parent) {
+            const GameObject* parent = oldParent ? document.find(oldParent) : nullptr;
+            change.state->parent = parent ? oldParent : Id64{};
+            top.push_back(change.id);
+            if (!next.contains(change.state->parent)) {
+                std::size_t place = 0;
+                bool found = false;
+                for (const Id64 original : originals) {
+                    const GameObject* sibling = document.find(original);
+                    if (sibling && sibling->parent() == parent) {
+                        place = std::max(place, indexOf(document, *sibling) + 1);
+                        found = true;
+                    }
+                }
+                next[change.state->parent] = found ? place : childrenOf(document, parent).size();
+            }
+        }
+        change.state->index = next[change.state->parent]++;
+        change.state->data = std::move(object);
+        changes.push_back(std::move(change));
+    }
+    if (changes.empty()) {
+        return top;
+    }
+    CommandScope edit(document, std::move(name));
+    edit.insertObjects(changes);
+    MUTT_TRY(edit.commit());
+    return top;
+}
+
+Result<std::vector<Id64>> duplicateObjects(Document& document, std::span<const Id64> ids) {
+    MUTT_TRY_ASSIGN(const std::string text, copyObjects(document, ids));
+    return pasteObjects(document, text, describe(document, "Duplicate", topmost(document, ids)));
+}
+
+}  // namespace mutt::shepherd

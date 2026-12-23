@@ -83,6 +83,8 @@ public:
 
     Result<void> openIndex(IndexSource source);
     const AssetIndex& index() const { return index_; }
+    // Every asset of a type, such as "Texture", sorted by path.
+    std::vector<const AssetEntry*> entriesOfType(std::string_view typeName) const;
 
     // Adds a file to engine://. The bytes must live as long as the manager.
     void addBuiltIn(std::string name, std::span<const std::byte> bytes);

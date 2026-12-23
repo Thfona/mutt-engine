@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "mutt/basenji/result.h"
 #include "mutt/collie/value.h"
@@ -15,6 +16,8 @@ struct Project {
     std::string folder;
     std::string name;
     std::string startScene;
+    // The C++ modules that the project needs, besides those of the engine.
+    std::vector<std::string> modules;
     collie::Object sections;
 
     // An empty object if the section is missing.

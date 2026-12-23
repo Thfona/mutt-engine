@@ -87,3 +87,23 @@ TEST_CASE("joining paths uses exactly one slash") {
     CHECK(joinPath("a/", "/b") == "a/b");
     CHECK(joinPath("a", "b/c") == "a/b/c");
 }
+
+TEST_CASE_METHOD(FolderFixture, "the stamp of a file differs after it was changed") {
+    CHECK_FALSE(files.stamp(path("a.txt")));
+    REQUIRE(files.writeAtomic(path("a.txt"), std::string_view("one")).ok());
+    const auto before = files.stamp(path("a.txt"));
+    REQUIRE(before);
+    CHECK(files.stamp(path("a.txt")) == before);
+    REQUIRE(files.writeAtomic(path("a.txt"), std::string_view("three")).ok());
+    CHECK(files.stamp(path("a.txt")) != before);
+}
+
+TEST_CASE_METHOD(FolderFixture, "only one holder can lock a file at a time") {
+    auto first = files.lock(path("a.lock"));
+    REQUIRE(first.ok());
+    const auto second = files.lock(path("a.lock"));
+    REQUIRE_FALSE(second.ok());
+    CHECK(second.error().code() == ErrorCode::Unavailable);
+    first->reset();
+    CHECK(files.lock(path("a.lock")).ok());
+}

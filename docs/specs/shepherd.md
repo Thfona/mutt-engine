@@ -14,13 +14,16 @@ Shepherd is the visual editor. This spec covers M1 and M2 in detail and serves a
 | Part | Contents | Uses Dear ImGui |
 |---|---|---|
 | `mutt_shepherd` | Documents, commands, selection, clipboard, handles, snapping, tile tools, project handling | No |
-| `shepherd` | Panels, menus, shortcuts, and the main loop | Yes |
+| `mutt_shepherd_ui` | Panels, menus, shortcuts, and the main loop, which `runEditor` starts | Yes |
+| `shepherd` | A `main` that calls `runEditor` | No |
 
-All editing logic is in the library, so tests can perform real edits without a window. Panels only show state and send commands.
+All editing logic is in the first library, so tests can perform real edits without a window. Panels only show state and send commands.
 
 Shepherd uses the public API of the runtime modules and the same serializer. It has no private scene format, so a saved scene loads in Whippet unchanged.
 
 Dear ImGui draws through its official SDL3 and SDL_GPU backends. Panels dock inside the main window and cannot be dragged out into separate windows in M1 (DEC-047).
+
+The interface uses the Anta font (SIL Open Font License 1.1). Characters that it lacks come from Dear ImGui's own font, and then from a font of the system. The font and the icon are built into the program from `modules/shepherd/resources`. Small sizes of the icon have thicker lines, so that the logo can still be recognized.
 
 ### 1.1 Edit worlds
 
@@ -36,7 +39,7 @@ The open scene is held in a `World` created in edit mode (DEC-042):
 
 ### 2.1 Start screen
 
-Shepherd opens to a list of recent projects, with buttons to create or open one. `shepherd --project <folder>` skips it.
+Shepherd opens to a list of recent projects, with buttons to create or open one. A right click removes a project from the list, but does not delete it. `shepherd --project <folder>` skips it.
 
 **New project** asks for a name and folder, and refuses a folder that is not empty. It creates:
 
@@ -49,7 +52,7 @@ scripts/
 
 The last open scene, viewport position, and panel state are remembered per project in `.mutt-cache/editor.json`. Recent projects, preferences, and the panel layout are stored in the user's data folder. **Window > Reset layout** restores the default.
 
-If another copy of Shepherd has the project open, a warning is shown before continuing.
+If another copy of Shepherd has the project open, a warning is shown before continuing. Each copy holds a lock on `.mutt-cache/editor.lock`, which the system releases even after a crash.
 
 ### 2.2 Project settings
 
@@ -154,7 +157,7 @@ Shows the scene through an editor camera that is not part of the scene.
 | Frame the selection | F |
 
 - Clicking tests the drawn shape of sprites and tilemaps, from front to back. Transparent pixels inside a sprite still count.
-- Objects with nothing to draw, such as cameras and triggers, show an icon that can be clicked.
+- Active objects with nothing to draw, such as cameras and triggers, show an icon that can be clicked. Icons are in front of everything else.
 - The grid, icons, and collider outlines can be switched on and off.
 - The selected camera's visible area is outlined.
 - Dropping an image creates an object with a `SpriteRenderer`. Other assets can be dropped where they make sense.
@@ -176,6 +179,9 @@ Shows the scene through an editor camera that is not part of the scene.
 
 With snapping, the most recently selected object's world position is rounded to a multiple of the grid size, and other selected objects keep their distance from it. The rounded value itself is stored, not a sum of small steps, so objects land exactly on the grid.
 
+- Along one axis of the world, only that coordinate is rounded. Along a slanted axis, the distance is rounded instead.
+- Rotation and scale are rounded for the most recently selected object, and the others change by the same amount. Scale never becomes 0.
+
 ### 4.3 Hierarchy
 
 A tree of all objects in the scene.
@@ -192,7 +198,7 @@ Shows the selected objects' name, active state, `runWhilePaused`, transform, and
 | Property type | Control |
 |---|---|
 | `bool` | Checkbox |
-| Integers and floats | Number field that can be dragged, or a slider if both limits are set |
+| Integers and floats | Number field that can be dragged, or a slider if both limits are set and at most 1,000 apart |
 | `string` | Text field, or a list if the property has `choices` |
 | `Vec2`, `Rect` | Number fields |
 | `Color` | Colour picker with alpha |
@@ -289,7 +295,7 @@ Copying places JSON text on the system clipboard, using the scene's object forma
 
 - Every pasted object and component receives a new file ID. References inside the copied group are changed to point to the copies.
 - References to objects outside the group are kept when pasting into the same scene, and cleared otherwise.
-- Copies are placed beside the originals, under the same parent. Names are not changed.
+- Copies are placed directly after the originals, under the same parent. If the originals are gone, as after cutting, copies become the last children of the same parent, or of the scene if that is gone too. Names are not changed.
 - If only a child and its parent are selected, the child is copied once, as part of the parent.
 
 ## 7. Shortcuts
@@ -384,6 +390,7 @@ Most tests use the `mutt_shepherd` library without a window.
 - After playing for 100 frames and stopping, the serialized scene is identical to before.
 - A scene saved by the editor loads in Whippet with the same property values.
 - Every property type can be read, changed, reset, and undone through its control's logic.
+- The panels are used through their controls, by label, with a simulated pointer and keyboard. One test creates a project, builds a scene, saves it, and runs it.
 - Handles move, rotate, and scale one and several objects correctly, including a selected parent and child. Snapped positions are exact multiples of the grid.
 - Duplicated groups refer to their own copies.
 - Deleting an object that others refer to, then undoing, restores the references.

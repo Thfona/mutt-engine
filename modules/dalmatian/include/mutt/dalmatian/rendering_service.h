@@ -1,10 +1,14 @@
 #pragma once
 
+#include <array>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
+#include "mutt/basenji/handle.h"
 #include "mutt/corgi/world.h"
 #include "mutt/dalmatian/renderer2d.h"
 #include "mutt/dalmatian/sprite_renderer.h"
@@ -44,7 +48,16 @@ public:
     Renderer2D& renderer() const { return renderer_; }
 
     // Draws everything that is visible from a view, and the debug lines on top. Between beginFrame and endFrame only.
-    Result<void> draw(const View& view, const RenderTarget& target, Color background, float alpha);
+    // Without a background, it is drawn over what is there.
+    Result<void> draw(const View& view, const RenderTarget& target, std::optional<Color> background, float alpha);
+    // The objects that draw something in a world area, from front to back. A point is an area without a size. This goes
+    // by the drawn rectangles, so transparent pixels count.
+    std::vector<Handle<corgi::GameObject>> drawnIn(const Rect& area, float alpha = 1.0f);
+    // The corners of everything that each of these objects draws.
+    std::vector<std::vector<std::array<Vec2, 4>>> drawnShapes(std::span<const Handle<corgi::GameObject>> objects,
+                                                              float alpha = 1.0f);
+    // The box around what these objects draw. Empty if they draw nothing.
+    std::optional<Rect> drawnBounds(std::span<const Handle<corgi::GameObject>> objects, float alpha = 1.0f);
 
     // --- Used by the systems of Dalmatian ---
 
@@ -58,6 +71,10 @@ public:
     PixelSize lastSize() const;
 
 private:
+    void collect(const CollectContext& context);
+    // Creation indices of components, which say what drew an item.
+    std::unordered_map<std::uint64_t, Handle<corgi::GameObject>> owners() const;
+
     corgi::World& world_;
     Renderer2D& renderer_;
     RenderingSettings settings_;

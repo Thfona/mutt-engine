@@ -45,6 +45,13 @@ else()
   target_compile_options(mutt_lua PRIVATE -w)
 endif()
 
+# --- Dear ImGui ---
+# It has no CMake project. modules/shepherd compiles it.
+if(MUTT_BUILD_EDITOR)
+  FetchContent_Declare(imgui URL "${MUTT_IMGUI_URL}" URL_HASH "${MUTT_IMGUI_HASH}" DOWNLOAD_EXTRACT_TIMESTAMP OFF)
+  FetchContent_MakeAvailable(imgui)
+endif()
+
 # --- Catch2 ---
 if(MUTT_BUILD_TESTS)
   set(CATCH_INSTALL_DOCS OFF CACHE BOOL "" FORCE)

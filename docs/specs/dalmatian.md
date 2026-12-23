@@ -141,10 +141,17 @@ When an image is unloaded, its space is free again once the whole page is empty.
 ### 7.2 M1: Drawing for the editor
 
 ```cpp
-void drawWorld(World&, const View&, RenderTarget&);
+class RenderingService {
+    Result<void> draw(const View&, const RenderTarget&, std::optional<Color> background, float alpha);
+    std::vector<Handle<GameObject>> drawnIn(const Rect& area, float alpha);          // front to back
+    std::vector<std::vector<std::array<Vec2, 4>>> drawnShapes(std::span<const Handle<GameObject>>, float alpha);
+    std::optional<Rect> drawnBounds(std::span<const Handle<GameObject>>, float alpha);
+};
 ```
 
-This draws a world from any view into a texture, which Shepherd uses for its Scene and Game panels. `View` holds a position, height, and rotation, and does not need a `Camera` component. The renderer also reports what was drawn at a given point, front to back, for selecting objects.
+`draw` shows a world from any view in a texture, which Shepherd uses for its Scene and Game panels. `View` holds a position, height, and rotation, and does not need a `Camera` component. Without a background, it draws over what is there, such as the editor's grid. Each world has its own service.
+
+The other functions help to select objects. `drawnIn` tests the drawn rectangles, turned and scaled, and a point is an area without a size.
 
 ### 7.3 M2: Text
 

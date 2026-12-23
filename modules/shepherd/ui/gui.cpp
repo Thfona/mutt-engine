@@ -1,0 +1,146 @@
+#include "gui.h"
+
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+
+#include "imgui_internal.h"
+#include "interface_font.h"
+
+namespace mutt::shepherd::ui {
+
+void setUpGui(float scale) {
+    ImGuiIO& io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    // Dragging inside a panel must never move the panel.
+    io.ConfigWindowsMoveFromTitleBarOnly = true;
+
+    ImGui::StyleColorsDark();
+    ImGuiStyle& style = ImGui::GetStyle();
+    style.FrameRounding = 3.0f;
+    style.GrabRounding = 3.0f;
+    style.PopupRounding = 4.0f;
+    style.WindowRounding = 4.0f;
+    style.TabRounding = 3.0f;
+    style.FramePadding = {6.0f, 4.0f};
+    style.ItemSpacing = {8.0f, 5.0f};
+    style.WindowMenuButtonPosition = ImGuiDir_None;
+    ImVec4* colors = style.Colors;
+    colors[ImGuiCol_WindowBg] = {0.13f, 0.14f, 0.16f, 1.0f};
+    colors[ImGuiCol_PopupBg] = {0.16f, 0.17f, 0.19f, 1.0f};
+    colors[ImGuiCol_MenuBarBg] = {0.10f, 0.11f, 0.13f, 1.0f};
+    colors[ImGuiCol_TitleBg] = colors[ImGuiCol_TitleBgActive] = {0.10f, 0.11f, 0.13f, 1.0f};
+    colors[ImGuiCol_FrameBg] = {0.20f, 0.22f, 0.25f, 1.0f};
+    colors[ImGuiCol_FrameBgHovered] = {0.26f, 0.29f, 0.33f, 1.0f};
+    colors[ImGuiCol_FrameBgActive] = {0.30f, 0.34f, 0.40f, 1.0f};
+    colors[ImGuiCol_Button] = {0.25f, 0.28f, 0.33f, 1.0f};
+    style.ScaleAllSizes(scale);
+    style.FontSizeBase = 16.0f;
+    style.FontScaleDpi = scale;
+
+    ImFontConfig anta;
+    anta.FontDataOwnedByAtlas = false;
+    ImFormatString(anta.Name, IM_COUNTOF(anta.Name), "Anta");
+    // Dear ImGui only reads the data, although it takes a pointer that could change it.
+    io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(resources::interface_font),
+                                   static_cast<int>(sizeof(resources::interface_font)), 0.0f, &anta);
+    // Characters that Anta lacks come from the font of Dear ImGui, and then from one of the system where there is one.
+    ImFontConfig merge;
+    merge.MergeMode = true;
+    io.Fonts->AddFontDefaultVector(&merge);
+    for (const char* path : {"C:/Windows/Fonts/segoeui.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                             "/usr/share/fonts/TTF/DejaVuSans.ttf", "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf"}) {
+        std::error_code ignored;
+        if (std::filesystem::is_regular_file(path, ignored)) {
+            io.Fonts->AddFontFromFileTTF(path, 0.0f, &merge);
+            break;
+        }
+    }
+}
+
+void boldText(std::string_view text) {
+    ImGui::TextUnformatted(text.data(), text.data() + text.size());
+    const ImVec2 position = ImGui::GetItemRectMin();
+    ImGui::GetWindowDrawList()->AddText({position.x + std::max(1.0f, ImGui::GetFontSize() / 20.0f), position.y},
+                                        ImGui::GetColorU32(ImGuiCol_Text), text.data(), text.data() + text.size());
+}
+
+void warningIcon(const std::string& tooltip) {
+    const float size = ImGui::GetFontSize();
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    ImGui::Dummy({size, size});
+    ImDrawList& list = *ImGui::GetWindowDrawList();
+    const ImU32 color = ImGui::GetColorU32(Colors::warning);
+    list.AddTriangleFilled({at.x + size * 0.5f, at.y + size * 0.08f}, {at.x + size * 0.95f, at.y + size * 0.9f},
+                           {at.x + size * 0.05f, at.y + size * 0.9f}, color);
+    const ImU32 mark = IM_COL32(30, 30, 30, 255);
+    list.AddLine({at.x + size * 0.5f, at.y + size * 0.35f}, {at.x + size * 0.5f, at.y + size * 0.65f}, mark, size * 0.1f);
+    list.AddCircleFilled({at.x + size * 0.5f, at.y + size * 0.78f}, size * 0.06f, mark);
+    ImGui::SetItemTooltip("%s", tooltip.c_str());
+}
+
+bool resetButton(const char* id) {
+    const float size = ImGui::GetFrameHeight();
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const bool pressed = ImGui::InvisibleButton(id, {size, size});
+    const ImU32 color = ImGui::GetColorU32(ImGui::IsItemHovered() ? ImGuiCol_Text : ImGuiCol_TextDisabled);
+    ImGui::SetItemTooltip("Reset to the default");
+    ImDrawList& list = *ImGui::GetWindowDrawList();
+    const ImVec2 center{at.x + size * 0.5f, at.y + size * 0.5f};
+    const float radius = size * 0.24f;
+    list.PathArcTo(center, radius, -2.6f, 2.4f);
+    list.PathStroke(color, size * 0.06f);
+    const ImVec2 tip{center.x + radius * std::cos(-2.6f), center.y + radius * std::sin(-2.6f)};
+    const float head = size * 0.15f;
+    list.AddTriangleFilled({tip.x - head, tip.y - head * 0.4f}, {tip.x + head, tip.y + head * 0.1f},
+                           {tip.x - head * 0.6f, tip.y + head * 1.3f}, color);
+    return pressed;
+}
+
+void drawGlyph(ImDrawList& list, Glyph glyph, ImVec2 center, float radius, ImU32 color) {
+    const float line = std::max(1.0f, radius * 0.15f);
+    const auto at = [&](float x, float y) { return ImVec2{center.x + x * radius, center.y + y * radius}; };
+    switch (glyph) {
+        case Glyph::Camera:
+            list.AddRectFilled(at(-0.8f, -0.45f), at(0.35f, 0.45f), color, radius * 0.15f);
+            list.AddTriangleFilled(at(0.35f, 0.0f), at(0.85f, -0.4f), at(0.85f, 0.4f), color);
+            break;
+        case Glyph::Collider: list.AddRect(at(-0.6f, -0.6f), at(0.6f, 0.6f), color, 0.0f, line); break;
+        case Glyph::Script:
+            for (const float y : {-0.5f, -0.17f, 0.17f, 0.5f}) {
+                list.AddLine(at(-0.55f, y), at(y == 0.17f ? 0.2f : 0.55f, y), color, line);
+            }
+            break;
+        case Glyph::Empty:
+            list.AddLine(at(-0.6f, 0), at(0.6f, 0), color, line);
+            list.AddLine(at(0, -0.6f), at(0, 0.6f), color, line);
+            break;
+    }
+}
+
+bool beginCombo(const char* label, const char* shown, ImGuiComboFlags flags) {
+    const bool open = ImGui::BeginCombo(label, shown, flags);
+    if (!open) {
+        // Dear ImGui does not tell its test hooks about these. The macro needs the name g.
+        [[maybe_unused]] ImGuiContext& g = *ImGui::GetCurrentContext();
+        IMGUI_TEST_ENGINE_ITEM_INFO(ImGui::GetItemID(), label, 0);
+    }
+    return open;
+}
+
+bool textField(const char* label, std::string& text, bool multiline, const char* hint) {
+    if (multiline) {
+        return ImGui::InputTextMultiline(label, &text, {ImGui::CalcItemWidth(), ImGui::GetTextLineHeight() * 4.5f});
+    }
+    return ImGui::InputTextWithHint(label, hint ? hint : "", &text, ImGuiInputTextFlags_AutoSelectAll);
+}
+
+bool dialogButton(const char* label, bool enabled) {
+    ImGui::BeginDisabled(!enabled);
+    const bool pressed = ImGui::Button(label, {std::max(ImGui::GetFontSize() * 6.0f, 0.0f), 0.0f});
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    return pressed;
+}
+
+}  // namespace mutt::shepherd::ui

@@ -1,0 +1,450 @@
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+#include <fstream>
+
+#include "mutt/dalmatian/camera.h"
+#include "mutt/dalmatian/sprite_renderer.h"
+#include "mutt/engine/engine.h"
+#include "mutt/shepherd/object_commands.h"
+#include "mutt/terrier/headless_engine.h"
+#include "headless_editor.h"
+#include "ui_driver.h"
+
+using namespace mutt;
+using namespace mutt::shepherd;
+using namespace mutt::shepherd::test;
+using Catch::Approx;
+using Names = std::vector<std::string>;
+
+namespace {
+
+constexpr ImGuiKeyChord ctrl = ImGuiMod_Ctrl;
+
+Names rootNames(Document& document) {
+    Names names;
+    for (const auto& root : document.scene().roots()) {
+        names.push_back(root->name());
+    }
+    return names;
+}
+
+Names selectedNames(ui::Session& session) {
+    Names names;
+    for (const Id64 id : session.selection.existing(session.document())) {
+        names.push_back(session.document().find(id)->name());
+    }
+    return names;
+}
+
+// Adds a square with a side of one unit, without using the interface.
+Id64 addSquare(UiDriver& ui, const std::string& name, Vec2 position) {
+    const std::string_view components[] = {"SpriteRenderer"};
+    const auto id = createObject(ui.document(), name, {}, position, components);
+    REQUIRE(id.ok());
+    CommandScope edit(ui.document(), "Picture");
+    edit.object(*id).set("SpriteRenderer.sprite",
+                         collie::AssetPointer(ui.document().world().assets().loadUntyped({{}, "res://square.png"},
+                                                                                         "Texture", "a test")));
+    REQUIRE(edit.commit().ok());
+    ui.frames(2);
+    return *id;
+}
+
+ImVec2 at(UiDriver& ui, Vec2 world) { return ui.editor().scenePanel().toWindow(world); }
+
+}  // namespace
+
+// The goal of this stage: a simple scene is built by hand and runs as a game.
+TEST_CASE("a person can create a project, build a scene, save it, and run it") {
+    UiDriver ui;
+    ui.start();
+    ui.click("New project...");
+    ui.fill("##name", "First Game", "New project");
+    ui.fill("##folder", ui.path("first"), "New project");
+    ui.click("Create", "New project");
+    ui.frames(4);
+    CHECK(rootNames(ui.document()) == Names{"Camera"});
+    REQUIRE(ui.platform().files().writeAtomic(ui.path("first/square.png"),
+                                              std::string_view(whiteSquare())).ok());
+    REQUIRE(ui.session().engine().assets().openIndex(labrador::IndexSource::Scan).ok());
+
+    // An object with a name, a sprite, and an image.
+    ui.click("+", "Hierarchy");
+    ui.click("Sprite");
+    ui.frames(3);
+    ui.key(ctrl | ImGuiKey_A);
+    ui.type("Hero");
+    ui.key(ImGuiKey_Enter);
+    REQUIRE(ui.find("Hero").hasComponent<dalmatian::SpriteRenderer>());
+    ui.click("##asset", "Inspector");
+    ui.click("res://square.png");
+    CHECK(ui.find("Hero").getComponent<dalmatian::SpriteRenderer>()->sprite().path() == "res://square.png");
+
+    // Dragged to the right with the handle, and placed exactly with the number fields.
+    ui.drag(at(ui, {0, 0}), at(ui, {3, 0}));
+    CHECK(ui.find("Hero").transform().position().x == Approx(3).margin(0.05));
+    const Id64 hero = ui.find("Hero").fileId();
+    ui.doubleClick("##X", "Inspector");
+    ui.key(ctrl | ImGuiKey_A);
+    ui.type("2.5");
+    ui.key(ImGuiKey_Enter);
+    CHECK(ui.find("Hero").transform().position().x == 2.5f);
+
+    ui.reveal("Add component", "Inspector");
+    ui.click("Add component", "Inspector");
+    ui.type("box");
+    ui.click("Box Collider", "List");
+    CHECK(ui.document().find(hero)->allComponents().size() == 3);
+
+    ui.key(ctrl | ImGuiKey_S);
+    ui.frames(3);
+    CHECK_FALSE(ui.document().isChanged());
+    CHECK(ui.log().warningCount() == 0);
+    CHECK(ui.log().errorCount() == 0);
+    ui.stop();
+
+    terrier::HeadlessEngine game({.projectFolder = ui.path("first")});
+    game.loadScene(game.engine().project().startScene);
+    game.run(10);
+    REQUIRE(game.find("Hero"));
+    CHECK(game.find("Hero")->transform().worldPosition() == Vec2{2.5f, 0});
+    CHECK(game.log().errorCount() == 0);
+}
+
+TEST_CASE("the editor remembers its projects, scene, and view") {
+    UiDriver ui;
+    const std::string project = ui.makeProject();
+    ui.start(project);
+    ui.moveTo(at(ui, {2, 1}));
+    ui.wheel(3);
+    const float height = ui.session().state.viewHeight;
+    CHECK(height < 12.0f);
+    ui.stop();
+
+    ui.start();
+    REQUIRE_FALSE(ui.editor().session());
+    ui.click("##project", "Start");
+    ui.frames(3);
+    CHECK(ui.session().engine().project().folder == project);
+    CHECK(ui.session().state.viewHeight == height);
+    CHECK(ui.document().path() == "res://scenes/main.scene");
+}
+
+TEST_CASE("zooming keeps the point under the pointer, and dragging moves the view with it") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    const ImVec2 pointer{800, 300};
+    const Vec2 world = ui.editor().scenePanel().toWorld(pointer);
+    const auto checkAt = [&](ImVec2 expected) {
+        CHECK(at(ui, world).x == Approx(expected.x).margin(0.01));
+        CHECK(at(ui, world).y == Approx(expected.y).margin(0.01));
+    };
+    ui.moveTo(pointer);
+    ui.wheel(4);
+    checkAt(pointer);
+
+    const ImVec2 other{900, 260};
+    ui.drag(pointer, other, 2);
+    checkAt(other);
+
+    ui.hold(ImGuiKey_Space, true);
+    ui.drag(other, pointer);
+    ui.hold(ImGuiKey_Space, false);
+    checkAt(pointer);
+}
+
+TEST_CASE("objects are selected by clicking and with a box") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    addSquare(ui, "Back", {3, 2});
+    addSquare(ui, "Front", {3.25f, 2});
+    addSquare(ui, "Far", {-4, 2});
+    ui.key(ImGuiKey_Q);
+
+    ui.clickAt(at(ui, {3, 2}));
+    CHECK(selectedNames(ui.session()) == Names{"Front"});
+    ui.clickAt(at(ui, {3, 2}));
+    CHECK(selectedNames(ui.session()) == Names{"Back"});
+    ui.clickAt(at(ui, {0, 4}));
+    CHECK(selectedNames(ui.session()).empty());
+
+    ui.clickAt(at(ui, {-4, 2}));
+    ui.hold(ImGuiMod_Shift, true);
+    ui.clickAt(at(ui, {3.5f, 2}));
+    CHECK(selectedNames(ui.session()) == Names{"Far", "Front"});
+    ui.clickAt(at(ui, {-4, 2}));
+    CHECK(selectedNames(ui.session()) == Names{"Front"});
+    ui.hold(ImGuiMod_Shift, false);
+
+    ui.drag(at(ui, {-5, 3}), at(ui, {4, 1}));
+    CHECK(selectedNames(ui.session()).size() == 3);
+    ui.key(ImGuiKey_F);
+    CHECK(ui.session().state.viewPosition == Vec2{-0.375f, 2});
+}
+
+TEST_CASE("a handle drag can be given up, and Ctrl reverses snapping") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    addSquare(ui, "Box", {0, 2});
+    ui.clickAt(at(ui, {0, 2}));
+    const auto text = ui.document().text().value();
+
+    ui.moveTo(at(ui, {0, 2}));
+    ui.button(0, true);
+    ui.moveTo(at(ui, {2, 3}));
+    CHECK(ui.find("Box").transform().position().x > 1.5f);
+    ui.key(ctrl | ImGuiKey_Z);  // does nothing during the drag
+    CHECK(ui.find("Box").transform().position().x > 1.5f);
+    ui.key(ImGuiKey_Escape);
+    ui.button(0, false);
+    CHECK(ui.document().text().value() == text);
+
+    ui.hold(ImGuiMod_Ctrl, true);
+    ui.drag(at(ui, {0, 2}), at(ui, {1.1f, 2.9f}));
+    ui.hold(ImGuiMod_Ctrl, false);
+    CHECK(ui.find("Box").transform().position() == Vec2{1, 3});
+    ui.key(ctrl | ImGuiKey_Z);
+    CHECK(ui.document().text().value() == text);
+}
+
+TEST_CASE("dragging a number is one step that can be undone or given up") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    addSquare(ui, "Box", {0, 2});
+    ui.click("Box", "Hierarchy");
+    const std::size_t commands = ui.document().history().commandCount();
+    const ImVec2 field = ui.centerOf("##X", "Inspector");
+    ui.drag(field, {field.x + 60, field.y});
+    CHECK(ui.find("Box").transform().position().x > 0.5f);
+    CHECK(ui.document().history().commandCount() == commands + 1);
+    ui.key(ctrl | ImGuiKey_Z);
+    CHECK(ui.find("Box").transform().position() == Vec2{0, 2});
+
+    ui.moveTo(field);
+    ui.button(0, true);
+    ui.moveTo({field.x + 60, field.y});
+    CHECK(ui.find("Box").transform().position().x > 0.5f);
+    ui.key(ImGuiKey_Escape);
+    ui.button(0, false);
+    CHECK(ui.find("Box").transform().position() == Vec2{0, 2});
+    CHECK_FALSE(ui.document().history().nextUndo()->name.starts_with("Change"));
+    CHECK(ui.document().history().nextRedo());  // what was undone before can still be redone
+}
+
+TEST_CASE("text is kept when the user goes on with something else") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    addSquare(ui, "Box", {0, 2});
+    ui.click("Box", "Hierarchy");
+    ui.fill("##name", "Crate", "Inspector");
+    ui.click("Camera", "Hierarchy");
+    CHECK(rootNames(ui.document()) == Names{"Camera", "Crate"});
+    CHECK(selectedNames(ui.session()) == Names{"Camera"});
+
+    ui.fill("##name", "Eye", "Inspector");
+    ui.key(ctrl | ImGuiKey_S);
+    ui.frames(3);
+    CHECK_FALSE(ui.document().isChanged());
+    CHECK(ui.platform().files().readText(ui.path("game/scenes/main.scene")).value().find("\"Eye\"") !=
+          std::string::npos);
+}
+
+TEST_CASE("the Hierarchy renames, reorders, and reparents") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    addSquare(ui, "A", {1, 0});
+    addSquare(ui, "B", {2, 0});
+    ui.click("A", "Hierarchy");
+    ui.key(ImGuiKey_F2);
+    ui.type("First");
+    ui.key(ImGuiKey_Enter);
+    CHECK(rootNames(ui.document()) == Names{"Camera", "First", "B"});
+
+    const ImRect camera = ui.areaOf("Camera", "Hierarchy");
+    ui.drag(ui.centerOf("B", "Hierarchy"), {camera.GetCenter().x, camera.Min.y + 2});
+    CHECK(rootNames(ui.document()) == Names{"B", "Camera", "First"});
+    ui.drag(ui.centerOf("B", "Hierarchy"), ui.centerOf("First", "Hierarchy"));
+    CHECK(rootNames(ui.document()) == Names{"Camera", "First"});
+    CHECK(ui.find("B").parent() == &ui.find("First"));
+    CHECK(ui.find("B").transform().worldPosition() == Vec2{2, 0});
+
+    ui.fill("##search", "b", "Hierarchy");
+    CHECK(ui.has("First", "Hierarchy"));
+    CHECK(ui.has("B", "Hierarchy"));
+    CHECK_FALSE(ui.has("Camera", "Hierarchy"));
+}
+
+TEST_CASE("shortcuts copy, paste, duplicate, and delete the selection") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    addSquare(ui, "A", {1, 0});
+    ui.click("A", "Hierarchy");
+    ui.key(ctrl | ImGuiKey_C);
+    ui.key(ctrl | ImGuiKey_V);
+    ui.key(ctrl | ImGuiKey_D);
+    CHECK(rootNames(ui.document()) == Names{"Camera", "A", "A", "A"});
+    ui.key(ImGuiKey_Delete);
+    CHECK(rootNames(ui.document()) == Names{"Camera", "A", "A"});
+    ui.key(ctrl | ImGuiKey_A);
+    ui.key(ctrl | ImGuiKey_X);
+    CHECK(rootNames(ui.document()).empty());
+    ui.key(ctrl | ImGuiKey_Z);
+    CHECK(rootNames(ui.document()) == Names{"Camera", "A", "A"});
+    ui.key(ctrl | ImGuiMod_Shift | ImGuiKey_Z);
+    CHECK(rootNames(ui.document()).empty());
+}
+
+TEST_CASE("menus inside the tree can change the tree") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    addSquare(ui, "A", {1, 0});
+    ui.rightClick("A", "Hierarchy");
+    ui.click("Create child");
+    ui.click("Empty object");
+    ui.key(ImGuiKey_Enter);
+    REQUIRE(ui.find("A").children().size() == 1);
+    CHECK(ui.find("A").children()[0]->transform().worldPosition() == Vec2{1, 0});
+    ui.rightClick("A", "Hierarchy");
+    ui.click("Delete");
+    CHECK(rootNames(ui.document()) == Names{"Camera"});
+}
+
+TEST_CASE("unsaved changes are saved, given up, or kept open before quitting") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    addSquare(ui, "A", {1, 0});
+    ui.platform().push(newfoundland::QuitEvent{});
+    ui.frames(3);
+    CHECK_FALSE(ui.editor().isFinished());
+    ui.click("Cancel", "Unsaved changes");
+    CHECK_FALSE(ui.editor().isFinished());
+
+    ui.platform().push(newfoundland::QuitEvent{});
+    ui.frames(3);
+    SECTION("saved") {
+        ui.click("Save", "Unsaved changes");
+        ui.frames(2);
+        CHECK_FALSE(ui.document().isChanged());
+    }
+    SECTION("given up") {
+        ui.click("Discard", "Unsaved changes");
+        ui.frames(2);
+        CHECK(ui.document().isChanged());
+    }
+    CHECK(ui.editor().isFinished());
+}
+
+TEST_CASE("a new scene gets its name when it is saved, and another one can be opened") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    ui.key(ctrl | ImGuiKey_N);
+    ui.frames(2);
+    CHECK(ui.document().path().empty());
+    ui.key(ctrl | ImGuiKey_S);
+    ui.frames(3);
+    ui.fill("##path", "levels/two", "Save scene as");
+    ui.click("Save", "Save scene as");
+    ui.frames(2);
+    CHECK(ui.document().path() == "res://levels/two.scene");
+
+    ui.key(ctrl | ImGuiKey_O);
+    ui.click("res://scenes/main.scene");
+    ui.frames(2);
+    CHECK(ui.document().path() == "res://scenes/main.scene");
+    ui.key(ctrl | ImGuiKey_O);
+    CHECK(ui.has("res://levels/two.scene"));
+}
+
+TEST_CASE("a scene that changes on disk is reloaded if the user wants it") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    const std::string file = ui.path("game/scenes/main.scene");
+    std::string text = ui.platform().files().readText(file).value();
+    text.replace(text.find("\"Camera\""), 8, "\"Observer\"");
+    std::ofstream(file, std::ios::binary) << text;
+    ui.frames(70);
+    ui.click("Reload", "Scene changed on disk");
+    ui.frames(2);
+    CHECK(rootNames(ui.document()) == Names{"Observer"});
+}
+
+TEST_CASE("a project that another copy has open gives a warning") {
+    UiDriver ui;
+    const std::string project = ui.makeProject();
+    const auto other = lockProject(ui.platform().files(), project);
+    REQUIRE(other.ok());
+    ui.start(project);
+    CHECK_FALSE(ui.editor().session());
+    ui.click("Open anyway", "Project in use");
+    ui.frames(3);
+    CHECK(ui.editor().session());
+}
+
+TEST_CASE("every component can be shown, and what it needs is added with it") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    std::vector<Id64> objects;
+    for (const ComponentChoice& choice : componentChoices(ui.session().engine().registry())) {
+        const std::string_view components[] = {choice.name};
+        const auto id = createObject(ui.document(), choice.name, {}, {}, components);
+        REQUIRE(id.ok());
+        INFO(choice.name);
+        ui.session().selection.set({*id});
+        ui.frames(2);
+        ui.reveal("Add component", "Inspector");
+        objects.push_back(*id);
+    }
+    ui.session().selection.set(objects);
+    ui.frames(2);
+    ui.reveal("Add component", "Inspector");
+
+    ui.session().createObject("Walker", {});
+    ui.frames(2);
+    ui.key(ImGuiKey_Enter);
+    ui.click("Add component", "Inspector");
+    ui.type("animator");
+    ui.click("Animator", "List");
+    ui.frames(2);
+    REQUIRE_FALSE(ui.editor().notices().list().empty());
+    CHECK(ui.editor().notices().list().back().text.find("Sprite Renderer") != std::string::npos);
+}
+
+TEST_CASE("the editor names the modules that it was built without") {
+    UiDriver ui;
+    const std::string project = ui.makeProject();
+    std::string text = ui.platform().files().readText(project + "/project.mutt").value();
+    text.insert(text.find('{') + 1, "\"modules\": [\"rocket\"],");
+    std::ofstream(project + "/project.mutt", std::ios::binary) << text;
+    ui.start(project);
+    CHECK(ui.log().contains("rocket"));
+    CHECK(ui.session().engine().missingModules() == Names{"rocket"});
+}
+
+TEST_CASE("a project removed from the recent list stays away after a restart") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    ui.stop();
+    ui.start();
+    REQUIRE(ui.has("##project"));
+
+    ui.rightClick("##project");
+    ui.click("Remove from this list");
+    ui.frames(2);
+    CHECK_FALSE(ui.has("##project"));
+    ui.stop();
+    ui.start();
+    ui.frames(2);
+    CHECK_FALSE(ui.has("##project"));
+}
+
+TEST_CASE("the interface uses Anta, and other fonts for characters that it lacks") {
+    const UiDriver ui;
+    ImFont& font = *ImGui::GetIO().Fonts->Fonts[0];
+    REQUIRE(font.Sources.Size >= 2);
+    CHECK(std::string_view(font.Sources[0]->Name) == "Anta");
+    ImFontBaked& baked = *font.GetFontBaked(16.0f);
+    REQUIRE(baked.FindGlyphNoFallback('A'));
+    CHECK(baked.FindGlyphNoFallback('A')->SourceIdx == 0);
+    REQUIRE(baked.FindGlyphNoFallback(0x2192));  // an arrow
+    CHECK(baked.FindGlyphNoFallback(0x2192)->SourceIdx > 0);
+}

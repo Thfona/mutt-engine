@@ -213,6 +213,19 @@ ObjectEdit CommandScope::createObject(std::string name, Id64 parentId, int index
     return {*this, id};
 }
 
+void CommandScope::insertObjects(std::span<const corgi::ObjectChange> objects) {
+    MUTT_ASSERT_MSG(open_, "the command is finished");
+    rememberPlaces();
+    for (const corgi::ObjectChange& object : objects) {
+        MUTT_ASSERT_MSG(!document_.find(object.id), "an object with this ID exists already");
+        touched_.insert(object.id);
+        before_.emplace_back(object.id, std::nullopt);
+    }
+    if (auto result = corgi::applyChanges(document_.scene(), objects); !result) {
+        fail(std::move(result).error());
+    }
+}
+
 void CommandScope::touch(const GameObject& object) {
     MUTT_ASSERT_MSG(open_, "the command is finished");
     if (!touched_.insert(object.fileId()).second) {

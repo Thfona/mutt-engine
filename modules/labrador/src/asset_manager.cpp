@@ -39,6 +39,17 @@ Result<void> AssetManager::checkLoaders() const {
     return Error(ErrorCode::InvalidArgument, text);
 }
 
+std::vector<const AssetEntry*> AssetManager::entriesOfType(std::string_view typeName) const {
+    std::vector<const AssetEntry*> result;
+    for (const auto& [path, entry] : index_.entries()) {
+        const ErasedLoader* loader = findLoader(entry.importer);
+        if (loader && loader->typeName == typeName) {
+            result.push_back(&entry);
+        }
+    }
+    return result;
+}
+
 const AssetManager::ErasedLoader* AssetManager::findLoader(std::string_view importer) const {
     const auto it = std::ranges::find(loaders_, importer, &ErasedLoader::importer);
     return it != loaders_.end() ? &*it : nullptr;
