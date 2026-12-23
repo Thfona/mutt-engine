@@ -419,3 +419,32 @@ TEST_CASE("the editor names the modules that it was built without") {
     CHECK(ui.log().contains("rocket"));
     CHECK(ui.session().engine().missingModules() == Names{"rocket"});
 }
+
+TEST_CASE("a project removed from the recent list stays away after a restart") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    ui.stop();
+    ui.start();
+    REQUIRE(ui.has("##project"));
+
+    ui.rightClick("##project");
+    ui.click("Remove from this list");
+    ui.frames(2);
+    CHECK_FALSE(ui.has("##project"));
+    ui.stop();
+    ui.start();
+    ui.frames(2);
+    CHECK_FALSE(ui.has("##project"));
+}
+
+TEST_CASE("the interface uses Anta, and other fonts for characters that it lacks") {
+    const UiDriver ui;
+    ImFont& font = *ImGui::GetIO().Fonts->Fonts[0];
+    REQUIRE(font.Sources.Size >= 2);
+    CHECK(std::string_view(font.Sources[0]->Name) == "Anta");
+    ImFontBaked& baked = *font.GetFontBaked(16.0f);
+    REQUIRE(baked.FindGlyphNoFallback('A'));
+    CHECK(baked.FindGlyphNoFallback('A')->SourceIdx == 0);
+    REQUIRE(baked.FindGlyphNoFallback(0x2192));  // an arrow
+    CHECK(baked.FindGlyphNoFallback(0x2192)->SourceIdx > 0);
+}

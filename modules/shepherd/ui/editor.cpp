@@ -43,7 +43,7 @@ Editor::Editor(newfoundland::Platform& platform, newfoundland::WindowId window, 
       window_(window),
       gpu_(gpu),
       options_(std::move(options)),
-      start_(platform, window, notices_),
+      start_(platform, window),
       scene_(gpu) {
     recent_.load(platform_.files(), options_.userFolder);
     ImGui::GetIO().IniFilename = nullptr;
@@ -176,7 +176,12 @@ void Editor::update() {
     }
     handleEvents();
     if (!session_) {
-        if (const auto chosen = start_.draw(recent_)) {
+        const std::size_t before = recent_.list().size();
+        const auto chosen = start_.draw(recent_);
+        if (recent_.list().size() != before) {
+            notices_.check(recent_.save(platform_.files(), options_.userFolder));
+        }
+        if (chosen) {
             next_ = [this, folder = *chosen] { openProject(folder); };
         }
     } else {

@@ -1,4 +1,7 @@
 #include <SDL3/SDL.h>
+#ifdef _WIN32
+#include <Windows.h>
+#endif
 
 #include <algorithm>
 #include <functional>
@@ -108,6 +111,35 @@ void SDLCALL onFolderChosen(void* user, const char* const* files, int) {
     (*answers)->events.push_back(std::move(event));
 }
 
+// Whether the program file has an icon, which SDL gives to every window.
+bool programHasIcon() {
+#ifdef _WIN32
+    bool found = false;
+    EnumResourceNamesW(
+        nullptr, MAKEINTRESOURCEW(14),  // RT_GROUP_ICON
+        [](HMODULE, LPCWSTR, LPWSTR, LONG_PTR result) -> BOOL {
+            *reinterpret_cast<bool*>(result) = true;
+            return FALSE;
+        },
+        reinterpret_cast<LONG_PTR>(&found));
+    return found;
+#else
+    return false;
+#endif
+}
+
+// A window without its icon is still useful, so problems are only logged.
+void setIcon(SDL_Window* window, std::span<const std::byte> png) {
+    if (programHasIcon()) {
+        return;
+    }
+    SDL_Surface* image = SDL_LoadPNG_IO(SDL_IOFromConstMem(png.data(), png.size()), true);
+    if (!image || !SDL_SetWindowIcon(window, image)) {
+        MUTT_LOG_WARN("newfoundland", "the window has no icon: {}", SDL_GetError());
+    }
+    SDL_DestroySurface(image);
+}
+
 class SdlPlatform final : public Platform {
 public:
     ~SdlPlatform() override {
@@ -148,6 +180,9 @@ public:
         }
         const auto id = static_cast<WindowId>(SDL_GetWindowID(window));
         windows_[id] = window;
+        if (!desc.icon.empty()) {
+            setIcon(window, desc.icon);
+        }
         return id;
     }
 

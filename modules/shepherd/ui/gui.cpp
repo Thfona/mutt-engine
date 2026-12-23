@@ -5,6 +5,7 @@
 #include <filesystem>
 
 #include "imgui_internal.h"
+#include "interface_font.h"
 
 namespace mutt::shepherd::ui {
 
@@ -37,10 +38,16 @@ void setUpGui(float scale) {
     style.FontSizeBase = 16.0f;
     style.FontScaleDpi = scale;
 
-    io.Fonts->AddFontDefaultVector();
-    // The built-in font has Latin letters only. A font of the system adds the others where there is one.
+    ImFontConfig anta;
+    anta.FontDataOwnedByAtlas = false;
+    ImFormatString(anta.Name, IM_COUNTOF(anta.Name), "Anta");
+    // Dear ImGui only reads the data, although it takes a pointer that could change it.
+    io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(resources::interface_font),
+                                   static_cast<int>(sizeof(resources::interface_font)), 0.0f, &anta);
+    // Characters that Anta lacks come from the font of Dear ImGui, and then from one of the system where there is one.
     ImFontConfig merge;
     merge.MergeMode = true;
+    io.Fonts->AddFontDefaultVector(&merge);
     for (const char* path : {"C:/Windows/Fonts/segoeui.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
                              "/usr/share/fonts/TTF/DejaVuSans.ttf", "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf"}) {
         std::error_code ignored;

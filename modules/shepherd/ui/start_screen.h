@@ -10,10 +10,10 @@ namespace mutt::shepherd::ui {
 // The list of recent projects, and the dialogs to create or open one. See docs/specs/shepherd.md §2.1.
 class StartScreen {
 public:
-    StartScreen(newfoundland::Platform& platform, newfoundland::WindowId window, Notices& notices)
-        : platform_(platform), window_(window), notices_(notices) {}
+    StartScreen(newfoundland::Platform& platform, newfoundland::WindowId window)
+        : platform_(platform), window_(window) {}
 
-    // Fills the window. Returns the folder of the project to open.
+    // Fills the window. Returns the folder of the project to open. May remove projects from the list, which the caller saves.
     std::optional<std::string> draw(RecentProjects& recent);
     // These also work while a project is open.
     void askToCreate() { opening_ = "New project"; }
@@ -26,7 +26,6 @@ private:
 
     newfoundland::Platform& platform_;
     newfoundland::WindowId window_;
-    Notices& notices_;
     const char* opening_ = nullptr;
     std::string name_ = "My Game";
     std::string folder_;

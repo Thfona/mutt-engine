@@ -2,12 +2,14 @@
 
 #include <chrono>
 #include <format>
+#include <span>
 #include <thread>
 
 #include "editor.h"
 #include "mutt/basenji/assert.h"
 #include "mutt/beagle/log.h"
 #include "sdl_gui.h"
+#include "window_icon.h"
 
 namespace mutt::shepherd {
 namespace {
@@ -59,7 +61,10 @@ Result<void> run(const Arguments& arguments, EditorHost host, newfoundland::Plat
     MUTT_TRY_ASSIGN(const std::string userFolder, platform.files().userDataFolder("Mutt Editor"));
     MUTT_TRY(platform.files().createFolder(newfoundland::joinPath(userFolder, "logs")));
     MUTT_TRY(beagle::logger().openFile(newfoundland::joinPath(userFolder, "logs/editor.log")));
-    MUTT_TRY_ASSIGN(const auto window, platform.createWindow({.title = "Mutt", .width = 1600, .height = 900}));
+    MUTT_TRY_ASSIGN(const auto window, platform.createWindow({.title = "Mutt",
+                                                                .width = 1600,
+                                                                .height = 900,
+                                                                .icon = std::as_bytes(std::span(resources::window_icon))}));
     MUTT_TRY_ASSIGN(const auto gpu, dalmatian::createGpuDevice(platform, window, {.backend = arguments.gpu}));
     MUTT_TRY_ASSIGN(const auto gui, ui::SdlGui::create(&platform, window, *gpu));
     ui::Editor editor(platform, window, *gpu,

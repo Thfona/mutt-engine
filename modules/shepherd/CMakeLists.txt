@@ -35,6 +35,12 @@ function(mutt_add_imgui target)
   endif()
 endfunction()
 
+# The program carries its font and icon, so it needs no files beside it. The three programs below share one copy of the
+# headers, which a target of their own makes, so that they are not made three times at once.
+mutt_embed_file(resources/Anta-Regular.ttf interface_font MUTT_INTERFACE_FONT_HEADER)
+mutt_embed_file(resources/icon.png window_icon MUTT_WINDOW_ICON_HEADER)
+add_custom_target(mutt_shepherd_resources DEPENDS "${MUTT_INTERFACE_FONT_HEADER}" "${MUTT_WINDOW_ICON_HEADER}")
+
 # The panels. They only show state and send commands.
 set(MUTT_SHEPHERD_UI_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/editor.cpp"
@@ -51,11 +57,15 @@ add_library(mutt_shepherd_ui STATIC ui/run_editor.cpp ${MUTT_SHEPHERD_UI_SOURCES
 target_link_libraries(mutt_shepherd_ui
   PUBLIC mutt_shepherd
   PRIVATE mutt_compiler mutt_imgui mutt_newfoundland_interop mutt_dalmatian_interop)
+target_include_directories(mutt_shepherd_ui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/resources")
+add_dependencies(mutt_shepherd_ui mutt_shepherd_resources)
 set_target_properties(mutt_shepherd_ui PROPERTIES FOLDER modules)
 
 add_executable(shepherd app/main.cpp)
 if(WIN32)
-  target_sources(shepherd PRIVATE ../whippet/src/whippet.manifest)
+  target_sources(shepherd PRIVATE ../whippet/src/whippet.manifest resources/shepherd.rc)
+  set_source_files_properties(resources/shepherd.rc PROPERTIES
+    OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/resources/shepherd.ico")
 endif()
 target_link_libraries(shepherd PRIVATE mutt_shepherd_ui mutt_compiler)
 
@@ -89,6 +99,10 @@ if(MUTT_BUILD_TESTS)
       ${MUTT_SHEPHERD_UI_SOURCES}
     LIBRARIES mutt_terrier mutt_imgui_testing mutt_newfoundland_interop mutt_dalmatian_interop
     LABELS gpu)
+  foreach(target mutt_shepherd_ui_tests mutt_shepherd_picture_tests)
+    target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/resources")
+    add_dependencies(${target} mutt_shepherd_resources)
+  endforeach()
   target_compile_definitions(mutt_shepherd_picture_tests PRIVATE
     MUTT_OUTPUT_FOLDER="${CMAKE_BINARY_DIR}/test-output")
 endif()

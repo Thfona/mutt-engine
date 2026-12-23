@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -29,6 +30,8 @@ struct WindowDesc {
     int height = 720;
     bool resizable = true;
     bool fullscreen = false;
+    // A PNG. Windows ignores it if the program file has an icon, which has a picture for every size.
+    std::span<const std::byte> icon{};
 };
 
 struct PixelSize {

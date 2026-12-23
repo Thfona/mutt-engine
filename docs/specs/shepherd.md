@@ -23,6 +23,8 @@ Shepherd uses the public API of the runtime modules and the same serializer. It 
 
 Dear ImGui draws through its official SDL3 and SDL_GPU backends. Panels dock inside the main window and cannot be dragged out into separate windows in M1 (DEC-047).
 
+The interface uses the Anta font (SIL Open Font License 1.1). Characters that it lacks come from Dear ImGui's own font, and then from a font of the system. The font and the icon are built into the program from `modules/shepherd/resources`. Small sizes of the icon have thicker lines, so that the logo can still be recognized.
+
 ### 1.1 Edit worlds
 
 The open scene is held in a `World` created in edit mode (DEC-042):
@@ -37,7 +39,7 @@ The open scene is held in a `World` created in edit mode (DEC-042):
 
 ### 2.1 Start screen
 
-Shepherd opens to a list of recent projects, with buttons to create or open one. `shepherd --project <folder>` skips it.
+Shepherd opens to a list of recent projects, with buttons to create or open one. A right click removes a project from the list, but does not delete it. `shepherd --project <folder>` skips it.
 
 **New project** asks for a name and folder, and refuses a folder that is not empty. It creates:
 
