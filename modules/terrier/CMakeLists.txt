@@ -7,6 +7,7 @@ set_target_properties(mutt_terrier PROPERTIES FOLDER tests)
 
 mutt_add_tests(terrier
   SOURCES
+    tests/gameplay_tests.cpp
     tests/lifecycle_tests.cpp)
 
 # Compares drawn scenes with the pictures in images/references. To replace the pictures, build mutt_update_images, and

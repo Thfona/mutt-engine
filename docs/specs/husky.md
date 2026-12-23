@@ -35,7 +35,7 @@ end
 return Coin
 ```
 
-- The file runs once. Instances share its functions and keep separate fields.
+- The file runs once in each world, even if it is also used with `require`. Instances share its functions and keep separate fields.
 - Every OBJ-019 callback is supported under the same name, and all are optional. Only callbacks that exist are called, so an unused `OnUpdate` costs nothing.
 - Husky sets `self.gameObject` and `self.transform`. Assigning to either is an error.
 - In a scene file, the component has a `script` asset and, from M1, a `properties` object.
@@ -45,11 +45,12 @@ return Coin
 The complete M0 API is in [lua-api.md](lua-api.md). The rules behind it are:
 
 - Properties are read and written as fields, and methods are called with a colon. Services such as `Physics` use a dot.
-- Everything except the script and event functions comes from Collie's registry. Husky itself provides only what depends on Lua functions or tables: script files, `subscribe`, `World.defineEvent`, `getScript`, and `addScript`.
+- Everything specific to a feature comes from Collie's registry. Husky itself provides only the values `Vec2`, `Rect`, and `Color`, what depends on Lua functions or tables, such as scripts and events, and what every object and component has, such as `getComponent`, `enabled`, and `isValid`. `mutt/husky/reference.h` lists these with their descriptions.
+- An unknown property or method is an error, so a typing mistake does not go unnoticed.
 
 **Values.** `Vec2`, `Rect`, and `Color` cannot be modified in place. `self.transform.position.x = 5` would otherwise change a temporary copy and silently do nothing. Instead it raises an error suggesting `self.transform.position = Vec2(5, y)`.
 
-**Handles.** GameObjects and components in Lua are handles, checked on every use. Using one after its object is destroyed raises a Lua error. `obj:isValid()` tests without raising. Two handles to the same object compare equal.
+**Handles.** GameObjects and components in Lua are handles, checked on every use. Using one after its object is destroyed raises a Lua error. `obj:isValid()` tests without raising. Two handles to the same object are the same value, so they compare equal and work as table keys.
 
 **Reference.** The build generates the scripting reference from Collie's registry, so it lists every bound function. A test fails if a bound function has no description or no test.
 
@@ -71,9 +72,10 @@ An endless loop in a script freezes the game, and NFR-006 does not cover that ca
 
 | Available | Not available |
 |---|---|
-| `string`, `table`, `math`, `utf8`, `coroutine` | `io`, `package`, `debug` |
+| `string` except `dump`, `table`, `math`, `utf8`, `coroutine` | `io`, `package`, `debug` |
 | `os.time`, `os.clock`, `os.date` | All other `os` functions |
-| `print`, sent to the log | `dofile`, `loadfile` |
+| `print`, sent to the log | `dofile`, `loadfile`, `collectgarbage`, `warn` |
+| The other basic functions, such as `pcall` and `setmetatable` | |
 | `require`, for `res://` scripts only | Native modules |
 | `load`, for text only | Precompiled bytecode, which can crash Lua |
 

@@ -7,6 +7,7 @@
 #include "mutt/corgi/corgi_module.h"
 #include "mutt/dalmatian/dalmatian_module.h"
 #include "mutt/greyhound/greyhound_module.h"
+#include "mutt/husky/husky_module.h"
 #include "mutt/labrador/font.h"
 #include "mutt/vizsla/vizsla_module.h"
 
@@ -33,6 +34,7 @@ Result<void> Engine::start(EngineOptions options) {
     modules_.push_back(std::make_unique<dalmatian::DalmatianModule>(*options.gpu));
     modules_.push_back(std::make_unique<boxer::BoxerModule>());
     modules_.push_back(std::make_unique<vizsla::VizslaModule>(platform_));
+    modules_.push_back(std::make_unique<husky::HuskyModule>());
     for (auto& module : options.modules) {
         modules_.push_back(std::move(module));
     }
