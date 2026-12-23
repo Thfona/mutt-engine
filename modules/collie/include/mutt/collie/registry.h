@@ -129,23 +129,23 @@ enum class TypeKind { Component, Struct, Enum, Event, Service, Object };
 
 struct TypeInfo {
     std::string name;
-    std::string description;
+    std::string description{};
     TypeKind kind = TypeKind::Struct;
     std::type_index cppType = typeid(void);
     const TypeInfo* base = nullptr;
     bool abstract = false;
     int executionOrder = 0;
     // Properties of the base type come first.
-    std::vector<Property> properties;
-    std::vector<Method> methods;
-    std::vector<std::pair<std::string, std::int64_t>> enumerators;
+    std::vector<Property> properties{};
+    std::vector<Method> methods{};
+    std::vector<std::pair<std::string, std::int64_t>> enumerators{};
 
     // Components only.
-    std::string category;  // group in the list of components
-    std::vector<Requirement> requirements;
-    std::function<std::unique_ptr<Reflected>()> create;
+    std::string category{};  // group in the list of components
+    std::vector<Requirement> requirements{};
+    std::function<std::unique_ptr<Reflected>()> create{};
     // Structs and events only.
-    std::function<std::shared_ptr<void>()> construct;
+    std::function<std::shared_ptr<void>()> construct{};
 
     bool isA(const TypeInfo& other) const;
     const Property* findProperty(std::string_view name) const;
