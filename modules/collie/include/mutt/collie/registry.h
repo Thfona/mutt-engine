@@ -50,6 +50,8 @@ struct PropertyType {
     const TypeInfo* type = nullptr;   // for Enum, Struct, Shared, and a Component that must have a certain type
     std::string assetType{};          // for Asset
     std::shared_ptr<const PropertyType> element{};  // for Array
+    // For an Array that always has the same items, what each of them is, such as "Left". Empty for any other.
+    std::vector<std::string> parts{};
 
     // For messages and the scripting reference, such as "Vec2" or "list of Component".
     std::string name() const;

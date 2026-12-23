@@ -43,6 +43,8 @@ A test can also run a copy of a project such as a sample, with `copyOf`.
 
 A scene is drawn to a texture and compared with a stored PNG, using the tolerance in [dalmatian.md §8](dalmatian.md#8-tests). On failure, the test saves the actual image and a difference image. Reference images change only by building the target `mutt_update_images`, and the change is reviewed like code. The images from a failed test are in `test-output` in the build folder.
 
+`drawImage` draws the world alone. `drawFrame` runs a frame of the game into a texture, so it includes the UI.
+
 ## 4. Benchmarks
 
 | Scene | Content | Limit on the reference machine |

@@ -6,6 +6,7 @@
 #include "line.frag.h"
 #include "line.vert.h"
 #include "mutt/beagle/statistics.h"
+#include "silhouette.frag.h"
 #include "sprite.frag.h"
 #include "sprite.vert.h"
 
@@ -79,16 +80,18 @@ Vec2 View::toScreen(Vec2 world, PixelSize target) const {
 
 Result<std::unique_ptr<Renderer2D>> Renderer2D::create(GpuDevice& gpu) {
     std::unique_ptr<Renderer2D> renderer(new Renderer2D(gpu));
-    MUTT_TRY_ASSIGN(renderer->sprites_,
-                    gpu.createProgram({.vertex = MUTT_SHADER(sprite_vert),
-                                       .fragment = MUTT_SHADER(sprite_frag),
-                                       .attributes = {{VertexFormat::Float2, offsetof(SpriteInstance, xAxis)},
-                                                      {VertexFormat::Float2, offsetof(SpriteInstance, yAxis)},
-                                                      {VertexFormat::Float2, offsetof(SpriteInstance, position)},
-                                                      {VertexFormat::Float4, offsetof(SpriteInstance, left)},
-                                                      {VertexFormat::Color8, offsetof(SpriteInstance, tint)}},
-                                       .stride = sizeof(SpriteInstance),
-                                       .perInstance = true}));
+    ProgramDesc sprites{.vertex = MUTT_SHADER(sprite_vert),
+                        .fragment = MUTT_SHADER(sprite_frag),
+                        .attributes = {{VertexFormat::Float2, offsetof(SpriteInstance, xAxis)},
+                                       {VertexFormat::Float2, offsetof(SpriteInstance, yAxis)},
+                                       {VertexFormat::Float2, offsetof(SpriteInstance, position)},
+                                       {VertexFormat::Float4, offsetof(SpriteInstance, left)},
+                                       {VertexFormat::Color8, offsetof(SpriteInstance, tint)}},
+                        .stride = sizeof(SpriteInstance),
+                        .perInstance = true};
+    MUTT_TRY_ASSIGN(renderer->sprites_, gpu.createProgram(sprites));
+    sprites.fragment = MUTT_SHADER(silhouette_frag);
+    MUTT_TRY_ASSIGN(renderer->silhouettes_, gpu.createProgram(sprites));
     MUTT_TRY_ASSIGN(renderer->lines_,
                     gpu.createProgram({.vertex = MUTT_SHADER(line_vert),
                                        .fragment = MUTT_SHADER(line_frag),
@@ -107,6 +110,7 @@ Result<std::unique_ptr<Renderer2D>> Renderer2D::create(GpuDevice& gpu) {
 
 Renderer2D::~Renderer2D() {
     gpu_.destroyProgram(sprites_);
+    gpu_.destroyProgram(silhouettes_);
     gpu_.destroyProgram(lines_);
     gpu_.destroyProgram(solid_);
 }

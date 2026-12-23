@@ -225,7 +225,7 @@ Every component has `gameObject` (read-only), `enabled`, `:destroy()`, and `:isV
 | Engine event | Sent to | Fields |
 |---|---|---|
 | `Clicked`, `Hovered`, `Focused` | The UI element's object | `button` |
-| `Cancelled` | The canvas's object | None |
+| `Cancelled` | The canvas's object | `canvas` |
 | `SoundFinished` | The source's object | `source`, `clip` |
 | `AnimationEvent` | The animator's object | `name`, `clip` |
 | `AnimationFinished` | The animator's object | `clip` |

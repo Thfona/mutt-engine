@@ -48,10 +48,18 @@ public:
         bool blockAll = false;      // no other context receives any
         bool blockPointer = false;  // no other context receives mouse buttons or the wheel
     };
+    // What an event did to the pointer. Other events change nothing but the time of the decision.
+    struct Pointer {
+        Vec2 position;  // in pixels of the window
+        bool moved = false;
+        bool pressed = false;  // the left button
+        bool released = false;
+        bool cancelled = false;  // the window lost the focus, so there may be no release
+    };
     virtual ~InputFilter() = default;
-    // Called at the start of a frame without an event, and then for each event, once the devices have changed. It must
-    // not run scripts, which would see half of a frame.
-    virtual Decision decide(const newfoundland::PlatformEvent* event) = 0;
+    // Called at the start of a frame, and then for each event, once the devices have changed. It must not run scripts,
+    // which would see half of a frame.
+    virtual Decision decide(const Pointer& pointer) = 0;
 };
 
 // The state of every device and action, for one world. What scripts know as Input. See docs/specs/vizsla.md.

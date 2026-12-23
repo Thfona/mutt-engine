@@ -24,6 +24,8 @@ public:
     Renderer2D& operator=(const Renderer2D&) = delete;
 
     GpuDevice& gpu() const { return gpu_; }
+    // For materials that show only the shape of an image, in the colour of the tint.
+    ProgramId silhouettes() const { return silhouettes_; }
 
     // The list must be sorted. Between beginFrame and endFrame of the device only.
     Result<void> draw(const RenderList& list, const View& view, const RenderTarget& target,
@@ -46,6 +48,7 @@ private:
 
     GpuDevice& gpu_;
     ProgramId sprites_ = ProgramId::None;
+    ProgramId silhouettes_ = ProgramId::None;
     ProgramId lines_ = ProgramId::None;
     ProgramId solid_ = ProgramId::None;
     RenderStatistics statistics_;

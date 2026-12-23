@@ -355,7 +355,7 @@ struct TemporaryFolder {
 class FixedFilter final : public InputFilter {
 public:
     Decision decision;
-    Decision decide(const PlatformEvent*) override { return decision; }
+    Decision decide(const Pointer&) override { return decision; }
 };
 
 }  // namespace

@@ -686,3 +686,20 @@ TEST_CASE("the bounds of the selected camera are dragged in the Scene view") {
     ui.key(ctrl | ImGuiKey_Z);
     CHECK(camera.bounds() == Rect{-6, -3, 12, 6});
 }
+
+TEST_CASE("the four sides of a UI element are changed one by one, and none can be removed") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    const std::vector<std::string_view> components{"UIRect"};
+    const Id64 panel = *createObject(ui.document(), "Panel", {}, {}, components);
+    ui.session().selection.set({panel});
+    ui.frames(2);
+    CHECK_FALSE(ui.has("Add", "Inspector"));
+    CHECK_FALSE(ui.has("=", "Inspector"));  // the handle for moving an item
+
+    ui.fillNumber("##number", 2, "7", "Inspector");  // after the rotation and the left side
+
+    std::string text = *ui.document().text();
+    std::erase_if(text, [](char c) { return c == ' ' || c == '\n'; });
+    CHECK(text.find("\"margins\":[0,7,0,0]") != std::string::npos);
+}

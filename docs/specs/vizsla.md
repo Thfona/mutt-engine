@@ -41,14 +41,15 @@ Actions are defined in the `input` section of the project file.
 | `key:` | `A` to `Z`, `0` to `9`, `F1` to `F12`, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, `Left`, `Right`, `Up`, `Down`, `LeftShift`, `RightShift`, `LeftCtrl`, `RightCtrl`, `LeftAlt`, `RightAlt`, and punctuation keys by their US name, such as `Comma` |
 | `mouse:` | `Left`, `Middle`, `Right` |
 | `pad:` buttons | `South`, `East`, `West`, `North`, `Start`, `Back`, `LeftShoulder`, `RightShoulder`, `LeftStickPress`, `RightStickPress`, `DPadUp`, `DPadDown`, `DPadLeft`, `DPadRight` |
+| `pad:` stick directions, from M2 | `LeftStickUp`, `LeftStickDown`, `LeftStickLeft`, `LeftStickRight`, and the same for `RightStick` |
 | `pad:` analog | `LeftTrigger`, `RightTrigger`, `LeftStickX`, `LeftStickY`, `RightStickX`, `RightStickY`, and the vectors `LeftStick`, `RightStick` |
 
 - Pushing a stick up gives a positive Y value, matching the world.
 - Bindings use physical key positions and gamepad button positions. `pad:South` is A on Xbox and Cross on PlayStation controllers.
-- An analog trigger bound to a button presses it above 0.5.
+- An analog trigger bound to a button presses it above 0.5. So does a stick direction, after the dead zone. These let sticks control buttons, such as those of the `ui` context.
 - The stick dead zone is circular. Values outside it are rescaled to start from zero, so there is no jump at the edge.
 - An unknown binding name is an error that names the action.
-- A binding must suit the type of its action. A button takes keys, buttons, and triggers. An axis also takes stick axes, and pairs of `negative` and `positive`, which are keys, buttons, or triggers. A vector takes whole sticks.
+- A binding must suit the type of its action. A button takes keys, buttons, triggers, and stick directions. An axis also takes stick axes, and pairs of `negative` and `positive`, which are inputs that a button takes. A vector takes whole sticks.
 
 ## 3. Reading actions
 
@@ -90,13 +91,22 @@ Connecting and removing gamepads already works in M0. In M2, the world channel a
 | Function | Effect |
 |---|---|
 | `Input.bindings(action)` | Table of bindings in order. Each has `binding`, or `negative` and `positive` |
-| `Input.listen(self, options, handler)` | Waits for the next key, button, or stick movement, then calls `handler(self, binding)`. The input does nothing else. `options` can set `device` and `cancel`, a binding that gives `nil` |
+| `Input.listen(self, options, handler)` | Waits for the next key, button, or stick movement, then calls `handler(self, binding)`. The input does nothing else. The table `options` can be empty. `type` is the type of the action, `"button"` by default, and decides whether a stick gives a direction, an axis, or the whole stick. `device` limits the answer to one device. `cancel` is a binding that gives `nil` |
 | `Input.conflicts(action, binding)` | Other actions in the same context that already use it |
 | `Input.rebind(action, index, binding, part)` | Replaces a binding. `part` is `"negative"` or `"positive"` for an axis made of two keys |
 | `Input.resetBindings(action)` | Restores the project's bindings, for all actions if none is given |
 | `Input.displayName(binding)` | Name to show players. Keys use the player's own keyboard layout |
 
-Changes work immediately. They are saved to `user://input.json` through an atomic write, and applied over the project's defaults at startup. Only changed actions are stored, so a game update can still improve the others. Saved bindings for actions that no longer exist are ignored.
+- A new call to `listen` replaces the one before. Waiting ends with the script.
+- `"vehicle/brake"` names the action of one context, for every function that takes an action. Without a context, the newest active one that has the action is used.
+
+Changes work immediately. They are saved to `user://input.json` through an atomic write, and applied over the project's defaults at startup:
+
+```json
+{ "format": "mutt.input", "version": 1, "changed": { "default": { "jump": ["key:W", "pad:South"] } } }
+```
+
+ Only changed actions are stored, so a game update can still improve the others. Saved bindings for actions that no longer exist are ignored.
 
 ### 4.3 M2: Contexts
 
@@ -122,14 +132,18 @@ Active contexts form a stack. An input goes to the newest context first, and `bl
 | `all` | Nothing |
 
 - If several active contexts have an action with the same name, the newest one is used.
-- When a context starts or stops receiving an input, that input must be released before it counts as pressed. The key that opens a menu therefore cannot also close it.
+- Pushing and removing a context takes effect at the start of the next frame, so all scripts see the same contexts within a frame.
+- When a context starts or stops receiving an input, that input must be released before it counts as pressed. The key that opens a menu therefore cannot also close it. A stick must return to the centre.
+- `mousePosition`, `mouseDelta`, and `mouseWheel` do not belong to an action, so contexts do not affect them. The UI does, as described below.
 - Actions that stop receiving input are released, and `wasReleased` reports it.
 
-[Papillon](papillon.md#5-input) adds the built-in `ui` context and blocks input for modal canvases in the same way. For this, Vizsla works in two parts from M2: it reads devices, lets registered filters block inputs, then updates actions.
+The context `ui` is built in. It is above all others, and [Papillon](papillon.md#5-input) turns it on and off. A project can give its actions other bindings under `contexts.ui.actions`, but cannot change its `blocks`.
+
+Papillon implements `InputFilter`. After each device event, Vizsla asks it whether the `ui` context is active, whether everything else is blocked, and whether only the mouse buttons and the wheel are blocked. It then updates the actions. The filter must not run scripts, which would see an unfinished frame.
 
 ### 4.4 M2: Losing focus
 
-When the window loses focus, everything held is released. Input is ignored until focus returns, and gamepads follow the same rule. Pausing the game is a separate [setting](greyhound.md#51-m2-focus).
+When the window loses focus, everything held is released. In the editor, this also happens when the Game view loses it. Input is ignored until focus returns, and gamepads follow the same rule. Pausing the game is a separate [setting](greyhound.md#51-m2-focus).
 
 ## 5. Tests
 

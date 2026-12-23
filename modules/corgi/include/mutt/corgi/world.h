@@ -107,8 +107,8 @@ public:
     Component* find(Handle<Component> handle) const;
     std::size_t objectCount() const { return objects_.size(); }
     std::size_t componentCount() const { return components_.size(); }
-    // Changes whenever a component may have started or stopped being active, or an object got another parent, so that
-    // systems can skip work.
+    // Changes whenever a component may have started or stopped being active, or an object got another parent or
+    // place among its siblings, so that systems can skip work.
     std::uint64_t structureRevision() const { return structureRevision_; }
 
     // Calls the function for every active component of a type or a type derived from it. For each exact type, in creation

@@ -55,6 +55,19 @@ Image drawImage(HeadlessEngine& engine, GpuDevice& gpu, PixelSize size) {
     return image;
 }
 
+Image drawFrame(HeadlessEngine& engine, GpuDevice& gpu, PixelSize size) {
+    const TextureId texture = orThrow(gpu.createTexture({.size = size, .target = true}));
+    orThrow(gpu.beginFrame());
+    RenderingService& rendering = *engine.world().service<RenderingService>();
+    rendering.setTarget(RenderTarget{texture, size, TextureFormat::Rgba8});
+    engine.run(1);
+    rendering.setTarget(std::nullopt);
+    orThrow(gpu.endFrame());
+    Image image{size, orThrow(gpu.readTexture(texture))};
+    gpu.destroyTexture(texture);
+    return image;
+}
+
 std::string compareWithReference(const Image& actual, const std::string& name) {
     const newfoundland::FileSystem files;
     const std::string referencePath = std::string(MUTT_REFERENCE_FOLDER) + "/" + name + ".png";

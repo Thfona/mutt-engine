@@ -85,6 +85,10 @@ The callbacks are those in OBJ-019. Corgi alone calls them.
 
 **Structural changes.** Creation and destruction are queued and applied in step 6. Changes made by callbacks during step 6 are applied in the same step, for up to 32 rounds. Anything left waits for the next frame and is logged as an error, which stops endless spawning from freezing the game.
 
+### 3.1 M2: Lifetime
+
+`Component::lifetime()` returns a `weak_ptr` that expires after OnDestroy, and when a script starts again with a new version of its file. A service that does something for a component, such as keeping its input context, holds this instead of asking to be told about the end.
+
 ## 4. Events
 
 An event is a registered struct. There is one channel per world and one per GameObject.

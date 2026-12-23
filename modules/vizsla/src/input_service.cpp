@@ -410,7 +410,7 @@ void InputService::beginFrame(std::span<const PlatformEvent> events, bool paused
     if (listener_ && listener_->lifetime.expired()) {
         listener_.reset();
     }
-    decision_ = filter_ ? filter_->decide(nullptr) : InputFilter::Decision{};
+    decision_ = filter_ ? filter_->decide({.position = mouse_}) : InputFilter::Decision{};
     update();
     // Actions are updated after each event, so a press and release within one frame still counts.
     for (const PlatformEvent& event : events) {
@@ -429,7 +429,16 @@ void InputService::beginFrame(std::span<const PlatformEvent> events, bool paused
                 state.waiting |= inputs;
             }
         } else if (filter_) {
-            decision_ = filter_->decide(&event);
+            InputFilter::Pointer pointer{.position = mouse_};
+            if (std::holds_alternative<MouseMoveEvent>(event)) {
+                pointer.moved = true;
+            } else if (const auto* button = std::get_if<MouseButtonEvent>(&event)) {
+                pointer.pressed = button->button == MouseButton::Left && button->down;
+                pointer.released = button->button == MouseButton::Left && !button->down;
+            } else if (const auto* focus = std::get_if<WindowFocusEvent>(&event)) {
+                pointer.cancelled = !focus->focused;
+            }
+            decision_ = filter_->decide(pointer);
         }
         if (const auto* move = std::get_if<MouseMoveEvent>(&event); move && focused_ && !decision_.blockAll) {
             frame_.mouseDelta += move->delta;
