@@ -7,6 +7,7 @@
 #include "mutt/collie/registry.h"
 #include "mutt/corgi/module.h"
 #include "mutt/corgi/world.h"
+#include "mutt/dalmatian/gpu_device.h"
 #include "mutt/engine/project.h"
 #include "mutt/greyhound/game_loop.h"
 #include "mutt/labrador/asset_manager.h"
@@ -16,6 +17,8 @@ namespace mutt {
 
 struct EngineOptions {
     Project project;
+    // Must outlive the engine. Without one, nothing is drawn.
+    dalmatian::GpuDevice* gpu = nullptr;
     // user://. By default, the player's data folder for this project.
     std::string userFolder;
     // Development builds read the asset folder, and release builds read the saved index.
@@ -48,6 +51,7 @@ private:
     greyhound::GameLoop loop_;
     Project project_;
     collie::TypeRegistry registry_;
+    std::unique_ptr<dalmatian::GpuDevice> nullGpu_;
     // Assets are freed before the modules that made them.
     std::vector<std::unique_ptr<corgi::Module>> modules_;
     std::unique_ptr<labrador::AssetManager> assets_;

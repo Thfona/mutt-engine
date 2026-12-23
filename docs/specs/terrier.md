@@ -39,7 +39,7 @@ The project is either an existing folder or a temporary one made from files that
 
 ## 3. Image tests
 
-A scene is drawn to a texture and compared with a stored PNG, using the tolerance in [dalmatian.md §8](dalmatian.md#8-tests). On failure, the test saves the actual image and a difference image. Reference images change only by running an explicit update command, and the change is reviewed like code.
+A scene is drawn to a texture and compared with a stored PNG, using the tolerance in [dalmatian.md §8](dalmatian.md#8-tests). On failure, the test saves the actual image and a difference image. Reference images change only by building the target `mutt_update_images`, and the change is reviewed like code. The images from a failed test are in `test-output` in the build folder.
 
 ## 4. Benchmarks
 

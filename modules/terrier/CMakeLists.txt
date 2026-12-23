@@ -9,6 +9,21 @@ mutt_add_tests(terrier
   SOURCES
     tests/lifecycle_tests.cpp)
 
+# Compares drawn scenes with the pictures in images/references. To replace the pictures, build mutt_update_images, and
+# review the change like code.
+mutt_add_tests(terrier
+  TARGET mutt_image_tests
+  SOURCES
+    images/image_compare.cpp
+    images/image_tests.cpp
+  LABELS gpu)
+target_compile_definitions(mutt_image_tests PRIVATE
+  MUTT_REFERENCE_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/images/references"
+  MUTT_OUTPUT_FOLDER="${CMAKE_BINARY_DIR}/test-output")
+add_custom_target(mutt_update_images
+  COMMAND "${CMAKE_COMMAND}" -E env MUTT_UPDATE_IMAGES=1 $<TARGET_FILE:mutt_image_tests>
+  USES_TERMINAL)
+
 # Checks that this machine can open a GPU device, load the compiled shaders, and draw. Run by hand or in CI, where it
 # also reports which adapter SDL_GPU selected (docs/specs/mutt.md §7.3).
 add_executable(mutt_gpu_smoke smoke/gpu_smoke.cpp)

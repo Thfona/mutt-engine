@@ -5,6 +5,7 @@
 #include "mutt/basenji/assert.h"
 #include "mutt/boxer/boxer_module.h"
 #include "mutt/corgi/corgi_module.h"
+#include "mutt/dalmatian/dalmatian_module.h"
 #include "mutt/greyhound/greyhound_module.h"
 #include "mutt/labrador/font.h"
 
@@ -20,9 +21,15 @@ Result<std::unique_ptr<Engine>> Engine::create(newfoundland::Platform& platform,
 Result<void> Engine::start(EngineOptions options) {
     project_ = std::move(options.project);
 
+    if (!options.gpu) {
+        nullGpu_ = std::make_unique<dalmatian::NullGpuDevice>();
+        options.gpu = nullGpu_.get();
+    }
+
     // In dependency order.
     modules_.push_back(std::make_unique<corgi::CorgiModule>());
     modules_.push_back(std::make_unique<greyhound::GreyhoundModule>());
+    modules_.push_back(std::make_unique<dalmatian::DalmatianModule>(*options.gpu));
     modules_.push_back(std::make_unique<boxer::BoxerModule>());
     for (auto& module : options.modules) {
         modules_.push_back(std::move(module));

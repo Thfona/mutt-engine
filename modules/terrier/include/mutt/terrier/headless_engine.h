@@ -22,6 +22,8 @@ struct HeadlessOptions {
     // project.mutt is added if there is none.
     std::map<std::string, std::string> files;
     std::vector<std::unique_ptr<corgi::Module>> modules;
+    // Must outlive the engine. Without one, nothing is drawn.
+    dalmatian::GpuDevice* gpu = nullptr;
 };
 
 // Time is supplied by the test, so results never depend on the speed of the machine. A failed assertion throws, which

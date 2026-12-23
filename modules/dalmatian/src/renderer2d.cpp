@@ -1,0 +1,154 @@
+#include "mutt/dalmatian/renderer2d.h"
+
+#include <array>
+#include <cstddef>
+
+#include "line.frag.h"
+#include "line.vert.h"
+#include "sprite.frag.h"
+#include "sprite.vert.h"
+
+namespace mutt::dalmatian {
+namespace {
+
+struct LineVertex {
+    Vec2 position;
+    std::uint32_t color;
+};
+
+struct ViewUniforms {
+    float rowX[4];
+    float rowY[4];
+};
+
+ViewUniforms uniformsFor(const View& view, PixelSize target) {
+    const Affine2 m = view.toClip(target);
+    return {{m.xAxis.x, m.yAxis.x, m.translation.x, 0.0f}, {m.xAxis.y, m.yAxis.y, m.translation.y, 0.0f}};
+}
+
+template <class T>
+std::span<const std::byte> bytesOf(const T& value) {
+    return std::as_bytes(std::span(&value, 1));
+}
+
+#define MUTT_SHADER(name)                                                                                        \
+    ShaderCode {                                                                                                 \
+        std::as_bytes(std::span(shaders::name::dxil)), std::as_bytes(std::span(shaders::name::spirv)),           \
+            shaders::name::samplers, shaders::name::storageTextures, shaders::name::storageBuffers,              \
+            shaders::name::uniformBuffers                                                                        \
+    }
+
+}  // namespace
+
+// --- View --------------------------------------------------------------------------------------------------------
+
+Vec2 View::size(PixelSize target) const {
+    const float ratio =
+        target.height > 0 ? static_cast<float>(target.width) / static_cast<float>(target.height) : 1.0f;
+    return {height * ratio, height};
+}
+
+Rect View::bounds(PixelSize target) const {
+    const Vec2 whole = size(target);
+    return Affine2::fromTransform(position, toRadians(rotation), {1, 1})
+        .transformBounds({-whole.x * 0.5f, -whole.y * 0.5f, whole.x, whole.y});
+}
+
+Affine2 View::toClip(PixelSize target) const {
+    const Vec2 whole = size(target);
+    const Affine2 scale{{2.0f / whole.x, 0.0f}, {0.0f, 2.0f / whole.y}, {}};
+    return scale * *Affine2::fromTransform(position, toRadians(rotation), {1, 1}).inverse();
+}
+
+Vec2 View::toWorld(Vec2 screen, PixelSize target) const {
+    const Vec2 whole = size(target);
+    const Vec2 local{(screen.x / static_cast<float>(std::max(target.width, 1)) - 0.5f) * whole.x,
+                     (0.5f - screen.y / static_cast<float>(std::max(target.height, 1))) * whole.y};
+    return position + rotated(local, toRadians(rotation));
+}
+
+Vec2 View::toScreen(Vec2 world, PixelSize target) const {
+    const Vec2 whole = size(target);
+    const Vec2 local = rotated(world - position, -toRadians(rotation));
+    return {(local.x / whole.x + 0.5f) * static_cast<float>(target.width),
+            (0.5f - local.y / whole.y) * static_cast<float>(target.height)};
+}
+
+// --- Renderer2D --------------------------------------------------------------------------------------------------
+
+Result<std::unique_ptr<Renderer2D>> Renderer2D::create(GpuDevice& gpu) {
+    std::unique_ptr<Renderer2D> renderer(new Renderer2D(gpu));
+    MUTT_TRY_ASSIGN(renderer->sprites_,
+                    gpu.createProgram({.vertex = MUTT_SHADER(sprite_vert),
+                                       .fragment = MUTT_SHADER(sprite_frag),
+                                       .attributes = {{VertexFormat::Float2, offsetof(SpriteInstance, xAxis)},
+                                                      {VertexFormat::Float2, offsetof(SpriteInstance, yAxis)},
+                                                      {VertexFormat::Float2, offsetof(SpriteInstance, position)},
+                                                      {VertexFormat::Float4, offsetof(SpriteInstance, left)},
+                                                      {VertexFormat::Color8, offsetof(SpriteInstance, tint)}},
+                                       .stride = sizeof(SpriteInstance),
+                                       .perInstance = true}));
+    MUTT_TRY_ASSIGN(renderer->lines_,
+                    gpu.createProgram({.vertex = MUTT_SHADER(line_vert),
+                                       .fragment = MUTT_SHADER(line_frag),
+                                       .attributes = {{VertexFormat::Float2, offsetof(LineVertex, position)},
+                                                      {VertexFormat::Color8, offsetof(LineVertex, color)}},
+                                       .stride = sizeof(LineVertex),
+                                       .topology = Topology::Lines}));
+    return renderer;
+}
+
+Renderer2D::~Renderer2D() {
+    gpu_.destroyProgram(sprites_);
+    gpu_.destroyProgram(lines_);
+}
+
+Result<void> Renderer2D::draw(const RenderList& list, const View& view, const RenderTarget& target,
+                              std::optional<Color> clear) {
+    instances_.clear();
+    draws_.clear();
+    instances_.reserve(list.instances().size());
+    const Material* current = nullptr;
+    for (const RenderItem& item : list.items()) {
+        // Only neighbours share a draw call, so the visible order never changes.
+        if (!current || *current != item.material) {
+            current = &item.material;
+            draws_.push_back({.program = current->program == ProgramId::None ? sprites_ : current->program,
+                              .blend = current->blend,
+                              .texture = current->texture,
+                              .filter = current->filter,
+                              .wrap = current->wrap,
+                              .first = static_cast<std::uint32_t>(instances_.size())});
+        }
+        const auto run = list.instances().subspan(item.first, item.count);
+        instances_.insert(instances_.end(), run.begin(), run.end());
+        draws_.back().count += item.count;
+    }
+    if (draws_.empty() && !clear) {
+        return {};
+    }
+    statistics_.drawCalls += draws_.size();
+    statistics_.sprites += instances_.size();
+    const ViewUniforms uniforms = uniformsFor(view, target.size);
+    return gpu_.submit({target, clear, bytesOf(uniforms), std::as_bytes(std::span(instances_)), draws_});
+}
+
+Result<void> Renderer2D::drawLines(std::span<const beagle::DebugDraw::Line> lines, const View& view,
+                                   const RenderTarget& target) {
+    if (lines.empty()) {
+        return {};
+    }
+    std::vector<LineVertex> vertices;
+    vertices.reserve(lines.size() * 2);
+    for (const auto& line : lines) {
+        const std::uint32_t color = line.color.toRgba8();
+        vertices.push_back({line.from, color});
+        vertices.push_back({line.to, color});
+    }
+    const DrawCall draw{.program = lines_, .count = static_cast<std::uint32_t>(vertices.size())};
+    ++statistics_.drawCalls;
+    const ViewUniforms uniforms = uniformsFor(view, target.size);
+    return gpu_.submit({target, std::nullopt, bytesOf(uniforms), std::as_bytes(std::span(vertices)), {&draw, 1}});
+}
+
+}  // namespace mutt::dalmatian

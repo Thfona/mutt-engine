@@ -169,7 +169,7 @@ Result<void> BoxerModule::configure(const collie::Value& section) {
     }
     for (auto it = layers.begin(); it != layers.end(); ++it) {
         if (it->empty() || std::find(layers.begin(), it, *it) != it) {
-            return Error(ErrorCode::InvalidData, std::format("physics.layers contains \"{}\" twice or empty", *it));
+            return Error(ErrorCode::InvalidData, std::format("physics.layers contains an empty or repeated name: \"{}\"", *it));
         }
     }
     for (const auto& pair : settings_.ignore) {

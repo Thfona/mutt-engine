@@ -1,0 +1,150 @@
+#include "rendering_fixture.h"
+
+using namespace mutt;
+using namespace mutt::dalmatian;
+using namespace mutt::dalmatian::test;
+
+namespace {
+
+struct Pixel {
+    int r, g, b, a;
+};
+
+struct Scene : Rendering<GpuDevice> {
+    static std::unique_ptr<GpuDevice> open() {
+        basenji::setMainThread();
+        auto device = createOffscreenGpuDevice();
+        REQUIRE(device.ok());
+        return std::move(device).value();
+    }
+    Scene() : Rendering(open()) {}
+
+    // One world unit is one image pixel.
+    static constexpr float ppu = 32.0f;
+    std::vector<std::byte> draw(PixelSize size, TextureFormat format = TextureFormat::Rgba8,
+                                Color background = Color::black()) {
+        // New components take part from the next Start phase on.
+        world->runPhase(Phase::Start, {});
+        world->runPhase(Phase::Structure, {});
+        const auto texture = gpu->createTexture({.size = size, .format = format, .target = true});
+        REQUIRE(texture.ok());
+        const View view{{0, 0}, static_cast<float>(size.height) / ppu, 0};
+        REQUIRE(gpu->beginFrame().ok());
+        const auto drawn = service().draw(view, {*texture, size, format}, background, 1.0f);
+        INFO((drawn ? std::string() : drawn.error().text()));
+        REQUIRE(drawn.ok());
+        REQUIRE(gpu->endFrame().ok());
+        auto pixels = gpu->readTexture(*texture);
+        REQUIRE(pixels.ok());
+        gpu->destroyTexture(*texture);
+        width = size.width;
+        return std::move(pixels).value();
+    }
+    Pixel at(const std::vector<std::byte>& pixels, int x, int y) const {
+        const auto* p = &pixels[static_cast<std::size_t>(y * width + x) * 4];
+        return {std::to_integer<int>(p[0]), std::to_integer<int>(p[1]), std::to_integer<int>(p[2]),
+                std::to_integer<int>(p[3])};
+    }
+    int width = 0;
+};
+
+bool same(Pixel a, Pixel b, int tolerance = 1) {
+    return std::abs(a.r - b.r) <= tolerance && std::abs(a.g - b.g) <= tolerance && std::abs(a.b - b.b) <= tolerance &&
+           std::abs(a.a - b.a) <= tolerance;
+}
+
+}  // namespace
+
+TEST_CASE("white at half alpha over black gives a grey of 128") {
+    Scene scene;
+    const auto image = scene.texture("white.png", solid(16, 16, Color{1, 1, 1, 0.5f}));
+    scene.sprite(image, {0, 0});
+    const auto tinted = scene.texture("solid.png", solid(16, 16, Color::white()));
+    scene.sprite(tinted, {0.5f, 0}).setTint({1, 1, 1, 0.5f});
+
+    const auto pixels = scene.draw({64, 64});
+    CHECK(same(scene.at(pixels, 32, 32), {128, 128, 128, 255}));
+    CHECK(same(scene.at(pixels, 48, 32), {128, 128, 128, 255}));
+    CHECK(same(scene.at(pixels, 2, 2), {0, 0, 0, 255}));
+}
+
+TEST_CASE("an image is drawn upright, and flips mirror it") {
+    Scene scene;
+    Image image = solid(2, 2, Color::white());
+    setPixel(image, 0, 0, {1, 0, 0, 1});  // top left
+    setPixel(image, 1, 0, {0, 1, 0, 1});  // top right
+    setPixel(image, 0, 1, {0, 0, 1, 1});  // bottom left
+    const auto texture = scene.texture("corners.png", image);
+    SpriteRenderer& sprite = scene.sprite(texture, {0, 0});
+
+    auto pixels = scene.draw({2, 2});
+    CHECK(same(scene.at(pixels, 0, 0), {255, 0, 0, 255}));
+    CHECK(same(scene.at(pixels, 1, 0), {0, 255, 0, 255}));
+    CHECK(same(scene.at(pixels, 0, 1), {0, 0, 255, 255}));
+    sprite.setFlipX(true);
+    pixels = scene.draw({2, 2});
+    CHECK(same(scene.at(pixels, 0, 0), {0, 255, 0, 255}));
+    sprite.setFlipY(true);
+    pixels = scene.draw({2, 2});
+    CHECK(same(scene.at(pixels, 0, 1), {0, 255, 0, 255}));
+    // Counterclockwise, so the top right corner moves to the top left.
+    sprite.setFlipX(false);
+    sprite.setFlipY(false);
+    sprite.transform().setRotation(90);
+    pixels = scene.draw({2, 2});
+    CHECK(same(scene.at(pixels, 0, 0), {0, 255, 0, 255}));
+}
+
+TEST_CASE("a region never shows its neighbours, at any scale and position") {
+    Scene scene;
+    Image image = solid(48, 16, Color{1, 0, 0, 1});
+    for (int y = 0; y < 16; ++y) {
+        for (int x = 16; x < 32; ++x) {
+            setPixel(image, x, y, {0, 1, 0, 1});
+        }
+    }
+    const bool linear = GENERATE(false, true);
+    const auto texture =
+        scene.texture("strip.png", image, linear ? R"({"format": "mutt.meta", "version": 1,
+            "id": "00000000000000000000000000000001", "importer": "texture", "settings": {"filter": "linear"}})" : "");
+    SpriteRenderer& sprite = scene.sprite(texture, {0.013f, 0.007f});
+    sprite.setRegion(Rect{16, 0, 16, 16});
+    sprite.transform().setScale({2.37f, 2.91f});
+    sprite.transform().setRotation(13);
+    const auto pixels = scene.draw({64, 64});
+    bool red = false;
+    for (std::size_t i = 0; i < pixels.size(); i += 4) {
+        red = red || pixels[i] != std::byte{0};
+    }
+    CHECK_FALSE(red);
+    CHECK(same(scene.at(pixels, 32, 32), {0, 255, 0, 255}));
+}
+
+TEST_CASE("the same scene is correct in targets with different sizes and pixel formats") {
+    Scene scene;
+    const auto image = scene.texture("orange.png", solid(32, 32, Color{1, 0.5f, 0, 1}));
+    scene.sprite(image, {0, 0});
+    auto pixels = scene.draw({128, 64}, TextureFormat::Rgba8);
+    CHECK(same(scene.at(pixels, 64, 32), {255, 128, 0, 255}));
+    CHECK(same(scene.at(pixels, 40, 32), {0, 0, 0, 255}));
+    pixels = scene.draw({40, 80}, TextureFormat::Bgra8);
+    CHECK(same(scene.at(pixels, 20, 40), {0, 128, 255, 255}));
+    pixels = scene.draw({64, 64}, TextureFormat::Rgba16Float);
+    std::uint16_t half[4];
+    std::memcpy(half, &pixels[(32 * 64 + 32) * 8], sizeof(half));
+    CHECK(half[0] == 0x3C00);  // 1.0
+    CHECK(half[2] == 0x0000);
+    CHECK(half[3] == 0x3C00);
+}
+
+TEST_CASE("debug lines appear on a real device") {
+    Scene scene;
+    scene.world->debugDraw().setEnabled("test", true);
+    scene.world->debugDraw().line("test", {-1, 0.01f}, {1, 0.01f}, Color{0, 1, 0, 1});
+    const auto pixels = scene.draw({64, 64});
+    int green = 0;
+    for (std::size_t i = 0; i < pixels.size(); i += 4) {
+        green += pixels[i + 1] == std::byte{255} ? 1 : 0;
+    }
+    CHECK((green >= 60) == static_cast<bool>(MUTT_DEV));
+}
