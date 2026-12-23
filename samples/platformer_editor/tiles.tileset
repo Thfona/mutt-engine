@@ -1,0 +1,23 @@
+{
+  "format": "mutt.tileset",
+  "version": 1,
+  "texture": {
+    "$asset": "192d59340063bd793e5208730069d13d",
+    "path": "res://art/tiles.png"
+  },
+  "tileSize": [32, 32],
+  "tiles": {
+    "0": {
+      "collision": "full"
+    },
+    "1": {
+      "collision": "full"
+    },
+    "2": {
+      "collision": "full"
+    },
+    "3": {
+      "collision": "full"
+    }
+  }
+}

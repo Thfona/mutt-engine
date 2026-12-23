@@ -101,6 +101,7 @@ if(MUTT_BUILD_TESTS)
       tests/preferences_tests.cpp
       tests/project_file_tests.cpp
       tests/project_settings_tests.cpp
+      tests/sample_project_tests.cpp
       tests/scene_query_tests.cpp
       tests/statistic_tests.cpp
       tests/tile_tool_tests.cpp

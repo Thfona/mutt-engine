@@ -77,7 +77,9 @@ A map with several layers is a parent GameObject with one child per layer, each 
 
 ### 5.2 M1: Editing support
 
-- `setTiles` changes many cells at once and rebuilds outlines once.
+- `setTiles` changes many cells at once and rebuilds outlines once. If one tile is refused, nothing changes. `restoreTiles` does not check the tiles, because undo must also work after a tileset has become smaller.
+- `usedArea` is the area around everything that is not empty.
+- `setOpacity` dims or hides the tiles for the editor. It is not a property and is never saved.
 - `cellsInLine`, `cellsInRect`, and `connectedCells` provide the shapes for the [tile tools](shepherd.md#46-tiles).
 - When a tileset's collision data changes, every tilemap using it rebuilds its outlines.
 
