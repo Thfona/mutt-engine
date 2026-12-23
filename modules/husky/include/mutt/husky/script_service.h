@@ -1,6 +1,9 @@
 #pragma once
 
+#include <chrono>
 #include <memory>
+#include <span>
+#include <string>
 #include <string_view>
 
 #include "mutt/collie/registry.h"
@@ -18,6 +21,16 @@ public:
 
     // Runs Lua code with the same rules as a script file. The name appears in messages.
     Result<void> run(std::string_view code, std::string_view name);
+
+    // Runs script files again that have changed, such as res://scripts/player.lua, and every script that uses them. The
+    // asset manager must have loaded the new text. Running scripts start over and keep the values of their properties.
+    // In edit mode, only the properties change. If a file does not load, the error is logged, and everything stays as it
+    // was. Between frames only. Returns whether everything loaded. See docs/specs/husky.md §6.2.
+    bool reload(std::span<const std::string> paths);
+
+    // Development builds stop a call into Lua that takes longer than this, so that an endless loop does not freeze the
+    // program. 0 turns it off. See docs/specs/husky.md §6.3.
+    void setTimeLimit(std::chrono::milliseconds limit);
 
     Runtime& runtime() const { return *runtime_; }
 

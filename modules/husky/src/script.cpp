@@ -13,18 +13,34 @@ Result<void> Script::setScript(labrador::AssetRef<ScriptAsset> script) {
     if (instance_ && script != script_) {
         return Error(ErrorCode::Unsupported, "the script of a component cannot change once it runs");
     }
+    // The values belong to what the old script declared.
+    if (script.path() != script_.path()) {
+        values_.clear();
+    }
     script_ = std::move(script);
     return {};
 }
 
 std::span<const collie::Requirement> Script::requirements() const {
-    const ScriptService* service = world().service<ScriptService>();
-    const ScriptClass* type = service && script_ ? service->runtime().classFor(script_.path()) : nullptr;
+    const ScriptClass* type = scriptClass();
     return type ? std::span<const collie::Requirement>(type->requirements) : std::span<const collie::Requirement>();
 }
 
+std::string Script::problem() const {
+    return script_ && !scriptClass() ? script_.path() + " has a mistake and does not run. The log has the details."
+                                     : std::string();
+}
+
+const ScriptClass* Script::scriptClass() const {
+    if (instance_) {
+        return instance_->type.get();
+    }
+    const ScriptService* service = world().service<ScriptService>();
+    return service && script_ ? service->runtime().classFor(script_.path()) : nullptr;
+}
+
 const Script::Instance* Script::prepare() const {
-    if (!instance_) {
+    if (!instance_ && !world().isEditMode()) {
         if (const ScriptService* service = world().service<ScriptService>()) {
             instance_ = service->runtime().instantiate(*this);
         }

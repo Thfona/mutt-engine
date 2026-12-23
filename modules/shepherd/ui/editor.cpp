@@ -164,6 +164,9 @@ void Editor::handleEvents() {
     if (session_ && !session_->isBusy() && !openDialog_ && !ImGui::IsPopupOpen(changedOnDisk) &&
         now - lastDiskCheck_ >= second) {
         lastDiskCheck_ = now;
+        if (const auto scripts = session_->engine().assets().reloadChanged("Script"); !scripts.empty()) {
+            session_->reloadScripts(scripts);
+        }
         if (session_->document().isChangedOnDisk()) {
             openDialog_ = changedOnDisk;
         }

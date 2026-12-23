@@ -185,7 +185,7 @@ A script uses `Player.requires = { "Rigidbody" }`. The names must be of types th
 - Removing a component that another one needs returns an error that names both. Destroying the whole object is always allowed.
 - A circle of requirements is an error at startup.
 - A scene file with a missing requirement still loads. The component is added, with a warning.
-- In edit mode, the requirements of scripts are unknown until scripts have [types of their own](collie.md#52-m1-types-from-scripts), because no script file is run.
+- In edit mode, a script's requirements are read from its file along with its [properties](collie.md#52-m1-types-from-scripts). Choosing a script therefore adds what it needs, in the same undo step.
 
 `Animator` is the only built-in component with a requirement in M1.
 

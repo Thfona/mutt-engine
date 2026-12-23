@@ -32,10 +32,22 @@ std::vector<std::string> unknownNames(const GameObject& object) {
     return names;
 }
 
+// The file of a component that runs a script. Empty for others.
+std::string scriptOf(const Component& component) {
+    const collie::Property* property = component.ownProperties() ? component.type()->findProperty("script") : nullptr;
+    if (!property) {
+        return {};
+    }
+    const Var value = property->get(collie::TypeInfo::pointer(component));
+    const auto* asset = value.get<collie::AssetPointer>();
+    return asset && *asset ? (*asset)->path() : std::string();
+}
+
 struct Found {
     std::string name;
+    std::string script;
     Component* component;
-    int number;  // counts the components of this type on the object
+    int number;  // counts the components of this type and script on the object
 };
 
 std::vector<Found> componentsOf(const GameObject& object) {
@@ -54,8 +66,9 @@ std::vector<Found> componentsOf(const GameObject& object) {
             // The first component is the Transform, which the data keeps apart.
             name = i > 0 && i - 1 < names.size() ? names[i - 1] : "Unknown";
         }
-        const int number = counts[name]++;
-        result.push_back({std::move(name), components[i], number});
+        std::string script = scriptOf(*components[i]);
+        const int number = counts[name + " " + script]++;
+        result.push_back({std::move(name), std::move(script), components[i], number});
     }
     return result;
 }
@@ -112,10 +125,17 @@ std::vector<ComponentGroup> commonComponents(const Document& document, std::span
     }
     const GameObject& last = *document.find(objects.back());
     for (const Found& found : componentsOf(last)) {
-        ComponentGroup group{found.name, found.component->type(), found.component == &last.transform(), {}};
+        const std::string file = found.script.substr(found.script.rfind('/') + 1);
+        ComponentGroup group{.name = found.name,
+                             .type = found.component->type(),
+                             .own = found.component->ownProperties(),
+                             .title = file.empty() ? collie::labelFor(found.name)
+                                                   : collie::labelFor(file.substr(0, file.rfind('.'))) + " (Script)",
+                             .isTransform = found.component == &last.transform(),
+                             .targets = {}};
         for (const auto& list : others) {
             const auto it = std::ranges::find_if(list, [&](const Found& other) {
-                return other.number == found.number && other.name == found.name;
+                return other.number == found.number && other.name == found.name && other.script == found.script;
             });
             if (it != list.end()) {
                 group.targets.push_back({it->component->gameObject().fileId(), it->component->fileId()});
@@ -156,19 +176,47 @@ bool allEqual(std::span<const Var> values) {
     return std::ranges::all_of(values, [&](const Var& value) { return value == values.front(); });
 }
 
+namespace {
+
+// How a command names the property.
+std::string pathOf(const ComponentGroup& group, const collie::Property& property) {
+    const bool own = group.own && group.own->findProperty(property.name) == &property;
+    return own ? "properties." + property.name : property.name;
+}
+
+}  // namespace
+
 void changeProperty(CommandScope& edit, const Document& document, const ComponentGroup& group,
                     const collie::Property& property, const Change& change) {
+    const std::string path = pathOf(group, property);
     for (const auto& target : group.targets) {
         if (const Component* component = find(document, target)) {
             edit.object(target.object)
-                .set(target.component, property.name, change(property.get(collie::TypeInfo::pointer(*component))));
+                .set(target.component, path, change(property.get(collie::TypeInfo::pointer(*component))));
         }
     }
 }
 
 void resetProperty(CommandScope& edit, const ComponentGroup& group, const collie::Property& property) {
+    const std::string path = pathOf(group, property);
     for (const auto& target : group.targets) {
-        edit.object(target.object).reset(target.component, property.name);
+        edit.object(target.object).reset(target.component, path);
+    }
+}
+
+std::vector<std::string> unusedProperties(const Document& document, const ComponentGroup& group) {
+    std::vector<std::string> names;
+    if (const Component* component = group.targets.empty() ? nullptr : find(document, group.targets.front())) {
+        for (const auto& [name, value] : component->unusedProperties()) {
+            names.push_back(name);
+        }
+    }
+    return names;
+}
+
+void removeUnusedProperty(CommandScope& edit, const ComponentGroup& group, std::string_view name) {
+    for (const auto& target : group.targets) {
+        edit.object(target.object).removeUnusedProperty(target.component, name);
     }
 }
 
@@ -306,16 +354,24 @@ std::string problemOf(const GameObject& object) {
         if (!component->type()) {
             return "It has a component of a type that this editor does not know. It is kept in the file.";
         }
-        for (const collie::Property& property : component->type()->properties) {
-            const Kind kind = property.type.kind;
-            if (kind != Kind::Asset && kind != Kind::Array && kind != Kind::Struct) {
+        for (const collie::TypeInfo* type : {component->type(), component->ownProperties()}) {
+            if (!type) {
                 continue;
             }
-            std::string path;
-            if (hasBrokenAsset(property.get(collie::TypeInfo::pointer(*component)), path)) {
-                return std::format("{} could not be loaded for {}.", path.empty() ? "An asset" : path,
-                                   component->typeName());
+            for (const collie::Property& property : type->properties) {
+                const Kind kind = property.type.kind;
+                if (kind != Kind::Asset && kind != Kind::Array && kind != Kind::Struct) {
+                    continue;
+                }
+                std::string path;
+                if (hasBrokenAsset(property.get(collie::TypeInfo::pointer(*component)), path)) {
+                    return std::format("{} could not be loaded for {}.", path.empty() ? "An asset" : path,
+                                       component->typeName());
+                }
             }
+        }
+        if (std::string problem = component->problem(); !problem.empty()) {
+            return problem;
         }
     }
     return {};

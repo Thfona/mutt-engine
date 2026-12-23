@@ -65,6 +65,15 @@ TEST_CASE("the scripting reference in the repository matches the engine") {
     CHECK(*actual == expected);
 }
 
+TEST_CASE("the reference lists everything that is built in") {
+    HeadlessEngine engine;
+    const std::string text = writeLuaReference(engine.engine().registry());
+    for (const husky::BuiltInMember& member : husky::builtInMembers()) {
+        INFO(member.signature);
+        CHECK(text.find("`" + std::string(member.signature) + "`") != std::string::npos);
+    }
+}
+
 TEST_CASE("everything that scripts can use has a description") {
     HeadlessEngine engine;
     for (const auto& type : engine.engine().registry().types()) {

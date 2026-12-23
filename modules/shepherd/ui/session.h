@@ -69,6 +69,9 @@ public:
     bool isBusy() const { return scope_ != nullptr || drag.has_value(); }
     std::optional<TransformDrag> drag;
 
+    // Script files that another program has changed. Not while something is being changed.
+    void reloadScripts(const std::vector<std::string>& paths);
+
     // Runs at the end of the frame, because objects must not come or go while a panel goes through them. Dropped if a
     // control or a handle is still being used then.
     void later(std::function<void()> action) { later_.push_back(std::move(action)); }

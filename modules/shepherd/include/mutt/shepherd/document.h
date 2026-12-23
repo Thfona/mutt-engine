@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -48,6 +49,10 @@ public:
     // Objects are tracked by file ID, because one that is deleted and restored gets a new handle. nullptr if there is
     // none with this ID.
     corgi::GameObject* find(Id64 id) const;
+
+    // Takes over what changed script files declare now. The asset manager must have loaded them. Not while a CommandScope
+    // is open. Problems are logged.
+    void reloadScripts(std::span<const std::string> paths);
 
     // --- History ---
 

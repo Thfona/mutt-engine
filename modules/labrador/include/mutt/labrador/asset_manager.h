@@ -4,6 +4,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -81,6 +82,9 @@ public:
     // Reports problems with the loaders themselves, such as two for one extension.
     Result<void> checkLoaders() const;
 
+    // Whether there is a loader for a type, such as "Texture".
+    bool hasType(std::string_view typeName) const;
+
     Result<void> openIndex(IndexSource source);
     const AssetIndex& index() const { return index_; }
     // Every asset of a type, such as "Texture", sorted by path.
@@ -111,6 +115,14 @@ public:
         const auto* slot = slots_.get(handle.slot);
         return slot ? AssetRef<T>(*slot).get() : nullptr;
     }
+
+    // Reads a loaded asset again. Existing references see the new version. If it does not load, the old one stays.
+    // Nothing happens if it is not loaded.
+    Result<void> reload(const std::string& path);
+    // Finds loaded project files of a type that were changed since they were read, and reloads them. A file counts once
+    // two calls in a row find it unchanged, so that a half-written one is not read. Problems are logged. Returns the
+    // paths of those that loaded. Called about once a second. See docs/specs/labrador.md §4.1.
+    std::vector<std::string> reloadChanged(std::string_view typeName);
 
     // Unloads every asset without references. Called at the end of a scene change.
     void collect();
@@ -151,6 +163,7 @@ private:
     const ErasedLoader* findLoader(std::string_view importer) const;
     std::string importerFor(std::string_view extension) const;
     Handle<AssetSlot> findHandle(const AssetSlot* slot) const;
+    std::optional<newfoundland::FileStamp> stampOf(const std::string& path) const;
     Result<void> loadInto(AssetSlot& slot, const AssetEntry& entry);
     // Finds the entry for a reference, or explains why there is none.
     Result<AssetEntry> resolve(const collie::AssetReference& reference, std::string_view typeName) const;
@@ -163,6 +176,12 @@ private:
     std::map<std::string, std::span<const std::byte>, std::less<>> builtIn_;
     SlotMap<std::shared_ptr<AssetSlot>, AssetSlot> slots_;
     std::unordered_map<std::string, Handle<AssetSlot>> byPath_;
+
+    struct Watch {
+        std::optional<newfoundland::FileStamp> read;  // when it was loaded
+        std::optional<newfoundland::FileStamp> seen;  // in the last check
+    };
+    std::unordered_map<std::string, Watch> watches_;
 };
 
 template <class T>

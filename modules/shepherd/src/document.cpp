@@ -2,6 +2,7 @@
 
 #include "mutt/basenji/assert.h"
 #include "mutt/dalmatian/camera.h"
+#include "mutt/husky/script_service.h"
 
 namespace mutt::shepherd {
 
@@ -110,6 +111,11 @@ GameObject* Document::find(Id64 id) const {
         forEachInTree(*root, [&](GameObject& object) { byId_.emplace(object.fileId(), object.handle()); });
     }
     return lookUp();
+}
+
+void Document::reloadScripts(std::span<const std::string> paths) {
+    MUTT_ASSERT_MSG(!editing_, "a command is still open");
+    world_->service<husky::ScriptService>()->reload(paths);
 }
 
 Result<void> Document::apply(const Command& command, bool forward) {

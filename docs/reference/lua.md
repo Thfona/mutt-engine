@@ -72,6 +72,28 @@ Returned by every `subscribe`.
 |---|---|
 | `subscription:cancel()` | Ends the subscription early. |
 
+### Properties
+
+A script lists its properties in the table that it returns. The editor shows them, and scenes save them. They are fields of `self`, which have their values before `OnCreate`.
+
+```lua
+Player.properties = {
+    { "speed", 6, min = 0, tooltip = "Units per second" },
+    { "lives", 3, integer = true },
+    { "mode", "walk", choices = { "walk", "fly" } },
+    { "target", Property.object() },
+}
+```
+
+The default sets the type. `Property` declares types without an obvious default. The options are `min`, `max`, `step`, `tooltip`, `label`, `integer` for numbers, and `choices` for text.
+
+| Member | Meaning |
+|---|---|
+| `Property.object()` | Declares a script property that refers to a GameObject. |
+| `Property.component(type)` | Declares a script property that refers to a component of a type. |
+| `Property.asset(type)` | Declares a script property that names an asset, such as a "Texture". Its value is the path. |
+| `Property.array(item)` | Declares a script property that is a list. The item is an example of what it holds, such as 0 or Vec2.zero. |
+
 ## Objects
 
 ### GameObject

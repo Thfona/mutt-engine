@@ -22,7 +22,8 @@ public:
     Id64 id() const { return id_; }
 
     // The path is "name", "active", "runWhilePaused", or a component and its property, such as "transform.position",
-    // "SpriteRenderer.tint", or "SpriteRenderer.enabled". Values go through the same setters as everywhere else.
+    // "SpriteRenderer.tint", or "SpriteRenderer.enabled". The properties that a script declares are found under
+    // "properties", such as "Script.properties.speed". Values go through the same setters as everywhere else.
     ObjectEdit& set(std::string_view path, collie::Var value);
     // The same for one of several components of a type.
     ObjectEdit& set(Id64 component, std::string_view property, collie::Var value);
@@ -35,6 +36,8 @@ public:
     // Also adds what the component requires. Empty if it cannot be added.
     Id64 addComponent(std::string_view type);
     ObjectEdit& removeComponent(Id64 component);
+    // Deletes a saved value that belongs to no property of the component any more.
+    ObjectEdit& removeUnusedProperty(Id64 component, std::string_view name);
     // Together with its descendants.
     void destroy();
 

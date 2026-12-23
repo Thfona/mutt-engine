@@ -45,6 +45,14 @@ Subscription EventChannel::add(const EventType& type, std::shared_ptr<detail::Su
     return Subscription(subscriber);
 }
 
+void EventChannel::cancelAll(Handle<Component> owner) {
+    for (auto& [type, list] : lists_) {
+        for (const auto& subscriber : list.subscribers) {
+            subscriber->cancelled = subscriber->cancelled || subscriber->owner == owner;
+        }
+    }
+}
+
 void EventChannel::emitTyped(std::type_index event, std::shared_ptr<const void> object) {
     EventDispatcher& dispatcher = world_.eventDispatcher();
     const EventType* type = dispatcher.find(event);
@@ -88,6 +96,12 @@ Result<void> EventDispatcher::define(std::string_view name, std::vector<std::str
     const StringId id(name);
     types_.emplace(id, std::make_unique<EventType>(EventType{id, nullptr, std::move(fields)}));
     return {};
+}
+
+void EventDispatcher::redefine(std::string_view name, std::vector<std::string> fields) {
+    const auto it = types_.find(StringId(name));
+    MUTT_ASSERT_MSG(it != types_.end() && !it->second->info, "only events of scripts can change");
+    it->second->fields = std::move(fields);
 }
 
 const EventType* EventDispatcher::find(std::string_view name) {

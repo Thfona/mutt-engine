@@ -143,6 +143,13 @@ void Session::finishChange() {
     }
 }
 
+void Session::reloadScripts(const std::vector<std::string>& paths) {
+    document_->reloadScripts(paths);
+    for (const std::string& path : paths) {
+        MUTT_LOG_INFO("shepherd", "{} has changed and was loaded again", path);
+    }
+}
+
 void Session::selectCreated(const Result<std::vector<Id64>>& created) {
     if (created) {
         selection.set(*created);

@@ -535,7 +535,7 @@ void InspectorPanel::drawProperty(Session& session, const ComponentGroup& group,
 void InspectorPanel::drawComponent(Session& session, const ComponentGroup& group) {
     const float size = ImGui::GetFrameHeight();
     const float right = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
-    const std::string title = collie::labelFor(group.name);
+    const std::string& title = group.title;
     // The space is for the box that switches the component on and off.
     const std::string header = (group.isTransform ? "" : "   ") + title + "###header";
     const bool open = ImGui::CollapsingHeader(header.c_str(),
@@ -544,7 +544,7 @@ void InspectorPanel::drawComponent(Session& session, const ComponentGroup& group
     if (menu) {
         if (ImGui::MenuItem("Remove component")) {
             session.later([&session, group] {
-                CommandScope edit(session.document(), "Remove " + collie::labelFor(group.name));
+                CommandScope edit(session.document(), "Remove " + group.title);
                 removeComponents(edit, group);
                 session.notices().check(edit.commit());
             });
@@ -603,7 +603,31 @@ void InspectorPanel::drawComponent(Session& session, const ComponentGroup& group
                 drawProperty(session, group, property);
             }
         }
+        if (group.own) {
+            // They can have the same names as those above.
+            ImGui::PushID("own");
+            for (const Property& property : group.own->properties) {
+                drawProperty(session, group, property);
+            }
+            ImGui::PopID();
+        }
         ImGui::EndTable();
+    }
+    for (const std::string& name : unusedProperties(session.document(), group)) {
+        ImGui::PushID(name.c_str());
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled("%s (unused)", name.c_str());
+        ImGui::SetItemTooltip("The script no longer declares this property. Its value stays in the file until it is removed.");
+        ImGui::SameLine(right - size);
+        if (ImGui::Button("x", {size, 0})) {
+            session.later([&session, group, name] {
+                CommandScope edit(session.document(), "Remove " + name);
+                removeUnusedProperty(edit, group, name);
+                session.notices().check(edit.commit());
+            });
+        }
+        ImGui::SetItemTooltip("Remove this value");
+        ImGui::PopID();
     }
 }
 

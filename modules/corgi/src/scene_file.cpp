@@ -165,13 +165,56 @@ Result<void> SceneReader::read(const Object& file) {
     // References can point anywhere in the file, so properties are read once everything exists.
     for (const PendingComponent& item : pending) {
         requester = std::format("{} on \"{}\"", item.component->type()->name, item.component->gameObject().name());
-        MUTT_TRY(collie::readProperties(*item.component->type(), collie::TypeInfo::pointer(*item.component),
-                                        *item.properties, this, requester, &item.component->unknownProperties_));
+        Object values = *item.properties;
+        if (item.component->ownProperties()) {
+            values.erase(ownPropertiesKey);
+        }
+        MUTT_TRY(collie::readProperties(*item.component->type(), collie::TypeInfo::pointer(*item.component), values,
+                                        this, requester, &item.component->unknownProperties_));
+        setOwnProperties(*item.component, *item.properties);
     }
     for (const auto& root : scene.roots_) {
         root->updateActiveInHierarchy();
     }
     return {};
+}
+
+void SceneReader::setOwnProperties(Component& component, const Object& values) {
+    // Which ones there are can depend on the other properties, which are set by now.
+    const collie::TypeInfo* own = component.ownProperties();
+    if (!own) {
+        return;
+    }
+    static const Object none;
+    const Value* item = values.find(ownPropertiesKey);
+    const Object& given = item && item->asObject() ? *item->asObject() : none;
+    if (item && !item->asObject()) {
+        MUTT_LOG_WARN("corgi", "{}: \"{}\" must be an object. It is ignored", requester, ownPropertiesKey);
+    }
+    void* pointer = collie::TypeInfo::pointer(component);
+    for (const collie::Property& property : own->properties) {
+        const auto useDefault = [&](const Error& error) {
+            MUTT_LOG_WARN("corgi", "{}: {}: {}. The default is used", requester, property.name, error.text());
+        };
+        collie::Var var = property.defaultValue;
+        if (const Value* value = given.find(property.name)) {
+            if (auto read = collie::fromValue(property.type, *value, this)) {
+                var = std::move(read).value();
+            } else {
+                useDefault(read.error());
+            }
+        }
+        if (const auto result = property.set(pointer, std::move(var)); !result) {
+            useDefault(result.error());
+            static_cast<void>(property.set(pointer, property.defaultValue));
+        }
+    }
+    component.unusedProperties_ = {};
+    for (const auto& [name, value] : given) {
+        if (!own->findProperty(name)) {
+            component.unusedProperties_.set(name, value);
+        }
+    }
 }
 
 Result<void> SceneReader::createObject(const Entry& entry, GameObject* parent) {
@@ -353,6 +396,17 @@ Result<Object> SceneWriter::properties(const Component& component) const {
     for (const auto& [name, value] : component.unknownProperties_) {
         if (!result.contains(name)) {
             result.set(name, value);
+        }
+    }
+    if (const collie::TypeInfo* type = component.ownProperties()) {
+        MUTT_TRY_ASSIGN(Object own, collie::writeProperties(*type, collie::TypeInfo::pointer(component), this));
+        for (const auto& [name, value] : component.unusedProperties_) {
+            if (!own.contains(name)) {
+                own.set(name, value);
+            }
+        }
+        if (!own.empty()) {
+            result.set(ownPropertiesKey, std::move(own));
         }
     }
     return result;

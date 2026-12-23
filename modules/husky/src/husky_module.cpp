@@ -42,9 +42,9 @@ void HuskyModule::registerLoaders(labrador::AssetManager& assets) {
 }
 
 void HuskyModule::addSystems(corgi::World& world) {
-    // Nothing runs while a scene is only edited (DEC-042).
+    // While a scene is only edited, scripts are read for what they declare, but never run on an object (DEC-042).
+    world.addService<ScriptService>(world);
     if (!world.isEditMode()) {
-        world.addService<ScriptService>(world);
         world.addSystem<GarbageSystem>();
     }
 }

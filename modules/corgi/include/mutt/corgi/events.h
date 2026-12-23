@@ -92,6 +92,7 @@ private:
     };
 
     EventChannel(World& world, Handle<GameObject> object) : world_(world), object_(object) {}
+    void cancelAll(Handle<Component> owner);
     Subscription addTyped(Component& owner, std::type_index event, std::function<void(const void*)> handler);
     Subscription add(const EventType& type, std::shared_ptr<detail::Subscriber> subscriber);
     void emitTyped(std::type_index event, std::shared_ptr<const void> object);
@@ -108,6 +109,8 @@ public:
 
     // Defining an event again with the same fields does nothing. Different fields are an error.
     Result<void> define(std::string_view name, std::vector<std::string> fields);
+    // Changes the fields of an event that a script defined, after the script was changed.
+    void redefine(std::string_view name, std::vector<std::string> fields);
     const EventType* find(std::string_view name);
     const EventType* find(std::type_index type);
 

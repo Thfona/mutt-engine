@@ -3,6 +3,8 @@ mutt_add_module(husky
     src/bindings.cpp
     src/convert.cpp
     src/husky_module.cpp
+    src/properties.cpp
+    src/reload.cpp
     src/runtime.cpp
     src/sandbox.cpp
     src/script.cpp
@@ -14,5 +16,7 @@ mutt_add_tests(husky
   SOURCES
     tests/api_tests.cpp
     tests/event_tests.cpp
+    tests/property_tests.cpp
+    tests/reload_tests.cpp
     tests/sandbox_tests.cpp
     tests/script_tests.cpp)

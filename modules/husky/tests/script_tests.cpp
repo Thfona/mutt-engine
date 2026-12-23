@@ -230,7 +230,7 @@ TEST_CASE("scripts do not run in a world that is only edited") {
     scene.frame();
     scene.frame();
     CHECK(scene.printed().empty());
-    CHECK(scene.world->service<ScriptService>() == nullptr);
+    CHECK(scene.log->errorCount() == 0);
 }
 
 TEST_CASE("each world has its own state") {

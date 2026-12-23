@@ -45,10 +45,39 @@ Runtime::Runtime(corgi::World& world) : world_(world) {
         lua_rawsetp(L, LUA_REGISTRYINDEX, &instancesKey);
         openLibraries(L);
         addValueTypes(L);
+        addPropertyTypes(L);
         addBindings(L);
         protectGlobals(L);
     });
     MUTT_ASSERT_MSG(!error, "Lua could not be set up");
+    // Coroutines inherit it.
+    setCheckInterval(state_->L, checkInterval);
+}
+
+void Runtime::setCheckInterval([[maybe_unused]] lua_State* L, [[maybe_unused]] int instructions) {
+#if MUTT_DEV
+    lua_sethook(L, checkTime, LUA_MASKCOUNT, instructions);
+#endif
+}
+
+void Runtime::checkTime(lua_State* L, lua_Debug*) {
+    Runtime& runtime = of(L);
+    const auto limit = runtime.timeLimit_;
+    if (limit.count() <= 0 || std::chrono::steady_clock::now() - runtime.callStart_ <= limit) {
+        if (lua_gethookcount(L) != checkInterval) {
+            setCheckInterval(L, checkInterval);
+        }
+        return;
+    }
+    // From here on, every instruction fails, so that a loop around pcall ends as well.
+    runtime.timedOut_ = true;
+    setCheckInterval(L, 1);
+    setCheckInterval(runtime.state_->L, 1);
+    luaL_where(L, 0);
+    const std::string text = std::format("{}stopped, because it ran for longer than {} seconds", lua_tostring(L, -1),
+                                         static_cast<double>(limit.count()) / 1000.0);
+    lua_pushlstring(L, text.data(), text.size());
+    lua_error(L);
 }
 
 int Runtime::addTrace(lua_State* L) {
@@ -67,7 +96,12 @@ int Runtime::addTrace(lua_State* L) {
     return 1;
 }
 
-void Runtime::report(const std::string& error) {
+void Runtime::report(const std::string& error) const {
+    // Whoever saves a script again wants to know that the same mistake is still there.
+    if (newEvents_) {
+        beagle::logger().write(beagle::Severity::Error, "script", error);
+        return;
+    }
     // An error that comes back every frame has the same message and is summarized.
     const std::string key = "script:" + error.substr(0, error.find("\nstack traceback:"));
     beagle::logger().writeRepeating(key, beagle::Severity::Error, "script", error);
@@ -76,6 +110,9 @@ void Runtime::report(const std::string& error) {
 // --- Files -------------------------------------------------------------------------------------------------------
 
 void Runtime::pushFile(lua_State* L, const std::string& path) {
+    if (!loading_.empty()) {
+        files_[loading_.back()].uses.insert(path);
+    }
     File& file = files_[path];
     switch (file.state) {
         case File::State::Done: file.result.push(L); return;
@@ -85,13 +122,18 @@ void Runtime::pushFile(lua_State* L, const std::string& path) {
     }
     struct Guard {
         File& file;
-        explicit Guard(File& f) : file(f) { f.state = File::State::Loading; }
+        std::vector<std::string>& loading;
+        Guard(File& f, std::vector<std::string>& l, const std::string& path) : file(f), loading(l) {
+            f.state = File::State::Loading;
+            l.push_back(path);
+        }
         ~Guard() {
+            loading.pop_back();
             if (file.state == File::State::Loading) {
                 file.state = File::State::Failed;
             }
         }
-    } guard(file);
+    } guard(file, loading_, path);
     file.asset = world_.assets().load<ScriptAsset>(path, "a script");
     if (!file.asset) {
         throw ScriptError{std::format("{} did not load", path)};
@@ -113,7 +155,7 @@ void Runtime::pushFile(lua_State* L, const std::string& path) {
 const ScriptClass* Runtime::classFor(const std::string& path) {
     const auto [it, isNew] = classes_.try_emplace(path);
     if (isNew) {
-        auto type = std::make_unique<ScriptClass>();
+        auto type = std::make_shared<ScriptClass>();
         type->path = path;
         if (run([&](lua_State* L) { loadClass(L, *type); })) {
             // Other scripts may have been loaded in the meantime, but entries of a map stay where they are.
@@ -172,6 +214,7 @@ void Runtime::loadClass(lua_State* L, ScriptClass& type) {
         type.executionOrder = static_cast<int>(lua_tointeger(L, -1));
     }
     readRequirements(L, table, type);
+    readProperties(L, table, type);
     for (std::size_t i = 0; i < callbackNames.size(); ++i) {
         const int kind = lua_getfield(L, table, callbackNames[i]);
         if (kind == LUA_TNIL) {
@@ -189,10 +232,12 @@ void Runtime::loadClass(lua_State* L, ScriptClass& type) {
     lua_newtable(L);
     lua_pushvalue(L, table);
     instanceMembers_.push(L);
-    lua_pushcclosure(L, guarded<instanceIndex>, 2);
+    type.pushPropertyTable(L);
+    lua_pushcclosure(L, guarded<instanceIndex>, 3);
     lua_setfield(L, -2, "__index");
     instanceMembers_.push(L);
-    lua_pushcclosure(L, guarded<instanceNewIndex>, 1);
+    type.pushPropertyTable(L);
+    lua_pushcclosure(L, guarded<instanceNewIndex>, 2);
     lua_setfield(L, -2, "__newindex");
     lua_pushboolean(L, false);
     lua_setfield(L, -2, "__metatable");
@@ -203,16 +248,18 @@ void Runtime::loadClass(lua_State* L, ScriptClass& type) {
 
 std::unique_ptr<Script::Instance> Runtime::instantiate(const Script& script) {
     // A missing file has been reported when it was loaded.
-    const ScriptClass* type = script.script() ? classFor(script.script().path()) : nullptr;
-    if (!type) {
+    if (!script.script() || !classFor(script.script().path())) {
         return nullptr;
     }
     auto instance = std::make_unique<Script::Instance>();
-    instance->type = type;
+    instance->type = classes_.at(script.script().path());
     const bool ok = run([&](lua_State* L) {
         lua_newtable(L);
-        type->metatable.push(L);
+        instance->type->metatable.push(L);
         lua_setmetatable(L, -2);
+        if (instance->type->propertyTable) {
+            createValues(L, script, *instance->type, lua_gettop(L));
+        }
         lua_rawgetp(L, LUA_REGISTRYINDEX, &instancesKey);
         lua_pushvalue(L, -2);
         pushComponent(L, &script);
@@ -269,6 +316,40 @@ Script& Runtime::checkScript(lua_State* L, int index) const {
         wrongArgument(L, index, "a script instance, such as self");
     }
     return *script;
+}
+
+void Runtime::forgetInstance(const Script::Instance& instance) {
+    run([&](lua_State* L) {
+        lua_rawgetp(L, LUA_REGISTRYINDEX, &instancesKey);
+        instance.table.push(L);
+        lua_pushnil(L);
+        lua_rawset(L, -3);
+    });
+}
+
+void Runtime::refuseWhileDeclaring(std::string_view name) const {
+    if (isDeclaring()) {
+        throw ScriptError{std::format("{} cannot be used here. The editor runs a script file only to read its "
+                                      "properties, so use it in a function such as OnCreate", name)};
+    }
+}
+
+void Runtime::defineEvent(const std::string& name, std::vector<std::string> fields) {
+    if (isDeclaring()) {
+        return;
+    }
+    corgi::EventDispatcher& dispatcher = world_.eventDispatcher();
+    const corgi::EventType* existing = dispatcher.find(name);
+    if (newEvents_ && existing && !existing->info) {
+        const auto [it, isNew] = newEvents_->try_emplace(name, fields);
+        if (!isNew && it->second != fields) {
+            throw ScriptError{std::format("the event {} is already defined with other fields", name)};
+        }
+        return;
+    }
+    if (const auto result = dispatcher.define(name, std::move(fields)); !result) {
+        throw ScriptError{result.error().text()};
+    }
 }
 
 void Runtime::collectGarbage() {

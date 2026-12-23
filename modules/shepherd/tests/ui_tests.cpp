@@ -448,3 +448,36 @@ TEST_CASE("the interface uses Anta, and other fonts for characters that it lacks
     REQUIRE(baked.FindGlyphNoFallback(0x2192));  // an arrow
     CHECK(baked.FindGlyphNoFallback(0x2192)->SourceIdx > 0);
 }
+
+TEST_CASE("the Inspector shows and changes what a script declares, also after the file changes") {
+    UiDriver ui;
+    const std::string project = ui.makeProject();
+    const auto write = [&](const std::string& text) {
+        REQUIRE(ui.platform().files().writeAtomic(project + "/player.lua", std::string_view(text)).ok());
+    };
+    write("return { properties = { { 'title', 'hero' } } }");
+    ui.start(project);
+    const Id64 hero = *createObject(ui.document(), "Hero", {}, {});
+    ui.session().selection.set({hero});
+    ui.frames(2);
+    ui.click("Add component", "Inspector");
+    ui.type("player");
+    ui.click("res://player.lua", "List");
+    ui.frames(2);
+
+    ui.fill("##text", "champion", "Inspector");
+    ui.key(ImGuiKey_Enter);
+    CHECK(ui.document().text()->find("\"title\": \"champion\"") != std::string::npos);
+
+    // Found after two checks, a second apart.
+    write("return { properties = { { 'lives', 3 } } }");
+    for (int i = 0; i < 3; ++i) {
+        ui.platform().advance(1'000'000'000);
+        ui.frames(1);
+    }
+    ui.frames(2);
+    REQUIRE(ui.has("x", "Inspector"));
+    CHECK(ui.document().text()->find("\"title\": \"champion\"") != std::string::npos);
+    CHECK(ui.document().find(hero)->allComponents().back()->ownProperties()->properties.front().name == "lives");
+    CHECK(ui.log().errorCount() == 0);
+}

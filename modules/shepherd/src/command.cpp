@@ -110,7 +110,12 @@ void ObjectEdit::change(Component& component, std::string_view name, std::option
         }
         return;
     }
-    const collie::Property* property = component.type() ? component.type()->findProperty(name) : nullptr;
+    constexpr std::string_view ownPrefix = "properties.";
+    const collie::TypeInfo* own = component.ownProperties();
+    const collie::Property* property =
+        own && name.starts_with(ownPrefix) ? own->findProperty(name.substr(ownPrefix.size()))
+        : component.type()                 ? component.type()->findProperty(name)
+                                           : nullptr;
     if (!property || property->readOnly) {
         scope_->fail(Error(ErrorCode::NotFound,
                            std::format("{} has no property \"{}\" that can be changed", component.typeName(), name)));
@@ -119,6 +124,11 @@ void ObjectEdit::change(Component& component, std::string_view name, std::option
     auto result = property->set(collie::TypeInfo::pointer(component), value ? std::move(*value) : property->defaultValue);
     if (!result) {
         scope_->fail(std::move(result).error().withContext(std::format("{}.{}", component.typeName(), name)));
+        return;
+    }
+    // Another script can need other components.
+    if (own) {
+        component.gameObject().addRequirements(component.requirements());
     }
 }
 
@@ -162,6 +172,14 @@ ObjectEdit& ObjectEdit::removeComponent(Id64 id) {
             scope_->fail(std::move(result).error());
         }
         scope_->document_.world().applyDestruction();
+    }
+    return *this;
+}
+
+ObjectEdit& ObjectEdit::removeUnusedProperty(Id64 id, std::string_view name) {
+    if (Component* target = component(id)) {
+        scope_->touch(target->gameObject());
+        target->removeUnusedProperty(name);
     }
     return *this;
 }

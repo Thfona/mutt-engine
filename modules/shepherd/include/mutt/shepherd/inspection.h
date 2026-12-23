@@ -23,12 +23,16 @@ struct ComponentGroup {
     };
     std::string name;                        // of the type
     const collie::TypeInfo* type = nullptr;  // nullptr if the type is unknown
+    // The properties that the script of a component declares. nullptr for components without a script.
+    const collie::TypeInfo* own = nullptr;
+    std::string title;  // what the Inspector calls it, such as "Sprite Renderer", or the name of the script file
     bool isTransform = false;
     std::vector<Target> targets;
 };
 
 // The components that all of the objects have, in the order of the last one. If objects have several of a type, the
-// first ones belong together, then the second ones, and so on.
+// first ones belong together, then the second ones, and so on. Script components belong together if they use the same
+// script.
 std::vector<ComponentGroup> commonComponents(const Document& document, std::span<const Id64> objects);
 
 // --- Values of a property, one for each target ---
@@ -47,6 +51,9 @@ using Change = std::function<collie::Var(const collie::Var& old)>;
 void changeProperty(CommandScope& edit, const Document& document, const ComponentGroup& group,
                     const collie::Property& property, const Change& change);
 void resetProperty(CommandScope& edit, const ComponentGroup& group, const collie::Property& property);
+// Names of saved values that match no property of the first target, because its script has changed.
+std::vector<std::string> unusedProperties(const Document& document, const ComponentGroup& group);
+void removeUnusedProperty(CommandScope& edit, const ComponentGroup& group, std::string_view name);
 void setEnabled(CommandScope& edit, const ComponentGroup& group, bool enabled);
 void removeComponents(CommandScope& edit, const ComponentGroup& group);
 
@@ -79,7 +86,8 @@ std::optional<collie::Var> referenceTo(const Document& document, const collie::P
 // What a reference shows, such as "Hero" or "Hero (Rigidbody)". Empty for no reference.
 std::string referenceLabel(const Document& document, const collie::Var& value);
 
-// Why an object has a warning icon: a component of an unknown type, or an asset that did not load. Empty if all is well.
+// Why an object has a warning icon: a component of an unknown type, a script with a mistake, or an asset that
+// did not load. Empty if all is well.
 std::string problemOf(const corgi::GameObject& object);
 
 }  // namespace mutt::shepherd

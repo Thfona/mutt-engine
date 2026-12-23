@@ -42,6 +42,11 @@ int safeRawset(Runtime&, lua_State* L) {
     if (Runtime::of(L).findScript(L, 1) && lua_type(L, 2) == LUA_TSTRING && isReservedName(lua_tostring(L, 2))) {
         throw ScriptError{std::format("the name \"{}\" is reserved for the engine", lua_tostring(L, 2))};
     }
+    // A field with the name of a property would hide it.
+    if (const Script* script = Runtime::of(L).findScript(L, 1);
+        script && lua_type(L, 2) == LUA_TSTRING && script->ownProperties()->findProperty(lua_tostring(L, 2))) {
+        throw ScriptError{std::format("\"{}\" is a property. Assign it without rawset", lua_tostring(L, 2))};
+    }
     lua_rawset(L, 1);
     return 1;
 }

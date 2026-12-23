@@ -57,6 +57,15 @@ public:
         line("\n### Subscription\n");
         line("Returned by every `subscribe`.\n");
         builtIns("Subscription");
+        line("\n### Properties\n");
+        line("A script lists its properties in the table that it returns. The editor shows them, and scenes save them. They "
+             "are fields of `self`, which have their values before `OnCreate`.\n");
+        line("```lua\nPlayer.properties = {\n    { \"speed\", 6, min = 0, tooltip = \"Units per second\" },\n"
+             "    { \"lives\", 3, integer = true },\n    { \"mode\", \"walk\", choices = { \"walk\", \"fly\" } },\n"
+             "    { \"target\", Property.object() },\n}\n```\n");
+        line("The default sets the type. `Property` declares types without an obvious default. The options are `min`, "
+             "`max`, `step`, `tooltip`, `label`, `integer` for numbers, and `choices` for text.\n");
+        builtIns("Property");
 
         heading("Objects");
         for (const TypeInfo* type : sorted(TypeKind::Object)) {

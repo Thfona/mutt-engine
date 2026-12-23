@@ -282,6 +282,34 @@ void World::finishComponent(Component& component) {
     }
 }
 
+void World::restart(std::span<Component* const> components, const std::function<void(Component&)>& change) {
+    MUTT_ASSERT_MAIN_THREAD();
+    MUTT_ASSERT_MSG(!isEditMode(), "nothing runs in a scene that is being edited");
+    std::vector<Component*> running;
+    for (Component* component : components) {
+        if (component->created_) {
+            running.push_back(component);
+        }
+    }
+    sortForCallbacks(running, [](const Component* c) { return c->order_; });
+    for (Component* component : running) {
+        finishComponent(*component);
+        component->started_ = false;
+        const Handle<Component> handle = component->handle_;
+        events_.cancelAll(handle);
+        objects_.forEach([&](Handle<GameObject>, GameObject* object) { object->events_.cancelAll(handle); });
+    }
+    const auto isRestarted = [&](const Component* component) {
+        return std::ranges::find(running, component) != running.end();
+    };
+    std::erase_if(updates_, isRestarted);
+    std::erase_if(fixedUpdates_, isRestarted);
+    for (Component* component : components) {
+        change(*component);
+    }
+    createAll(std::move(running));
+}
+
 void World::finishTree(GameObject& root) {
     // Callbacks may add children, which never ran and need no callbacks.
     for (std::size_t i = 0; i < root.children_.size(); ++i) {
