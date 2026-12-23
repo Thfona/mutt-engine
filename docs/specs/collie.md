@@ -17,12 +17,14 @@ void registerTypes(collie::TypeRegistry& r) {
         .property("mass", &Rigidbody::mass, &Rigidbody::setMass,
                   Attr::min(0.001f), Attr::tooltip("Mass in kilograms"))
         .property("bodyType", &Rigidbody::bodyType, &Rigidbody::setBodyType)
-        .method("applyImpulse", &Rigidbody::applyImpulse, {"impulse"});
+        .method("applyImpulse", &Rigidbody::applyImpulse, {"impulse", "point"}, "Changes the velocity at once");
 
     r.service<PhysicsQueries>("Physics")
-        .method("raycast", &PhysicsQueries::raycast, {"from", "to", "options"});
+        .method("raycast", &PhysicsQueries::raycast, {"from", "to", "options"}, "Finds the nearest hit");
 }
 ```
+
+The last argument of `method` is its description in the scripting reference. After every module has registered its types, `TypeRegistry::finish` checks them and reports duplicate names and types that are used but not registered.
 
 | Registered as | Meaning |
 |---|---|
@@ -60,12 +62,12 @@ Loading and editing both use the registered setter, so validation is written onc
 
 ```cpp
 Result<Value> parse(std::string_view text, Format = Format::Json);
-std::string   write(const Value&, Format = Format::Json);
+Result<std::string> write(const Value&, Format = Format::Json);
 ```
 
 This boundary meets DAT-009, planned for M1, from the start.
 
-**Stable output.** Saving the same data always gives the same bytes. Keys follow registration order, indentation is two spaces, line endings are `\n`, and numbers use the shortest text that reads back exactly. NaN and infinity cannot be saved and are reported as errors.
+**Stable output.** Saving the same data always gives the same bytes. Keys follow registration order, indentation is two spaces, a list of plain values stays on one line, line endings are `\n`, and numbers use the shortest text that reads back exactly. NaN and infinity cannot be saved and are reported as errors.
 
 **Defaults are omitted.** A property equal to its default is not written. This keeps files short, but changing a default in code also changes existing scenes. Changing one therefore requires a new format version and a migration.
 

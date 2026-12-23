@@ -30,6 +30,8 @@ include(MuttShaders)
 
 add_subdirectory(modules/basenji)
 add_subdirectory(modules/beagle)
+add_subdirectory(modules/newfoundland)
+add_subdirectory(modules/collie)
 if(MUTT_BUILD_TESTS)
   add_subdirectory(modules/terrier)
 endif()

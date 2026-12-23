@@ -15,7 +15,10 @@ Newfoundland is the engine's only route to the operating system: windows, device
 class Platform {
 public:
     virtual Result<WindowId> createWindow(const WindowDesc&) = 0;
+    virtual void destroyWindow(WindowId) = 0;
+    virtual PixelSize windowSize(WindowId) const = 0;
     virtual std::span<const PlatformEvent> pumpEvents() = 0;  // valid until the next call
+    virtual std::span<const PlatformEvent> events() const = 0;  // those of the last call
     virtual uint64_t ticksNs() const = 0;                     // never goes backwards
     virtual FileSystem& files() = 0;
     virtual void showError(std::string_view title, std::string_view text) = 0;
@@ -25,11 +28,13 @@ Result<std::unique_ptr<Platform>> createSdlPlatform();
 std::unique_ptr<NullPlatform> createNullPlatform();
 ```
 
+Greyhound calls `pumpEvents` once per frame, and other modules read `events`.
+
 `PlatformEvent` is an engine-owned variant covering quit, window resize and focus, key, mouse, wheel, and gamepad events. Keys are identified by physical position, so WASD stays in the same place on every keyboard layout.
 
 ## 2. Null platform
 
-`NullPlatform` needs no window, GPU, or display. Tests push events into it and control its clock. Simulation tests and command-line tools use it.
+`NullPlatform` needs no window, GPU, or display. Tests push events into it and control its clock. Its files are real. Simulation tests and command-line tools use it.
 
 ## 3. Files
 

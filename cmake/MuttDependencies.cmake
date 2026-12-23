@@ -15,6 +15,11 @@ set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(sdl3 URL "${MUTT_SDL3_URL}" URL_HASH "${MUTT_SDL3_HASH}" DOWNLOAD_EXTRACT_TIMESTAMP OFF SYSTEM)
 FetchContent_MakeAvailable(sdl3)
 
+# --- nlohmann/json ---
+set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(nlohmann_json URL "${MUTT_JSON_URL}" URL_HASH "${MUTT_JSON_HASH}" DOWNLOAD_EXTRACT_TIMESTAMP OFF SYSTEM)
+FetchContent_MakeAvailable(nlohmann_json)
+
 # --- Catch2 ---
 if(MUTT_BUILD_TESTS)
   set(CATCH_INSTALL_DOCS OFF CACHE BOOL "" FORCE)

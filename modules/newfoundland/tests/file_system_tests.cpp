@@ -1,0 +1,89 @@
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+
+#include "mutt/basenji/id.h"
+#include "mutt/newfoundland/file_system.h"
+
+using namespace mutt;
+using namespace mutt::newfoundland;
+
+namespace {
+
+struct FolderFixture {
+    FileSystem files;
+    std::filesystem::path root = std::filesystem::temp_directory_path() / ("mutt-files-" + Id64::random().toString());
+    FolderFixture() { std::filesystem::create_directories(root); }
+    ~FolderFixture() {
+        std::error_code ignored;
+        std::filesystem::remove_all(root, ignored);
+    }
+    std::string path(const std::string& name) const { return joinPath(root.generic_string(), name); }
+};
+
+bool isWhole(const std::string& text) {
+    return text == std::string(200'000, 'a') || text == std::string(300'000, 'b');
+}
+
+}  // namespace
+
+TEST_CASE_METHOD(FolderFixture, "a written file is read back unchanged and leaves nothing else behind") {
+    const std::string text("line one\r\nline two\0end", 22);
+    REQUIRE(files.writeAtomic(path("a.txt"), text));
+    REQUIRE(files.writeAtomic(path("a.txt"), text));
+    CHECK(files.readText(path("a.txt")).value() == text);
+    CHECK(files.list(root.generic_string()).value().size() == 1);
+}
+
+TEST_CASE_METHOD(FolderFixture, "reading a missing file reports that it was not found") {
+    const auto result = files.read(path("missing.txt"));
+    REQUIRE_FALSE(result.ok());
+    CHECK(result.error().code() == ErrorCode::NotFound);
+}
+
+TEST_CASE_METHOD(FolderFixture, "writing into a missing folder is an error") {
+    CHECK_FALSE(files.writeAtomic(path("missing/a.txt"), "text").ok());
+}
+
+TEST_CASE_METHOD(FolderFixture, "file names with non-Latin characters work") {
+    const std::string name = "\xE7\x8A\xAC-\xD1\x81\xD0\xBE\xD0\xB1\xD0\xB0\xD0\xBA\xD0\xB0-\xC3\xA7\xC3\xA3o.txt";
+    REQUIRE(files.writeAtomic(path(name), "woof"));
+    CHECK(files.readText(path(name)).value() == "woof");
+    CHECK(files.list(root.generic_string()).value().at(0).name == name);
+}
+
+TEST_CASE_METHOD(FolderFixture, "folders are listed by name with sizes") {
+    REQUIRE(files.createFolder(path("b/c")));
+    REQUIRE(files.writeAtomic(path("a.txt"), "12345"));
+    const auto entries = files.list(root.generic_string()).value();
+    REQUIRE(entries.size() == 2);
+    CHECK(entries[0].name == "a.txt");
+    CHECK(entries[0].size == 5);
+    CHECK_FALSE(entries[0].isFolder);
+    CHECK(entries[1].name == "b");
+    CHECK(entries[1].isFolder);
+    CHECK_FALSE(files.list(path("missing")).ok());
+}
+
+TEST_CASE_METHOD(FolderFixture, "killing a process during an atomic write leaves a valid file") {
+    const std::string target = path("save.dat");
+    REQUIRE(files.writeAtomic(target, std::string(200'000, 'a')));
+    const char* arguments[] = {MUTT_ATOMIC_WRITER, target.c_str(), nullptr};
+    for (int attempt = 0; attempt < 12; ++attempt) {
+        SDL_Process* process = SDL_CreateProcess(arguments, false);
+        REQUIRE(process);
+        SDL_DelayNS(SDL_MS_TO_NS(20) + SDL_US_TO_NS(1300) * static_cast<Uint64>(attempt));
+        SDL_KillProcess(process, true);
+        int code = 0;
+        SDL_WaitProcess(process, true, &code);
+        SDL_DestroyProcess(process);
+        REQUIRE(isWhole(files.readText(target).value()));
+    }
+}
+
+TEST_CASE("joining paths uses exactly one slash") {
+    CHECK(joinPath("a/", "/b") == "a/b");
+    CHECK(joinPath("a", "b/c") == "a/b/c");
+}
