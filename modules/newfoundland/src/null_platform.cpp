@@ -7,6 +7,7 @@ namespace mutt::newfoundland {
 Result<WindowId> NullPlatform::createWindow(const WindowDesc& desc) {
     const auto id = static_cast<WindowId>(nextWindow_++);
     windows_[id] = {desc.width, desc.height};
+    titles_[id] = desc.title;
     return id;
 }
 
@@ -32,6 +33,24 @@ std::span<const PlatformEvent> NullPlatform::pumpEvents() {
 
 void NullPlatform::showError(std::string_view title, std::string_view text) {
     shownErrors_.push_back(std::string(title) + ": " + std::string(text));
+}
+
+void NullPlatform::setWindowTitle(WindowId window, const std::string& title) {
+    titles_[window] = title;
+}
+
+std::string NullPlatform::windowTitle(WindowId window) const {
+    const auto it = titles_.find(window);
+    return it != titles_.end() ? it->second : std::string();
+}
+
+Result<void> NullPlatform::setClipboardText(const std::string& text) {
+    clipboard_ = text;
+    return {};
+}
+
+void NullPlatform::openFolderDialog(WindowId, const std::string&) {
+    push(FolderChosenEvent{{}, "there is no display"});
 }
 
 void NullPlatform::push(PlatformEvent event) {

@@ -39,6 +39,8 @@ public:
     std::unique_ptr<corgi::World> createWorld(corgi::WorldMode mode = corgi::WorldMode::Play);
 
     const Project& project() const { return project_; }
+    // The modules that the project lists and this program was built without. Their components are kept, but do nothing.
+    std::vector<std::string> missingModules() const;
     const collie::TypeRegistry& registry() const { return registry_; }
     labrador::AssetManager& assets() { return *assets_; }
     greyhound::GameLoop& loop() { return loop_; }

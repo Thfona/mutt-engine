@@ -14,6 +14,11 @@ mutt_add_module(dalmatian
   DEPENDS basenji beagle newfoundland collie labrador corgi
   PRIVATE_LIBRARIES SDL3::SDL3 mutt_newfoundland_interop)
 
+# Raw SDL_GPU objects, for the panels of the editor only (docs/specs/mutt.md §1.3).
+add_library(mutt_dalmatian_interop INTERFACE)
+target_include_directories(mutt_dalmatian_interop INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/src/interop")
+target_link_libraries(mutt_dalmatian_interop INTERFACE mutt_dalmatian SDL3::SDL3)
+
 mutt_embed_shaders(mutt_dalmatian
   shaders/line.frag.hlsl
   shaders/line.vert.hlsl

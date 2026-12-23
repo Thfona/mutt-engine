@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -79,9 +80,15 @@ struct GamepadDisconnectedEvent {
     GamepadId gamepad;
 };
 
+// The answer to openFolderDialog.
+struct FolderChosenEvent {
+    std::optional<std::string> path;  // empty if the user cancelled
+    std::string error{};              // set if the system could not show a dialog
+};
+
 using PlatformEvent = std::variant<QuitEvent, WindowResizedEvent, WindowFocusEvent, KeyEvent, MouseMoveEvent,
                                    MouseButtonEvent, MouseWheelEvent, GamepadButtonEvent, GamepadAxisEvent,
-                                   GamepadDisconnectedEvent>;
+                                   GamepadDisconnectedEvent, FolderChosenEvent>;
 
 class Platform {
 public:
@@ -101,6 +108,15 @@ public:
     virtual FileSystem& files() = 0;
     // Shows a message box and waits for it to close.
     virtual void showError(std::string_view title, std::string_view text) = 0;
+
+    // --- For the editor (docs/specs/newfoundland.md §3.1) ---
+
+    virtual void setWindowTitle(WindowId window, const std::string& title) = 0;
+    // Empty if there is no text on it.
+    virtual std::string clipboardText() = 0;
+    virtual Result<void> setClipboardText(const std::string& text) = 0;
+    // Returns at once. The answer arrives as a FolderChosenEvent. The folder is where the dialog starts, if possible.
+    virtual void openFolderDialog(WindowId window, const std::string& folder) = 0;
 };
 
 // Needs no window, GPU, or display. Tests push events into it and control its clock. Files are real.
@@ -114,7 +130,13 @@ public:
     std::uint64_t ticksNs() const override { return ticks_; }
     FileSystem& files() override { return files_; }
     void showError(std::string_view title, std::string_view text) override;
+    void setWindowTitle(WindowId window, const std::string& title) override;
+    std::string clipboardText() override { return clipboard_; }
+    Result<void> setClipboardText(const std::string& text) override;
+    // Reports that there is no dialog, as on a system without one.
+    void openFolderDialog(WindowId window, const std::string& folder) override;
 
+    std::string windowTitle(WindowId window) const;
     // The event is returned by the next call to pumpEvents.
     void push(PlatformEvent event);
     void advance(std::uint64_t nanoseconds) { ticks_ += nanoseconds; }
@@ -128,6 +150,8 @@ private:
     std::vector<PlatformEvent> current_;
     std::uint64_t ticks_ = 0;
     std::vector<std::string> shownErrors_;
+    std::unordered_map<WindowId, std::string> titles_;
+    std::string clipboard_;
 };
 
 Result<std::unique_ptr<Platform>> createSdlPlatform();

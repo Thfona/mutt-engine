@@ -2,6 +2,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -18,6 +20,26 @@ struct FolderEntry {
     std::int64_t modifiedNs = 0;
 };
 
+// Changes whenever a file is written, in practice.
+struct FileStamp {
+    std::uint64_t size = 0;
+    std::int64_t modifiedNs = 0;
+    friend bool operator==(const FileStamp&, const FileStamp&) = default;
+};
+
+// Nobody else can lock the same file while this exists. The system also releases it if the program stops unexpectedly.
+class FileLock {
+public:
+    ~FileLock();
+    FileLock(const FileLock&) = delete;
+    FileLock& operator=(const FileLock&) = delete;
+
+private:
+    friend class FileSystem;
+    explicit FileLock(std::intptr_t file) : file_(file) {}
+    std::intptr_t file_;
+};
+
 // Real files. Paths are UTF-8 with forward slashes on every platform. Virtual paths such as res:// belong to Labrador.
 class FileSystem {
 public:
@@ -31,6 +53,10 @@ public:
 
     bool isFile(const std::string& path) const;
     bool isFolder(const std::string& path) const;
+    // Empty if there is no such file.
+    std::optional<FileStamp> stamp(const std::string& path) const;
+    // Creates the file if it is missing. Unavailable if another program, or this one, holds the lock.
+    Result<std::unique_ptr<FileLock>> lock(const std::string& path) const;
 
     // Entries with their exact names, sorted by name.
     Result<std::vector<FolderEntry>> list(const std::string& folder) const;

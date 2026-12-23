@@ -1,8 +1,10 @@
 #include "mutt/engine/engine.h"
 
+#include <algorithm>
 #include <ranges>
 
 #include "mutt/basenji/assert.h"
+#include "mutt/beagle/log.h"
 #include "mutt/boxer/boxer_module.h"
 #include "mutt/corgi/corgi_module.h"
 #include "mutt/dachshund/dachshund_module.h"
@@ -68,6 +70,9 @@ Result<void> Engine::start(EngineOptions options) {
             return std::move(result).error().withContext("could not start the module " + std::string(module->name()));
         }
     }
+    for (const std::string& name : missingModules()) {
+        MUTT_LOG_WARN("engine", "the project needs the module \"{}\", which is not part of this program", name);
+    }
     return assets_->openIndex(options.indexSource);
 }
 
@@ -82,6 +87,16 @@ Engine::~Engine() {
     while (!modules_.empty()) {
         modules_.pop_back();
     }
+}
+
+std::vector<std::string> Engine::missingModules() const {
+    std::vector<std::string> missing;
+    for (const std::string& name : project_.modules) {
+        if (std::ranges::none_of(modules_, [&](const auto& module) { return module->name() == name; })) {
+            missing.push_back(name);
+        }
+    }
+    return missing;
 }
 
 std::unique_ptr<corgi::World> Engine::createWorld(corgi::WorldMode mode) {

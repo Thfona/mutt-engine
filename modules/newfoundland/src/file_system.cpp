@@ -92,6 +92,14 @@ bool FileSystem::isFolder(const std::string& path) const {
     return SDL_GetPathInfo(path.c_str(), &info) && info.type == SDL_PATHTYPE_DIRECTORY;
 }
 
+std::optional<FileStamp> FileSystem::stamp(const std::string& path) const {
+    SDL_PathInfo info;
+    if (!SDL_GetPathInfo(path.c_str(), &info) || info.type != SDL_PATHTYPE_FILE) {
+        return std::nullopt;
+    }
+    return FileStamp{info.size, info.modify_time};
+}
+
 Result<std::vector<FolderEntry>> FileSystem::list(const std::string& folder) const {
     std::vector<FolderEntry> entries;
     const auto callback = [](void* user, const char* parent, const char* name) -> SDL_EnumerationResult {

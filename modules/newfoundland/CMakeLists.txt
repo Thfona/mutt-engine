@@ -1,5 +1,6 @@
 mutt_add_module(newfoundland
   SOURCES
+    src/file_lock.cpp
     src/file_system.cpp
     src/keys.cpp
     src/null_platform.cpp

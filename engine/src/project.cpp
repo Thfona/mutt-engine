@@ -1,5 +1,6 @@
 #include "mutt/engine/project.h"
 
+#include <algorithm>
 #include <format>
 
 #include "mutt/labrador/virtual_path.h"
@@ -21,6 +22,15 @@ Result<Project> parseProject(const std::string& text) {
         }
         project.startScene = *scene->asString();
         MUTT_TRY(labrador::parseVirtualPath(project.startScene));
+    }
+    if (const collie::Value* modules = file.find("modules")) {
+        const collie::Array* list = modules->asArray();
+        if (!list || !std::ranges::all_of(*list, [](const collie::Value& item) { return item.asString() != nullptr; })) {
+            return Error(ErrorCode::InvalidData, "\"modules\" must be a list of names");
+        }
+        for (const collie::Value& item : *list) {
+            project.modules.push_back(*item.asString());
+        }
     }
     if (const collie::Value* sections = file.find("sections")) {
         if (!sections->asObject()) {

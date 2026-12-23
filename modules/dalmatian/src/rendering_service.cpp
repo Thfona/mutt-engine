@@ -1,6 +1,10 @@
 #include "mutt/dalmatian/rendering_service.h"
 
 #include <algorithm>
+#include <array>
+#include <limits>
+#include <ranges>
+#include <unordered_map>
 
 #include "mutt/beagle/log.h"
 #include "mutt/corgi/game_object.h"
@@ -35,6 +39,28 @@ private:
     const RenderingService& service_;
 };
 
+std::array<Vec2, 4> cornersOf(const SpriteInstance& sprite) {
+    return {sprite.position, sprite.position + sprite.xAxis, sprite.position + sprite.xAxis + sprite.yAxis,
+            sprite.position + sprite.yAxis};
+}
+
+// Whether the drawn parallelogram and the area have a point in common.
+bool touches(const SpriteInstance& sprite, const Rect& area) {
+    const std::array<Vec2, 4> corners = cornersOf(sprite);
+    const std::array<Vec2, 4> others{area.min(), Vec2{area.max().x, area.y}, area.max(), Vec2{area.x, area.max().y}};
+    // Two convex shapes are apart if a line along one of their sides separates them.
+    for (const Vec2 side : {Vec2{1, 0}, Vec2{0, 1}, sprite.xAxis, sprite.yAxis}) {
+        const Vec2 normal{-side.y, side.x};
+        const auto along = [&](Vec2 a, Vec2 b) { return dot(a, normal) < dot(b, normal); };
+        const auto [low, high] = std::ranges::minmax_element(corners, along);
+        const auto [otherLow, otherHigh] = std::ranges::minmax_element(others, along);
+        if (dot(*high, normal) < dot(*otherLow, normal) || dot(*otherHigh, normal) < dot(*low, normal)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 }  // namespace
 
 RenderingService::RenderingService(corgi::World& world, Renderer2D& renderer, const RenderingSettings& settings)
@@ -57,13 +83,91 @@ int RenderingService::layerIndex(const LayerName& layer, const corgi::Component&
     return layer.index_;
 }
 
-Result<void> RenderingService::draw(const View& view, const RenderTarget& target, Color background, float alpha) {
+void RenderingService::collect(const CollectContext& context) {
     list_.clear();
-    const CollectContext context{view.bounds(target.size), alpha};
     for (const auto& source : sources_) {
         source->collect(world_, context, list_);
     }
     list_.sort();
+}
+
+std::unordered_map<std::uint64_t, Handle<corgi::GameObject>> RenderingService::owners() const {
+    std::unordered_map<std::uint64_t, Handle<corgi::GameObject>> result;
+    for (const auto& root : world_.scene().roots()) {
+        forEachInTree(*root, [&](corgi::GameObject& object) {
+            for (const corgi::Component* component : object.allComponents()) {
+                result.emplace(component->creationIndex(), object.handle());
+            }
+        });
+    }
+    return result;
+}
+
+std::vector<std::vector<std::array<Vec2, 4>>> RenderingService::drawnShapes(
+    std::span<const Handle<corgi::GameObject>> objects, float alpha) {
+    constexpr float limit = 1e30f;
+    std::unordered_map<std::uint64_t, std::size_t> wanted;
+    for (std::size_t i = 0; i < objects.size(); ++i) {
+        if (const corgi::GameObject* object = world_.find(objects[i])) {
+            for (const corgi::Component* component : object->allComponents()) {
+                wanted.emplace(component->creationIndex(), i);
+            }
+        }
+    }
+    std::vector<std::vector<std::array<Vec2, 4>>> shapes(objects.size());
+    if (wanted.empty()) {
+        return shapes;
+    }
+    collect({{-limit, -limit, 2 * limit, 2 * limit}, alpha});
+    for (const RenderItem& item : list_.items()) {
+        if (const auto found = wanted.find(item.key.creation); found != wanted.end()) {
+            for (const SpriteInstance& sprite : list_.instances().subspan(item.first, item.count)) {
+                shapes[found->second].push_back(cornersOf(sprite));
+            }
+        }
+    }
+    return shapes;
+}
+
+std::optional<Rect> RenderingService::drawnBounds(std::span<const Handle<corgi::GameObject>> objects, float alpha) {
+    constexpr float limit = std::numeric_limits<float>::max();
+    Vec2 low{limit, limit};
+    Vec2 high{-limit, -limit};
+    for (const auto& shapes : drawnShapes(objects, alpha)) {
+        for (const auto& corners : shapes) {
+            for (const Vec2 corner : corners) {
+                low = {std::min(low.x, corner.x), std::min(low.y, corner.y)};
+                high = {std::max(high.x, corner.x), std::max(high.y, corner.y)};
+            }
+        }
+    }
+    return low.x <= high.x ? std::optional(Rect{low.x, low.y, high.x - low.x, high.y - low.y}) : std::nullopt;
+}
+
+std::vector<Handle<corgi::GameObject>> RenderingService::drawnIn(const Rect& area, float alpha) {
+    // Sources may leave out what only touches the area, so they are asked for a little more.
+    const float margin = 1e-3f + 1e-5f * std::max(length(area.min()), length(area.max()));
+    collect({{area.x - margin, area.y - margin, area.width + 2 * margin, area.height + 2 * margin}, alpha});
+
+    if (list_.items().empty()) {
+        return {};
+    }
+    const auto owners = this->owners();
+    std::vector<Handle<corgi::GameObject>> result;
+    for (const RenderItem& item : std::views::reverse(list_.items())) {
+        const auto sprites = list_.instances().subspan(item.first, item.count);
+        const auto owner = owners.find(item.key.creation);
+        if (owner != owners.end() && std::ranges::find(result, owner->second) == result.end() &&
+            std::ranges::any_of(sprites, [&](const SpriteInstance& sprite) { return touches(sprite, area); })) {
+            result.push_back(owner->second);
+        }
+    }
+    return result;
+}
+
+Result<void> RenderingService::draw(const View& view, const RenderTarget& target, std::optional<Color> background,
+                                    float alpha) {
+    collect({view.bounds(target.size), alpha});
     MUTT_TRY(renderer_.draw(list_, view, target, background));
     return renderer_.drawLines(world_.debugDraw().lines(), view, target);
 }

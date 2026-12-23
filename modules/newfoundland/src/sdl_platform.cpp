@@ -1,9 +1,13 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <functional>
+#include <memory>
+#include <mutex>
 #include <unordered_map>
 
 #include "interop/sdl_interop.h"
+#include "mutt/basenji/assert.h"
 #include "mutt/beagle/log.h"
 #include "mutt/newfoundland/platform.h"
 
@@ -85,6 +89,25 @@ std::optional<GamepadAxis> toAxis(Uint8 axis) {
     }
 }
 
+// SDL may answer a dialog on another thread, or after the platform is gone.
+struct DialogAnswers {
+    std::mutex mutex;
+    std::vector<FolderChosenEvent> events;
+};
+
+void SDLCALL onFolderChosen(void* user, const char* const* files, int) {
+    const std::unique_ptr<std::shared_ptr<DialogAnswers>> answers(static_cast<std::shared_ptr<DialogAnswers>*>(user));
+    FolderChosenEvent event;
+    if (!files) {
+        event.error = SDL_GetError();
+    } else if (*files) {
+        event.path = *files;
+        std::ranges::replace(*event.path, '\\', '/');
+    }
+    const std::lock_guard lock((*answers)->mutex);
+    (*answers)->events.push_back(std::move(event));
+}
+
 class SdlPlatform final : public Platform {
 public:
     ~SdlPlatform() override {
@@ -148,8 +171,16 @@ public:
         events_.clear();
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
+            if (hook_) {
+                hook_(event);
+            }
             translate(event);
         }
+        const std::lock_guard lock(answers_->mutex);
+        for (FolderChosenEvent& answer : answers_->events) {
+            events_.push_back(std::move(answer));
+        }
+        answers_->events.clear();
         return events_;
     }
 
@@ -160,6 +191,34 @@ public:
     void showError(std::string_view title, std::string_view text) override {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, std::string(title).c_str(), std::string(text).c_str(), nullptr);
     }
+
+    void setWindowTitle(WindowId window, const std::string& title) override {
+        if (SDL_Window* found = find(window)) {
+            SDL_SetWindowTitle(found, title.c_str());
+        }
+    }
+
+    std::string clipboardText() override {
+        char* text = SDL_GetClipboardText();
+        std::string result = text ? text : "";
+        SDL_free(text);
+        return result;
+    }
+
+    Result<void> setClipboardText(const std::string& text) override {
+        if (!SDL_SetClipboardText(text.c_str())) {
+            return Error(ErrorCode::Unavailable, std::string("could not use the clipboard: ") + SDL_GetError());
+        }
+        return {};
+    }
+
+    void openFolderDialog(WindowId window, const std::string& folder) override {
+        MUTT_ASSERT_MAIN_THREAD();
+        SDL_ShowOpenFolderDialog(onFolderChosen, new std::shared_ptr<DialogAnswers>(answers_), find(window),
+                                 folder.empty() ? nullptr : folder.c_str(), false);
+    }
+
+    void setEventHook(std::function<void(const SDL_Event&)> hook) { hook_ = std::move(hook); }
 
     SDL_Window* find(WindowId window) const {
         const auto it = windows_.find(window);
@@ -270,6 +329,8 @@ private:
     std::unordered_map<WindowId, SDL_Window*> windows_;
     std::unordered_map<SDL_JoystickID, SDL_Gamepad*> gamepads_;
     std::vector<PlatformEvent> events_;
+    std::function<void(const SDL_Event&)> hook_;
+    std::shared_ptr<DialogAnswers> answers_ = std::make_shared<DialogAnswers>();
 };
 
 }  // namespace
@@ -283,6 +344,12 @@ Result<std::unique_ptr<Platform>> createSdlPlatform() {
 SDL_Window* interop::sdlWindow(Platform& platform, WindowId window) {
     auto* sdl = dynamic_cast<SdlPlatform*>(&platform);
     return sdl ? sdl->find(window) : nullptr;
+}
+
+void interop::setEventHook(Platform& platform, std::function<void(const SDL_Event&)> hook) {
+    if (auto* sdl = dynamic_cast<SdlPlatform*>(&platform)) {
+        sdl->setEventHook(std::move(hook));
+    }
 }
 
 }  // namespace mutt::newfoundland

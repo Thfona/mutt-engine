@@ -81,7 +81,9 @@ docs/specs/
 
 Public headers never include third-party headers. A CI script, `cmake/check_public_headers.py`, scans `modules/*/include` and fails if one does. It also checks every module's includes against the table in §1.1.
 
-Dalmatian, Basset, and Shepherd need raw SDL objects, such as the window. Newfoundland provides these through `src/interop/sdl_interop.h`, which is not a public header. CMake exposes that folder to those three modules only.
+Dalmatian, Basset, and Shepherd need raw SDL objects, such as the window. Newfoundland provides these through `src/interop/sdl_interop.h`, which is not a public header. CMake exposes that folder to those three modules only. It also passes SDL's own events to a hook, because Dear ImGui reads them itself.
+
+Dalmatian does the same for the GPU with `src/interop/gpu_interop.h`, which only Shepherd may use.
 
 ## 2. Module interface
 

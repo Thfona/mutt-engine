@@ -7,6 +7,7 @@
 #include <tuple>
 #include <unordered_map>
 
+#include "interop/gpu_interop.h"
 #include "sdl_interop.h"
 #include "mutt/basenji/assert.h"
 #include "mutt/beagle/log.h"
@@ -352,6 +353,14 @@ public:
 
     PixelSize windowSize() const override { return platform_ ? platform_->windowSize(windowId_) : PixelSize{}; }
 
+    SDL_GPUDevice* device() const { return device_; }
+    SDL_GPUCommandBuffer* commands() const { return commands_; }
+    SDL_GPUTexture* texture(TextureId id) const {
+        const auto it = textures_.find(id);
+        return it != textures_.end() ? it->second.texture : nullptr;
+    }
+    SDL_GPUTexture* target(TextureId id) const { return id == TextureId::None ? swapchain_ : texture(id); }
+
     std::string description() const override {
         const SDL_PropertiesID properties = SDL_GetGPUDeviceProperties(device_);
         return std::string(SDL_GetStringProperty(properties, SDL_PROP_GPU_DEVICE_NAME_STRING, "unknown adapter")) +
@@ -500,6 +509,28 @@ Result<std::unique_ptr<GpuDevice>> open(Platform* platform, WindowId window, con
 }
 
 }  // namespace
+
+SDL_GPUDevice* interop::sdlDevice(GpuDevice& gpu) {
+    const auto* device = dynamic_cast<SdlGpuDevice*>(&gpu);
+    return device ? device->device() : nullptr;
+}
+
+SDL_GPUTexture* interop::sdlTexture(GpuDevice& gpu, TextureId texture) {
+    const auto* device = dynamic_cast<SdlGpuDevice*>(&gpu);
+    return device ? device->texture(texture) : nullptr;
+}
+
+SDL_GPUCommandBuffer* interop::sdlCommands(GpuDevice& gpu) {
+    const auto* device = dynamic_cast<SdlGpuDevice*>(&gpu);
+    return device ? device->commands() : nullptr;
+}
+
+SDL_GPUTexture* interop::sdlTarget(GpuDevice& gpu, const RenderTarget& target) {
+    const auto* device = dynamic_cast<SdlGpuDevice*>(&gpu);
+    return device ? device->target(target.texture) : nullptr;
+}
+
+SDL_GPUTextureFormat interop::sdlFormat(TextureFormat format) { return toSdl(format); }
 
 Result<std::unique_ptr<GpuDevice>> createGpuDevice(Platform& platform, WindowId window, const GpuOptions& options) {
     return open(&platform, window, options);
