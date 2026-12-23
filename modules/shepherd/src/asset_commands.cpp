@@ -631,6 +631,29 @@ Result<std::string> createClip(Document& document, const std::string& folder, st
     return createFile(document, folder, withExtension(std::move(name), ".anim"), std::move(file));
 }
 
+Result<std::string> createStates(Document& document, const std::string& folder, std::string name,
+                                 const std::string& clip) {
+    if (document.engine().assets().typeOf(clip) != poodle::Clip::assetTypeName) {
+        return Error(ErrorCode::InvalidArgument, "choose the clip of the first state");
+    }
+    MUTT_TRY_ASSIGN(const collie::AssetReference reference, referenceTo(document, clip));
+    Object clipEntry;
+    clipEntry.set("$asset", reference.id.toString());
+    clipEntry.set("path", reference.path);
+    Object state;
+    state.set("clip", std::move(clipEntry));
+    const std::string file = clip.substr(clip.rfind('/') + 1);
+    const std::string stateName = file.substr(0, file.rfind('.'));
+    Object states;
+    states.set(stateName, std::move(state));
+    Object content = collie::makeFile("mutt.states", 1);
+    content.set("parameters", Object());
+    content.set("start", stateName);
+    content.set("states", std::move(states));
+    content.set("transitions", Array());
+    return createFile(document, folder, withExtension(std::move(name), ".states"), std::move(content));
+}
+
 Result<Imported> importFiles(Document& document, std::span<const std::string> outside, const std::string& folder) {
     const newfoundland::FileSystem& files = filesOf(document);
     Imported result;

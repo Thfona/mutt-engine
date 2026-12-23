@@ -32,7 +32,24 @@ Result<void> removeLayer(collie::Object& section, const std::string& name);
 bool layersInteract(const collie::Object& physics, std::string_view a, std::string_view b);
 void setLayersInteract(collie::Object& physics, const std::string& a, const std::string& b, bool interact);
 
+// --- Audio groups, in the data of the "audio" section ---
+
+// The groups of the project and those that always exist, which are music, effects, and ui.
+bool isBuiltInGroup(std::string_view name);
+// A built-in group keeps its name.
+Result<void> renameGroup(collie::Object& audio, const std::string& from, const std::string& to);
+
 // --- Input ---
+
+// The contexts of the "input" section: "default", "ui", and those of the project.
+std::vector<std::string> contextNames(const collie::Object& input);
+Result<void> addContext(collie::Object& input, const std::string& name);
+// "default" and "ui" are built in, so they can be neither renamed nor removed.
+Result<void> renameContext(collie::Object& input, const std::string& from, const std::string& to);
+Result<void> removeContext(collie::Object& input, const std::string& name);
+// The actions of a context, as in the project file. Those of the UI include what the project leaves as it is.
+collie::Object actionsOf(const collie::Object& input, const std::string& context);
+void setActionsOf(collie::Object& input, const std::string& context, collie::Object actions);
 
 // Every input that can be bound to an action of a type, such as "key:Space". One half of a pair takes what a button
 // does.

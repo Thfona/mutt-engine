@@ -5,12 +5,14 @@ mutt_add_module(basset
     src/audio_settings.cpp
     src/audio_source.cpp
     src/basset_module.cpp
+    src/clip_player.cpp
     src/mixer.cpp
   DEPENDS basenji beagle newfoundland collie labrador corgi
   PRIVATE_LIBRARIES mutt_sdl3_mixer SDL3::SDL3)
 
 mutt_add_tests(basset
   SOURCES
+    tests/clip_player_tests.cpp
     tests/clip_tests.cpp
     tests/playing_tests.cpp)
 if(MUTT_BUILD_TESTS)

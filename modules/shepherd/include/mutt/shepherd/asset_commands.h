@@ -64,6 +64,9 @@ Result<std::string> createTileset(Document& document, const std::string& folder,
                                   const std::string& image, dalmatian::PixelSize tile);
 Result<std::string> createClip(Document& document, const std::string& folder, std::string name,
                                const std::string& image, dalmatian::PixelSize frame);
+// Animation states that begin with one, which shows this clip and is named after it.
+Result<std::string> createStates(Document& document, const std::string& folder, std::string name,
+                                 const std::string& clip);
 
 struct Imported {
     std::vector<std::string> paths;
