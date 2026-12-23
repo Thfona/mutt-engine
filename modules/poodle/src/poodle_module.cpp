@@ -2,6 +2,7 @@
 
 #include "mutt/corgi/game_object.h"
 #include "mutt/corgi/world.h"
+#include "mutt/dalmatian/sprite_renderer.h"
 #include "mutt/poodle/animator.h"
 
 namespace mutt::poodle {
@@ -25,6 +26,8 @@ public:
 
 void PoodleModule::registerTypes(collie::TypeRegistry& registry) {
     registry.component<Animator>("Animator")
+        .category("Animation")
+        .requires_<dalmatian::SpriteRenderer>()
         .description("Plays an animation clip with the SpriteRenderer of its object.")
         .property("clip", &Animator::clip, &Animator::setClip, Attr::tooltip("The current clip"))
         .property("playOnStart", &Animator::playOnStart, &Animator::setPlayOnStart, Attr::tooltip("Starts by itself"))

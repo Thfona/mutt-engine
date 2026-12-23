@@ -1,10 +1,12 @@
 #pragma once
 
+#include <span>
 #include <string>
 #include <unordered_map>
 
 #include "mutt/collie/serialize.h"
 #include "mutt/corgi/scene.h"
+#include "mutt/corgi/scene_edit.h"
 
 namespace mutt::corgi {
 
@@ -23,9 +25,17 @@ struct SceneReader final : private collie::ReferenceReader {
     explicit SceneReader(Scene& target) : scene(target) {}
 
     Result<void> read(const collie::Object& file);
+    // Changes objects of a scene that is being edited.
+    Result<void> apply(std::span<const ObjectChange> changes);
 
 private:
-    struct Entry;
+    struct Entry {
+        const collie::Object* object = nullptr;
+        Id64 id;
+        std::string name = "GameObject";
+        std::vector<std::size_t> children;
+        std::optional<std::size_t> parent;
+    };
     struct PendingComponent {
         Component* component;
         const collie::Object* properties;
@@ -33,6 +43,8 @@ private:
 
     Result<void> createObject(const Entry& entry, GameObject* parent);
     Result<void> createComponent(GameObject& object, const collie::Value& value);
+    Result<void> changeObject(GameObject& object, const collie::Object& data);
+    Result<void> changeProperties(Component& component, const collie::Object& values);
 
     Result<collie::Var> object(const collie::FileReference& reference) override;
     Result<collie::Var> component(const collie::FileReference& reference) override;

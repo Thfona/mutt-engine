@@ -53,7 +53,7 @@ struct PropertyType {
 };
 
 struct Attr {
-    enum class Type { Min, Max, Tooltip, ReadOnly, Transient, RenamedFrom };
+    enum class Type { Min, Max, Tooltip, ReadOnly, Transient, RenamedFrom, Label, Step, Multiline, Choices };
     Type type;
     double number = 0.0;
     std::string text;
@@ -64,7 +64,16 @@ struct Attr {
     static Attr readOnly() { return {Type::ReadOnly, 0.0, {}}; }
     static Attr transient() { return {Type::Transient, 0.0, {}}; }
     static Attr renamedFrom(std::string name) { return {Type::RenamedFrom, 0.0, std::move(name)}; }
+    // For the Inspector: its name there, the change of a number per step of dragging, a large text field, and the name of
+    // a list that fills a drop-down, such as "renderLayers".
+    static Attr label(std::string text) { return {Type::Label, 0.0, std::move(text)}; }
+    static Attr step(double value) { return {Type::Step, value, {}}; }
+    static Attr multiline() { return {Type::Multiline, 0.0, {}}; }
+    static Attr choices(std::string list) { return {Type::Choices, 0.0, std::move(list)}; }
 };
+
+// The name that people see: "maxGroundAngle" becomes "Max Ground Angle".
+std::string labelFor(std::string_view name);
 
 struct Property {
     std::string name;
@@ -75,6 +84,10 @@ struct Property {
     bool readOnly = false;
     bool transient = false;
     std::vector<std::string> renamedFrom;
+    std::string label;  // made from the name if none is given
+    std::optional<double> step;
+    bool multiline = false;
+    std::string choices;
     Var defaultValue;  // empty for a read-only property
 
     // The object is a pointer as returned by TypeInfo::pointer.
@@ -105,6 +118,13 @@ struct Method {
     std::function<void(Method&, const TypeRegistry&)> describe;
 };
 
+// A component that another one needs on the same object.
+struct Requirement {
+    const TypeInfo* type = nullptr;  // this type or one based on it
+    const TypeInfo* add = nullptr;   // added if there is none
+    std::function<void(Requirement&, const TypeRegistry&)> describe{};
+};
+
 enum class TypeKind { Component, Struct, Enum, Event, Service, Object };
 
 struct TypeInfo {
@@ -121,6 +141,8 @@ struct TypeInfo {
     std::vector<std::pair<std::string, std::int64_t>> enumerators;
 
     // Components only.
+    std::string category;  // group in the list of components
+    std::vector<Requirement> requirements;
     std::function<std::unique_ptr<Reflected>()> create;
     // Structs and events only.
     std::function<std::shared_ptr<void>()> construct;
@@ -387,6 +409,16 @@ public:
         return *this;
     }
 
+    TypeBuilder& category(std::string name) {
+        info_->category = std::move(name);
+        return *this;
+    }
+
+    // Adding this component adds the other one first if it is missing. If Required cannot be created itself, Added names
+    // a type to add. The types may be registered later.
+    template <class Required, class Added = Required>
+    TypeBuilder& requires_();
+
     TypeBuilder& description(std::string text) {
         info_->description = std::move(text);
         return *this;
@@ -476,6 +508,8 @@ private:
         info.construct = [] { return std::shared_ptr<void>(std::make_shared<T>()); };
         return {*this, info};
     }
+
+    void checkRequirements();
 
     std::vector<std::unique_ptr<TypeInfo>> types_;
     std::unordered_map<std::type_index, TypeInfo*> byType_;
@@ -575,7 +609,14 @@ TypeBuilder<T>& TypeBuilder<T>::add(std::string name, Getter getter, Setter sett
             case Attr::Type::ReadOnly: property.readOnly = true; break;
             case Attr::Type::Transient: property.transient = true; break;
             case Attr::Type::RenamedFrom: property.renamedFrom.push_back(attribute.text); break;
+            case Attr::Type::Label: property.label = attribute.text; break;
+            case Attr::Type::Step: property.step = attribute.number; break;
+            case Attr::Type::Multiline: property.multiline = true; break;
+            case Attr::Type::Choices: property.choices = attribute.text; break;
         }
+    }
+    if (property.label.empty()) {
+        property.label = labelFor(property.name);
     }
     if (info_->findProperty(property.name)) {
         registry_->addProblem(info_->name + " has two properties called " + property.name);
@@ -686,6 +727,19 @@ TypeBuilder<T>& TypeBuilder<T>::method(std::string name, Function function,
 }
 
 template <class T>
+template <class Required, class Added>
+TypeBuilder<T>& TypeBuilder<T>::requires_() {
+    static_assert(std::is_base_of_v<Required, Added>);
+    Requirement requirement;
+    requirement.describe = [](Requirement& target, const TypeRegistry& registry) {
+        target.type = registry.find<Required>();
+        target.add = registry.find<Added>();
+    };
+    info_->requirements.push_back(std::move(requirement));
+    return *this;
+}
+
+template <class T>
 template <class Base>
 TypeBuilder<T>& TypeBuilder<T>::base() {
     static_assert(std::is_base_of_v<Base, T>);
@@ -695,8 +749,12 @@ TypeBuilder<T>& TypeBuilder<T>::base() {
         return *this;
     }
     info_->base = base;
+    if (info_->category.empty()) {
+        info_->category = base->category;
+    }
     info_->properties.insert(info_->properties.begin(), base->properties.begin(), base->properties.end());
     info_->methods.insert(info_->methods.begin(), base->methods.begin(), base->methods.end());
+    info_->requirements.insert(info_->requirements.begin(), base->requirements.begin(), base->requirements.end());
     return *this;
 }
 

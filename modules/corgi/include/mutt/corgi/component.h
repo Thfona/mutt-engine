@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 #include "mutt/basenji/handle.h"
@@ -48,6 +49,8 @@ public:
     // The registered type. nullptr for a component whose type is unknown.
     const collie::TypeInfo* type() const { return type_; }
     std::string_view typeName() const;
+    // What must be on the same object. By default, what the type declares.
+    virtual std::span<const collie::Requirement> requirements() const;
     Id64 fileId() const { return fileId_; }
     // Higher for components created later. Used to keep the order of equal elements stable.
     std::uint64_t creationIndex() const { return creationIndex_; }
@@ -59,8 +62,9 @@ public:
     // Whether it runs: it is enabled, its object is active, and it is not being destroyed. In play mode, OnCreate must
     // have run as well.
     bool isActive() const;
-    // It stays valid without receiving updates until step 6 of the frame.
-    void destroy();
+    // It stays valid without receiving updates until step 6 of the frame. Refused for a Transform, and for a component
+    // that another one on the object needs.
+    Result<void> destroy();
     bool isDestroyed() const;
 
 protected:

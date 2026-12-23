@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <span>
 #include <string>
 
 #include "mutt/corgi/component.h"
@@ -26,6 +27,8 @@ public:
     const labrador::AssetRef<ScriptAsset>& script() const { return script_; }
     // Refused once the script has started to run.
     Result<void> setScript(labrador::AssetRef<ScriptAsset> script);
+    // Empty while a scene is only edited, because no script file is run then.
+    std::span<const collie::Requirement> requirements() const override;
 
 protected:
     corgi::Callbacks callbacks() const override;

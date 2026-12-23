@@ -46,6 +46,9 @@ private:
 };
 
 class EarlyRecorder final : public Recorder {};
+// Dependent needs a Middle, which needs a Recorder.
+class Middle final : public Component {};
+class Dependent final : public Component {};
 
 struct Ping {
     int number = 0;
@@ -77,6 +80,8 @@ struct Fixture {
             .property("other", &Recorder::other)
             .property("list", &Recorder::list);
         registry.component<EarlyRecorder>("EarlyRecorder").base<Recorder>().executionOrder(-10);
+        registry.component<Dependent>("Dependent").requires_<Middle>();
+        registry.component<Middle>("Middle").requires_<Recorder>();
         registry.event<Ping>("Ping").property("number", &Ping::number);
         registry.event<Pong>("Pong").property("number", &Pong::number).property("sender", &Pong::sender);
         REQUIRE(registry.finish().ok());

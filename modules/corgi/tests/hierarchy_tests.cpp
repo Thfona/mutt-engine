@@ -70,3 +70,76 @@ TEST_CASE("objects are found by name in tree order") {
     CHECK(f.scene().find("y") == nullptr);
     CHECK(a->findChild("x") == nested);
 }
+
+TEST_CASE("adding a component first adds everything that it needs") {
+    Fixture f;
+    GameObject* object = f.scene().createObject("a");
+    SECTION("by type") { object->addComponent<Dependent>(); }
+    SECTION("by registered type") { REQUIRE(object->addComponent(*f.registry.findByName("Dependent")).ok()); }
+    const auto all = object->allComponents();
+    REQUIRE(all.size() == 4);
+    CHECK(all[1]->typeName() == "Recorder");
+    CHECK(all[2]->typeName() == "Middle");
+    CHECK(all[3]->typeName() == "Dependent");
+}
+
+TEST_CASE("a derived type satisfies a requirement") {
+    Fixture f;
+    GameObject* object = f.scene().createObject("a");
+    object->addComponent<EarlyRecorder>();
+    object->addComponent<Middle>();
+    CHECK(object->allComponents().size() == 3);
+}
+
+TEST_CASE("a component that another one needs cannot be removed") {
+    Fixture f;
+    GameObject* object = f.scene().createObject("a");
+    object->addComponent<Middle>();
+    auto* recorder = object->getComponent<Recorder>();
+    const auto refused = recorder->destroy();
+    REQUIRE_FALSE(refused.ok());
+    CHECK(refused.error().message().find("Recorder") != std::string::npos);
+    CHECK(refused.error().message().find("Middle") != std::string::npos);
+    CHECK_FALSE(recorder->isDestroyed());
+
+    SECTION("unless there is another one") {
+        object->addComponent<EarlyRecorder>();
+        CHECK(recorder->destroy().ok());
+    }
+    SECTION("unless the one that needs it goes first") {
+        REQUIRE(object->getComponent<Middle>()->destroy().ok());
+        CHECK(recorder->destroy().ok());
+    }
+    SECTION("but the whole object can") {
+        object->destroy();
+        f.frame();
+        CHECK(f.world->objectCount() == 0);
+    }
+}
+
+TEST_CASE("a scene file without a required component still loads") {
+    Fixture f;
+    REQUIRE(f.world
+                ->loadSceneText(R"({"format": "mutt.scene", "version": 1, "objects": [
+                    {"id": "0000000000000001", "name": "a", "components": [
+                      {"id": "00000000000000a1", "type": "Dependent"}]}]})",
+                                "res://a.scene")
+                .ok());
+    const GameObject* object = f.scene().find("a");
+    CHECK(object->getComponent<Recorder>());
+    CHECK(object->getComponent<Middle>());
+    CHECK(f.log->contains("the Dependent of \"a\" needs a Recorder, which is not in the scene file. It was added"));
+}
+
+TEST_CASE("a required component may come later in a scene file") {
+    Fixture f;
+    REQUIRE(f.world
+                ->loadSceneText(R"({"format": "mutt.scene", "version": 1, "objects": [
+                    {"id": "0000000000000001", "name": "a", "components": [
+                      {"id": "00000000000000a1", "type": "Middle"},
+                      {"id": "00000000000000a2", "type": "Recorder"}]}]})",
+                                "res://a.scene")
+                .ok());
+    CHECK(f.scene().find("a")->allComponents().size() == 3);
+    CHECK(f.log->warningCount() == 0);
+}

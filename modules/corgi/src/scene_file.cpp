@@ -4,6 +4,7 @@
 #include "mutt/beagle/log.h"
 #include "mutt/corgi/world.h"
 #include "scene_reader.h"
+#include "scene_writer.h"
 
 namespace mutt::corgi {
 namespace {
@@ -93,14 +94,6 @@ Result<void> checkPrefab(const Value& value) {
 }  // namespace
 
 // --- Reading ----------------------------------------------------------------------------------------------------
-
-struct SceneReader::Entry {
-    const Object* object = nullptr;
-    Id64 id;
-    std::string name = "GameObject";
-    std::vector<std::size_t> children;
-    std::optional<std::size_t> parent;
-};
 
 Result<void> SceneReader::read(const Object& file) {
     warnAboutUnknownKeys(file, {"format", "version", "objects"}, scene.path());
@@ -232,7 +225,8 @@ Result<void> SceneReader::createComponent(GameObject& object, const Value& value
     Component* component = nullptr;
     const collie::TypeInfo* type = scene.world().registry().findByName(name);
     if (type) {
-        MUTT_TRY_ASSIGN(component, object.addComponent(*type));
+        // What it needs may come later in the file. The world adds what is missing in the end.
+        MUTT_TRY_ASSIGN(component, object.createComponent(*type));
         pending.push_back({component, properties});
     } else {
         MUTT_LOG_WARN("corgi", "\"{}\" has a component of the unknown type {}. It does nothing, and is kept in the file",
@@ -283,112 +277,106 @@ Result<collie::Var> SceneReader::asset(const collie::AssetReference& reference, 
 
 // --- Writing ----------------------------------------------------------------------------------------------------
 
-struct SceneWriter final : private collie::ReferenceWriter {
-    explicit SceneWriter(const Scene& source) : scene(source) {}
-
-    Result<std::string> write() const {
-        Array list;
-        for (const auto& root : scene.roots()) {
-            MUTT_TRY(writeTree(*root, list));
-        }
-        Object file = collie::makeFile("mutt.scene", sceneVersion);
-        file.set("objects", std::move(list));
-        return collie::write(std::move(file));
+Result<std::string> SceneWriter::write() const {
+    Array list;
+    for (const auto& root : scene.roots()) {
+        MUTT_TRY(writeTree(*root, list));
     }
+    Object file = collie::makeFile("mutt.scene", sceneVersion);
+    file.set("objects", std::move(list));
+    return collie::write(std::move(file));
+}
 
-private:
-    Result<void> writeTree(const GameObject& object, Array& list) const {
-        if (object.isDestroyed()) {
-            return {};
-        }
-        auto written = writeObject(object);
-        if (!written) {
-            return std::move(written).error().withContext(std::format("object \"{}\"", object.name()));
-        }
-        list.push_back(std::move(written).value());
-        for (const auto& child : object.children()) {
-            MUTT_TRY(writeTree(*child, list));
-        }
+Result<void> SceneWriter::writeTree(const GameObject& object, Array& list) const {
+    if (object.isDestroyed()) {
         return {};
     }
-
-    Result<Value> writeObject(const GameObject& object) const {
-        Object result;
-        result.set("id", object.fileId().toString());
-        if (object.name() != "GameObject") {
-            result.set("name", object.name());
-        }
-        if (!object.active()) {
-            result.set("active", false);
-        }
-        if (object.runWhilePaused()) {
-            result.set("runWhilePaused", true);
-        }
-        if (object.parent()) {
-            result.set("parent", object.parent()->fileId().toString());
-        }
-        MUTT_TRY_ASSIGN(Object transform, properties(object.transform()));
-        if (!transform.empty()) {
-            result.set("transform", std::move(transform));
-        }
-        Array components;
-        for (const Component* component : object.allComponents()) {
-            if (component == &object.transform() || component->isDestroyed()) {
-                continue;
-            }
-            Object item;
-            item.set("id", component->fileId().toString());
-            if (component->type()) {
-                item.set("type", component->type()->name);
-            } else {
-                item.set("type", static_cast<const UnknownComponent*>(component)->name);
-            }
-            if (!component->enabled()) {
-                item.set("enabled", false);
-            }
-            MUTT_TRY_ASSIGN(Object values, properties(*component));
-            item.set("properties", std::move(values));
-            components.emplace_back(std::move(item));
-        }
-        result.set("components", std::move(components));
-        return Value(std::move(result));
+    auto written = writeObject(object);
+    if (!written) {
+        return std::move(written).error().withContext(std::format("object \"{}\"", object.name()));
     }
-
-    Result<Object> properties(const Component& component) const {
-        if (!component.type()) {
-            return static_cast<const UnknownComponent&>(component).properties;
-        }
-        MUTT_TRY_ASSIGN(Object result, collie::writeProperties(*component.type(),
-                                                               collie::TypeInfo::pointer(component), this));
-        for (const auto& [name, value] : component.unknownProperties_) {
-            if (!result.contains(name)) {
-                result.set(name, value);
-            }
-        }
-        return result;
+    list.push_back(std::move(written).value());
+    for (const auto& child : object.children()) {
+        MUTT_TRY(writeTree(*child, list));
     }
+    return {};
+}
 
-    std::optional<collie::FileReference> object(collie::ObjectRef reference) const override {
-        const GameObject* object = scene.world().find(Handle<GameObject>{reference.index, reference.generation});
-        if (!object || object->isDestroyed() || &object->scene() != &scene) {
-            return std::nullopt;
-        }
-        return collie::FileReference{{object->fileId()}, std::nullopt};
+Result<Value> SceneWriter::writeObject(const GameObject& object) const {
+    Object result;
+    result.set("id", object.fileId().toString());
+    if (object.name() != "GameObject") {
+        result.set("name", object.name());
     }
-    std::optional<collie::FileReference> component(collie::ComponentRef reference) const override {
-        const Component* component = scene.world().find(Handle<Component>{reference.index, reference.generation});
-        if (!component || component->isDestroyed() || &component->gameObject().scene() != &scene) {
-            return std::nullopt;
-        }
-        collie::FileReference result{{component->gameObject().fileId()}, std::nullopt};
-        if (component != &component->gameObject().transform()) {
-            result.component = component->fileId();
-        }
-        return result;
+    if (!object.active()) {
+        result.set("active", false);
     }
+    if (object.runWhilePaused()) {
+        result.set("runWhilePaused", true);
+    }
+    if (object.parent()) {
+        result.set("parent", object.parent()->fileId().toString());
+    }
+    MUTT_TRY_ASSIGN(Object transform, properties(object.transform()));
+    if (!transform.empty()) {
+        result.set("transform", std::move(transform));
+    }
+    Array components;
+    for (const Component* component : object.allComponents()) {
+        if (component == &object.transform() || component->isDestroyed()) {
+            continue;
+        }
+        Object item;
+        item.set("id", component->fileId().toString());
+        if (component->type()) {
+            item.set("type", component->type()->name);
+        } else {
+            item.set("type", static_cast<const UnknownComponent*>(component)->name);
+        }
+        if (!component->enabled()) {
+            item.set("enabled", false);
+        }
+        MUTT_TRY_ASSIGN(Object values, properties(*component));
+        item.set("properties", std::move(values));
+        components.emplace_back(std::move(item));
+    }
+    result.set("components", std::move(components));
+    return Value(std::move(result));
+}
 
-    const Scene& scene;
-};
+Result<Object> SceneWriter::properties(const Component& component) const {
+    if (!component.type()) {
+        return static_cast<const UnknownComponent&>(component).properties;
+    }
+    MUTT_TRY_ASSIGN(Object result, collie::writeProperties(*component.type(),
+                                                           collie::TypeInfo::pointer(component), this));
+    for (const auto& [name, value] : component.unknownProperties_) {
+        if (!result.contains(name)) {
+            result.set(name, value);
+        }
+    }
+    return result;
+}
+
+std::optional<collie::FileReference> SceneWriter::object(collie::ObjectRef reference) const {
+    const GameObject* object = scene.world().find(Handle<GameObject>{reference.index, reference.generation});
+    if (!object || object->isDestroyed() || &object->scene() != &scene) {
+        return std::nullopt;
+    }
+    return collie::FileReference{{object->fileId()}, std::nullopt};
+}
+
+std::optional<collie::FileReference> SceneWriter::component(collie::ComponentRef reference) const {
+    const Component* component = scene.world().find(Handle<Component>{reference.index, reference.generation});
+    if (!component || component->isDestroyed() || &component->gameObject().scene() != &scene) {
+        return std::nullopt;
+    }
+    collie::FileReference result{{component->gameObject().fileId()}, std::nullopt};
+    if (component != &component->gameObject().transform()) {
+        result.component = component->fileId();
+    }
+    return result;
+}
 
 Result<std::string> writeScene(const Scene& scene) {
     return SceneWriter(scene).write();

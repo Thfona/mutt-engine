@@ -17,6 +17,12 @@ Result<void> Script::setScript(labrador::AssetRef<ScriptAsset> script) {
     return {};
 }
 
+std::span<const collie::Requirement> Script::requirements() const {
+    const ScriptService* service = world().service<ScriptService>();
+    const ScriptClass* type = service && script_ ? service->runtime().classFor(script_.path()) : nullptr;
+    return type ? std::span<const collie::Requirement>(type->requirements) : std::span<const collie::Requirement>();
+}
+
 const Script::Instance* Script::prepare() const {
     if (!instance_) {
         if (const ScriptService* service = world().service<ScriptService>()) {

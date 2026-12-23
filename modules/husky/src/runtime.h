@@ -89,6 +89,7 @@ struct ScriptClass {
     std::array<LuaRef, static_cast<std::size_t>(Callback::Count)> functions;
     corgi::Callbacks callbacks = corgi::Callbacks::None;
     int executionOrder = 0;
+    std::vector<collie::Requirement> requirements;
 };
 
 struct Script::Instance {
@@ -149,6 +150,8 @@ public:
 
     // --- Scripts ---
 
+    // What a script file declares, once it has run. nullptr if it does not load.
+    const ScriptClass* classFor(const std::string& path);
     // Loads the file of a script and makes an instance. nullptr if it does not load.
     std::unique_ptr<Script::Instance> instantiate(const Script& script);
     void call(const Script::Instance& instance, Callback callback, std::optional<float> argument = {});
@@ -236,8 +239,8 @@ private:
     void addBindings(lua_State* L);     // bindings.cpp
     void protectGlobals(lua_State* L);  // sandbox.cpp
 
-    const ScriptClass* classFor(const std::string& path);
     void loadClass(lua_State* L, ScriptClass& type);
+    void readRequirements(lua_State* L, int table, ScriptClass& type) const;
 
     void pushHandle(lua_State* L, HandleData data, const LuaRef& metatable);
     // Fills the table on top of the stack with the members of a type.

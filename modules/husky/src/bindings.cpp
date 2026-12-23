@@ -115,7 +115,7 @@ int addComponent(Runtime& runtime, lua_State* L) {
     Component* component = orThrow(object.addComponent(type));
     for (auto& [property, value] : values) {
         if (const auto result = property->set(TypeInfo::pointer(*component), std::move(value)); !result) {
-            component->destroy();
+            orThrow(component->destroy());
             throw ScriptError{std::format("{}.{}: {}", type.name, property->name, result.error().text())};
         }
     }
@@ -139,11 +139,15 @@ int getScript(Runtime& runtime, lua_State* L) {
 int addScript(Runtime& runtime, lua_State* L) {
     GameObject& object = runtime.checkOwner(L, 1);
     const std::string path = checkScriptPath(L, 2);
+    auto asset = runtime.world().assets().load<ScriptAsset>(path, "a script");
+    if (const ScriptClass* type = asset ? runtime.classFor(path) : nullptr) {
+        object.addRequirements(type->requirements);
+    }
     auto* script = object.addComponent<Script>();
-    orThrow(script->setScript(runtime.world().assets().load<ScriptAsset>(path, "a script")));
+    orThrow(script->setScript(std::move(asset)));
     Runtime::pushInstance(L, *script);
     if (lua_isnil(L, -1)) {
-        script->destroy();
+        orThrow(script->destroy());
         throw ScriptError{std::format("{} did not load", path)};
     }
     return 1;
@@ -166,12 +170,12 @@ int destroyComponent(Runtime& runtime, lua_State* L) {
     if (dynamic_cast<const corgi::Transform*>(&component)) {
         throw ScriptError{"a Transform cannot be destroyed"};
     }
-    component.destroy();
+    orThrow(component.destroy());
     return 0;
 }
 
 int destroyScript(Runtime& runtime, lua_State* L) {
-    runtime.checkScript(L, 1).destroy();
+    orThrow(runtime.checkScript(L, 1).destroy());
     return 0;
 }
 

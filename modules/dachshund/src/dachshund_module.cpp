@@ -28,12 +28,14 @@ private:
 
 void DachshundModule::registerTypes(collie::TypeRegistry& registry) {
     registry.component<Tilemap>("Tilemap")
+        .category("Tiles")
         .base<boxer::Collider>()
         .description("A grid of tiles that is drawn, and solid where its tileset says so.")
         .property("tileset", &Tilemap::tileset, &Tilemap::setTileset)
         .property("cellSize", &Tilemap::cellSize, &Tilemap::setCellSize,
                   Attr::tooltip("World units per tile. The size of the tile in pixels decides if empty"))
-        .property("renderLayer", &Tilemap::renderLayer, &Tilemap::setRenderLayer, Attr::tooltip("A render layer"))
+        .property("renderLayer", &Tilemap::renderLayer, &Tilemap::setRenderLayer,
+                  Attr::tooltip("A render layer"), Attr::choices("renderLayers"))
         .property("order", &Tilemap::order, &Tilemap::setOrder,
                   Attr::tooltip("Higher values are drawn on top within a layer"))
         .property("cells", &Tilemap::cells, &Tilemap::setCells)

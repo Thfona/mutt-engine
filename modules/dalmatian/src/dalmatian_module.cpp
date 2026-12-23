@@ -61,6 +61,7 @@ void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
         .property("wrap", &TextureSettings::wrap);
 
     registry.component<SpriteRenderer>("SpriteRenderer")
+        .category("Rendering")
         .description("Draws an image.")
         .property("sprite", &SpriteRenderer::sprite, &SpriteRenderer::setSprite, Attr::tooltip("The image to draw"))
         .property("region", &SpriteRenderer::region, &SpriteRenderer::setRegion,
@@ -71,11 +72,12 @@ void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
         .property("flipY", &SpriteRenderer::flipY, &SpriteRenderer::setFlipY, Attr::tooltip("Mirrors top and bottom"))
         .property("pivot", &SpriteRenderer::pivot, &SpriteRenderer::setPivot,
                   Attr::tooltip("The point at the position of the object. [0, 0] is the bottom left"))
-        .property("layer", &SpriteRenderer::layer, &SpriteRenderer::setLayer, Attr::tooltip("A render layer"))
+        .property("layer", &SpriteRenderer::layer, &SpriteRenderer::setLayer, Attr::tooltip("A render layer"), Attr::choices("renderLayers"))
         .property("order", &SpriteRenderer::order, &SpriteRenderer::setOrder,
                   Attr::tooltip("Higher values are drawn on top within a layer"));
 
     registry.component<Camera>("Camera")
+        .category("Rendering")
         .description("Shows a part of the world.")
         .property("height", &Camera::height, &Camera::setHeight, Attr::min(0.001), Attr::max(1e6),
                   Attr::tooltip("World units visible vertically"))

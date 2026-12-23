@@ -5,6 +5,7 @@ mutt_add_module(corgi
     src/game_object.cpp
     src/register_types.cpp
     src/scene.cpp
+    src/scene_edit.cpp
     src/scene_file.cpp
     src/scene_service.cpp
     src/transform.cpp
@@ -16,6 +17,7 @@ mutt_add_tests(corgi
     tests/event_tests.cpp
     tests/hierarchy_tests.cpp
     tests/lifecycle_tests.cpp
+    tests/scene_edit_tests.cpp
     tests/scene_file_tests.cpp
     tests/scene_tests.cpp
     tests/transform_tests.cpp)

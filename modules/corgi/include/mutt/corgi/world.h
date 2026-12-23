@@ -110,6 +110,12 @@ public:
         }
     }
 
+    // Edit mode only. Frees everything that was destroyed. In play mode, this happens in step 6 of the frame.
+    void applyDestruction();
+    // Edit mode only. Elements that are otherwise equal are drawn in creation order, which is tree order in a scene that
+    // was just loaded. After objects were moved or restored, this makes the edited scene look the same.
+    void orderByTree();
+
     // --- Events ---
 
     EventChannel& events() { return events_; }
@@ -166,13 +172,14 @@ private:
     GameObject* createObject(Scene& scene, std::string name, GameObject* parent);
     void registerComponent(Component& component);
     void destroyObject(GameObject& object);
-    void destroyComponent(Component& component);
+    Result<void> destroyComponent(Component& component);
 
     // Calls OnEnable or OnDisable if the component should start or stop running.
     void refreshRunning(Component& component);
     void refreshRunning(GameObject& object);
 
     Result<void> replaceScene(const collie::Object& file, const std::string& path);
+    static void addMissingRequirements(Scene& scene);
     void makeLive(Scene& scene);
     // Runs OnCreate for all, then OnEnable for all.
     void createAll(std::vector<Component*> components);
