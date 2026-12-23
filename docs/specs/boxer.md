@@ -165,7 +165,7 @@ Contacts found while moving produce the usual collision events. Box2D's own cont
 
 ## 6. Debug drawing
 
-The `physics` channel shows collider outlines coloured by body type, triggers, contacts, and character ground normals. It can be toggled while a development build runs. Outlines come from component properties, so they also appear in [edit mode](mutt.md#23-edit-mode). Contacts and ground normals need a running simulation.
+The `physics` channel shows collider outlines coloured by body type, triggers, contacts, and character ground normals. It can be toggled while a development build runs, with [F3 in Whippet](whippet.md#2-startup). Outlines come from component properties, so they also appear in [edit mode](mutt.md#23-edit-mode). Contacts and ground normals need a running simulation.
 
 ## 7. Later milestones
 

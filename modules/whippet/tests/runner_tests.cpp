@@ -3,9 +3,14 @@
 #include <filesystem>
 #include <map>
 
+#include "mutt/basenji/assert.h"
 #include "mutt/basenji/id.h"
+#include "mutt/collie/registry.h"
+#include "mutt/corgi/corgi_module.h"
 #include "mutt/corgi/world.h"
+#include "mutt/labrador/asset_manager.h"
 #include "mutt/newfoundland/file_system.h"
+#include "mutt/newfoundland/platform.h"
 #include "mutt/whippet/runner.h"
 
 using namespace mutt;
@@ -110,4 +115,27 @@ TEST_CASE("mistakes in arguments are refused") {
                  std::vector<std::string>{"--frames", "10x"}, std::vector<std::string>{"--gpu", "metal"},
                  std::vector<std::string>{"--log-level", "loud"}, std::vector<std::string>{"folder"});
     CHECK_FALSE(parseArguments(arguments, false).ok());
+}
+
+TEST_CASE("F3 shows and hides the outlines of colliders in development builds only") {
+    basenji::setMainThread();
+    using newfoundland::Key;
+    using newfoundland::KeyEvent;
+    using newfoundland::PlatformEvent;
+    collie::TypeRegistry registry;
+    corgi::CorgiModule().registerTypes(registry);
+    REQUIRE(registry.finish().ok());
+    const auto platform = newfoundland::createNullPlatform();
+    labrador::AssetManager assets{platform->files(), {}};
+    corgi::World world(registry, assets);
+    const std::vector<PlatformEvent> press{KeyEvent{Key::F3, true}, KeyEvent{Key::F3, true, true},
+                                           KeyEvent{Key::F3, false}};
+    const std::vector<PlatformEvent> other{KeyEvent{Key::F4, true}};
+
+    switchDebugDrawing(world, other);
+    CHECK_FALSE(world.debugDraw().isEnabled("physics"));
+    switchDebugDrawing(world, press);
+    CHECK(world.debugDraw().isEnabled("physics") == static_cast<bool>(MUTT_DEV));
+    switchDebugDrawing(world, press);
+    CHECK_FALSE(world.debugDraw().isEnabled("physics"));
 }

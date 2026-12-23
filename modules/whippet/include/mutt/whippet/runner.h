@@ -2,12 +2,15 @@
 
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
 #include "mutt/basenji/result.h"
 #include "mutt/beagle/log.h"
 #include "mutt/corgi/module.h"
+#include "mutt/corgi/world.h"
+#include "mutt/newfoundland/platform.h"
 
 // Runs a game without the editor. See docs/specs/whippet.md.
 
@@ -41,6 +44,9 @@ struct Host {
     // user://
     std::string userFolder;
 };
+
+// Pressing F3 shows or hides the outlines of colliders. Release builds cannot show them.
+void switchDebugDrawing(corgi::World& world, std::span<const newfoundland::PlatformEvent> events);
 
 // Runs until the game ends, and returns the exit code of the program. The arguments do not include its name.
 int runGame(const std::vector<std::string>& arguments, Host host = {});

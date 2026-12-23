@@ -33,5 +33,6 @@ Help the dog find its doghouse, and collect coins on the way. Go into the doghou
 | Jump | Space, W, or Up | South button (A or Cross) |
 | Start over | R | Start |
 | Quit | Escape | Back |
+| Show colliders, in development builds | F3 | |
 
 `samples/cpp_module` shows how a game adds its own component in C++. The [Lua reference](docs/reference/lua.md) lists everything that scripts can use.

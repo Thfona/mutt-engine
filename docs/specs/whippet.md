@@ -50,6 +50,8 @@ If a step fails, Whippet logs the reason, shows a message box unless headless, a
 
 From M2, the release build on Windows does not open a console window. It still writes to the console it was started from.
 
+**Debug drawing.** In development builds, F3 shows or hides the `physics` channel of [debug drawing](beagle.md#2-debug-drawing). The game receives the key as well. Release builds ignore it.
+
 ## 3. The M0 sample
 
 `samples/platformer` is the M0 exit test: scenes made without an editor, with a tilemap level, an animated player using the character controller, coins, a doghouse as the goal that loads a second scene, a following camera, and keyboard and gamepad control.
@@ -87,6 +89,7 @@ It uses the same kind of assets as the M0 sample: original pixel art and sounds 
 - Whippet builds and runs with Shepherd excluded.
 - The sample runs headless for 600 frames in CI without errors, and a test completes its level with simulated keyboard and gamepad input.
 - By hand: the sample can be completed on Windows and Linux.
+- F3 shows and hides the outlines of colliders in development builds, and does nothing in release builds.
 - A missing project, a missing index, and an invalid scene return the documented exit codes.
 - With `project.mutt` or `game.pack` beside the program, `--scene` and `--project` are refused.
 - In M2: the sample game runs headless from start to finish with recorded input, and restores its progress after a restart.

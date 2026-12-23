@@ -142,6 +142,7 @@ private:
             if (engine_->loop().runFrame(*world_, elapsed).quit) {
                 break;
             }
+            switchDebugDrawing(*world_, platform_->events());
             beagle::logger().flushRepeated();
             if (arguments_.headless) {
                 // Frames are always equally long. With a given number of them, there is no reason to wait.
@@ -219,6 +220,15 @@ Result<Arguments> parseArguments(const std::vector<std::string>& arguments, bool
         }
     }
     return result;
+}
+
+void switchDebugDrawing(corgi::World& world, std::span<const newfoundland::PlatformEvent> events) {
+    for (const newfoundland::PlatformEvent& event : events) {
+        const auto* key = std::get_if<newfoundland::KeyEvent>(&event);
+        if (key && key->key == newfoundland::Key::F3 && key->down && !key->repeat) {
+            world.debugDraw().setEnabled("physics", !world.debugDraw().isEnabled("physics"));
+        }
+    }
 }
 
 int runGame(const std::vector<std::string>& arguments, Host host) {
