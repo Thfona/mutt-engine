@@ -243,18 +243,3 @@ TEST_CASE("the Stats panel draws a graph of the running game") {
 }
 
 #endif
-
-TEST_CASE("TEMP prefab picture") {
-    UiDriver ui(true);
-    ui.start(ui.makeProject());
-    REQUIRE(createObject(ui.document(), "Tank", {}, {}, std::vector<std::string_view>{"SpriteRenderer"}).ok());
-    ui.frames(2);
-    const Id64 id = ui.find("Tank").fileId();
-    REQUIRE(createPrefab(ui.document(), id, "res://").ok());
-    CommandScope edit(ui.document(), "Change Order");
-    edit.object(id).set("SpriteRenderer.order", 4);
-    edit.object(id).addComponent("Camera");
-    REQUIRE(edit.commit().ok());
-    ui.frames(3);
-    keep(ui.picture(), "prefab.png");
-}

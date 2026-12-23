@@ -37,7 +37,7 @@ struct PrefabUi : UiDriver {
             wheel(-5);
         }
         const float y = lastCenterOf("##number", "Inspector").y;
-        moveTo({window->ClipRect.Min.x + ImGui::GetFontSize() * 1.2f, y});
+        moveTo({window->Pos.x + ImGui::GetFontSize() * 1.6f, y});
         button(1, true);
         button(1, false);
     }

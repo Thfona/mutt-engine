@@ -360,6 +360,9 @@ A test does every step of it with the same clicks, using the script and the imag
 
 **Creating.** Dragging an object from the Hierarchy to the Assets panel saves it as a prefab, and the object becomes an instance of it. References to objects outside the prefab are cleared in the file and kept as overrides on the instance. A warning lists them.
 
+- The file is named after the object. If there is already one with this name, a number follows it.
+- The object keeps its place, its rotation, and its file IDs. The position and rotation of the root are not a part of the prefab.
+
 **Using.** Dragging a prefab into the Scene view or Hierarchy creates an instance. Instances have their own colour in the Hierarchy.
 
 **Overriding.** Editing an instance changes only that instance. Overridden properties are marked in the Inspector, and right-clicking one offers:
@@ -371,10 +374,18 @@ A test does every step of it with the same clicks, using the script and the imag
 
 The same commands exist for added and removed objects and components, and for the whole instance. **Unlink** turns an instance into ordinary objects.
 
+- They are in the menus of the Hierarchy and of the component, and for the whole instance also at the top of the Inspector, which lists what was removed.
+- With several objects selected, a value can be reverted for all of them, but only one object at a time can change the prefab.
+- A value that refers to an object outside the instance cannot be applied. It stays an override, and a warning names it.
+
 **Editing the prefab.** Double-clicking a prefab opens it in place of the scene, with a bar to return. The scene stays in memory with its unsaved changes. On return, its instances show the new values.
 
 - Prefab edits use the same commands and the same history. Opening a prefab does not clear the history, and undoing a change made in the other document switches to it first.
 - Prefabs edited this way are saved with Ctrl+S. **Apply to prefab** saves the prefab at once, like other asset changes, and undo writes the old file back.
+- If the open prefab has unsaved changes, returning asks whether to save or discard them. Discarding also removes its commands from the history. Before another scene opens or the editor closes, the question is about all unsaved files.
+- A prefab has exactly one root, so objects that are created or pasted at the top level go below it. An instance cannot be pasted into a prefab, because nested prefabs come with M3.
+- A command that would write a prefab is refused while this prefab has unsaved changes.
+- Playing always uses the scene, also while a prefab is open.
 - Internally, an object inside an instance is identified by the path of file IDs from the instance, as in [scene files](corgi.md#73-m2-prefabs).
 
 ### 9.2 M2: Crash recovery
