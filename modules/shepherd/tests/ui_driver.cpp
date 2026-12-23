@@ -1,5 +1,6 @@
 #include "ui_driver.h"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <stdexcept>
 
@@ -195,10 +196,34 @@ void UiDriver::clickAt(ImVec2 position) {
 
 void UiDriver::click(std::string_view label, std::string_view window) { clickAt(centerOf(label, window)); }
 
+void UiDriver::clickLast(std::string_view label, std::string_view window) {
+    const auto last = std::ranges::find_if(items_.rbegin(), items_.rend(), [&](const Item& item) {
+        return (visibleLabel(item.label) == label || item.label == label) &&
+               item.window.find(window) != std::string::npos;
+    });
+    INFO("control " << label << " in " << window);
+    REQUIRE(last != items_.rend());
+    clickAt(last->area.GetCenter());
+}
+
 void UiDriver::clickTab(const char* panel) {
     const ImGuiWindow* window = ImGui::FindWindowByName(panel);
     REQUIRE(window);
     clickAt(window->DC.DockTabItemRect.GetCenter());
+}
+
+void UiDriver::clickPage(const char* page, const char* panel) {
+    ImGuiWindow* window = ImGui::FindWindowByName(panel);
+    REQUIRE(window);
+    ImGuiTabBar* bar = ImGui::GetCurrentContext()->TabBars.GetByKey(window->GetID("Pages"));
+    REQUIRE(bar);
+    for (ImGuiTabItem& tab : bar->Tabs) {
+        if (std::string_view(ImGui::TabBarGetTabName(bar, &tab)) == page) {
+            clickAt({bar->BarRect.Min.x + tab.Offset + tab.Width * 0.5f, bar->BarRect.GetCenter().y});
+            return;
+        }
+    }
+    FAIL("there is no page " << page << " in " << panel);
 }
 
 void UiDriver::doubleClick(std::string_view label, std::string_view window) {
@@ -258,6 +283,26 @@ void UiDriver::fill(std::string_view label, std::string_view text, std::string_v
     click(label, window);
     key(ImGuiMod_Ctrl | ImGuiKey_A);
     type(text);
+}
+
+void UiDriver::fillNumber(std::string_view label, int index, std::string_view number, std::string_view window) {
+    std::vector<ImVec2> places;
+    for (const Item& item : items_) {
+        if (item.label == label && item.window.find(window) != std::string::npos) {
+            places.push_back(item.area.GetCenter());
+        }
+    }
+    INFO("number " << index << " with the label " << label << " in " << window);
+    REQUIRE(static_cast<std::size_t>(index) < places.size());
+    ImGui::GetIO().MouseDoubleClickTime = 0.3f;
+    moveTo(places[static_cast<std::size_t>(index)]);
+    for (int i = 0; i < 2; ++i) {
+        button(0, true);
+        button(0, false);
+    }
+    key(ImGuiMod_Ctrl | ImGuiKey_A);
+    type(number);
+    key(ImGuiKey_Enter);
 }
 
 ui::Session& UiDriver::session() {

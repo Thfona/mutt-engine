@@ -115,7 +115,7 @@ If `configure` fails, startup stops with that error. The editor calls it again w
 
 Built-in modules that need a device receive it through their constructor. For example, `Engine` creates Vizsla with the `Platform` and Dalmatian with the `Platform` and a `GpuDevice`. No module looks these up globally.
 
-A game with C++ code links its modules at build time and passes them to `Engine`. A game that uses only Lua runs on the prebuilt Whippet program. Its `main` calls `runGame` from `mutt_whippet`, which gives it every option of Whippet. The sample `samples/cpp_module` is built and run in CI to prove that no engine change is needed.
+A game with C++ code links its modules at build time and passes them to `Engine`. `mutt_add_game` makes its programs, whose `main` calls `runGame` from `mutt_whippet` or `runEditor` from Shepherd, so they have every option of the standard programs. A game that uses only Lua runs on the prebuilt Whippet program. The sample `samples/cpp_module` is built and run in CI to prove that no engine change is needed.
 
 ### 2.1 Worlds
 
@@ -337,7 +337,7 @@ The HLSL compiler (DXC) is the prebuilt v1.9.2602, fetched by SDL_shadercross's 
 
 An unoptimized `Debug` type is also available for stepping through code. `MUTT_BUILD_EDITOR=OFF` leaves out Shepherd, Bernard, and Dear ImGui.
 
-From M1, `cmake --install` produces a copy of the engine that a game's own CMake project can use through `find_package(Mutt)`, as shown in [shepherd.md §2.3](shepherd.md#23-projects-with-c-modules). A CI test builds a small game with one C++ module this way.
+From M1, `cmake --install` produces a [copy of the engine](#74-installed-copy) for the CMake projects of games.
 
 ### 7.3 Continuous integration
 
@@ -348,6 +348,7 @@ Every change runs the following:
 | Build development and release | Yes | Yes |
 | Build with the editor excluded | No | Yes |
 | Run tests | Yes | Yes |
+| Build and run a game with the installed copy | Yes | Yes |
 | Compare reference images | Yes | Yes |
 | Thread and address sanitizers | No | Yes |
 | Public header check | No | Yes |
@@ -362,6 +363,29 @@ CI machines have no GPU, so image tests use a software renderer:
 SDL_GPU 3.4.22 uses the first adapter Windows reports and does not exclude software ones, so WARP is selected on a machine without a GPU. CI confirms this in every run: it prints the adapter, which is "Microsoft Basic Render Driver" on Windows, and checks a pixel that it drew.
 
 Performance benchmarks run by hand on the reference machine because shared CI timing is unreliable.
+
+### 7.4 Installed copy
+
+```text
+cmake --install build/dev --prefix <folder>
+```
+
+A game's own CMake project then finds the engine with `find_package(Mutt)`, if `CMAKE_PREFIX_PATH` names the folder, and uses `mutt_add_game` as shown in [shepherd.md §2.3](shepherd.md#23-projects-with-c-modules).
+
+| Folder | Content |
+|---|---|
+| `bin` | Whippet and Shepherd |
+| `include` | The public headers. Third-party headers are not included, because public headers never need them |
+| `lib` | Every module and the third-party libraries, as static libraries |
+| `lib/cmake/Mutt` | The CMake package |
+| `share/mutt` | What `mutt_add_game` makes programs from |
+| `licenses` | The licences of the engine and of the third-party libraries in it |
+
+- Copies of several build types can share one folder. The libraries and programs of `release` and `debug` go into folders with these names inside `lib` and `bin`.
+- A game must have the same build type as the engine, because assertions and debug tools change the headers. If the copy lacks the build type or was made with another compiler, configuring the game stops and says so. A game should always name its build type, because CMake chooses `Debug` on Windows if it does not.
+- Before version 1.0, a game accepts only the same minor version.
+- The copy can be moved.
+- A test in every build installs the engine, builds `samples/cpp_module` as a project of its own against the copy, and runs it. Builds with sanitizers leave it out.
 
 ## 8. Build order
 

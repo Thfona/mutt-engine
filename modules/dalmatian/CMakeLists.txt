@@ -13,7 +13,7 @@ mutt_add_module(dalmatian
     src/texture.cpp
     src/texture_packer.cpp
   DEPENDS basenji beagle newfoundland collie labrador corgi
-  PRIVATE_LIBRARIES SDL3::SDL3 mutt_newfoundland_interop)
+  PRIVATE_LIBRARIES SDL3::SDL3 $<BUILD_INTERFACE:mutt_newfoundland_interop>)
 
 # Raw SDL_GPU objects, for the panels of the editor only (docs/specs/mutt.md §1.3).
 add_library(mutt_dalmatian_interop INTERFACE)

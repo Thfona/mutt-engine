@@ -1,0 +1,21 @@
+# Installs the engine into an empty folder, and checks that the copy does not need the folders it was made from.
+
+file(REMOVE_RECURSE "${PACKAGE}")
+execute_process(COMMAND "${CMAKE_COMMAND}" --install "${BUILD}" --prefix "${PACKAGE}/engine"
+  RESULT_VARIABLE result OUTPUT_QUIET)
+if(NOT result EQUAL 0)
+  message(FATAL_ERROR "the engine could not be installed")
+endif()
+file(GLOB_RECURSE scripts "${PACKAGE}/engine/lib/cmake/*.cmake")
+if(NOT scripts)
+  message(FATAL_ERROR "the package has no CMake files")
+endif()
+foreach(script IN LISTS scripts)
+  file(READ "${script}" text)
+  foreach(folder "${BUILD}" "${SOURCE}")
+    string(FIND "${text}" "${folder}" at)
+    if(NOT at EQUAL -1)
+      message(FATAL_ERROR "${script} refers to ${folder}")
+    endif()
+  endforeach()
+endforeach()

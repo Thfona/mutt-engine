@@ -1,0 +1,42 @@
+# Finds an installed copy of the Mutt engine @PROJECT_VERSION@. See docs/specs/mutt.md §7.4.
+
+# Two compilers cannot share C++ libraries.
+if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "@CMAKE_CXX_COMPILER_ID@")
+  set(Mutt_FOUND FALSE)
+  set(Mutt_NOT_FOUND_MESSAGE
+    "this copy of Mutt was built with @CMAKE_CXX_COMPILER_ID@, but the game uses ${CMAKE_CXX_COMPILER_ID}")
+  return()
+endif()
+
+# A game and the engine must have the same build type, because assertions and debug tools change the headers.
+set(mutt_installed "")
+foreach(mutt_type RelWithDebInfo Release Debug)
+  string(TOLOWER "${mutt_type}" mutt_file)
+  if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/MuttTargets-${mutt_file}.cmake")
+    list(APPEND mutt_installed ${mutt_type})
+  endif()
+endforeach()
+if(CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_CONFIGURATION_TYPES "${mutt_installed}" CACHE STRING "Build types that Mutt was installed with" FORCE)
+else()
+  if(NOT CMAKE_BUILD_TYPE)
+    list(GET mutt_installed 0 mutt_type)
+    set(CMAKE_BUILD_TYPE "${mutt_type}" CACHE STRING "Build type" FORCE)
+  endif()
+  if(NOT CMAKE_BUILD_TYPE IN_LIST mutt_installed)
+    # On Windows, CMake chooses Debug if nobody chose anything.
+    list(GET mutt_installed 0 mutt_type)
+    list(JOIN mutt_installed ", " mutt_installed)
+    set(Mutt_FOUND FALSE)
+    set(Mutt_NOT_FOUND_MESSAGE
+      "this copy of Mutt has no ${CMAKE_BUILD_TYPE} libraries, only ${mutt_installed}. Add -DCMAKE_BUILD_TYPE=${mutt_type}, or install the engine again with the matching preset")
+    return()
+  endif()
+endif()
+
+include(CMakeFindDependencyMacro)
+find_dependency(Threads)
+include("${CMAKE_CURRENT_LIST_DIR}/MuttTargets.cmake")
+
+get_filename_component(MUTT_GAME_FILES "${CMAKE_CURRENT_LIST_DIR}/../../../share/mutt" ABSOLUTE)
+include("${CMAKE_CURRENT_LIST_DIR}/MuttGame.cmake")
