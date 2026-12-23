@@ -117,8 +117,11 @@ Result<Value> parse(std::string_view text, Format format = Format::Json);
 // The same data always gives the same text. NaN and infinity are errors.
 Result<std::string> write(const Value& value, Format format = Format::Json);
 
-// Parses a file and checks its "format" and "version" entries (docs/specs/collie.md §4).
-Result<Object> parseFile(std::string_view text, std::string_view format, int currentVersion);
+class Migrations;
+// Parses a file and checks its "format" and "version" entries (docs/specs/collie.md §4). Older versions are converted if
+// there are migrations for them. savedVersion receives the version in the text.
+Result<Object> parseFile(std::string_view text, std::string_view format, int currentVersion,
+                         const Migrations* migrations = nullptr, int* savedVersion = nullptr);
 // Starts a file with its "format" and "version" entries.
 Object makeFile(std::string_view format, int version);
 

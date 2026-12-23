@@ -1,5 +1,7 @@
 #include "mutt/collie/value.h"
 
+#include "mutt/collie/migrations.h"
+
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -66,7 +68,8 @@ Object makeFile(std::string_view format, int version) {
     return file;
 }
 
-Result<Object> parseFile(std::string_view text, std::string_view format, int currentVersion) {
+Result<Object> parseFile(std::string_view text, std::string_view format, int currentVersion,
+                         const Migrations* migrations, int* savedVersion) {
     MUTT_TRY_ASSIGN(Value value, parse(text));
     Object* file = value.asObject();
     if (!file) {
@@ -90,10 +93,16 @@ Result<Object> parseFile(std::string_view text, std::string_view format, int cur
                      std::format("the file has version {}, but this engine supports up to version {}", version,
                                  currentVersion));
     }
+    if (version < 0) {
+        return Error(ErrorCode::InvalidData, "the \"version\" of the file is negative");
+    }
+    if (savedVersion) {
+        *savedVersion = static_cast<int>(version);
+    }
     if (version < currentVersion) {
-        return Error(ErrorCode::UnsupportedVersion,
-                     std::format("the file has version {}, which this engine no longer reads. It needs version {}",
-                                 version, currentVersion));
+        static const Migrations none;
+        MUTT_TRY((migrations ? *migrations : none).run(value, format, static_cast<int>(version), currentVersion));
+        file = value.asObject();
     }
     return std::move(*file);
 }

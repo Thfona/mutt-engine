@@ -1,0 +1,29 @@
+#pragma once
+
+#include <functional>
+#include <map>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "mutt/collie/value.h"
+
+namespace mutt::collie {
+
+// Converts files of older versions, one version at a time. See docs/specs/collie.md §5.3.
+class Migrations {
+public:
+    // Changes the content of a file from this version to the next one. The "version" entry is updated afterwards.
+    // It also runs on other threads, so it must not touch shared state.
+    using Step = std::function<Result<void>(Value& file)>;
+
+    // Asserts that the step is new.
+    void add(std::string format, int fromVersion, Step step);
+    // Fails if a step is missing or fails. The value must be used only if this succeeds.
+    Result<void> run(Value& file, std::string_view format, int fromVersion, int toVersion) const;
+
+private:
+    std::map<std::pair<std::string, int>, Step> steps_;
+};
+
+}  // namespace mutt::collie

@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "mutt/basenji/result.h"
+#include "mutt/collie/migrations.h"
 #include "mutt/collie/var.h"
 
 // Types are registered once, and the registration serves the serializer, Lua, and the Inspector.
@@ -511,6 +512,10 @@ public:
     // In registration order.
     const std::vector<std::unique_ptr<TypeInfo>>& types() const { return types_; }
 
+    // Conversions of files from older versions. Modules add theirs while they register their types.
+    Migrations& migrations() { return migrations_; }
+    const Migrations& migrations() const { return migrations_; }
+
     // Records a problem that finish() will report.
     void addProblem(std::string text) { problems_.push_back(std::move(text)); }
 
@@ -531,6 +536,7 @@ private:
     std::unordered_map<std::string, TypeInfo*> byName_;
     std::unordered_map<std::string, TypeInfo*> events_;
     std::vector<std::string> problems_;
+    Migrations migrations_;
     bool finished_ = false;
 };
 
