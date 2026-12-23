@@ -79,7 +79,7 @@ docs/specs/
 
 ### 1.3 Hiding third-party libraries
 
-Public headers never include third-party headers. A CI script scans `modules/*/include` and fails if one does.
+Public headers never include third-party headers. A CI script, `cmake/check_public_headers.py`, scans `modules/*/include` and fails if one does. It also checks every module's includes against the table in §1.1.
 
 Dalmatian, Basset, and Shepherd need raw SDL objects, such as the window. Newfoundland provides these through `src/interop/sdl_interop.h`, which is not a public header. CMake exposes that folder to those three modules only.
 
@@ -320,7 +320,7 @@ Dependencies are fetched with `FetchContent`, pinned by exact version and SHA-25
 
 The SDL_shadercross commit also fixes the versions of everything it needs, through its submodules and its download script.
 
-The HLSL compiler (DXC) is the prebuilt v1.9.2602, fetched by SDL_shadercross's own script, which checks its SHA-256 hash. SPIRV-Cross is built from its submodule on every platform. The tool is built once as a separate CMake project, and is not rebuilt when engine code changes. Setting `MUTT_SHADERCROSS` to an existing `shadercross` program skips building it.
+The HLSL compiler (DXC) is the prebuilt v1.9.2602, fetched by SDL_shadercross's own script, which checks its SHA-256 hash. SPIRV-Cross is built on every platform, at the commit that the SPIRV-Cross submodule records. It is fetched on its own and not as a submodule, because Git's setting for long paths on Windows does not reach submodules. The tool is built once as a separate CMake project in `build/tools`, shared by every preset, and is not rebuilt when engine code changes. Setting `MUTT_SHADERCROSS` to an existing `shadercross` program skips building it.
 
 ### 7.2 Build types
 

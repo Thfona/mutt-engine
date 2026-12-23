@@ -1,0 +1,35 @@
+cmake_minimum_required(VERSION 3.25)
+
+project(mutt VERSION 0.1.0 LANGUAGES C CXX)
+
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+
+option(MUTT_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
+option(MUTT_WARNINGS_AS_ERRORS "Treat warnings as errors, as CI does" OFF)
+set(MUTT_SANITIZE "" CACHE STRING "Sanitizers to enable with GCC or Clang, such as thread or address,undefined")
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
+endif()
+
+# See docs/specs/mutt.md §7.2. Everything except Release is a development build.
+if(CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "MinSizeRel")
+  set(MUTT_DEVELOPMENT OFF)
+else()
+  set(MUTT_DEVELOPMENT ON)
+endif()
+
+if(MUTT_BUILD_TESTS)
+  enable_testing()
+endif()
+
+include(MuttCompiler)
+include(MuttDependencies)
+include(MuttModule)
+include(MuttShaders)
+
+add_subdirectory(modules/basenji)
+add_subdirectory(modules/beagle)
+if(MUTT_BUILD_TESTS)
+  add_subdirectory(modules/terrier)
+endif()

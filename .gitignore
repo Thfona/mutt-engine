@@ -1,0 +1,12 @@
+/build/
+/out/
+.vs/
+.vscode/
+.idea/
+.cache/
+compile_commands.json
+CMakeUserPresets.json
+
+# Asset index and import cache of any project
+.mutt-cache/
+__pycache__/

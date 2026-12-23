@@ -1,0 +1,95 @@
+# See docs/specs/mutt.md §7.3.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # SDL needs these to build with window support. Mesa provides Lavapipe, the software Vulkan renderer.
+  LINUX_PACKAGES: >-
+    ninja-build pkg-config libasound2-dev libpulse-dev libpipewire-0.3-dev libx11-dev libxext-dev libxrandr-dev
+    libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libdecor-0-dev
+    wayland-protocols libegl1-mesa-dev libdbus-1-dev libudev-dev mesa-vulkan-drivers
+
+jobs:
+  headers:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 cmake/check_public_headers.py
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+        preset: [dev, release]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $LINUX_PACKAGES
+      - name: Set up MSVC
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" > nul && set" | Where-Object { $_ -match '^[^=]+=' } |
+            Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" > nul && echo %PATH%" | ForEach-Object { $_ -split ';' } |
+            Where-Object { $_ } | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: Restore the shader compiler
+        uses: actions/cache@v4
+        with:
+          path: build/tools/*/bin
+          key: shadercross-${{ matrix.os }}-${{ hashFiles('cmake/shadercross/CMakeLists.txt', 'cmake/MuttPins.cmake') }}
+      - run: cmake --preset ${{ matrix.preset }} -DMUTT_WARNINGS_AS_ERRORS=ON
+      - run: cmake --build --preset ${{ matrix.preset }}
+      - name: Report the GPU adapter
+        run: ./build/${{ matrix.preset }}/modules/terrier/mutt_gpu_smoke
+      - run: ctest --preset ${{ matrix.preset }}
+      - name: Keep test output
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output-${{ matrix.os }}-${{ matrix.preset }}
+          path: |
+            build/${{ matrix.preset }}/Testing
+            build/${{ matrix.preset }}/test-output
+          if-no-files-found: ignore
+
+  sanitizers:
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [thread, "address,undefined"]
+    runs-on: ubuntu-24.04
+    env:
+      CC: clang
+      CXX: clang++
+      # Leaks and races inside GPU drivers are not ours, so GPU tests are left out below.
+      ASAN_OPTIONS: detect_leaks=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+      TSAN_OPTIONS: halt_on_error=1
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang $LINUX_PACKAGES
+      - name: Restore the shader compiler
+        uses: actions/cache@v4
+        with:
+          path: build/tools/*/bin
+          key: shadercross-clang-${{ hashFiles('cmake/shadercross/CMakeLists.txt', 'cmake/MuttPins.cmake') }}
+      - run: cmake --preset dev -DMUTT_WARNINGS_AS_ERRORS=ON "-DMUTT_SANITIZE=${{ matrix.sanitizer }}"
+      - run: cmake --build --preset dev
+      - run: ctest --preset dev -LE gpu
