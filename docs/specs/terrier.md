@@ -33,6 +33,8 @@ CHECK(engine.log().errorCount() == 0);
 
 It uses the null platform and null GPU device, supplied time, and an in-memory log. Results never depend on the speed of the machine.
 
+The project is either an existing folder or a temporary one made from files that the test supplies. A failed assertion throws an exception, which fails the test.
+
 `CallbackRecorder` records lifecycle callbacks and frame phases for the ordering tests.
 
 ## 3. Image tests

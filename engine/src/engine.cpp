@@ -1,0 +1,76 @@
+#include "mutt/engine/engine.h"
+
+#include <ranges>
+
+#include "mutt/basenji/assert.h"
+#include "mutt/corgi/corgi_module.h"
+#include "mutt/greyhound/greyhound_module.h"
+#include "mutt/labrador/font.h"
+
+namespace mutt {
+
+Result<std::unique_ptr<Engine>> Engine::create(newfoundland::Platform& platform, EngineOptions options) {
+    MUTT_ASSERT_MAIN_THREAD();
+    std::unique_ptr<Engine> engine(new Engine(platform));
+    MUTT_TRY(engine->start(std::move(options)));
+    return engine;
+}
+
+Result<void> Engine::start(EngineOptions options) {
+    project_ = std::move(options.project);
+
+    // In dependency order.
+    modules_.push_back(std::make_unique<corgi::CorgiModule>());
+    modules_.push_back(std::make_unique<greyhound::GreyhoundModule>());
+    for (auto& module : options.modules) {
+        modules_.push_back(std::move(module));
+    }
+
+    for (const auto& module : modules_) {
+        module->registerTypes(registry_);
+    }
+    MUTT_TRY(registry_.finish());
+
+    if (options.userFolder.empty()) {
+        MUTT_TRY_ASSIGN(options.userFolder, platform_.files().userDataFolder(project_.name));
+    }
+    assets_ = std::make_unique<labrador::AssetManager>(
+        platform_.files(), labrador::AssetFolders{project_.folder, std::move(options.userFolder)});
+    labrador::registerLoaders(*assets_);
+    for (const auto& module : modules_) {
+        module->registerLoaders(*assets_);
+    }
+    MUTT_TRY(assets_->checkLoaders());
+
+    for (const auto& module : modules_) {
+        const std::string_view name = module->projectSection();
+        auto result = module->configure(name.empty() ? collie::Value(collie::Object()) : project_.section(name));
+        if (!result) {
+            return std::move(result).error().withContext("could not start the module " + std::string(module->name()));
+        }
+    }
+    return assets_->openIndex(options.indexSource);
+}
+
+Engine::~Engine() {
+    if (assets_) {
+        assets_->collect();
+    }
+    for (const auto& module : std::views::reverse(modules_)) {
+        module->shutdown();
+    }
+    assets_.reset();
+    while (!modules_.empty()) {
+        modules_.pop_back();
+    }
+}
+
+std::unique_ptr<corgi::World> Engine::createWorld(corgi::WorldMode mode) {
+    auto world = std::make_unique<corgi::World>(registry_, *assets_, mode);
+    for (const auto& module : modules_) {
+        module->addSystems(*world);
+    }
+    return world;
+}
+
+}  // namespace mutt

@@ -1,0 +1,26 @@
+#pragma once
+
+#include <string>
+
+#include "mutt/basenji/result.h"
+#include "mutt/collie/value.h"
+#include "mutt/newfoundland/file_system.h"
+
+namespace mutt {
+
+inline constexpr int projectVersion = 1;
+
+// The content of project.mutt. See docs/specs/mutt.md §6.
+struct Project {
+    std::string folder;
+    std::string name;
+    std::string startScene;
+    collie::Object sections;
+
+    // An empty object if the section is missing.
+    collie::Value section(std::string_view key) const;
+};
+
+Result<Project> loadProject(const newfoundland::FileSystem& files, const std::string& folder);
+
+}  // namespace mutt

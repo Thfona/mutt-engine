@@ -162,6 +162,8 @@ Both use the same structure. Overrides and nesting are part of version 1, althou
 
 - Objects are listed in tree order, parents before children, so saved files are stable. When loading, any order is accepted.
 - A `.prefab` file has the format `mutt.prefab` and exactly one root object.
+- A component whose type is not registered does nothing, and is written back unchanged when the scene is saved. Unknown properties are kept in the same way. Both produce a warning.
+- A `Transform` has no file ID, so a reference to one names only its object.
 - M0 validates `prefab` entries, then reports that prefabs are not supported yet.
 
 ## 7. Later milestones

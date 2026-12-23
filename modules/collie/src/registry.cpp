@@ -214,7 +214,10 @@ Result<void> TypeRegistry::finish() {
             const void* pointer = component ? TypeInfo::pointer(*component) : object.get();
             if (pointer) {
                 for (Property& property : type->properties) {
-                    property.defaultValue = property.get(pointer);
+                    // Read-only values are often calculated from the object that owns the component, and never saved.
+                    if (!property.readOnly) {
+                        property.defaultValue = property.get(pointer);
+                    }
                 }
             }
         }

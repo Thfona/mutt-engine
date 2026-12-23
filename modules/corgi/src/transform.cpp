@@ -1,0 +1,155 @@
+#include "mutt/corgi/transform.h"
+
+#include "mutt/corgi/game_object.h"
+
+namespace mutt::corgi {
+namespace {
+
+// Below this, a skewed matrix is only the result of rounding.
+constexpr float skewTolerance = 1e-4f;
+
+Affine2 poseMatrix(const Transform::Pose& pose) {
+    return Affine2::fromTransform(pose.position, toRadians(pose.rotation), {1, 1});
+}
+
+}  // namespace
+
+void Transform::setPosition(Vec2 position) {
+    position_ = position;
+    markDirty();
+}
+
+void Transform::setRotation(float degrees) {
+    rotation_ = degrees;
+    markDirty();
+}
+
+void Transform::setScale(Vec2 scale) {
+    scale_ = scale;
+    markDirty();
+}
+
+void Transform::markDirty() {
+    // The children of a dirty transform are always dirty as well.
+    if (dirty_) {
+        return;
+    }
+    dirty_ = true;
+    for (const auto& child : gameObject().children()) {
+        child->transform().markDirty();
+    }
+}
+
+Affine2 Transform::localMatrix() const {
+    return Affine2::fromTransform(position_, toRadians(rotation_), scale_);
+}
+
+const Transform* Transform::parentTransform() const {
+    const GameObject* parent = gameObject().parent();
+    return parent ? &parent->transform() : nullptr;
+}
+
+const Affine2& Transform::worldMatrix() const {
+    if (dirty_) {
+        const Transform* parent = parentTransform();
+        world_ = parent ? parent->worldMatrix() * localMatrix() : localMatrix();
+        dirty_ = false;
+    }
+    return world_;
+}
+
+float Transform::worldRotation() const {
+    // Exact for objects without a parent, which avoids jumps between 180 and -180 degrees.
+    return parentTransform() ? toDegrees(decompose(worldMatrix()).radians) : rotation_;
+}
+
+Vec2 Transform::worldScale() const {
+    return parentTransform() ? decompose(worldMatrix()).scale : scale_;
+}
+
+void Transform::setWorldPose(const Pose& pose) {
+    const Transform* parent = parentTransform();
+    if (!parent) {
+        position_ = pose.position;
+        rotation_ = pose.rotation;
+    } else if (const auto inverse = parent->worldMatrix().inverse()) {
+        position_ = inverse->transformPoint(pose.position);
+        // The direction of the X axis is converted instead of the angle, so that mirrored parents work too.
+        const Vec2 axis = inverse->transformVector(rotated({1, 0}, toRadians(pose.rotation)));
+        rotation_ = toDegrees(std::atan2(axis.y, axis.x));
+        if (scale_.x < 0) {
+            rotation_ += 180.0f;
+        }
+    }
+    markDirty();
+}
+
+bool Transform::setWorldMatrix(const Affine2& matrix) {
+    Affine2 local = matrix;
+    if (const Transform* parent = parentTransform()) {
+        const auto inverse = parent->worldMatrix().inverse();
+        if (!inverse) {
+            return false;
+        }
+        local = *inverse * matrix;
+    }
+    const Decomposed parts = decompose(local);
+    position_ = parts.position;
+    rotation_ = toDegrees(parts.radians);
+    scale_ = parts.scale;
+    markDirty();
+    return std::abs(parts.skew) <= skewTolerance;
+}
+
+void Transform::teleport(Vec2 worldPosition) {
+    const Transform* parent = parentTransform();
+    if (!parent) {
+        setPosition(worldPosition);
+    } else if (const auto inverse = parent->worldMatrix().inverse()) {
+        setPosition(inverse->transformPoint(worldPosition));
+    }
+    ++teleportCount_;
+    resetFixedPose();
+}
+
+Vec2 Transform::toLocal(Vec2 worldPoint) const {
+    const auto inverse = worldMatrix().inverse();
+    return inverse ? inverse->transformPoint(worldPoint) : Vec2{};
+}
+
+void Transform::setFixedStepMover(bool mover) {
+    if (mover && !mover_) {
+        resetFixedPose();
+    }
+    mover_ = mover;
+}
+
+void Transform::recordFixedPose() {
+    previousPose_ = currentPose_;
+    currentPose_ = worldPose();
+}
+
+void Transform::resetFixedPose() {
+    previousPose_ = currentPose_ = worldPose();
+}
+
+Affine2 Transform::renderMatrix(float alpha) const {
+    const Transform* mover = this;
+    while (mover && !mover->mover_) {
+        mover = mover->parentTransform();
+    }
+    if (!mover) {
+        return worldMatrix();
+    }
+    const Pose blended{lerp(mover->previousPose_.position, mover->currentPose_.position, alpha),
+                       toDegrees(lerpAngle(toRadians(mover->previousPose_.rotation),
+                                           toRadians(mover->currentPose_.rotation), alpha))};
+    const Pose pose = mover->worldPose();
+    if (blended == pose) {
+        return worldMatrix();
+    }
+    // Moves the mover, and everything below it, from its real pose to the blended one.
+    return poseMatrix(blended) * *poseMatrix(pose).inverse() * worldMatrix();
+}
+
+}  // namespace mutt::corgi

@@ -1,0 +1,87 @@
+#include "mutt/corgi/corgi_module.h"
+#include "mutt/corgi/scene_service.h"
+
+namespace mutt::corgi {
+namespace {
+
+using collie::Attr;
+
+class SceneLoader final : public labrador::AssetLoader<SceneAsset> {
+public:
+    Result<collie::Object> decode(std::span<const std::byte> bytes, const collie::Value&) override {
+        const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+        return collie::parseFile(text, "mutt.scene", sceneVersion);
+    }
+    Result<std::unique_ptr<SceneAsset>> finalize(collie::Object file, labrador::LoadContext&) override {
+        return std::make_unique<SceneAsset>(SceneAsset{std::move(file)});
+    }
+};
+
+Handle<GameObject> handleOf(const GameObject* object) {
+    return object ? object->handle() : Handle<GameObject>{};
+}
+
+}  // namespace
+
+void CorgiModule::registerTypes(collie::TypeRegistry& registry) {
+    registry.object<GameObject>("GameObject")
+        .description("An object in a scene.")
+        .property("name", &GameObject::name, &GameObject::setName)
+        .property("active", &GameObject::active, &GameObject::setActive, Attr::tooltip("The object's own setting"))
+        .property("activeInHierarchy", &GameObject::activeInHierarchy,
+                  Attr::tooltip("Whether the object is really active, counting its ancestors"))
+        .property("runWhilePaused", &GameObject::runWhilePaused, &GameObject::setRunWhilePaused,
+                  Attr::tooltip("Keeps updating during a game pause, together with all descendants"))
+        .property("transform", [](const GameObject& object) { return object.transform().handle(); })
+        .property("parent", [](const GameObject& object) { return handleOf(object.parent()); })
+        .method(
+            "getChildren",
+            [](GameObject& object) {
+                std::vector<Handle<GameObject>> children;
+                for (const auto& child : object.children()) {
+                    children.push_back(child->handle());
+                }
+                return children;
+            },
+            {}, "Direct children, in order.")
+        .method(
+            "findChild",
+            [](GameObject& object, const std::string& name) { return handleOf(object.findChild(name)); }, {"name"},
+            "The first match among all descendants, or nil.")
+        .method("destroy", &GameObject::destroy, {},
+                "Destroys the object and its children in step 6 of the frame.");
+
+    registry.component<Transform>("Transform")
+        .description("Position, rotation, and scale. Every object has one, which cannot be disabled or destroyed.")
+        .property("position", &Transform::position, &Transform::setPosition, Attr::tooltip("In world units"))
+        .property("rotation", &Transform::rotation, &Transform::setRotation,
+                  Attr::tooltip("In degrees, counterclockwise"))
+        .property("scale", &Transform::scale, &Transform::setScale)
+        .property("worldPosition", &Transform::worldPosition)
+        .property("worldRotation", &Transform::worldRotation)
+        .property("worldScale", &Transform::worldScale)
+        .method("teleport", &Transform::teleport, {"worldPosition"},
+                "Moves the object without blending, so that it does not streak across the screen.")
+        .method("toWorld", &Transform::toWorld, {"point"}, "Converts a point from local to world space.")
+        .method("toLocal", &Transform::toLocal, {"point"}, "Converts a point from world to local space.");
+
+    registry.service<SceneService>("Scene")
+        .description("The current scene.")
+        .method("find", &SceneService::find, {"name"}, "The first object with that name in tree order, or nil.")
+        .method("findAll", &SceneService::findAll, {"name"}, "All objects with that name.")
+        .method(
+            "createObject",
+            [](SceneService& service, const std::string& name, std::optional<Handle<GameObject>> parent) {
+                return service.createObject(name, parent.value_or(Handle<GameObject>{}));
+            },
+            {"name", "parent"}, "Creates an object. OnCreate runs in step 6 of the frame.")
+        .method("load", &SceneService::load, {"path"}, "Changes scene in step 6 of the frame.")
+        .method("reload", &SceneService::reload, {}, "Loads the current scene again.")
+        .method("path", &SceneService::path, {}, "The path of the current scene.");
+}
+
+void CorgiModule::registerLoaders(labrador::AssetManager& assets) {
+    assets.addLoader<SceneAsset>("scene", {".scene"}, std::make_unique<SceneLoader>());
+}
+
+}  // namespace mutt::corgi
