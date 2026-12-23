@@ -49,6 +49,8 @@ void Runtime::push(lua_State* L, const Var& var) {
             push(L, value);
             lua_setfield(L, -2, name.c_str());
         }
+    } else if (const auto* shared = var.get<collie::SharedObject>(); shared && *shared) {
+        pushShared(L, *shared);
     } else if (const auto* opaque = var.get<std::shared_ptr<collie::Opaque>>()) {
         const auto* value = dynamic_cast<const LuaValue*>(opaque->get());
         if (value) {
@@ -134,6 +136,10 @@ Var Runtime::read(lua_State* L, int index, const PropertyType& type) {
             // A problem is logged, and the reference then holds a placeholder.
             return collie::AssetPointer(world_.assets().loadUntyped({{}, lua_tostring(L, index)}, type.assetType,
                                                                     requester.empty() ? "a script" : requester));
+        }
+        case Kind::Shared: {
+            const SharedData* shared = testShared(L, index);
+            return shared && type.type && shared->type->isA(*type.type) ? Var(shared->object) : fail();
         }
         case Kind::Array: {
             if (actual != LUA_TTABLE) {

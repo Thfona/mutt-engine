@@ -10,11 +10,9 @@ namespace mutt::labrador {
 
 using namespace newfoundland;
 
-AssetManager::AssetManager(FileSystem& files, AssetFolders folders) : files_(files), folders_(std::move(folders)) {}
-
-AssetManager::~AssetManager() {
-    collect();
-}
+AssetManager::AssetManager(FileSystem& files, AssetFolders folders, JobSystem* jobs)
+    : files_(files), folders_(std::move(folders)), ownJobs_(jobs ? nullptr : std::make_unique<JobSystem>(0)),
+      jobs_(jobs ? jobs : ownJobs_.get()) {}
 
 void AssetManager::addErasedLoader(ErasedLoader loader) {
     if (findLoader(loader.importer)) {
@@ -138,50 +136,65 @@ Result<AssetEntry> AssetManager::resolve(const collie::AssetReference& reference
 std::shared_ptr<AssetSlot> AssetManager::loadUntyped(const collie::AssetReference& reference, std::string_view typeName,
                                                      std::string_view requester) {
     MUTT_ASSERT_MAIN_THREAD();
-    const auto report = [&](const std::string& path, const Error& error) {
-        MUTT_LOG_ERROR("labrador", "could not load {}: {}{}", path, error.text(),
-                       requester.empty() ? "" : std::format(" (requested by {})", requester));
-    };
     auto entry = resolve(reference, typeName);
     if (!entry) {
-        report(reference.path.empty() ? "an asset" : reference.path, entry.error());
-        for (const auto& slot : allSlots()) {
-            if (!slot->found_ && slot->id_ == reference.id && slot->path_ == reference.path &&
-                slot->typeName_ == typeName) {
-                return slot;
-            }
-        }
-        auto slot = std::make_shared<AssetSlot>();
-        slot->id_ = reference.id;
-        slot->path_ = reference.path;
-        slot->typeName_ = typeName;
-        usePlaceholder(*slot);
-        slots_.insert(slot);
-        return slot;
+        report(reference.path, entry.error(), requester);
+        return addMissing(reference, typeName);
     }
 
     if (const auto it = byPath_.find(entry->path); it != byPath_.end()) {
         const std::shared_ptr<AssetSlot> slot = *slots_.get(it->second);
         if (slot->loading_) {
-            report(entry->path, Error(ErrorCode::InvalidData, "assets depend on each other in a circle"));
+            report(entry->path, Error(ErrorCode::InvalidData, "assets depend on each other in a circle"), requester);
             return nullptr;
         }
         return slot;
     }
+    if (const auto it = loading_.find(entry->path); it != loading_.end()) {
+        const LoadingPointer item = it->second;
+        return finishLoading(*item);
+    }
+    return addSlot(*entry, typeName, requester, [&](AssetSlot& slot) { return loadInto(slot, *entry); });
+}
 
+void AssetManager::report(std::string_view path, const Error& error, std::string_view requester) {
+    MUTT_LOG_ERROR("labrador", "could not load {}: {}{}", path.empty() ? "an asset" : path, error.text(),
+                   requester.empty() ? "" : std::format(" (requested by {})", requester));
+}
+
+std::shared_ptr<AssetSlot> AssetManager::addMissing(const collie::AssetReference& reference,
+                                                    std::string_view typeName) {
+    for (const auto& slot : allSlots()) {
+        if (!slot->found_ && slot->id_ == reference.id && slot->path_ == reference.path &&
+            slot->typeName_ == typeName) {
+            return slot;
+        }
+    }
     auto slot = std::make_shared<AssetSlot>();
-    slot->id_ = entry->id;
-    slot->path_ = entry->path;
+    slot->id_ = reference.id;
+    slot->path_ = reference.path;
+    slot->typeName_ = typeName;
+    usePlaceholder(*slot);
+    slots_.insert(slot);
+    return slot;
+}
+
+std::shared_ptr<AssetSlot> AssetManager::addSlot(const AssetEntry& entry, std::string_view typeName,
+                                                 std::string_view requester,
+                                                 const std::function<Result<void>(AssetSlot&)>& fill) {
+    auto slot = std::make_shared<AssetSlot>();
+    slot->id_ = entry.id;
+    slot->path_ = entry.path;
     slot->typeName_ = typeName;
     slot->found_ = true;
-    byPath_.emplace(entry->path, slots_.insert(slot));
+    byPath_.emplace(entry.path, slots_.insert(slot));
     slot->loading_ = true;
-    auto result = loadInto(*slot, *entry);
+    auto result = fill(*slot);
     slot->loading_ = false;
     if (result) {
         slot->loaded_ = true;
     } else {
-        report(entry->path, result.error());
+        report(entry.path, result.error(), requester);
         usePlaceholder(*slot);
     }
     return slot;
@@ -193,9 +206,17 @@ Result<void> AssetManager::loadInto(AssetSlot& slot, const AssetEntry& entry) {
         return Error(ErrorCode::Unsupported, "no loader reads this kind of file");
     }
     MUTT_TRY_ASSIGN(const std::vector<std::byte> bytes, readFile(entry.path));
-    MUTT_TRY_ASSIGN(const Finish finish, loader->decode(bytes, entry.settings));
-    LoadContext context(*this, slot);
-    MUTT_TRY_ASSIGN(slot.object_, finish(context));
+    return finishInto(slot, loader->decode(bytes, entry.settings), *this);
+}
+
+Result<void> AssetManager::finishInto(AssetSlot& slot, Result<Decoded> decoded, AssetManager& manager) {
+    if (!decoded) {
+        return std::move(decoded).error();
+    }
+    LoadContext context(manager, slot);
+    MUTT_TRY_ASSIGN(slot.object_, decoded->finish(context));
+    slot.contents_ = decoded->references.contentsOnly ? std::move(decoded->references.assets)
+                                                      : std::vector<collie::AssetReference>();
     ++slot.version_;
     return {};
 }
@@ -444,6 +465,7 @@ FileChanges AssetManager::apply(ProjectListing listing) {
         }
         byPath_.emplace(slot->path_, handle);
     });
+    restartLoading(moved, isSame);
     changes.loaded = reloadAll(std::move(outdated));
     return changes;
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <memory>
@@ -23,7 +24,7 @@ struct Text {
 
 class TextLoader final : public AssetLoader<Text> {
 public:
-    int decodes = 0;
+    std::atomic<int> decodes = 0;
 
     Result<std::string> decode(std::span<const std::byte> bytes, const collie::Value& settings) override {
         ++decodes;
@@ -35,6 +36,16 @@ public:
             text += *suffix->asString();
         }
         return text;
+    }
+    // "mention <path>" only names another file.
+    AssetReferences references(const std::string& text) const override {
+        if (text.starts_with("include ")) {
+            return {.assets = {{{}, text.substr(8)}}};
+        }
+        if (text.starts_with("mention ")) {
+            return {.assets = {{{}, text.substr(8)}}, .contentsOnly = true};
+        }
+        return {};
     }
     // "include <path>" depends on another file.
     Result<std::unique_ptr<Text>> finalize(std::string decoded, LoadContext& context) override {
@@ -71,8 +82,8 @@ struct Project {
         REQUIRE(files.createFolder(path.substr(0, path.rfind('/'))).ok());
         REQUIRE(files.writeAtomic(path, text).ok());
     }
-    std::unique_ptr<AssetManager> manager(const std::string& name = "game") {
-        auto assets = std::make_unique<AssetManager>(files, AssetFolders{folder(name), folder("user")});
+    std::unique_ptr<AssetManager> manager(const std::string& name = "game", JobSystem* jobs = nullptr) {
+        auto assets = std::make_unique<AssetManager>(files, AssetFolders{folder(name), folder("user")}, jobs);
         auto textLoader = std::make_unique<TextLoader>();
         loader = textLoader.get();
         assets->addLoader<Text>("text", {".txt"}, std::move(textLoader));

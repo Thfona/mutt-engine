@@ -15,11 +15,13 @@
 #include <vector>
 
 #include "mutt/basenji/handle.h"
+#include "mutt/basenji/jobs.h"
 #include "mutt/basenji/result.h"
 #include "mutt/collie/serialize.h"
 #include "mutt/collie/value.h"
 #include "mutt/labrador/asset.h"
 #include "mutt/labrador/asset_index.h"
+#include "mutt/labrador/asset_load.h"
 #include "mutt/labrador/virtual_path.h"
 
 // Loads, shares, and unloads assets. See docs/specs/labrador.md §3.
@@ -35,6 +37,9 @@ public:
 
     template <class T>
     AssetRef<T> load(const collie::AssetReference& reference);
+    // The same, but nothing happens if the other asset is waiting for this one or needs it already. For assets that only
+    // want to have others ready, such as two prefabs that create each other.
+    void preload(const collie::AssetReference& reference);
     const std::string& path() const { return slot_.path(); }
     // The version that is being replaced. nullptr if the asset is loaded for the first time.
     template <class T>
@@ -48,7 +53,21 @@ private:
     AssetSlot& slot_;
 };
 
-// Turns a file into an asset in two steps, so that the first can move to another thread in M2.
+// The other assets that a file mentions.
+struct AssetReferences {
+    std::vector<collie::AssetReference> assets{};
+    // finalize does not load them. They are then loaded in the background only if this asset itself was asked for, so
+    // that a door to the next level does not load everything in it.
+    bool contentsOnly = false;
+};
+
+// What may be sent to the GPU in one frame.
+struct UploadBudget {
+    std::size_t total = 0;
+    std::size_t left = 0;
+};
+
+// Turns a file into an asset in two steps. The first runs on another thread when an asset is loaded in the background.
 template <class T>
 class AssetLoader {
 public:
@@ -57,6 +76,11 @@ public:
     virtual ~AssetLoader() = default;
     // Must not touch shared state.
     virtual Result<Decoded> decode(std::span<const std::byte> bytes, const collie::Value& settings) = 0;
+    // Also without shared state. What finalize will load, so that this happens in the background too.
+    virtual AssetReferences references(const Decoded&) const { return {}; }
+    // Main thread, and only for assets that are loaded in the background. Called once per frame until it returns true.
+    // Splits up work that would take too long for one frame. finalize must do whatever is left.
+    virtual Result<bool> prepare(Decoded&, UploadBudget&) { return true; }
     // Runs on the main thread.
     virtual Result<std::unique_ptr<T>> finalize(Decoded decoded, LoadContext& context) = 0;
     // Used in place of an asset that did not load.
@@ -81,6 +105,12 @@ struct FileChanges {
     bool empty() const { return loaded.empty() && added.empty() && removed.empty() && moved.empty(); }
 };
 
+// How much of a frame loading in the background may use. See docs/specs/labrador.md §4.2.
+struct LoadLimits {
+    double seconds = 0.002;  // of work on the main thread. At least one asset is finished in any case
+    std::size_t uploadBytes = std::size_t{8} << 20;
+};
+
 enum class IndexSource {
     Scan,   // development builds: read the folder, and save the index
     Saved,  // release builds: read the saved index only
@@ -88,7 +118,8 @@ enum class IndexSource {
 
 class AssetManager {
 public:
-    AssetManager(newfoundland::FileSystem& files, AssetFolders folders);
+    // The job system must be destroyed before the manager. Without one, everything runs on the main thread.
+    AssetManager(newfoundland::FileSystem& files, AssetFolders folders, JobSystem* jobs = nullptr);
     ~AssetManager();
     AssetManager(const AssetManager&) = delete;
     AssetManager& operator=(const AssetManager&) = delete;
@@ -158,6 +189,15 @@ public:
     std::shared_ptr<AssetSlot> loadUntyped(const collie::AssetReference& reference, std::string_view typeName,
                                            std::string_view requester);
 
+    // --- In the background ---
+
+    // Loads assets of any type while the game keeps running. Problems are logged, and listed in the result, which keeps
+    // the assets loaded.
+    std::shared_ptr<AssetLoad> loadAsync(std::span<const std::string> paths);
+    // Hands out the results of all jobs, and finishes assets within the limits. Called at the start of each frame.
+    void updateLoading(const LoadLimits& limits = {});
+    JobSystem& jobs() { return *jobs_; }
+
     template <class T>
     AssetHandle<T> handle(const AssetRef<T>& reference) const {
         return {findHandle(reference.slot().get())};
@@ -185,7 +225,12 @@ public:
 
 private:
     using Finish = std::function<Result<std::shared_ptr<void>>(LoadContext&)>;
-    using Decode = std::function<Result<Finish>(std::span<const std::byte>, const collie::Value&)>;
+    struct Decoded {
+        std::function<Result<bool>(UploadBudget&)> prepare;
+        Finish finish;
+        AssetReferences references;
+    };
+    using Decode = std::function<Result<Decoded>(std::span<const std::byte>, const collie::Value&)>;
     struct ErasedLoader {
         std::string importer;
         std::string typeName;
@@ -199,13 +244,17 @@ private:
 
     template <class T>
     static Decode eraseDecode(AssetLoader<T>* loader) {
-        return [loader](std::span<const std::byte> bytes, const collie::Value& settings) -> Result<Finish> {
-            MUTT_TRY_ASSIGN(auto decoded, loader->decode(bytes, settings));
-            auto shared = std::make_shared<typename T::Decoded>(std::move(decoded));
-            return Finish([loader, shared](LoadContext& context) -> Result<std::shared_ptr<void>> {
+        return [loader](std::span<const std::byte> bytes, const collie::Value& settings) -> Result<Decoded> {
+            MUTT_TRY_ASSIGN(auto data, loader->decode(bytes, settings));
+            Decoded result;
+            result.references = loader->references(data);
+            auto shared = std::make_shared<typename T::Decoded>(std::move(data));
+            result.prepare = [loader, shared](UploadBudget& budget) { return loader->prepare(*shared, budget); };
+            result.finish = [loader, shared](LoadContext& context) -> Result<std::shared_ptr<void>> {
                 MUTT_TRY_ASSIGN(auto asset, loader->finalize(std::move(*shared), context));
                 return std::shared_ptr<void>(std::move(asset));
-            });
+            };
+            return result;
         };
     }
 
@@ -214,6 +263,30 @@ private:
     std::string importerFor(std::string_view extension) const;
     Handle<AssetSlot> findHandle(const AssetSlot* slot) const;
     Result<void> loadInto(AssetSlot& slot, const AssetEntry& entry);
+    static Result<void> finishInto(AssetSlot& slot, Result<Decoded> decoded, AssetManager& manager);
+    // A new slot for an asset that has a file. The function fills it.
+    std::shared_ptr<AssetSlot> addSlot(const AssetEntry& entry, std::string_view typeName, std::string_view requester,
+                                       const std::function<Result<void>(AssetSlot&)>& fill);
+    std::shared_ptr<AssetSlot> addMissing(const collie::AssetReference& reference, std::string_view typeName);
+    static void report(std::string_view path, const Error& error, std::string_view requester);
+
+    // Background loading, in asset_loading.cpp.
+    friend class LoadContext;
+    friend class AssetLoad;
+    struct Loading;
+    using LoadingPointer = std::shared_ptr<Loading>;
+    LoadingPointer startLoading(const collie::AssetReference& reference, std::string_view requester);
+    void startReading(Loading& item);
+    void addTo(AssetLoad& load, const LoadingPointer& item);
+    void follow(const LoadingPointer& item, bool contents);
+    void advance(const LoadingPointer& item);
+    // Does whatever is left at once.
+    std::shared_ptr<AssetSlot> finishLoading(Loading& item);
+    void finishSome(const LoadLimits& limits);
+    void forgetUnwanted();
+    // The files of the project have changed. The function says whether an entry is as it was.
+    void restartLoading(const std::unordered_map<std::string, std::string>& moved,
+                        const std::function<bool(const AssetEntry&, const AssetEntry&)>& isSame);
     // The placeholder of its type, or nothing.
     void usePlaceholder(AssetSlot& slot) const;
     FileChanges compare(Result<ProjectListing> read);
@@ -239,6 +312,12 @@ private:
     // two slots share one asset.
     SlotMap<std::shared_ptr<AssetSlot>, AssetSlot> slots_;
     std::unordered_map<std::string, Handle<AssetSlot>> byPath_;  // for those with a file
+
+    std::unique_ptr<JobSystem> ownJobs_;
+    JobSystem* jobs_;
+    std::unordered_map<std::string, LoadingPointer> loading_;  // by path
+    std::vector<LoadingPointer> loadingOrder_;
+    std::vector<std::shared_ptr<AssetLoad>> loads_;  // that are not ready
 
     bool scanned_ = false;
     ProjectListing listing_;  // that the index was made from

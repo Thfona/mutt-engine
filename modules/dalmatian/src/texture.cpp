@@ -1,5 +1,8 @@
 #include "mutt/dalmatian/texture.h"
 
+#include <algorithm>
+#include <span>
+
 #include "mutt/beagle/log.h"
 #include "mutt/collie/serialize.h"
 
@@ -34,9 +37,59 @@ Result<Texture::Decoded> TextureLoader::decode(std::span<const std::byte> bytes,
     return decoded;
 }
 
+bool TextureLoader::shares(const Texture::Decoded& decoded) {
+    return decoded.settings.pack && decoded.settings.wrap == Wrap::Clamp && TexturePacker::fits(decoded.image.size);
+}
+
+Result<void> TextureLoader::uploadRows(Texture::Decoded& decoded, int rows) {
+    const auto [width, height] = decoded.image.size;
+    const auto rowBytes = decoded.image.pixels.size() / static_cast<std::size_t>(height);
+    Texture::Upload& upload = *decoded.upload;
+    const auto pixels = std::span(decoded.image.pixels)
+                            .subspan(static_cast<std::size_t>(upload.rows) * rowBytes,
+                                     static_cast<std::size_t>(rows) * rowBytes);
+    MUTT_TRY(gpu_.updateTexture(upload.texture->own_.texture, 0, upload.rows, {width, rows}, pixels));
+    upload.rows += rows;
+    return {};
+}
+
+Result<bool> TextureLoader::prepare(Texture::Decoded& decoded, labrador::UploadBudget& budget) {
+    const std::size_t bytes = decoded.image.pixels.size();
+    const auto [width, height] = decoded.image.size;
+    if (!decoded.upload && (bytes <= budget.left || (shares(decoded) && budget.left == budget.total))) {
+        budget.left -= std::min(bytes, budget.left);
+        return true;  // finalize sends it in one piece
+    }
+    if (!decoded.upload && (bytes <= budget.total || shares(decoded))) {
+        return false;  // whole in a later frame
+    }
+    if (!decoded.upload) {
+        MUTT_TRY_ASSIGN(const TextureId id, gpu_.createTexture({.size = decoded.image.size}));
+        decoded.upload = std::make_shared<Texture::Upload>();
+        decoded.upload->texture = std::make_unique<Texture>(gpu_, id, decoded.image.size, decoded.settings);
+    }
+    const std::size_t rowBytes = bytes / static_cast<std::size_t>(height);
+    auto rows = static_cast<int>(std::min(budget.left / rowBytes, static_cast<std::size_t>(height)));
+    if (rows == 0 && budget.left == budget.total) {
+        rows = 1;
+    }
+    rows = std::min(rows, height - decoded.upload->rows);
+    if (rows > 0) {
+        MUTT_TRY(uploadRows(decoded, rows));
+        budget.left -= std::min(static_cast<std::size_t>(rows) * rowBytes, budget.left);
+    }
+    return decoded.upload->rows == height;
+}
+
 Result<std::unique_ptr<Texture>> TextureLoader::finalize(Texture::Decoded decoded, labrador::LoadContext& context) {
     const TextureSettings& settings = decoded.settings;
-    if (!settings.pack || settings.wrap != Wrap::Clamp || !TexturePacker::fits(decoded.image.size)) {
+    if (decoded.upload) {
+        if (const int left = decoded.image.size.height - decoded.upload->rows; left > 0) {
+            MUTT_TRY(uploadRows(decoded, left));
+        }
+        return std::move(decoded.upload->texture);
+    }
+    if (!shares(decoded)) {
         return createTexture(gpu_, decoded.image, settings);
     }
     // A new version of the same size takes the place of the old one.

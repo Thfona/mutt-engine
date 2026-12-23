@@ -223,3 +223,29 @@ TEST_CASE("scripts control the screen, time, and the game") {
     game.finish(4);
     CHECK(game.engine.quitRequested());
 }
+
+TEST_CASE("scripts load assets in the background") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            self.loading = Assets.loadAsync({ "res://some.tileset", "res://walk.anim" })
+            assert(not self.loading.ready and self.loading.progress == 0)
+            assert(self.loading == self.loading and tostring(self.loading) == "AssetLoad")
+            assert(not pcall(function() self.loading.progress = 1 end))
+            assert(not pcall(function() self.loading.other = 1 end))
+            assert(not pcall(function() return self.loading.cancel(self.gameObject) end))
+            assert(not pcall(function() return self.gameObject.destroy(self.loading) end))
+            local other = Assets.loadAsync({})
+            other:cancel()
+        end
+        function Test:OnUpdate()
+            if self.loading and self.loading.ready then
+                assert(self.loading.progress == 1 and #self.loading.errors == 0)
+                self.loading = nil
+                print("done")
+            end
+        end
+        return Test)lua");
+    game.finish(10);
+    CHECK(game.engine.engine().assets().loadedCount() >= 3);
+}

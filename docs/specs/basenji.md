@@ -67,6 +67,13 @@ job.then(*this, [this](Result<Image> image) { /* main thread, step 1 */ });
 
 Tests can use a pool with no workers. Jobs then run on the main thread in a fixed order, so results are repeatable.
 
+**Details**
+
+- A job system must be destroyed before whatever its jobs use.
+- `wait()` returns the result of one job. If the job has not started, the main thread runs it itself, so waiting never depends on a free worker. The function given to `then` is not called afterwards.
+- An owner is anything that has `JobOwner` as a base or a member. The jobs notice when it is destroyed.
+- An exception inside a job becomes an error result.
+
 ## 5. Tests
 
 - Handles stay unique through 100,000 create and destroy cycles, and stale handles return nothing.

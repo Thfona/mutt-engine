@@ -23,9 +23,15 @@ struct TextureSettings {
 class Texture {
 public:
     static constexpr const char* assetTypeName = "Texture";
+    // A large image that is on its way to the GPU.
+    struct Upload {
+        std::unique_ptr<Texture> texture;
+        int rows = 0;  // that have arrived
+    };
     struct Decoded {
         Image image;
         TextureSettings settings;
+        std::shared_ptr<Upload> upload{};
     };
 
     // With a texture on the GPU of its own.
@@ -65,6 +71,8 @@ public:
     TextureLoader(GpuDevice& gpu, const collie::TypeRegistry& registry)
         : gpu_(gpu), registry_(registry), packer_(TexturePacker::create(gpu)) {}
     Result<Texture::Decoded> decode(std::span<const std::byte> bytes, const collie::Value& settings) override;
+    // Sends large images in strips. See docs/specs/dalmatian.md §7.6.
+    Result<bool> prepare(Texture::Decoded& decoded, labrador::UploadBudget& budget) override;
     Result<std::unique_ptr<Texture>> finalize(Texture::Decoded decoded, labrador::LoadContext& context) override;
     // A magenta checkerboard.
     std::shared_ptr<Texture> placeholder() override;
@@ -72,6 +80,9 @@ public:
     const std::shared_ptr<TexturePacker>& packer() const { return packer_; }
 
 private:
+    static bool shares(const Texture::Decoded& decoded);
+    Result<void> uploadRows(Texture::Decoded& decoded, int rows);
+
     GpuDevice& gpu_;
     const collie::TypeRegistry& registry_;
     std::shared_ptr<TexturePacker> packer_;

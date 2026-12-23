@@ -34,6 +34,10 @@ public:
 };
 using AssetPointer = std::shared_ptr<AssetBase>;
 
+class Reflected;
+// An object of a registered type that several owners keep alive, such as a load that is going on.
+using SharedObject = std::shared_ptr<Reflected>;
+
 // Something only its creator understands, such as a Lua table passed through an event.
 class Opaque {
 public:
@@ -55,7 +59,7 @@ struct VarStruct {
 struct Var {
     using Data = std::variant<std::monostate, bool, std::int64_t, double, std::string, Vec2, Rect, Color, ObjectRef,
                               ComponentRef, AssetPointer, VarList, VarStruct, std::shared_ptr<const Value>,
-                              std::shared_ptr<Opaque>>;
+                              std::shared_ptr<Opaque>, SharedObject>;
     Data data;
 
     Var() = default;

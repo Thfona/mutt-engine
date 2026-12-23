@@ -63,3 +63,44 @@ TEST_CASE("a texture without references is freed") {
     scene.assets->collect();
     CHECK(scene.gpu->textureCount() == 0);
 }
+
+TEST_CASE("a large image is sent to the GPU in strips, and is complete in the end") {
+    Scene scene;
+    Image image = solid(1100, 64, Color::white());
+    setPixel(image, 0, 63, Color{1, 0, 0, 1});
+    REQUIRE(scene.files.writeAtomic((scene.root / "large.png").generic_string(), *encodePng(image)).ok());
+    REQUIRE(scene.assets->openIndex(labrador::IndexSource::Scan).ok());
+    const std::vector<std::string> paths{"res://large.png"};
+    const std::size_t strip = 1100 * 4 * 10;
+
+    const auto load = scene.assets->loadAsync(paths);
+    int frames = 0;
+    for (; frames < 50 && !load->isReady(); ++frames) {
+        scene.assets->updateLoading({.seconds = 1.0, .uploadBytes = strip});
+    }
+
+    REQUIRE(load->isReady());
+    CHECK(frames >= 7);
+    const auto texture = scene.assets->load<Texture>("res://large.png");
+    CHECK(*scene.gpu->readTexture(texture->place().texture) == image.pixels);
+    CHECK(scene.gpu->textureCount() == 1);
+}
+
+TEST_CASE("an image that is needed halfway through its upload is finished at once") {
+    Scene scene;
+    const Image image = solid(1100, 64, Color{0, 1, 0, 1});
+    REQUIRE(scene.files.writeAtomic((scene.root / "large.png").generic_string(), *encodePng(image)).ok());
+    REQUIRE(scene.assets->openIndex(labrador::IndexSource::Scan).ok());
+    const std::vector<std::string> paths{"res://large.png"};
+    const auto load = scene.assets->loadAsync(paths);
+    for (int i = 0; i < 4; ++i) {
+        scene.assets->updateLoading({.seconds = 1.0, .uploadBytes = 1100 * 4 * 10});
+    }
+    REQUIRE_FALSE(load->isReady());
+    CHECK(scene.gpu->textureCount() == 1);
+
+    const auto texture = scene.assets->load<Texture>("res://large.png");
+
+    CHECK(*scene.gpu->readTexture(texture->place().texture) == image.pixels);
+    CHECK(scene.gpu->textureCount() == 1);
+}

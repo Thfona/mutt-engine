@@ -53,6 +53,9 @@ private:
 class TilesetLoader final : public labrador::AssetLoader<Tileset> {
 public:
     Result<Tileset::Decoded> decode(std::span<const std::byte> bytes, const collie::Value& settings) override;
+    labrador::AssetReferences references(const Tileset::Decoded& decoded) const override {
+        return {.assets = {decoded.texture}};
+    }
     Result<std::unique_ptr<Tileset>> finalize(Tileset::Decoded decoded, labrador::LoadContext& context) override;
 };
 

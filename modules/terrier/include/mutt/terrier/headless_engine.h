@@ -26,6 +26,8 @@ struct HeadlessOptions {
     std::vector<std::unique_ptr<corgi::Module>> modules{};
     // Must outlive the engine. Without one, nothing is drawn.
     dalmatian::GpuDevice* gpu = nullptr;
+    // Without threads, background work always takes the same number of frames.
+    int workers = 0;
 };
 
 // Time is supplied by the test, so results never depend on the speed of the machine. A failed assertion throws, which

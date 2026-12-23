@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "mutt/basenji/jobs.h"
 #include "mutt/collie/registry.h"
 #include "mutt/corgi/module.h"
 #include "mutt/corgi/world.h"
@@ -23,6 +24,8 @@ struct EngineOptions {
     std::string userFolder;
     // Development builds read the asset folder, and release builds read the saved index.
     labrador::IndexSource indexSource = MUTT_DEV ? labrador::IndexSource::Scan : labrador::IndexSource::Saved;
+    // Threads for background work. Without any, it runs on the main thread, in the same order every time.
+    int workers = JobSystem::defaultWorkers();
     // The modules of a game with C++ code. They start after the engine's own.
     std::vector<std::unique_ptr<corgi::Module>> modules;
 };
@@ -60,6 +63,8 @@ private:
     // Assets are freed before the modules that made them.
     std::vector<std::unique_ptr<corgi::Module>> modules_;
     std::unique_ptr<labrador::AssetManager> assets_;
+    // Jobs use the assets, so they end first.
+    std::unique_ptr<JobSystem> jobs_;
 };
 
 }  // namespace mutt

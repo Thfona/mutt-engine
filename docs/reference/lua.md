@@ -96,6 +96,20 @@ The default sets the type. `Property` declares types without an obvious default.
 
 ## Objects
 
+### AssetLoad
+
+Assets that are loaded in the background. They stay loaded while a script keeps this.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `progress` | number | From 0 to 1. Never goes backwards. Read-only |
+| `ready` | boolean | Whether every asset has loaded or failed. Read-only |
+| `errors` | list of string | What went wrong, once it is ready. Empty if all is well. Read-only |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `object:cancel()` | nothing | Stops assets that have not finished loading. |
+
 ### GameObject
 
 An object in a scene.
@@ -333,6 +347,14 @@ Position, rotation, and scale. Every object has one, which cannot be disabled or
 | `Log.info(text)` | Writes a message to the log. |
 | `Log.warn(text)` | Writes a warning to the log. |
 | `Log.error(text)` | Writes an error to the log. The script continues. |
+
+### Assets
+
+Loads assets ahead of time.
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `Assets.loadAsync(paths: list of string)` | AssetLoad | Loads assets while the game keeps running, together with those they need. |
 
 ### Game
 

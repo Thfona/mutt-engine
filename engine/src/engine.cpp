@@ -55,8 +55,9 @@ Result<void> Engine::start(EngineOptions options) {
     if (options.userFolder.empty()) {
         MUTT_TRY_ASSIGN(options.userFolder, platform_.files().userDataFolder(project_.name));
     }
+    jobs_ = std::make_unique<JobSystem>(options.workers);
     assets_ = std::make_unique<labrador::AssetManager>(
-        platform_.files(), labrador::AssetFolders{project_.folder, std::move(options.userFolder)});
+        platform_.files(), labrador::AssetFolders{project_.folder, std::move(options.userFolder)}, jobs_.get());
     labrador::registerLoaders(*assets_);
     for (const auto& module : modules_) {
         module->registerLoaders(*assets_);
@@ -92,6 +93,7 @@ Result<void> Engine::setProject(Project project) {
 }
 
 Engine::~Engine() {
+    jobs_.reset();
     if (assets_) {
         assets_->collect();
     }

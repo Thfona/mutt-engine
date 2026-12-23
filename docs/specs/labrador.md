@@ -146,12 +146,15 @@ self.loading = Assets.loadAsync({ "res://boss.png", "res://boss.ogg" })
 -- .progress is 0 to 1, .ready is true or false, .errors is a table
 ```
 
-- Files are read and decoded by [Basenji's jobs](basenji.md#41-m2-job-system). Loaders need no changes, because `decode` never touched shared state.
+- Files are read and decoded by [Basenji's jobs](basenji.md#41-m2-job-system). Loaders need no changes for this, because `decode` never touched shared state.
+- A loader can name the assets that its `finalize` will ask for, by overriding `references(decoded)`. They are then loaded in the background too, and finished first. A scene refers to assets without needing them itself. These are loaded only if the scene was asked for by name, so a door to the next level does not load that level's images.
 - `finalize` still runs on the main thread, for at most 2 ms per frame. At least one asset is finished each frame, so loading always makes progress. Large images are [uploaded in parts](dalmatian.md#76-m2-uploading-large-images).
 - Progress counts bytes, including assets found along the way. It never goes backwards.
 - The returned object keeps its assets loaded for as long as the script holds it.
 - Asking normally for an asset that is still loading waits for it to finish. It is not loaded twice.
-- `loading:cancel()` stops assets that have not started. A failed asset does not stop the others.
+- `loading:cancel()` stops assets that have not finished, unless another load wants them. A failed asset does not stop the others.
+- A script that drops the returned object does not stop the load. The assets are then kept until the next scene change.
+- If a file changes while it is loading, it is read again.
 
 [Loading a scene in the background](corgi.md#75-m2-loading-scenes-in-the-background) uses the same mechanism.
 

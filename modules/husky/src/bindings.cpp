@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <format>
 #include <new>
+#include <typeinfo>
 
 #include "mutt/beagle/log.h"
 #include "mutt/corgi/events.h"
@@ -30,6 +31,7 @@ using corgi::GameObject;
 const char handleKey = 0;             // marks the metatables of handles
 const char objectHandlesKey = 0;      // weak tables with the handles in use
 const char componentHandlesKey = 0;
+const char sharedKey = 0;             // marks the metatables of shared objects
 constexpr const char* subscriptionType = "Subscription";
 
 // Results of Collie and Corgi become Lua errors.
@@ -449,6 +451,72 @@ const Runtime::HandleData* Runtime::testHandle(lua_State* L, int index) const {
     return isHandle ? static_cast<const HandleData*>(data) : nullptr;
 }
 
+const Runtime::SharedData* Runtime::testShared(lua_State* L, int index) {
+    const void* data = lua_type(L, index) == LUA_TUSERDATA ? lua_touserdata(L, index) : nullptr;
+    if (!data || !lua_getmetatable(L, index)) {
+        return nullptr;
+    }
+    const bool isShared = lua_rawgetp(L, -1, &sharedKey) != LUA_TNIL;
+    lua_pop(L, 2);
+    return isShared ? static_cast<const SharedData*>(data) : nullptr;
+}
+
+namespace {
+
+int freeShared(lua_State* L) {
+    std::destroy_at(static_cast<Runtime::SharedData*>(lua_touserdata(L, 1)));
+    // Another finalizer could still use the object. It is no longer one then.
+    lua_pushnil(L);
+    lua_setmetatable(L, 1);
+    return 0;
+}
+
+int sharedEquals(lua_State* L) {
+    const auto* a = Runtime::testShared(L, 1);
+    const auto* b = Runtime::testShared(L, 2);
+    lua_pushboolean(L, a && b && a->object == b->object);
+    return 1;
+}
+
+int sharedToString(lua_State* L) {
+    luaL_getmetafield(L, 1, "__name");
+    return 1;
+}
+
+}  // namespace
+
+void Runtime::pushShared(lua_State* L, const collie::SharedObject& object) {
+    const TypeInfo* type = world_.registry().find(typeid(*object));
+    MUTT_ASSERT_MSG(type, "the type of the object is not registered");
+    if (!type) {
+        lua_pushnil(L);
+        return;
+    }
+    LuaRef& metatable = componentMetatables_[type];
+    if (!metatable) {
+        lua_newtable(L);
+        addMembers(L, *type, false);
+        metatable = makeHandleMetatable(L, type->name.c_str());
+        metatable.push(L);
+        lua_pushnil(L);
+        lua_rawsetp(L, -2, &handleKey);
+        lua_pushboolean(L, true);
+        lua_rawsetp(L, -2, &sharedKey);
+        const luaL_Reg functions[] = {
+            {"__gc", freeShared}, {"__eq", sharedEquals}, {"__tostring", sharedToString}, {nullptr, nullptr}};
+        luaL_setfuncs(L, functions, 0);
+        lua_pop(L, 1);
+    }
+    new (lua_newuserdatauv(L, sizeof(SharedData), 0)) SharedData{type, object};
+    metatable.push(L);
+    lua_setmetatable(L, -2);
+}
+
+Reflected& Runtime::checkOwnerOfMember(lua_State* L, int index) const {
+    const SharedData* shared = testShared(L, index);
+    return shared ? *shared->object : checkHandle(L, index);
+}
+
 Reflected& Runtime::checkHandle(lua_State* L, int index) const {
     const HandleData* handle = testHandle(L, index);
     if (!handle) {
@@ -589,11 +657,11 @@ int Runtime::callMethod(Runtime& runtime, lua_State* L) {
         }
     } else {
         first = 2;
-        object = &runtime.checkHandle(L, 1);
+        object = &runtime.checkOwnerOfMember(L, 1);
         // The function can be called with any object as self.
         const auto* component = dynamic_cast<const Component*>(object);
-        const bool matches =
-            component ? component->type() && component->type()->isA(type) : type.kind == TypeKind::Object;
+        const bool matches = component ? component->type() && component->type()->isA(type)
+                                       : type.cppType == std::type_index(typeid(*object));
         if (!matches) {
             throw ScriptError{std::format("{} cannot be used on {}", name, describe(L, 1))};
         }
@@ -677,7 +745,7 @@ const Field* findMember(lua_State* L, int members) {
 
 int Runtime::handleIndex(Runtime& runtime, lua_State* L) {
     if (const Field* field = findMember(L, lua_upvalueindex(1))) {
-        getField(runtime, L, *field, runtime.checkHandle(L, 1));
+        getField(runtime, L, *field, runtime.checkOwnerOfMember(L, 1));
     } else if (lua_isnil(L, -1)) {
         noMember(L, describe(L, 1).substr(2));
     }
@@ -689,7 +757,7 @@ int Runtime::handleNewIndex(Runtime& runtime, lua_State* L) {
     if (!field) {
         noMember(L, describe(L, 1).substr(2));
     }
-    setField(runtime, L, *field, runtime.checkHandle(L, 1), 3);
+    setField(runtime, L, *field, runtime.checkOwnerOfMember(L, 1), 3);
     return 0;
 }
 

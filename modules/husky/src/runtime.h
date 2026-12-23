@@ -210,6 +210,12 @@ public:
     };
     // nullptr if the value is something else.
     const HandleData* testHandle(lua_State* L, int index) const;
+    // What userdata of a collie::SharedObject holds.
+    struct SharedData {
+        const collie::TypeInfo* type;
+        collie::SharedObject object;
+    };
+    static const SharedData* testShared(lua_State* L, int index);
 
     void push(lua_State* L, const collie::Var& var);
     collie::Var read(lua_State* L, int index, const collie::PropertyType& type);
@@ -315,6 +321,9 @@ private:
     void forgetInstance(const Script::Instance& instance);
 
     void pushHandle(lua_State* L, HandleData data, const LuaRef& metatable);
+    void pushShared(lua_State* L, const collie::SharedObject& object);
+    // A handle or a shared object.
+    collie::Reflected& checkOwnerOfMember(lua_State* L, int index) const;
     // Fills the table on top of the stack with the members of a type.
     void addMembers(lua_State* L, const collie::TypeInfo& type, bool service);
     void addField(lua_State* L, Field field);

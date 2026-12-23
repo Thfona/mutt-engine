@@ -1,3 +1,4 @@
+#include "mutt/corgi/asset_service.h"
 #include "mutt/corgi/corgi_module.h"
 #include "mutt/corgi/scene_service.h"
 
@@ -11,6 +12,9 @@ public:
     Result<collie::Object> decode(std::span<const std::byte> bytes, const collie::Value&) override {
         const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
         return collie::parseFile(text, "mutt.scene", sceneVersion);
+    }
+    labrador::AssetReferences references(const collie::Object& file) const override {
+        return {.assets = collie::findAssetReferences(file), .contentsOnly = true};
     }
     Result<std::unique_ptr<SceneAsset>> finalize(collie::Object file, labrador::LoadContext&) override {
         return std::make_unique<SceneAsset>(SceneAsset{std::move(file)});
@@ -106,6 +110,23 @@ void CorgiModule::registerTypes(collie::TypeRegistry& registry) {
         .method("load", &SceneService::load, {"path"}, "Changes scene in step 6 of the frame.")
         .method("reload", &SceneService::reload, {}, "Loads the current scene again.")
         .method("path", &SceneService::path, {}, "The path of the current scene.");
+
+    using labrador::AssetLoad;
+    registry.object<AssetLoad>("AssetLoad")
+        .description("Assets that are loaded in the background. They stay loaded while a script keeps this.")
+        .property("progress", &AssetLoad::progress, Attr::tooltip("From 0 to 1. Never goes backwards"))
+        .property("ready", &AssetLoad::isReady, Attr::tooltip("Whether every asset has loaded or failed"))
+        .property("errors", &AssetLoad::errors, Attr::tooltip("What went wrong, once it is ready. Empty if all is well"))
+        .method("cancel", &AssetLoad::cancel, {}, "Stops assets that have not finished loading.");
+    registry.service<AssetService>("Assets")
+        .description("Loads assets ahead of time.")
+        .method("loadAsync", &AssetService::loadAsync, {"paths"},
+                "Loads assets while the game keeps running, together with those they need.");
+}
+
+void CorgiModule::addSystems(World& world) {
+    world.addService<AssetService>(world);
+    world.addSystem<LoadingSystem>();
 }
 
 void CorgiModule::registerLoaders(labrador::AssetManager& assets) {
