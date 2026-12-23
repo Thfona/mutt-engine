@@ -213,9 +213,9 @@ TEST_CASE("a character sends the usual collision events") {
     level.step(5);
     CHECK(player.script.take().front() == "CollisionEnd Ground");
     ground.destroy();
-    level.step(1);
-    level.step(1);
-    CHECK(groundScript.take().size() <= 1);
+    // The contact already ended, so losing the ground sends nothing more. The script of the ground is gone as well.
+    level.step(2);
+    CHECK(player.script.take().empty());
 }
 
 TEST_CASE("dynamic bodies cannot pass through a character, and a character does not push them") {
