@@ -202,6 +202,11 @@ void InspectorPanel::drawObjects(Session& session, const std::vector<Id64>& obje
     }
     check("Run while paused", "Change Run While Paused", "runWhilePaused",
           [](const GameObject& object) { return object.runWhilePaused(); });
+    if (std::ranges::none_of(objects, [&](Id64 id) { return document.find(id)->parent() != nullptr; })) {
+        check("Persistent", "Change Persistent", "persistent",
+              [](const GameObject& object) { return object.persistent(); });
+        ImGui::SetItemTooltip("Kept when the scene changes");
+    }
     if (objects.size() > 1) {
         ImGui::TextDisabled("%d objects", static_cast<int>(objects.size()));
     } else if (const std::string problem = problemOf(last); !problem.empty()) {

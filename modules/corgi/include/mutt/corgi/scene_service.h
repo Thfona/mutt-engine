@@ -12,6 +12,7 @@ class SceneService final : public collie::Reflected {
 public:
     explicit SceneService(World& world) : world_(world) {}
 
+    World& world() const { return world_; }
     Handle<GameObject> find(const std::string& name) const;
     std::vector<Handle<GameObject>> findAll(const std::string& name) const;
     Result<Handle<GameObject>> createObject(const std::string& name, Handle<GameObject> parent) const;

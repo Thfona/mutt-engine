@@ -120,6 +120,7 @@ An object in a scene.
 | `active` | boolean | The object's own setting |
 | `activeInHierarchy` | boolean | Whether the object is really active, counting its ancestors. Read-only |
 | `runWhilePaused` | boolean | Keeps updating during a game pause, together with all descendants |
+| `persistent` | boolean | Keeps the object and its descendants when the scene changes. Top level only |
 | `transform` | Component | Read-only |
 | `parent` | GameObject | Read-only |
 
@@ -138,6 +139,20 @@ An object in a scene.
 | `object:emit(event, data)` | | Sends an event to this object. |
 | `object:subscribe(self, event, handler)` | | Calls handler(self, event) for events of this object. Returns the subscription. |
 | `object:isValid()` | | False once the object is gone. |
+
+### SceneLoad
+
+A scene that is loaded in the background.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `progress` | number | From 0 to 1. Never goes backwards. Read-only |
+| `ready` | boolean | Whether the scene can appear without waiting. Read-only |
+| `error` | string or nil | Why the scene will not appear. Read-only |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `object:activate()` | nothing | Changes to the scene, once it is ready. |
 
 ## Components
 
@@ -406,7 +421,9 @@ The current scene.
 | `Scene.find(name: string)` | GameObject | The first object with that name in tree order, or nil. |
 | `Scene.findAll(name: string)` | list of GameObject | All objects with that name. |
 | `Scene.createObject(name: string, parent: GameObject or nil)` | GameObject | Creates an object. OnCreate runs in step 6 of the frame. |
+| `Scene.instantiate(path: string, options: InstantiateOptions or nil)` | GameObject | Creates an instance of a prefab. OnCreate runs in step 6 of the frame. |
 | `Scene.load(path: string)` | nothing | Changes scene in step 6 of the frame. |
+| `Scene.loadAsync(path: string, options: LoadSceneOptions or nil)` | SceneLoad | Loads a scene while the current one keeps running, and then changes to it in step 6 of a frame. |
 | `Scene.reload()` | nothing | Loads the current scene again. |
 | `Scene.path()` | string | The path of the current scene. |
 
@@ -530,6 +547,25 @@ Something that a physics query found.
 | `point` | Vec2 |  |
 | `normal` | Vec2 | Points away from the collider |
 | `distance` | number | From the start of the query |
+
+### InstantiateOptions
+
+How an instance of a prefab is created.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `position` | Vec2 or nil | In the parent, or in the world without one |
+| `rotation` | number or nil | In degrees, counterclockwise |
+| `parent` | GameObject | The top level by default |
+| `name` | string or nil | That of the prefab by default |
+
+### LoadSceneOptions
+
+How a scene is loaded in the background.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `activate` | boolean or nil | Whether to change to the scene as soon as it is ready. True by default |
 
 ## Names
 

@@ -193,3 +193,59 @@ TEST_CASE("a new parent keeps the place in the world, or the local values if ask
     CHECK(editor.find("A").transform().worldPosition() == Vec2{1, 1});
     CHECK(editor.find("B").transform().worldPosition() == Vec2{6, 1});
 }
+
+TEST_CASE("a duplicated prefab instance is an instance, and keeps its IDs when the scene is saved") {
+    terrier::HeadlessOptions options;
+    options.files["tank.prefab"] = R"({"format": "mutt.prefab", "version": 1, "objects": [
+        {"id": "00000000000000a1", "name": "Tank", "components": [{"id": "00000000000000b1", "type": "Camera",
+         "properties": {"follow": {"$object": "00000000000000a2"}}}]},
+        {"id": "00000000000000a2", "name": "Turret", "parent": "00000000000000a1"}]})";
+    HeadlessEditor editor(std::move(options));
+    const auto created = editor.document.world().instantiate("res://tank.prefab");
+    REQUIRE(created.ok());
+
+    const auto copies = duplicateObjects(editor.document, std::vector{(*created)->fileId()});
+
+    REQUIRE(copies.ok());
+    const GameObject& copy = *editor.document.find(copies->front());
+    REQUIRE(copy.prefab());
+    const GameObject& turret = *copy.findChild("Turret");
+    const auto* camera = copy.getComponent<dalmatian::Camera>();
+    CHECK(editor.document.world().find(camera->follow()) == &turret);
+    CHECK(turret.fileId() == corgi::idInInstance(copy.fileId(), *Id64::parse("00000000000000a2")));
+
+    const std::string text = editor.text();
+    CHECK(text.find("Turret") == std::string::npos);
+    auto world = editor.engine.engine().createWorld();
+    REQUIRE(world->loadSceneText(text, "res://copy.scene").ok());
+    CHECK(world->objectCount() == 4);
+    CHECK(world->scene().roots()[1]->findChild("Turret")->fileId() == turret.fileId());
+
+    // An undo and redo in between changes nothing.
+    REQUIRE(editor.document.undo().ok());
+    REQUIRE(editor.document.redo().ok());
+    CHECK(editor.text() == text);
+}
+
+TEST_CASE("moving a persistent object into another one ends its persistence, and undo restores it") {
+    HeadlessEditor editor;
+    const Id64 parent = editor.create("Parent");
+    const Id64 music = editor.create("Music");
+    {
+        CommandScope edit(editor.document, "Change Persistent");
+        edit.object(music).set("persistent", true);
+        REQUIRE(edit.commit().ok());
+    }
+    const std::string before = editor.text();
+    CHECK(before.find("\"persistent\": true") != std::string::npos);
+
+    REQUIRE(moveObjects(editor.document, std::vector{music}, parent, 0).ok());
+    CHECK_FALSE(editor.find("Music").persistent());
+    {
+        CommandScope edit(editor.document, "Change Persistent");
+        edit.object(music).set("persistent", true);
+        CHECK_FALSE(edit.commit().ok());
+    }
+    REQUIRE(editor.document.undo().ok());
+    CHECK(editor.text() == before);
+}

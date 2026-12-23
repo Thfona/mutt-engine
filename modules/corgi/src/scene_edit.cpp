@@ -50,9 +50,7 @@ const std::string* textOf(const Object& object, std::string_view key) {
 }  // namespace
 
 Result<Object> writeObject(const GameObject& object) {
-    MUTT_TRY_ASSIGN(Value value, SceneWriter(object.scene()).writeObject(object));
-    value.asObject()->erase("parent");
-    return std::move(*value.asObject());
+    return SceneWriter(object.scene(), SceneWriter::Form::State).writeObject(object);
 }
 
 Result<void> applyChanges(Scene& scene, std::span<const ObjectChange> changes) {
@@ -188,6 +186,8 @@ Result<void> SceneReader::changeObject(GameObject& object, const Object& data) {
     object.name_ = name ? *name : "GameObject";
     object.active_ = flag("active", true);
     object.runWhilePaused_ = flag("runWhilePaused", false);
+    object.persistent_ = flag("persistent", false);
+    setLink(object, data);
     const Value* transform = data.find("transform");
     pending.push_back({&object.transform(), transform && transform->asObject() ? transform->asObject() : &noProperties});
 
@@ -234,7 +234,7 @@ Result<void> SceneReader::changeProperties(Component& component, const Object& v
         static_cast<UnknownComponent&>(component).properties = values;
         return {};
     }
-    MUTT_TRY_ASSIGN(const Object current, SceneWriter(scene).properties(component));
+    MUTT_TRY_ASSIGN(const Object current, SceneWriter(scene, SceneWriter::Form::State).properties(component));
     void* pointer = collie::TypeInfo::pointer(component);
     for (const collie::Property& property : type->properties) {
         if (property.readOnly || property.transient) {

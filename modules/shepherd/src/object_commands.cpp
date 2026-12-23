@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <format>
 #include <unordered_map>
+#include <unordered_set>
 
+#include "mutt/corgi/prefab.h"
 #include "mutt/shepherd/asset_commands.h"
 #include "mutt/shepherd/selection.h"
 
@@ -47,8 +49,9 @@ class Remapper {
 public:
     explicit Remapper(const Document& document) : document_(document) {}
 
-    Result<Id64> add(Id64 old) {
-        const Id64 fresh = Id64::random();
+    // The wish is taken if it is still free.
+    Result<Id64> add(Id64 old, Id64 wish = {}) {
+        const Id64 fresh = wish && taken_.insert(wish).second ? wish : Id64::random();
         if (!ids_.emplace(old, fresh).second) {
             return Error(ErrorCode::InvalidData, "the copied data uses an ID twice");
         }
@@ -99,6 +102,7 @@ public:
 private:
     const Document& document_;
     std::unordered_map<Id64, Id64> ids_;
+    std::unordered_set<Id64> taken_;
 };
 
 }  // namespace
@@ -238,13 +242,28 @@ Result<std::vector<Id64>> pasteObjects(Document& document, std::string_view text
 
     Remapper remapper(document);
     std::vector<Id64> originals;
+    // The copied prefab instance that each object is in. What came from the prefab gets the same IDs as when the scene is
+    // loaded, so that nothing changes after saving.
+    std::unordered_map<Id64, Id64> instances;
     for (Value& item : *list) {
         Object* object = item.asObject();
         if (!object) {
             return Error(ErrorCode::InvalidData, "the copied data contains something that is not an object");
         }
         MUTT_TRY_ASSIGN(const Id64 old, idOf(*object, "id"));
-        MUTT_TRY_ASSIGN(const Id64 fresh, remapper.add(old));
+        const Id64 outer = [&] {
+            const auto parent = object->contains("parent") ? idOf(*object, "parent") : Result<Id64>(Id64{});
+            const auto found = parent ? instances.find(*parent) : instances.end();
+            return found != instances.end() ? found->second : Id64{};
+        }();
+        const auto wish = [&](const Object& data, Id64 instance) {
+            const auto inPrefab = data.contains("prefabId") ? idOf(data, "prefabId") : Result<Id64>(Id64{});
+            return instance && inPrefab && *inPrefab ? corgi::idInInstance(instance, *inPrefab) : Id64{};
+        };
+        const bool isInstance = object->contains("instance");
+        MUTT_TRY_ASSIGN(const Id64 fresh, remapper.add(old, isInstance ? Id64{} : wish(*object, outer)));
+        const Id64 instance = isInstance ? fresh : outer;
+        instances[old] = instance;
         originals.push_back(old);
         object->set("id", fresh.toString());
         Value* listedComponents = object->find("components");
@@ -253,7 +272,7 @@ Result<std::vector<Id64>> pasteObjects(Document& document, std::string_view text
         for (Value& component : components ? *components : none) {
             if (Object* data = component.asObject()) {
                 MUTT_TRY_ASSIGN(const Id64 oldId, idOf(*data, "id"));
-                MUTT_TRY_ASSIGN(const Id64 freshId, remapper.add(oldId));
+                MUTT_TRY_ASSIGN(const Id64 freshId, remapper.add(oldId, wish(*data, instance)));
                 data->set("id", freshId.toString());
             }
         }

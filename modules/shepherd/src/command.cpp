@@ -90,6 +90,12 @@ void ObjectEdit::change(std::string_view path, std::optional<collie::Var> value)
         if (const auto run = flag(false)) {
             object->setRunWhilePaused(*run);
         }
+    } else if (path == "persistent") {
+        if (const auto persistent = flag(false)) {
+            if (auto result = object->setPersistent(*persistent); !result) {
+                scope_->fail(std::move(result).error());
+            }
+        }
     } else {
         scope_->fail(Error(ErrorCode::NotFound, std::format("a GameObject has no \"{}\" that can be changed", path)));
     }

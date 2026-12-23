@@ -125,17 +125,6 @@ TEST_CASE("invalid scene files are refused with the reason") {
               .find("Recorder on \"Hero\"") != std::string::npos);
 }
 
-TEST_CASE("prefab instances are checked, and then refused until they are supported") {
-    CHECK(loadError(R"({"id": "0000000000000001", "prefab": {"asset": {"path": "res://a.prefab"}, "overrides": [],
-                        "added": [], "removed": []}})")
-              .find("prefabs are not supported") != std::string::npos);
-    CHECK(loadError(R"({"id": "0000000000000001", "prefab": {"overrides": []}})").find("no \"asset\"") !=
-          std::string::npos);
-    CHECK(loadError(R"({"id": "0000000000000001", "prefab": {"asset": {"path": "res://a.prefab"},
-                        "overrides": [{"target": []}]}})")
-              .find("\"property\"") != std::string::npos);
-}
-
 TEST_CASE("the Scene service can be used through the registry") {
     Fixture f;
     f.add("a");

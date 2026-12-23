@@ -1,6 +1,7 @@
 #include "mutt/corgi/asset_service.h"
 #include "mutt/corgi/corgi_module.h"
 #include "mutt/corgi/scene_service.h"
+#include "prefab_file.h"
 
 namespace mutt::corgi {
 namespace {
@@ -9,9 +10,10 @@ using collie::Attr;
 
 class SceneLoader final : public labrador::AssetLoader<SceneAsset> {
 public:
+    explicit SceneLoader(const collie::Migrations& migrations) : migrations_(migrations) {}
     Result<collie::Object> decode(std::span<const std::byte> bytes, const collie::Value&) override {
         const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
-        return collie::parseFile(text, "mutt.scene", sceneVersion);
+        return collie::parseFile(text, "mutt.scene", sceneVersion, &migrations_);
     }
     labrador::AssetReferences references(const collie::Object& file) const override {
         return {.assets = collie::findAssetReferences(file), .contentsOnly = true};
@@ -19,6 +21,45 @@ public:
     Result<std::unique_ptr<SceneAsset>> finalize(collie::Object file, labrador::LoadContext&) override {
         return std::make_unique<SceneAsset>(SceneAsset{std::move(file)});
     }
+
+private:
+    const collie::Migrations& migrations_;
+};
+
+class PrefabLoader final : public labrador::AssetLoader<PrefabAsset> {
+public:
+    explicit PrefabLoader(const collie::Migrations& migrations) : migrations_(migrations) {}
+    Result<collie::Object> decode(std::span<const std::byte> bytes, const collie::Value&) override {
+        const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+        MUTT_TRY_ASSIGN(collie::Object file, collie::parseFile(text, "mutt.prefab", sceneVersion, &migrations_));
+        MUTT_TRY(checkPrefabFile(file));
+        return file;
+    }
+    labrador::AssetReferences references(const collie::Object& file) const override {
+        return {.assets = collie::findAssetReferences(file)};
+    }
+    // Everything it uses is loaded with it, so that creating an instance during play is quick.
+    Result<std::unique_ptr<PrefabAsset>> finalize(collie::Object file, labrador::LoadContext& context) override {
+        for (const collie::AssetReference& reference : collie::findAssetReferences(file)) {
+            context.preload(reference);
+        }
+        return std::make_unique<PrefabAsset>(
+            PrefabAsset{std::make_shared<const collie::Object>(std::move(file))});
+    }
+
+private:
+    const collie::Migrations& migrations_;
+};
+
+struct LoadSceneOptions {
+    std::optional<bool> activate{};
+};
+
+struct InstantiateOptions {
+    std::optional<Vec2> position{};
+    std::optional<float> rotation{};
+    Handle<GameObject> parent{};
+    std::optional<std::string> name{};
 };
 
 struct ReparentOptions {
@@ -40,6 +81,25 @@ void CorgiModule::registerTypes(collie::TypeRegistry& registry) {
         .property("index", &ReparentOptions::index,
                   Attr::tooltip("The position among the new siblings, starting at 1. The last by default"));
 
+    registry_ = &registry;
+    registry.struct_<InstantiateOptions>("InstantiateOptions")
+        .description("How an instance of a prefab is created.")
+        .property("position", &InstantiateOptions::position, Attr::tooltip("In the parent, or in the world without one"))
+        .property("rotation", &InstantiateOptions::rotation, Attr::tooltip("In degrees, counterclockwise"))
+        .property("parent", &InstantiateOptions::parent, Attr::tooltip("The top level by default"))
+        .property("name", &InstantiateOptions::name, Attr::tooltip("That of the prefab by default"));
+
+    registry.struct_<LoadSceneOptions>("LoadSceneOptions")
+        .description("How a scene is loaded in the background.")
+        .property("activate", &LoadSceneOptions::activate,
+                  Attr::tooltip("Whether to change to the scene as soon as it is ready. True by default"));
+    registry.object<SceneLoad>("SceneLoad")
+        .description("A scene that is loaded in the background.")
+        .property("progress", &SceneLoad::progress, Attr::tooltip("From 0 to 1. Never goes backwards"))
+        .property("ready", &SceneLoad::isReady, Attr::tooltip("Whether the scene can appear without waiting"))
+        .property("error", &SceneLoad::error, Attr::tooltip("Why the scene will not appear"))
+        .method("activate", &SceneLoad::activate, {}, "Changes to the scene, once it is ready.");
+
     registry.object<GameObject>("GameObject")
         .description("An object in a scene.")
         .property("name", &GameObject::name, &GameObject::setName)
@@ -48,6 +108,8 @@ void CorgiModule::registerTypes(collie::TypeRegistry& registry) {
                   Attr::tooltip("Whether the object is really active, counting its ancestors"))
         .property("runWhilePaused", &GameObject::runWhilePaused, &GameObject::setRunWhilePaused,
                   Attr::tooltip("Keeps updating during a game pause, together with all descendants"))
+        .property("persistent", &GameObject::persistent, &GameObject::setPersistent,
+                  Attr::tooltip("Keeps the object and its descendants when the scene changes. Top level only"))
         .property("transform", [](const GameObject& object) { return object.transform().handle(); })
         .property("parent", [](const GameObject& object) { return handleOf(object.parent()); })
         .method(
@@ -107,7 +169,30 @@ void CorgiModule::registerTypes(collie::TypeRegistry& registry) {
                 return service.createObject(name, parent.value_or(Handle<GameObject>{}));
             },
             {"name", "parent"}, "Creates an object. OnCreate runs in step 6 of the frame.")
+        .method(
+            "instantiate",
+            [](SceneService& service, const std::string& path,
+               std::optional<InstantiateOptions> options) -> Result<Handle<GameObject>> {
+                const InstantiateOptions chosen = options.value_or(InstantiateOptions{});
+                GameObject* parent = service.world().find(chosen.parent);
+                if (chosen.parent && !parent) {
+                    return Error(ErrorCode::InvalidArgument, "the parent no longer exists");
+                }
+                MUTT_TRY_ASSIGN(const GameObject* object,
+                                service.world().instantiate(path, {.position = chosen.position.value_or(Vec2()),
+                                                                   .rotation = chosen.rotation.value_or(0.0f),
+                                                                   .parent = parent,
+                                                                   .name = chosen.name}));
+                return object->handle();
+            },
+            {"path", "options"}, "Creates an instance of a prefab. OnCreate runs in step 6 of the frame.")
         .method("load", &SceneService::load, {"path"}, "Changes scene in step 6 of the frame.")
+        .method(
+            "loadAsync",
+            [](SceneService& service, const std::string& path, std::optional<LoadSceneOptions> options) {
+                return service.world().loadSceneAsync(path, !options || options->activate.value_or(true));
+            },
+            {"path", "options"}, "Loads a scene while the current one keeps running, and then changes to it in step 6 of a frame.")
         .method("reload", &SceneService::reload, {}, "Loads the current scene again.")
         .method("path", &SceneService::path, {}, "The path of the current scene.");
 
@@ -130,7 +215,8 @@ void CorgiModule::addSystems(World& world) {
 }
 
 void CorgiModule::registerLoaders(labrador::AssetManager& assets) {
-    assets.addLoader<SceneAsset>("scene", {".scene"}, std::make_unique<SceneLoader>());
+    assets.addLoader<SceneAsset>("scene", {".scene"}, std::make_unique<SceneLoader>(registry_->migrations()));
+    assets.addLoader<PrefabAsset>("prefab", {".prefab"}, std::make_unique<PrefabLoader>(registry_->migrations()));
 }
 
 }  // namespace mutt::corgi

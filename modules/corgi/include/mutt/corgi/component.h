@@ -101,6 +101,7 @@ private:
     const collie::TypeInfo* type_ = nullptr;
     Handle<Component> handle_;
     Id64 fileId_;
+    Id64 prefabId_;  // in the file of the prefab, for a component that came from one. Edit mode only
     std::uint64_t creationIndex_ = 0;
     int order_ = 0;
     Callbacks callbacks_ = Callbacks::None;

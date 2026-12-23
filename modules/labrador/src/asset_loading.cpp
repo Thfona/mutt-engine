@@ -159,7 +159,7 @@ void AssetManager::follow(const LoadingPointer& item, bool contents) {
                 addTo(*load, other);
             }
         }
-        if (!contentsOnly && !other->isDone()) {
+        if (!contentsOnly && !other->isDone() && other != item) {
             item->needs.push_back(other);
         }
     }

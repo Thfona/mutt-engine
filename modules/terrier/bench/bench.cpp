@@ -3,6 +3,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -12,6 +14,7 @@
 #include "mutt/boxer/rigidbody.h"
 #include "mutt/corgi/game_object.h"
 #include "mutt/dalmatian/gpu_device.h"
+#include "mutt/dalmatian/image.h"
 #include "mutt/dalmatian/rendering_service.h"
 #include "mutt/engine/engine.h"
 #include "mutt/engine/window_settings.h"
@@ -19,7 +22,7 @@
 
 // Measures frames in a real window. Run it by hand in a release build. See docs/specs/terrier.md §4.
 //
-// usage: mutt_bench [sprites_10k | gameplay_1k] [--seconds <n>]
+// usage: mutt_bench [sprites_10k | gameplay_1k | background_load] [--seconds <n>]
 
 using namespace mutt;
 
@@ -102,6 +105,63 @@ void createGameplay(corgi::World& world, labrador::AssetManager& assets) {
     }
 }
 
+// Has a scene with 200 MB of images, as they are in memory. The files are too large for the repository.
+class LargeProject {
+public:
+    explicit LargeProject(const newfoundland::FileSystem& files)
+        : folder_(std::filesystem::temp_directory_path() / ("mutt-bench-" + Id64::random().toString())) {
+        std::filesystem::create_directories(folder_);
+        const auto write = [&](const std::string& name, std::string_view text) {
+            orStop(files.writeAtomic((folder_ / name).generic_string(), text));
+        };
+        std::filesystem::copy(MUTT_BENCH_PROJECT, folder_, std::filesystem::copy_options::overwrite_existing);
+        std::string objects;
+        for (int i = 0; i < imageCount; ++i) {
+            const std::string name = std::to_string(i);
+            const auto png = orStop(dalmatian::encodePng(makeImage(static_cast<unsigned>(i))));
+            write(name + ".png", {reinterpret_cast<const char*>(png.data()), png.size()});
+            objects += R"(,{"id": "00000000000001)" + std::to_string(10 + i) + R"(", "components": [{"id": "00000000000002)" +
+                       std::to_string(10 + i) + R"(", "type": "SpriteRenderer", "properties": {"sprite": {"path": "res://)" +
+                       name + R"(.png"}}}]})";
+        }
+        write("large.scene", R"({"format": "mutt.scene", "version": 1, "objects": [{"id": "0000000000000001",
+            "components": [{"id": "0000000000000002", "type": "Camera"}]})" + objects + "]}");
+    }
+    ~LargeProject() {
+        std::error_code ignored;
+        std::filesystem::remove_all(folder_, ignored);
+    }
+    LargeProject(const LargeProject&) = delete;
+    LargeProject& operator=(const LargeProject&) = delete;
+
+    std::string folder() const { return folder_.generic_string(); }
+
+private:
+    static constexpr int imageCount = 12;
+
+    // Noise in blocks, which compresses about as well as drawings do.
+    static dalmatian::Image makeImage(unsigned seed) {
+        constexpr int side = 2048;
+        dalmatian::Image image{{side, side}, std::vector<std::byte>(std::size_t{side} * side * 4)};
+        std::mt19937 random(seed);
+        std::vector<std::uint32_t> colors(side / 8);
+        for (std::size_t y = 0; y < side; ++y) {
+            if (y % 8 == 0) {
+                std::ranges::generate(colors, random);
+            }
+            for (std::size_t x = 0; x < side; ++x) {
+                for (std::size_t channel = 0; channel < 4; ++channel) {
+                    image.pixels[(y * side + x) * 4 + channel] =
+                        channel == 3 ? std::byte{255} : static_cast<std::byte>(colors[x / 8] >> (channel * 8));
+                }
+            }
+        }
+        return image;
+    }
+
+    std::filesystem::path folder_;
+};
+
 struct Scene {
     const char* name;
     void (*create)(corgi::World&, labrador::AssetManager&);
@@ -147,10 +207,62 @@ bool measure(newfoundland::Platform& platform, dalmatian::GpuDevice& gpu, const 
     std::ranges::sort(frames);
     const auto at = [&](double part) { return frames[static_cast<std::size_t>(part * static_cast<double>(frames.size() - 1))]; };
     const bool passed = at(0.99) <= limitMs;
-    std::printf("%-12s %8zu frames   median %6.3f ms   99th percentile %6.3f ms   maximum %7.3f ms   %d draw calls   %s\n",
+    std::printf("%-15s %8zu frames   median %6.3f ms   99th percentile %6.3f ms   maximum %7.3f ms   %d draw calls   %s\n",
                 scene.name, frames.size(), at(0.5), at(0.99), frames.back(), drawCalls,
                 passed ? "passed" : "TOO SLOW");
     std::fflush(stdout);
+    return passed;
+}
+
+// Every frame counts, from the start of the load to the first frames of the new scene.
+bool measureLoading(newfoundland::Platform& platform, dalmatian::GpuDevice& gpu) {
+    using Clock = std::chrono::steady_clock;
+    constexpr double loadingLimitMs = 33.0;
+    const LargeProject files(platform.files());
+    const Project project = orStop(loadProject(platform.files(), files.folder()));
+    EngineOptions options;
+    options.project = project;
+    options.userFolder = project.folder;
+    options.gpu = &gpu;
+    options.indexSource = labrador::IndexSource::Scan;
+    options.modules.push_back(std::make_unique<BenchModule>());
+    const auto engine = orStop(Engine::create(platform, std::move(options)));
+    auto world = engine->createWorld();
+    orStop(world->loadScene(project.startScene));
+    createSprites(*world, engine->assets());
+
+    std::vector<double> frames;
+    auto last = Clock::now();
+    const auto run = [&](int count) {
+        for (int i = 0; i < count; ++i) {
+            const auto now = Clock::now();
+            const double elapsed = std::chrono::duration<double>(now - last).count();
+            last = now;
+            frames.push_back(elapsed * 1000.0);
+            if (engine->loop().runFrame(*world, elapsed).quit) {
+                std::fprintf(stderr, "stopped\n");
+                std::exit(1);
+            }
+        }
+    };
+    run(500);
+    frames.clear();
+    const auto start = Clock::now();
+    const auto load = world->loadSceneAsync("res://large.scene");
+    while (world->scene().path() != "res://large.scene" && !load->error()) {
+        run(1);
+    }
+    const double seconds = std::chrono::duration<double>(Clock::now() - start).count();
+    run(10);
+    if (load->error()) {
+        std::fprintf(stderr, "%s\n", load->error()->c_str());
+        return false;
+    }
+    world.reset();
+    const double longest = *std::ranges::max_element(frames);
+    const bool passed = longest <= loadingLimitMs;
+    std::printf("%-15s %8zu frames   loaded in %.2f s   maximum %7.3f ms   %s\n", "background_load", frames.size(), seconds,
+                longest, passed ? "passed" : "TOO SLOW");
     return passed;
 }
 
@@ -189,6 +301,10 @@ int main(int count, char** arguments) {
             found = true;
             passed = measure(*platform, *gpu, project, scene, seconds) && passed;
         }
+    }
+    if (only.empty() || only == "background_load") {
+        found = true;
+        passed = measureLoading(*platform, *gpu) && passed;
     }
     gpu.reset();
     for (const auto& message : log->messages()) {

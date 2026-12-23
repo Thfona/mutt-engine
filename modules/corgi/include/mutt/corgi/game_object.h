@@ -8,6 +8,7 @@
 
 #include "mutt/corgi/component.h"
 #include "mutt/corgi/events.h"
+#include "mutt/corgi/prefab.h"
 #include "mutt/corgi/transform.h"
 
 namespace mutt::corgi {
@@ -40,6 +41,13 @@ public:
     bool runWhilePaused() const { return runWhilePaused_; }
     void setRunWhilePaused(bool run) { runWhilePaused_ = run; }
     bool runsWhilePaused() const;
+
+    // Whether the object and its descendants are kept when the scene changes. Only for objects at the top level.
+    bool persistent() const { return persistent_; }
+    Result<void> setPersistent(bool persistent);
+
+    // The link of the root of a prefab instance. nullptr for other objects, and always during play.
+    const PrefabLink* prefab() const { return prefab_.get(); }
 
     Transform& transform() const { return const_cast<Transform&>(transform_); }
     GameObject* parent() const { return parent_; }
@@ -126,6 +134,12 @@ private:
     bool activeInHierarchy_ = true;
     bool runWhilePaused_ = false;
     bool destroyed_ = false;
+    bool persistent_ = false;
+    std::string origin_;  // the scene that a persistent object was loaded from
+    // In edit mode, for objects in a prefab instance.
+    std::unique_ptr<PrefabLink> prefab_;
+    Id64 prefabId_;      // in the file of the prefab
+    Id64 prefabParent_;  // the ID of its parent there
     GameObject* parent_ = nullptr;
     Transform transform_;
     EventChannel events_;

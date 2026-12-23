@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "mutt/boxer/rigidbody.h"
 #include "mutt/corgi/game_object.h"
 #include "mutt/dalmatian/image.h"
 #include "mutt/terrier/headless_engine.h"
@@ -248,4 +249,79 @@ TEST_CASE("scripts load assets in the background") {
         return Test)lua");
     game.finish(10);
     CHECK(game.engine.engine().assets().loadedCount() >= 3);
+}
+
+TEST_CASE("scripts create prefab instances, keep objects, and change scene in the background") {
+    HeadlessOptions options = Game::options(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            self.frames = (self.frames or 0) + 1
+            local coin = Scene.instantiate("res://coin.prefab", { position = Vec2(3, 4), rotation = 90, name = "Mine" })
+            assert(coin.name == "Mine" and coin.transform.position == Vec2(3, 4) and coin.transform.rotation == 90)
+            assert(coin:findChild("Shine"))
+            local other = Scene.instantiate("res://coin.prefab", { parent = coin })
+            assert(other.name == "Coin" and other.parent == coin)
+            assert(Scene.instantiate("res://coin.prefab").parent == nil)
+            assert(not pcall(Scene.instantiate, "res://missing.prefab"))
+
+            assert(not coin.persistent and not self.gameObject.persistent)
+            self.gameObject.persistent = true
+            assert(not pcall(function() other.persistent = true end))
+
+            local failed = Scene.loadAsync("res://none.scene")
+            self.loading = Scene.loadAsync("res://next.scene", { activate = false })
+            assert(failed.error and not self.loading.error and not self.loading.ready and self.loading.progress == 0)
+        end
+        function Test:OnUpdate()
+            if self.loading.ready and not self.changed then
+                self.changed = true
+                assert(self.loading.progress == 1 and Scene.path() == "res://test.scene")
+                self.loading:activate()
+            elseif Scene.find("Next") then
+                assert(not Scene.find("Mine") and Scene.find("Test") == self.gameObject and self.frames == 1)
+                print("done")
+                Game.quit()
+            end
+        end
+        return Test)lua");
+    options.files["coin.prefab"] = R"({"format": "mutt.prefab", "version": 1, "objects": [
+        {"id": "0000000000000001", "name": "Coin"},
+        {"id": "0000000000000002", "name": "Shine", "parent": "0000000000000001"}]})";
+    options.files["next.scene"] = R"({"format": "mutt.scene", "version": 1, "objects": [
+        {"id": "0000000000000001", "name": "Next", "components": [{"id": "00000000000000a1", "type": "Camera"}]}]})";
+    HeadlessEngine engine(std::move(options));
+    engine.loadScene("res://test.scene");
+
+    engine.run(20);
+
+    CHECK(engine.log().contains("done"));
+    // Both come from what the script tried on purpose.
+    for (const auto& message : engine.log().messages()) {
+        if (message.severity >= beagle::Severity::Warning) {
+            CHECK((message.text.find("missing.prefab") != std::string::npos ||
+                   message.text.find("none.scene") != std::string::npos));
+        }
+    }
+}
+
+TEST_CASE("the body of a persistent object keeps moving through a scene change") {
+    HeadlessOptions options = Game::options("return {}");
+    options.files["test.scene"] = R"({"format": "mutt.scene", "version": 1, "objects": [
+        {"id": "0000000000000002", "name": "Ball", "persistent": true, "components": [
+          {"id": "00000000000000a1", "type": "Rigidbody"}, {"id": "00000000000000a2", "type": "CircleCollider"},
+          {"id": "00000000000000a3", "type": "Camera"}]}]})";
+    options.files["next.scene"] = R"({"format": "mutt.scene", "version": 1, "objects": []})";
+    HeadlessEngine engine(std::move(options));
+    corgi::World& world = engine.loadScene("res://test.scene");
+    engine.run(2);
+    world.scene().find("Ball")->getComponent<boxer::Rigidbody>()->setVelocity({6, 0});
+    engine.run(10);
+    const float before = world.scene().find("Ball")->transform().position().x;
+    CHECK(before > 0.5f);
+
+    world.requestScene("res://next.scene");
+    engine.run(10);
+
+    REQUIRE(world.scene().path() == "res://next.scene");
+    CHECK(world.scene().find("Ball")->transform().position().x > before + 0.5f);
 }

@@ -27,7 +27,7 @@ class LoadingSystem final : public System {
 public:
     Phase phase() const override { return Phase::Input; }
     int order() const override { return -1000; }
-    void run(World& world, const FrameTime&) override { world.assets().updateLoading(); }
+    void run(World& world, const FrameTime&) override { world.updateLoading(); }
 };
 
 }  // namespace mutt::corgi

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include <tuple>
 
 #include "mutt/beagle/log.h"
@@ -42,6 +43,11 @@ World::World(const collie::TypeRegistry& registry, labrador::AssetManager& asset
 }
 
 World::~World() {
+    if (sceneLoad_) {
+        sceneLoad_->assets_->cancel();
+        sceneLoad_->finish("the game ended");
+        sceneLoad_.reset();
+    }
     for (const auto& scene : scenes_) {
         destroyAll(*scene);
     }
@@ -387,28 +393,28 @@ void World::destroyAll(Scene& scene) {
 
 // --- Scenes -----------------------------------------------------------------------------------------------------
 
-void World::addMissingRequirements(Scene& scene) {
-    for (const auto& root : scene.roots_) {
-        forEachInTree(*root, [](GameObject& object) {
-            // New components are added at the end, and are complete already.
-            const std::size_t count = object.components_.size();
-            for (std::size_t i = 0; i < count; ++i) {
-                const Component& component = *object.components_[i];
-                for (const Component* added : object.addRequirements(component.requirements())) {
-                    MUTT_LOG_WARN("corgi", "the {} of \"{}\" needs a {}, which is not in the scene file. It was added",
-                                  component.typeName(), object.name(), added->typeName());
-                }
+void World::addMissingRequirements(GameObject& root) {
+    forEachInTree(root, [](GameObject& object) {
+        // New components are added at the end, and are complete already.
+        const std::size_t count = object.components_.size();
+        for (std::size_t i = 0; i < count; ++i) {
+            const Component& component = *object.components_[i];
+            for (const Component* added : object.addRequirements(component.requirements())) {
+                MUTT_LOG_WARN("corgi", "the {} of \"{}\" needs a {}, which is not in the file. It was added",
+                              component.typeName(), object.name(), added->typeName());
             }
-        });
-    }
+        }
+    });
 }
 
-void World::makeLive(Scene& scene) {
-    addMissingRequirements(scene);
+void World::makeLive(Scene& scene, std::span<GameObject* const> roots) {
+    for (GameObject* root : roots) {
+        addMissingRequirements(*root);
+    }
     scene.live_ = true;
     ++structureRevision_;
     std::vector<Component*> components;
-    for (const auto& root : scene.roots_) {
+    for (GameObject* root : roots) {
         forEachInTree(*root, [&](GameObject& object) {
             for (const auto& component : object.components_) {
                 components.push_back(component.get());
@@ -431,10 +437,58 @@ Result<void> World::replaceScene(const collie::Object& file, const std::string& 
         destroyAll(*scene);
         return std::move(result).error().withContext("could not load the scene " + path);
     }
+    std::vector<GameObject*> fresh;
+    for (const auto& root : scene->roots_) {
+        fresh.push_back(root.get());
+    }
+    if (!isEditMode()) {
+        // Persistent objects move to the new scene, where they come first.
+        Scene& old = *scenes_.front();
+        std::vector<std::unique_ptr<GameObject>> kept;
+        for (auto& root : old.roots_) {
+            if (root->persistent_ && !root->destroyed_) {
+                forEachInTree(*root, [&](GameObject& object) { object.scene_ = scene.get(); });
+                kept.push_back(std::move(root));
+            }
+        }
+        std::erase(old.roots_, nullptr);
+        scene->roots_.insert(scene->roots_.begin(), std::make_move_iterator(kept.begin()),
+                             std::make_move_iterator(kept.end()));
+    }
     destroyAll(*scenes_.front());
     scenes_.front() = std::move(scene);
-    makeLive(*scenes_.front());
+    makeLive(*scenes_.front(), fresh);
     return {};
+}
+
+GameObject* World::findPersistent(Id64 id, const std::string& path) const {
+    if (isEditMode() || path.empty()) {
+        return nullptr;
+    }
+    for (const auto& root : scene().roots_) {
+        if (root->persistent_ && !root->destroyed_ && root->fileId_ == id && root->origin_ == path) {
+            return root.get();
+        }
+    }
+    return nullptr;
+}
+
+Result<GameObject*> World::instantiate(const std::string& path, const InstanceOptions& options) {
+    MUTT_ASSERT_MAIN_THREAD();
+    const auto prefab = assets_.load<PrefabAsset>(path);
+    if (!prefab) {
+        return Error(ErrorCode::NotFound, "could not load the prefab " + path);
+    }
+    if (options.parent && options.parent->isDestroyed()) {
+        return Error(ErrorCode::InvalidArgument, "the parent of the new object is being destroyed");
+    }
+    Scene& target = options.parent ? options.parent->scene() : scene();
+    auto result = SceneReader(target).instantiate(prefab, options);
+    if (!result) {
+        return std::move(result).error().withContext("could not create an instance of " + path);
+    }
+    addMissingRequirements(**result);
+    return result;
 }
 
 Result<void> World::loadScene(const std::string& path) {
@@ -449,7 +503,7 @@ Result<void> World::loadScene(const std::string& path) {
 }
 
 Result<void> World::loadSceneText(std::string_view text, const std::string& path) {
-    auto file = collie::parseFile(text, "mutt.scene", sceneVersion);
+    auto file = collie::parseFile(text, "mutt.scene", sceneVersion, &registry_.migrations());
     if (!file) {
         return std::move(file).error().withContext("could not load the scene " + path);
     }
@@ -464,6 +518,38 @@ void World::requestScene(const std::string& path) {
         MUTT_LOG_WARN("corgi", "the scene {} was requested, but {} replaces it in the same frame", requestedScene_, path);
     }
     requestedScene_ = path;
+    cancelSceneLoad(path);
+}
+
+std::shared_ptr<SceneLoad> World::loadSceneAsync(const std::string& path, bool activate) {
+    MUTT_ASSERT_MAIN_THREAD();
+    cancelSceneLoad(path);
+    sceneLoad_ = std::make_shared<SceneLoad>(path, activate);
+    sceneLoad_->assets_ = assets_.loadAsync(std::span(&path, 1));
+    return sceneLoad_;
+}
+
+void World::cancelSceneLoad(const std::string& next) {
+    if (sceneLoad_) {
+        sceneLoad_->assets_->cancel();
+        sceneLoad_->finish(std::format("the load of {} was cancelled by a load of {}", sceneLoad_->path_, next));
+        sceneLoad_.reset();
+    }
+}
+
+void World::updateLoading() {
+    assets_.updateLoading();
+    if (!sceneLoad_ || sceneLoad_->ready_ || !sceneLoad_->assets_->isReady()) {
+        return;
+    }
+    // Other assets can fail. The scene then shows placeholders, as always.
+    if (assets_.load<SceneAsset>(sceneLoad_->path_)) {
+        sceneLoad_->ready_ = true;
+        return;
+    }
+    const auto& errors = sceneLoad_->assets_->errors();
+    sceneLoad_->finish(errors.empty() ? "could not load the scene " + sceneLoad_->path_ : errors.front());
+    sceneLoad_.reset();
 }
 
 // --- Phases -----------------------------------------------------------------------------------------------------
@@ -552,6 +638,16 @@ void World::runUpdate(const FrameTime& time) {
 
 bool World::applyRound() {
     if (pendingCreate_.empty() && pendingDestroyObjects_.empty() && pendingDestroyComponents_.empty()) {
+        if (requestedScene_.empty() && sceneLoad_ && sceneLoad_->ready_ && sceneLoad_->activated_) {
+            const std::shared_ptr<SceneLoad> load = std::exchange(sceneLoad_, nullptr);
+            std::optional<std::string> error;
+            if (auto result = loadScene(load->path_); !result) {
+                error = result.error().text();
+                MUTT_LOG_ERROR("corgi", "{}. The current scene is kept", *error);
+            }
+            load->finish(std::move(error));
+            return true;
+        }
         if (requestedScene_.empty()) {
             return false;
         }
