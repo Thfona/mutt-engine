@@ -312,5 +312,5 @@ TEST_CASE("a font shows its sample text, and animation states show their lists")
     ui.doubleClick("dog.states", "Files");
     ui.frames(3);
     keep(ui.picture(), "editor-states.png");
-    CHECK(ui.has("Add transition", "Animation/Transitions"));
+    CHECK(ui.has("At the end", "Animation/Transitions"));
 }

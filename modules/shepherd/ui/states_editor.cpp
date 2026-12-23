@@ -254,7 +254,7 @@ void StatesEditor::transitions(StatesData& data) {
         for (std::size_t j = 0; j < transition.when.size(); ++j) {
             ImGui::PushID(static_cast<int>(j));
             ImGui::TextUnformatted(j == 0 ? "if" : "and");
-            ImGui::SameLine(unit * 3.5f);
+            ImGui::SameLine(unit * 4.8f);
             if (condition(data, transition.when[j])) {
                 change_ = "Change Condition";
             }

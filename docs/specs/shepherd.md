@@ -446,13 +446,17 @@ Selecting an object under a `Canvas` switches the Scene view to that canvas, sho
 
 | Panel | Added |
 |---|---|
-| Assets | Play audio, and preview fonts with sample text |
-| Animation | Events on frames, and the lists for [states](poodle.md#31-m2-states) |
+| Assets | Sounds are played by opening them or from the menu, and stopped or moved in the Inspector. The Inspector shows fonts with sample text, which can be changed, in three sizes |
+| Animation | Events on the selected frames, and the lists for [states](poodle.md#31-m2-states). Transitions are dragged into another order. A new file of states begins with one state, whose clip is chosen |
 | Tiles | Tile properties, which are added, changed, and removed below the large view of a tile, and one-way tiles as a fourth kind of collision |
 | Stats | [Profiling](beagle.md#32-m2-profiling) and the [resource report](beagle.md#33-m2-resource-report) |
-| Project settings | Pages for Audio and Export, and input contexts |
+| Project settings | Pages for Audio and Export, input contexts, and the [identifier and save version](mutt.md#63-m2-project-identity) of the project. The actions of the `ui` context can only get other inputs |
 | Scene view | The bounds of the selected camera, as a rectangle. Its sides and corners are dragged, and a square in the middle moves it. Snapping applies. A camera gets its first bounds in the Inspector |
 | Project menu | [Export](bernard.md#2-running-an-export) |
+
+- Removing a state removes its transitions. A parameter can only be removed when nothing uses it. Giving it another kind resets its conditions.
+- Every change to animation states is one undo step and is written at once, like those to clips.
+- Sounds in the editor use a player of their own, `basset::ClipPlayer`. It opens the audio device when the first sound is played.
 
 ## 10. Tests
 
