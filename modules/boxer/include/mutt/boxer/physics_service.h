@@ -62,10 +62,10 @@ struct TriggerEnd {
 
 struct QueryOptions {
     // Empty means all layers.
-    std::optional<std::vector<std::string>> layers;
-    std::optional<bool> includeTriggers;
+    std::optional<std::vector<std::string>> layers{};
+    std::optional<bool> includeTriggers{};
     // Skipped together with its descendants.
-    Handle<corgi::GameObject> ignore;
+    Handle<corgi::GameObject> ignore{};
 };
 
 struct Hit {
