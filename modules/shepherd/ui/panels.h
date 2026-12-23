@@ -9,6 +9,7 @@
 
 #include "mutt/dalmatian/view.h"
 #include "mutt/shepherd/asset_data.h"
+#include "mutt/shepherd/canvas_tools.h"
 #include "mutt/shepherd/inspection.h"
 #include "mutt/shepherd/log_view.h"
 #include "mutt/shepherd/preferences.h"
@@ -185,9 +186,22 @@ public:
     // Between positions in the world and in the window of the program.
     ImVec2 toWindow(Vec2 world) const;
     Vec2 toWorld(ImVec2 window) const;
+    // The canvas that is shown in place of the world, because something on it is selected. Positions are UI units then.
+    const std::optional<papillon::CanvasPreview>& canvas() const { return canvas_; }
 
 private:
     void toolbar(Session& session);
+    // Shows a canvas or the world, depending on the selection.
+    void chooseCanvas(Session& session);
+    void canvasToolbar(Session& session);
+    void drawCanvasOverlay(Session& session, ImDrawList& list);
+    GameSize canvasShape(const Session& session) const;
+    Vec2& viewPosition(Session& session) { return canvas_ ? canvasPosition_ : session.state.viewPosition; }
+    float& viewHeight(Session& session) { return canvas_ ? canvasHeight_ : session.state.viewHeight; }
+    // What a click or a box selects, from front to back.
+    std::vector<Id64> objectsUnder(const Session& session, ImVec2 position) const;
+    std::unique_ptr<HandleDrag> grabHandle(Session& session, Vec2 pointer) const;
+    Result<void> drawGrid(dalmatian::Renderer2D& renderer, const dalmatian::RenderTarget& target, float step) const;
     void resize(dalmatian::PixelSize size);
     float unitsPerPoint() const;
     HandleSize handleSize() const;
@@ -200,6 +214,7 @@ private:
     void drawPainting(Session& session, const TextureLookup& textures, ImDrawList& list);
     void drawOverlay(Session& session, ImDrawList& list);
     void drawHandles(Session& session, ImDrawList& list);
+    void drawBox(ImDrawList& list) const;
     void drawBounds(const Session& session, ImDrawList& list);
 
     dalmatian::GpuDevice& gpu_;
@@ -213,6 +228,12 @@ private:
     Mouse mouse_ = Mouse::None;
     ImVec2 pressedAt_{};
     std::optional<ImVec2> lastClick_;
+
+    std::optional<papillon::CanvasPreview> canvas_;
+    Id64 canvasId_;
+    Vec2 canvasPosition_;
+    float canvasHeight_ = 1.0f;
+    std::string canvasShape_;  // the name of one of canvasShapes
 };
 
 // Shows the running game. See docs/specs/shepherd.md §5.

@@ -3,6 +3,7 @@ mutt_add_module(shepherd
   SOURCES
     src/asset_commands.cpp
     src/asset_data.cpp
+    src/canvas_tools.cpp
     src/command.cpp
     src/document.cpp
     src/editor_module.cpp
@@ -102,6 +103,7 @@ if(MUTT_BUILD_TESTS)
     SOURCES
       tests/asset_command_tests.cpp
       tests/asset_data_tests.cpp
+      tests/canvas_tool_tests.cpp
       tests/document_tests.cpp
       tests/history_tests.cpp
       tests/play_tests.cpp
@@ -131,6 +133,7 @@ if(MUTT_BUILD_TESTS)
     SOURCES
       tests/ui_driver.cpp
       tests/ui_asset_tests.cpp
+      tests/ui_canvas_tests.cpp
       tests/ui_control_tests.cpp
       tests/ui_prefab_tests.cpp
       tests/ui_tile_tests.cpp

@@ -35,7 +35,9 @@ public:
         Rect box() const { return {-size.x * 0.5f, -size.y * 0.5f, size.x, size.y}; }
     };
 
-    explicit CanvasLayout(const Canvas& canvas);
+    // For the editor, a canvas can be laid out on its own. It then does not matter whether it is active, and the objects
+    // are not moved.
+    explicit CanvasLayout(const Canvas& canvas, bool alone = false);
 
     Handle<corgi::GameObject> object() const { return object_; }
     // nullptr if it is gone.
@@ -45,8 +47,12 @@ public:
 
     // Finds the elements again.
     void rebuild(corgi::World& world);
-    // The size is in pixels.
+    // The size of the picture in pixels.
     void update(corgi::World& world, Vec2 picture);
+    // The size of the canvas, and the matrix from its centre to the picture.
+    void update(corgi::World& world, Vec2 size, const Affine2& matrix);
+    // How a canvas fits a picture.
+    static float scaleFor(const Canvas& canvas, Vec2 picture);
 
     bool isNew = true;
     // What was in focus last in this canvas.
@@ -54,12 +60,13 @@ public:
 
 private:
     struct Inputs {
-        Vec2 picture;
-        Vec2 reference;
+        Vec2 size;
         std::uint64_t revisions = 0;
         friend bool operator==(const Inputs&, const Inputs&) = default;
     };
 
+    template <class T>
+    Handle<corgi::Component> shownOn(const corgi::GameObject& object) const;
     void add(corgi::GameObject& object, std::size_t parent);
     void measure(const corgi::World& world, Node& node);
     void placeInStack(const corgi::World& world, const Node& node, const UIStack& stack);
@@ -69,6 +76,7 @@ private:
     std::vector<Node> nodes_;
     Inputs inputs_;
     bool rebuilt_ = true;
+    bool alone_ = false;
 };
 
 }  // namespace mutt::papillon

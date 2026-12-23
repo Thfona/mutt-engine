@@ -243,3 +243,37 @@ TEST_CASE("the Stats panel draws a graph of the running game") {
 }
 
 #endif
+
+TEST_CASE("the Scene view shows a canvas flat, without the world") {
+    UiDriver ui(true);
+    ui.start(ui.makeProject());
+    const std::string_view sprite[] = {"SpriteRenderer"};
+    const std::string_view canvasType[] = {"Canvas"};
+    const std::string_view image[] = {"UIImage"};
+    const std::string_view text[] = {"UIText"};
+    const Id64 box = *createObject(ui.document(), "Box", {}, {}, sprite);
+    const Id64 canvas = *createObject(ui.document(), "Menu", {}, {}, canvasType);
+    const Id64 panel = *createObject(ui.document(), "Panel", canvas, {}, image);
+    const Id64 label = *createObject(ui.document(), "Label", panel, {}, text);
+    {
+        CommandScope edit(ui.document(), "Picture");
+        edit.object(box)
+            .set("SpriteRenderer.sprite", collie::AssetPointer(ui.document().world().assets().loadUntyped(
+                                              {{}, "res://square.png"}, "Texture", "a test")))
+            .set("transform.scale", Vec2{2000, 2000});
+        edit.object(panel)
+            .set("UIImage.tint", Color{1, 0, 0, 1})
+            .set("UIRect.size", Vec2{600, 200})
+            .set("UIRect.offset", Vec2{-200, 100});
+        edit.object(label).set("UIRect.size", Vec2{500, 80}).set("UIText.text", std::string("Good dog"));
+        REQUIRE(edit.commit().ok());
+    }
+    ui.session().selection.set({panel});
+    ui.session().tool = TransformTool::Scale;
+    ui.frames(4);
+    const dalmatian::Image picture = ui.picture();
+    keep(picture, "editor-canvas.png");
+    CHECK(pixel(picture, ui.editor().scenePanel().toWindow({-450, 150})) == std::array{255, 0, 0});
+    const auto background = pixel(picture, ui.editor().scenePanel().toWindow({333, -222}));
+    CHECK(background[0] < 80);  // the box in the world is white
+}

@@ -250,11 +250,11 @@ void drawPart(ImDrawList& list, const TextureLookup& textures, const labrador::A
                       {end.x, area.y}, {end.x, end.y}, {area.x, end.y}, tint);
 }
 
-bool toggle(const char* label, bool on, const char* tooltip) {
+bool toggle(const char* label, bool on, const char* tooltip, ImVec2 size) {
     if (on) {
         ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
     }
-    const bool pressed = ImGui::Button(label);
+    const bool pressed = ImGui::Button(label, size);
     if (on) {
         ImGui::PopStyleColor();
     }

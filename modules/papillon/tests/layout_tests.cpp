@@ -235,3 +235,53 @@ TEST_CASE("text is made smaller until it fits only if it is asked to") {
     text.setText("Short");
     CHECK(text.usedSize(fonts, rect.size()) == 24.0f);
 }
+
+TEST_CASE("a canvas can be shown on its own, even if it is not active, without moving anything") {
+    Ui ui;
+    Canvas& canvas = ui.canvas();
+    UIRect& panel = ui.element("Panel", canvas, {200, 100}, {30, 20}, HorizontalAnchor::Left, VerticalAnchor::Bottom);
+    panel.gameObject().addComponent<UIStack>();
+    UIRect& button = ui.element("Button", panel, {80, 40});
+    UIRect& hidden = ui.element("Hidden", canvas);
+    hidden.gameObject().setActive(false);
+    canvas.gameObject().setActive(false);
+
+    const auto preview = ui.service().preview(canvas.gameObject().handle(), {2580, 1080});
+
+    REQUIRE(preview.has_value());
+    CHECK(preview->size.x == Approx(1720));
+    CHECK(preview->size.y == Approx(720));
+    REQUIRE(preview->elements.size() == 3);
+    const CanvasPreview::Element& shown = preview->elements[1];
+    CHECK(shown.object == panel.gameObject().handle());
+    CHECK(shown.parent == 0);
+    CHECK_FALSE(shown.stacked);
+    checkRect(shown.matrix.transformBounds(shown.box()), {-860 + 30, -360 + 20, 200, 100});
+    CHECK(preview->elements[2].object == button.gameObject().handle());
+    CHECK(preview->elements[2].parent == 1);
+    CHECK(preview->elements[2].stacked);
+    CHECK(panel.transform().position() == Vec2{});
+    CHECK_FALSE(ui.service().preview(panel.gameObject().handle(), {1280, 720}));
+}
+
+TEST_CASE("an element that is told to cover a box covers it, for every anchor") {
+    const auto horizontal = GENERATE(HorizontalAnchor::Left, HorizontalAnchor::Center, HorizontalAnchor::Right,
+                                     HorizontalAnchor::Stretch);
+    const auto vertical = GENERATE(VerticalAnchor::Top, VerticalAnchor::Center, VerticalAnchor::Bottom,
+                                   VerticalAnchor::Stretch);
+    Ui ui;
+    Canvas& canvas = ui.canvas();
+    UIRect& panel = ui.element("Panel", canvas, {600, 400});
+    UIRect& rect = ui.element("Element", panel, {1, 1}, {}, horizontal, vertical);
+
+    const RectPlace place = placeFor(horizontal, vertical, {rect.offset(), rect.size(), rect.margins()}, {600, 400},
+                                     {-70, 45}, {120, 30});
+    rect.setOffset(place.offset);
+    rect.setSize(place.size);
+    rect.setMargins(place.margins);
+
+    const auto preview = ui.service().preview(canvas.gameObject().handle(), {1280, 720});
+    REQUIRE(preview.has_value());
+    const CanvasPreview::Element& shown = preview->elements.back();
+    checkRect(shown.matrix.transformBounds(shown.box()), {-70 - 60, 45 - 15, 120, 30});
+}

@@ -165,6 +165,7 @@ ProjectState loadProjectState(const FileSystem& files, const std::string& projec
     read(*file, "snapGrid", state.snap.grid, true);
     read(*file, "snapRotation", state.snap.rotation, true);
     read(*file, "snapScale", state.snap.scale, true);
+    read(*file, "snapCanvas", state.snap.canvas, true);
     return state;
 }
 
@@ -183,6 +184,7 @@ Result<void> saveProjectState(const FileSystem& files, const std::string& projec
     file.set("snapGrid", state.snap.grid);
     file.set("snapRotation", state.snap.rotation);
     file.set("snapScale", state.snap.scale);
+    file.set("snapCanvas", state.snap.canvas);
     MUTT_TRY_ASSIGN(const std::string content, collie::write(std::move(file)));
     MUTT_TRY(files.createFolder(joinPath(projectFolder, ".mutt-cache")));
     return files.writeAtomic(statePath(projectFolder), std::string_view(content));

@@ -92,6 +92,18 @@ private:
     std::uint64_t revision_ = 0;
 };
 
+// The part of a UIRect that says where an element is.
+struct RectPlace {
+    Vec2 offset{};
+    Vec2 size{};
+    Sides margins{};
+    friend bool operator==(const RectPlace&, const RectPlace&) = default;
+};
+// What an element needs to cover a box inside a parent of this size, for the editor. The centre counts from the centre of
+// the parent, with Y up. What has no effect with these anchors stays as it is.
+RectPlace placeFor(HorizontalAnchor horizontal, VerticalAnchor vertical, RectPlace current, Vec2 parent, Vec2 center,
+                   Vec2 size);
+
 // Arranges the children of its object in a row or a column.
 class UIStack final : public corgi::Component {
 public:

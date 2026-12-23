@@ -7,6 +7,7 @@
 #include "mutt/dalmatian/camera.h"
 #include "mutt/dalmatian/rendering_service.h"
 #include "mutt/husky/script.h"
+#include "mutt/papillon/layout.h"
 
 namespace mutt::shepherd {
 namespace {
@@ -63,7 +64,8 @@ std::vector<SceneIcon> sceneIcons(const SceneObjects& scene, const Rect& area) {
     for (const auto& root : scene.scene().roots()) {
         forEachInTree(*root, [&](const GameObject& object) {
             const Vec2 position = object.transform().worldPosition();
-            if (object.activeInHierarchy() && area.contains(position) && !drawn.contains(object.fileId())) {
+            // An element of a canvas is not in the world.
+            if (object.activeInHierarchy() && !object.hasComponent<papillon::UIRect>() && area.contains(position) && !drawn.contains(object.fileId())) {
                 icons.push_back({object.fileId(), position, kindOf(object)});
             }
         });

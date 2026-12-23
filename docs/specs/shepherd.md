@@ -434,6 +434,14 @@ MUTT_GAME_EDITOR_MODULE(my_module_editor, my_game::MyEditorModule);
 
 Selecting an object under a `Canvas` switches the Scene view to that canvas, shown flat without the world. A list offers common window shapes to test the layout. The move and scale handles change `offset` and `size`, and lines show what an element is anchored to. A small grid of buttons sets `horizontal` and `vertical` together.
 
+- The canvas has a view of its own, so the place in the world is kept. "Back to world" clears the selection. Clicking an empty place selects the canvas itself.
+- A canvas that is not active is shown as well, so that a hidden menu can be edited. Objects inside it that are not active are left out, as in the game.
+- The scale tool drags the sides and corners of the most recently selected element, and the opposite side stays where it is. In a direction that stretches, dragging changes the margins instead.
+- Lengths land on whole UI units, or on the grid if snapping is on. The grid for the UI is 10 units and can be changed.
+- Setting anchors with the buttons also changes the offset and the margins, so that the element stays where it is in the window shape that is shown. The Inspector changes only the anchor.
+- Elements in a `UIStack` can be resized but not moved, because the stack decides about their place.
+- Papillon lays out and draws the canvas, with `UiService::preview` and `drawPreview`, so it looks exactly like in the game.
+
 ### 9.5 M2: Other additions
 
 | Panel | Added |

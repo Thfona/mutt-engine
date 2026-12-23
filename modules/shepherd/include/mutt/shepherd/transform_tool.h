@@ -26,6 +26,7 @@ struct SnapSettings {
     float grid = 0.5f;
     float rotation = 15.0f;  // degrees
     float scale = 0.1f;
+    float canvas = 10.0f;    // UI units
     friend bool operator==(const SnapSettings&, const SnapSettings&) = default;
 };
 

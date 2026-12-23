@@ -72,7 +72,7 @@ void setUpGui(float scale);
 // Text that looks bold, because there is only one font.
 void boldText(std::string_view text);
 // A button that stays pressed.
-bool toggle(const char* label, bool on, const char* tooltip);
+bool toggle(const char* label, bool on, const char* tooltip, ImVec2 size = {});
 void warningIcon(const std::string& tooltip);
 // A square button with an arrow that turns back.
 bool resetButton(const char* id);
