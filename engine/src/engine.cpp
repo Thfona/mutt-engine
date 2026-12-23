@@ -3,6 +3,7 @@
 #include <ranges>
 
 #include "mutt/basenji/assert.h"
+#include "mutt/boxer/boxer_module.h"
 #include "mutt/corgi/corgi_module.h"
 #include "mutt/greyhound/greyhound_module.h"
 #include "mutt/labrador/font.h"
@@ -22,6 +23,7 @@ Result<void> Engine::start(EngineOptions options) {
     // In dependency order.
     modules_.push_back(std::make_unique<corgi::CorgiModule>());
     modules_.push_back(std::make_unique<greyhound::GreyhoundModule>());
+    modules_.push_back(std::make_unique<boxer::BoxerModule>());
     for (auto& module : options.modules) {
         modules_.push_back(std::move(module));
     }

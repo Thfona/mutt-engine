@@ -19,6 +19,8 @@ Each `World` has one Box2D world. It advances in step 3 of the frame at a fixed 
 4. New poses are written back to the transforms.
 5. Collision and trigger events are delivered.
 
+Gravity is `[0, -10]` unless the project file says otherwise.
+
 Box2D is documented as deterministic across thread counts and 64-bit platforms when compiler settings are left alone. The engine keeps its recommended settings. The SRS does not require identical results across platforms, so this is a benefit and not a promise.
 
 ## 2. Bodies and colliders
@@ -43,7 +45,10 @@ Methods: `applyForce`, `applyImpulse`, `applyTorque`, and `applyAngularImpulse`.
 
 All colliders have `offset`, `layer`, and `isTrigger`. Friction is fixed at 0.6 and restitution at 0 in M0. Both become editable in M1.
 
-- A collider belongs to the nearest `Rigidbody` on its object or an ancestor. With none, it is static.
+- A collider belongs to the nearest active `Rigidbody` or `CharacterController` on its object or an ancestor. With none, it is static. An object with both a controller and a `Rigidbody` is moved by its controller, and a warning is logged.
+- `mass` is spread over the solid colliders of the body, so their shapes decide where its centre is.
+- Forces and impulses only affect dynamic bodies. A kinematic body keeps moving at its `velocity` and `angularVelocity`, and a script that sets its transform in the same step wins.
+- Other modules derive from the C++ class `Collider`, which describes its shapes as plain data: circles, capsules, polygons, and closed outlines. When some of them change, the others keep their contacts.
 - Colliders use the object's world scale. Circles and capsules use the larger axis.
 - A dynamic body does not pass through thin static walls, because Box2D's continuous collision is on.
 
@@ -62,7 +67,9 @@ A dynamic body can be a child object. Physics controls its world pose, and the l
 
 The project file lists up to 32 layers and the pairs that ignore each other. All other pairs interact, and the rule always applies both ways.
 
-Each layer is one bit in Box2D's 64-bit collision filter. Bit 63 is reserved for character movement (§5), and bit 62 for one-way platforms (§7.3).
+Each layer is one bit in Box2D's 64-bit collision filter. Bit 63 is reserved for character movement (§5), and bit 62 for one-way platforms (§7.3). Bit 61 is the category of queries. Every shape has it in its mask, so queries also find colliders whose layer interacts with nothing.
+
+The first layer is used for a collider with an unknown layer name, and an error is logged. Without a `layers` list, there is one layer called `default`.
 
 ## 4. Events and queries
 
@@ -72,6 +79,11 @@ Each layer is one bit in Box2D's 64-bit collision filter. Bit 63 is reserved for
 | `TriggerBegin`, `TriggerEnd` | A collider enters or leaves a trigger |
 
 Each event is sent to both objects, with `self` and `other` filled in from the receiver's side, and once to the world channel. It includes both colliders. `CollisionBegin` also has a point and a normal. If an object is destroyed while touching another, the other still receives an end event, and `other` may be an invalid handle.
+
+- `self` and `other` are the objects that have the colliders, which can be children of the object with the `Rigidbody`. For a character, the collider is its `CharacterController`.
+- The normal points away from the other collider.
+- A collider with several shapes, such as a tilemap, sends one event when the first shape touches and one when the last separates.
+- Triggers also report static colliders and other triggers. Layers can exclude them.
 
 | Query | Returns |
 |---|---|
@@ -89,6 +101,7 @@ Every query takes optional settings:
 
 - A hit has `gameObject`, `collider`, `point`, `normal`, and `distance`.
 - Boxes in queries are not rotated.
+- Each collider is reported once. A query that starts inside a collider hits it at distance 0, and its normal may be zero.
 - Queries see the world as of the last physics step. `Physics.gravity` can be read and changed.
 - An unknown layer name is an error.
 
@@ -128,9 +141,14 @@ end
 
 Finally, `b2ClipVector` removes motion into the surfaces.
 
+The prototype showed that two details are needed to cross tile seams at a constant speed:
+
+- The capsule rests 0.0025 units above a surface. If it touches, the movement cast stops at every joint between two shapes that form one flat surface.
+- Near such a joint, the capsule also finds the corner of the next shape, with a slanted normal that acts like a bump. A corner is ignored if it lies on another surface that the capsule is closer to.
+
 **Surfaces.** A surface within `maxGroundAngle` of level, 50° by default, is ground. A surface facing down is a ceiling. Anything else is a wall.
 
-**Hidden body.** The mover is only a set of queries, so triggers and crates cannot detect it. Each controller therefore keeps a hidden kinematic capsule in the physics world and moves it to match (DEC-032). It sets off triggers and stops dynamic bodies from passing through the character. Walking into a crate does not push it; a script can apply an impulse when `CollisionBegin` arrives.
+**Hidden body.** The mover is only a set of queries, so triggers and crates cannot detect it. Each controller therefore keeps a hidden kinematic capsule in the physics world and moves it to match (DEC-032). Colliders of the character's child objects are attached to the same hidden body, so they follow the character and do not stop it. It sets off triggers and stops dynamic bodies from passing through the character. Walking into a crate does not push it; a script can apply an impulse when `CollisionBegin` arrives.
 
 The character must not collide with its own hidden body. The filter handles this:
 
@@ -138,7 +156,7 @@ The character must not collide with its own hidden body. The filter handles this
 |---|---|---|
 | Solid collider | Its layer | Layers it interacts with, plus bit 63 |
 | Trigger | Its layer | Layers it interacts with, without bit 63 |
-| Hidden body | Its layer | Layers it interacts with, without bit 63 |
+| Hidden body and colliders attached to it | Its layer | Layers it interacts with, without bit 63 |
 | Character movement query | Bit 63 only | Layers the character interacts with |
 
 Box2D accepts a query only if each side's category appears in the other's mask, so movement queries never see hidden bodies or triggers. Triggers need this because Box2D's mover queries do not skip sensors by themselves. As a side effect, characters do not block each other (DEC-033). They can still detect each other with triggers.

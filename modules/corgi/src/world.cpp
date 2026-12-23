@@ -116,6 +116,7 @@ void World::registerComponent(Component& component) {
     if (!scene.live_) {
         return;  // makeLive does the rest
     }
+    ++structureRevision_;
     byType_[component.type_].push_back(&component);
     if (!isEditMode()) {
         pendingCreate_.push_back(component.handle_);
@@ -164,6 +165,7 @@ void World::refreshRunning(Component& component) {
         return;
     }
     component.running_ = shouldRun;
+    ++structureRevision_;
     if (shouldRun) {
         if (!component.started_) {
             pendingStart_.push_back(component.handle_);
@@ -257,6 +259,7 @@ void World::release(std::vector<std::unique_ptr<GameObject>> objects,
     if (objects.empty() && components.empty()) {
         return;
     }
+    ++structureRevision_;
     std::vector<const collie::TypeInfo*> types;
     const auto forget = [&](Component& component) {
         component.removed_ = true;
@@ -305,6 +308,7 @@ void World::destroyAll(Scene& scene) {
 
 void World::makeLive(Scene& scene) {
     scene.live_ = true;
+    ++structureRevision_;
     std::vector<Component*> components;
     for (const auto& root : scene.roots_) {
         forEachInTree(*root, [&](GameObject& object) {

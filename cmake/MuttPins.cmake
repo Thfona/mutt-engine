@@ -6,6 +6,9 @@ set(MUTT_SDL3_HASH "SHA256=60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016d
 set(MUTT_JSON_URL "https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz")
 set(MUTT_JSON_HASH "SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa")
 
+set(MUTT_BOX2D_URL "https://github.com/erincatto/box2d/archive/refs/tags/v3.2.0.tar.gz")
+set(MUTT_BOX2D_HASH "SHA256=ffec747b27a2267016f8d0240d658c82d187fb2271fa0f69fcbe53fbc067180d")
+
 set(MUTT_CATCH2_URL "https://github.com/catchorg/Catch2/archive/refs/tags/v3.16.1.tar.gz")
 set(MUTT_CATCH2_HASH "SHA256=d16bd1b8b2364918bd472cb216394acb93bde6784890df0d91bccfb3f28d777d")
 

@@ -1,0 +1,192 @@
+#pragma once
+
+#include <box2d/box2d.h>
+
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "mutt/boxer/character_controller.h"
+#include "mutt/boxer/collider.h"
+#include "mutt/boxer/physics_service.h"
+#include "mutt/boxer/rigidbody.h"
+#include "mutt/corgi/game_object.h"
+#include "mutt/corgi/world.h"
+
+// Everything that touches Box2D. See docs/specs/boxer.md.
+
+namespace mutt::boxer::detail {
+
+using corgi::Component;
+using corgi::GameObject;
+using corgi::Transform;
+
+inline b2Vec2 toBox(Vec2 v) { return {v.x, v.y}; }
+inline Vec2 fromBox(b2Vec2 v) { return {v.x, v.y}; }
+
+struct ComponentLess {
+    bool operator()(Handle<Component> a, Handle<Component> b) const {
+        return a.index != b.index ? a.index < b.index : a.generation < b.generation;
+    }
+};
+
+// The filter bits that are not layers.
+inline constexpr std::uint64_t characterBit = std::uint64_t{1} << 63;  // character movement
+inline constexpr std::uint64_t queryBit = std::uint64_t{1} << 61;      // queries by gameplay code
+
+// One Box2D body: a Rigidbody, the hidden body of a character, or a collider without either.
+struct Body {
+    enum class Owner { Rigidbody, Character, Collider } owner = Owner::Collider;
+    Handle<Component> key;
+    Handle<GameObject> object;
+    b2BodyId id = b2_nullBodyId;
+    BodyType type = BodyType::Static;
+    std::uint32_t revision = 0;
+    int depth = 0;  // in the hierarchy
+    bool massChanged = true;
+
+    // The transform as it was after the last step, to notice when gameplay code changes it.
+    Transform::Pose pose;
+    Affine2 local;
+    Handle<GameObject> parent;
+    std::uint32_t teleports = 0;
+    // Characters only: where the controller left the object, and whether something else moved it before that.
+    Transform::Pose expected;
+    bool jumped = false;
+
+    // Valid during a step only, after refresh().
+    GameObject* gameObject = nullptr;
+    Component* component = nullptr;
+    bool seen = false;
+};
+
+// The shapes of one collider or character.
+struct Shapes {
+    struct Part {
+        ColliderShape shape;
+        std::vector<b2ShapeId> ids;
+        b2ChainId chain = b2_nullChainId;
+    };
+    Handle<Component> key;
+    Handle<GameObject> object;
+    Body* body = nullptr;
+    std::vector<Part> parts;
+    std::uint32_t revision = 0;
+    std::uint64_t layer = 1;
+    std::uint64_t mask = 0;
+    bool trigger = false;
+    bool built = false;
+    // From the space of the object to the space of the body.
+    Affine2 matrix;
+
+    Component* component = nullptr;
+    bool seen = false;
+};
+
+class Simulation {
+public:
+    Simulation(corgi::World& world, const PhysicsSettings& settings);
+    ~Simulation();
+    Simulation(const Simulation&) = delete;
+    Simulation& operator=(const Simulation&) = delete;
+
+    // Sends changes to Box2D, runs one step, and writes the new poses back.
+    void step(float seconds);
+    void sendEvents();
+    // Contacts and ground normals. Outlines are drawn without the simulation.
+    void drawDebug(beagle::DebugDraw& draw) const;
+
+    Vec2 gravity() const { return fromBox(b2World_GetGravity(box_)); }
+    void setGravity(Vec2 gravity);
+
+    // --- Rigidbody ---
+    static Vec2 velocity(const Body& body);
+    static float angularVelocity(const Body& body);
+    static void setVelocity(const Rigidbody& rigidbody);
+    static void setAngularVelocity(const Rigidbody& rigidbody);
+    static void push(const Body& body, const Rigidbody::Push& push);
+
+    // --- Characters ---
+    MoveResult move(CharacterController& controller, Vec2 velocity, float seconds);
+
+    // --- Queries ---
+    struct Filter {
+        const corgi::World* world = nullptr;
+        b2QueryFilter box{};
+        bool triggers = false;
+        const GameObject* ignore = nullptr;
+    };
+    Result<Filter> filter(const PhysicsService::Options& options) const;
+    // The nearest hit for each collider, nearest first.
+    std::vector<Hit> cast(Vec2 from, Vec2 to, const b2ShapeProxy* shape, const Filter& filter) const;
+    std::vector<Handle<Component>> overlap(Vec2 center, const b2ShapeProxy& shape, const Filter& filter) const;
+
+private:
+    using ColliderPair = std::pair<Handle<Component>, Handle<Component>>;
+    struct PairLess {
+        bool operator()(const ColliderPair& a, const ColliderPair& b) const {
+            const ComponentLess less;
+            return a.first == b.first ? less(a.second, b.second) : less(a.first, b.first);
+        }
+    };
+    // Two colliders that touch, possibly with several shapes.
+    struct Touch {
+        Handle<GameObject> objects[2];
+        bool trigger = false;
+        int count = 0;
+        bool reported = false;
+        bool changed = false;
+        Vec2 point;
+        Vec2 normal;  // away from the second
+    };
+    struct CharacterContact {
+        Handle<Component> other;
+        Handle<GameObject> object;
+        Vec2 point;
+        Vec2 normal;  // away from the other
+    };
+    struct Character {
+        std::vector<CharacterContact> contacts;  // of the moves since the last step
+        std::vector<ColliderPair> touching;
+        bool moved = false;
+    };
+
+    // Makes the bodies and shapes match the active components.
+    void refresh();
+    void refreshBody(Body& body, float seconds);
+    void refreshShapes(Shapes& shapes);
+    void createParts(Shapes& shapes, std::vector<ColliderShape> wanted);
+    void destroyPart(Shapes::Part& part);
+    void updateMass(Body& body);
+    std::pair<std::uint64_t, std::uint64_t> layerBits(const std::string& layer, const GameObject& object);
+    void writePoses();
+    void collectEvents();
+    void addTouch(b2ShapeId a, b2ShapeId b, bool trigger, Vec2 point, Vec2 normal);
+    void removeTouch(const ColliderPair& pair);
+    void forgetShape(b2ShapeId shape);
+    void changed(const ColliderPair& pair, Touch& touch);
+    Body* findOwner(Component& collider);
+    Shapes* shapesOf(b2ShapeId shape) const;
+
+    corgi::World& world_;
+    b2WorldId box_ = b2_nullWorldId;
+    std::unordered_map<std::string, int> layers_;
+    std::vector<std::uint64_t> masks_;
+    std::uint64_t structure_ = 0;
+
+    // Ordered, so that results do not depend on addresses.
+    std::map<Handle<Component>, std::unique_ptr<Body>, ComponentLess> bodies_;
+    std::map<Handle<Component>, std::unique_ptr<Shapes>, ComponentLess> shapes_;
+    std::vector<Body*> bodiesByDepth_;
+    std::map<Handle<Component>, Character, ComponentLess> characters_;
+    std::unordered_map<std::uint64_t, Shapes*> byShape_;
+
+    std::map<ColliderPair, Touch, PairLess> touches_;
+    std::map<std::pair<std::uint64_t, std::uint64_t>, ColliderPair> shapeTouches_;
+    std::vector<ColliderPair> changes_;
+};
+
+}  // namespace mutt::boxer::detail

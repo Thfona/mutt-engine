@@ -316,6 +316,8 @@ Dependencies are fetched with `FetchContent`, pinned by exact version and SHA-25
 | SDL_mixer | 3.2.6 | M2 | Library only |
 | SDL_ttf | 3.2.2 | M2 | Library only (DEC-029) |
 
+Box2D 3.2.0 uses a C extension that MSVC only has since Visual Studio 2022 17.9. On older versions, `cmake/box2d_msvc_compat.h` replaces the one macro that needs it, without changing Box2D's source.
+
 ### 7.1 Shader compiler
 
 The SDL_shadercross commit also fixes the versions of everything it needs, through its submodules and its download script.

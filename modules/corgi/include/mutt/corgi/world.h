@@ -87,6 +87,9 @@ public:
     Component* find(Handle<Component> handle) const;
     std::size_t objectCount() const { return objects_.size(); }
     std::size_t componentCount() const { return components_.size(); }
+    // Changes whenever a component may have started or stopped being active, or an object got another parent, so that
+    // systems can skip work.
+    std::uint64_t structureRevision() const { return structureRevision_; }
 
     // Calls the function for every active component of a type or a type derived from it. For each exact type, in creation
     // order. Systems use this instead of keeping lists, so that they also work in edit mode.
@@ -209,6 +212,7 @@ private:
     std::vector<Component*> updates_;
     bool updatesSorted_ = true;
     std::uint64_t nextCreationIndex_ = 1;
+    std::uint64_t structureRevision_ = 1;
 
     std::vector<std::unique_ptr<Scene>> scenes_;
     std::string requestedScene_;

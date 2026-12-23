@@ -20,6 +20,14 @@ set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(nlohmann_json URL "${MUTT_JSON_URL}" URL_HASH "${MUTT_JSON_HASH}" DOWNLOAD_EXTRACT_TIMESTAMP OFF SYSTEM)
 FetchContent_MakeAvailable(nlohmann_json)
 
+# --- Box2D ---
+FetchContent_Declare(box2d URL "${MUTT_BOX2D_URL}" URL_HASH "${MUTT_BOX2D_HASH}" DOWNLOAD_EXTRACT_TIMESTAMP OFF SYSTEM)
+FetchContent_MakeAvailable(box2d)
+if(MSVC AND CMAKE_C_COMPILER_VERSION VERSION_LESS 19.39)
+  set_property(SOURCE "${box2d_SOURCE_DIR}/src/dynamic_tree.c" TARGET_DIRECTORY box2d APPEND
+    PROPERTY COMPILE_OPTIONS "/FI${CMAKE_CURRENT_LIST_DIR}/box2d_msvc_compat.h")
+endif()
+
 # --- Catch2 ---
 if(MUTT_BUILD_TESTS)
   set(CATCH_INSTALL_DOCS OFF CACHE BOOL "" FORCE)
