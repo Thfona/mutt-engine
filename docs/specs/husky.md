@@ -172,10 +172,14 @@ end
 | `Wait.condition(fn)` | Until `fn` returns true, checked once per frame |
 
 - Waiting tasks continue in step 4, after every `OnUpdate`. Tasks waiting for a fixed step continue after `OnFixedUpdate`, and those waiting for an event continue as soon as it is delivered.
-- Tasks follow the same rules as `OnUpdate`. They stop while the game is paused, unless the object has `runWhilePaused`, and while the component is disabled. The remaining time is kept.
+- Tasks follow the same rules as `OnUpdate`. They stop while the game is paused, unless the object has `runWhilePaused`, and while the component is disabled. The remaining time is kept. `Wait.unscaledSeconds` is the exception: it goes on during a pause.
+- Time counts from the frame after the wait begins, so a wait is never too short.
+- `fn` receives the script instance. The function of `after` can wait like that of `start`. The function of `every` cannot, because its calls do not wait for each other. An error in it is logged, and the next call still happens.
+- An event that arrives while the task cannot continue is kept until it can. Only the first one counts.
+- Cancelling a waiting task ends it at once, which also closes its `<close>` variables. A task that cancels itself runs until its next wait.
 - Tasks end when their component is destroyed or reloaded.
 - An error ends only that task, and is logged with the place where it was started.
-- Calling a `Wait` function outside a task is an error.
+- Calling a `Wait` function outside a task is an error. So is calling one where the task cannot stop, such as in an event handler that the task caused, and stopping a task with `coroutine.yield`.
 
 `start`, `after`, and `every` are reserved names from M0, so later scripts do not break.
 
