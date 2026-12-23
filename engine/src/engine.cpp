@@ -11,6 +11,7 @@
 #include "mutt/husky/husky_module.h"
 #include "mutt/labrador/font.h"
 #include "mutt/poodle/poodle_module.h"
+#include "mutt/engine/window_settings.h"
 #include "mutt/vizsla/vizsla_module.h"
 
 namespace mutt {
@@ -43,6 +44,7 @@ Result<void> Engine::start(EngineOptions options) {
         modules_.push_back(std::move(module));
     }
 
+    registerWindowSettings(registry_);
     for (const auto& module : modules_) {
         module->registerTypes(registry_);
     }
