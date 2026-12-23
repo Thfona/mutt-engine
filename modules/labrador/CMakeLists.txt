@@ -3,7 +3,6 @@ mutt_add_module(labrador
     src/asset_index.cpp
     src/asset_loading.cpp
     src/asset_manager.cpp
-    src/font.cpp
     src/virtual_path.cpp
   DEPENDS basenji beagle newfoundland collie)
 

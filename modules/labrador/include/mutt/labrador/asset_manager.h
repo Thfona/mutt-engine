@@ -326,6 +326,23 @@ private:
     bool readingIsOld_ = false;  // the index was made again in the meantime
 };
 
+// Loads the assets that settings refer to. Settings cannot refer to objects.
+class SettingsReader final : public collie::ReferenceReader {
+public:
+    SettingsReader(AssetManager& assets, std::string requester) : assets_(assets), requester_(std::move(requester)) {}
+    Result<collie::Var> object(const collie::FileReference&) override { return refuse(); }
+    Result<collie::Var> component(const collie::FileReference&) override { return refuse(); }
+    Result<collie::Var> asset(const collie::AssetReference& reference, const std::string& assetType) override {
+        return collie::Var(collie::AssetPointer(assets_.loadUntyped(reference, assetType, requester_)));
+    }
+
+private:
+    static Error refuse() { return Error(ErrorCode::InvalidData, "settings cannot refer to objects"); }
+
+    AssetManager& assets_;
+    std::string requester_;
+};
+
 template <class T>
 AssetRef<T> LoadContext::load(const collie::AssetReference& reference) {
     AssetRef<T> asset = manager_.load<T>(reference, slot_.path());

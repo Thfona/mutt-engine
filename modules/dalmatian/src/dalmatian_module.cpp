@@ -2,11 +2,15 @@
 
 #include <algorithm>
 #include <format>
+#include <utility>
 
+#include "font_library.h"
 #include "mutt/beagle/statistics.h"
 #include "mutt/collie/serialize.h"
+#include "mutt/corgi/game_object.h"
 #include "mutt/dalmatian/camera.h"
 #include "mutt/dalmatian/screen_service.h"
+#include "mutt/dalmatian/text_renderer.h"
 
 namespace mutt::dalmatian {
 namespace {
@@ -18,8 +22,19 @@ class CameraSystem final : public corgi::System {
 public:
     Phase phase() const override { return Phase::Camera; }
     void run(corgi::World& world, const corgi::FrameTime& time) override {
-        world.each<Camera>([&](Camera& camera) { camera.updateFollow(time.alpha); });
+        // Cameras that stay when the scene changes. The scenes are compared, but never used through this pointer.
+        const bool isNewScene = std::exchange(lastScene_, &world.scene()) != &world.scene();
+        world.each<Camera>([&](Camera& camera) {
+            if (isNewScene) {
+                camera.snap();
+            }
+            const corgi::GameObject* target = world.find(camera.follow());
+            camera.updateFollow(time.alpha, target ? time.deltaFor(*target) : time.delta);
+        });
     }
+
+private:
+    const void* lastScene_ = nullptr;
 };
 
 class RenderSystem final : public corgi::System {
@@ -47,13 +62,34 @@ public:
 
 }  // namespace
 
+DalmatianModule::DalmatianModule(GpuDevice& gpu) : gpu_(gpu), fontLibrary_(std::make_shared<FontLibrary>()) {}
+
+DalmatianModule::~DalmatianModule() = default;
+
 void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
     registry_ = &registry;
+    registry.enum_<ResolutionMode>("ResolutionMode")
+        .description("How a game fits the shape of the window.")
+        .value("expand", ResolutionMode::Expand)
+        .value("letterbox", ResolutionMode::Letterbox)
+        .value("integer", ResolutionMode::Integer);
+    registry.struct_<Resolution>("Resolution")
+        .description("The shape and size that a game is made for.")
+        .property("size", &Resolution::size, Attr::tooltip("Width and height in pixels"))
+        .property("mode", &Resolution::mode,
+                  Attr::tooltip("expand shows more of the world in other shapes. letterbox adds bars. integer is for "
+                                "pixel art: it draws at this size and enlarges by whole numbers"))
+        .property("barColor", &Resolution::barColor, Attr::tooltip("Colour of the bars beside the game"));
     registry.struct_<RenderingSettings>("RenderingSettings")
         .description("The \"rendering\" section of the project file.")
         .property("pixelsPerUnit", &RenderingSettings::pixelsPerUnit, Attr::min(0.01), Attr::max(100000),
                   Attr::tooltip("Pixels of an image that cover one world unit"))
-        .property("layers", &RenderingSettings::layers, Attr::tooltip("Names of the layers, from back to front"));
+        .property("layers", &RenderingSettings::layers, Attr::tooltip("Names of the layers, from back to front"))
+        .property("resolution", &RenderingSettings::resolution,
+                  Attr::tooltip("Without one, a camera shows its height in every window"))
+        .property("defaultFont", &RenderingSettings::defaultFont, Attr::tooltip("For text without a font of its own"))
+        .property("fallbackFonts", &RenderingSettings::fallbackFonts,
+                  Attr::tooltip("Fonts to try, in this order, for characters that other fonts lack"));
 
     registry.enum_<Filter>("TextureFilter")
         .description("How an image is enlarged and reduced.")
@@ -69,6 +105,15 @@ void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
         .property("wrap", &TextureSettings::wrap, Attr::tooltip("Only an image that repeats can be drawn beyond its edges"))
         .property("pack", &TextureSettings::pack,
                   Attr::tooltip("Lets a small image share a texture with others, which draws faster"));
+
+    registry.struct_<FontSettings>("FontSettings")
+        .description("Import settings of a font.")
+        .property("fallbacks", &FontSettings::fallbacks,
+                  Attr::tooltip("Fonts to try, in this order, for characters that this font lacks"))
+        .property("pixelSize", &FontSettings::pixelSize, Attr::min(0), Attr::max(512),
+                  Attr::tooltip("0 draws sharp text at any scale. Pixel fonts need the size they were made for, which is "
+                                "then scaled"))
+        .property("filter", &FontSettings::filter, Attr::tooltip("nearest keeps the pixels of pixel fonts sharp"));
 
     registry.component<SpriteRenderer>("SpriteRenderer")
         .category("Rendering")
@@ -86,21 +131,56 @@ void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
         .property("order", &SpriteRenderer::order, &SpriteRenderer::setOrder,
                   Attr::tooltip("Higher values are drawn on top within a layer"));
 
+    registry.enum_<TextAlign>("TextAlign")
+        .description("The side on which the lines of a text are even.")
+        .value("left", TextAlign::Left)
+        .value("center", TextAlign::Center)
+        .value("right", TextAlign::Right);
+    registry.component<TextRenderer>("TextRenderer")
+        .category("Rendering")
+        .description("Draws text in the world.")
+        .property("text", &TextRenderer::text, &TextRenderer::setText, Attr::multiline(), Attr::tooltip("The text to draw"))
+        .property("font", &TextRenderer::font, &TextRenderer::setFont,
+                  Attr::tooltip("The default font of the project if empty"))
+        .property("size", &TextRenderer::size, &TextRenderer::setSize, Attr::min(0.001), Attr::max(1e6),
+                  Attr::tooltip("Height of a line in world units"))
+        .property("color", &TextRenderer::color, &TextRenderer::setColor)
+        .property("align", &TextRenderer::align, &TextRenderer::setAlign, Attr::tooltip("The side on which lines are even"))
+        .property("wrapWidth", &TextRenderer::wrapWidth, &TextRenderer::setWrapWidth, Attr::min(0),
+                  Attr::tooltip("Lines are broken to fit this width in world units. 0 does not break them"))
+        .property("pivot", &TextRenderer::pivot, &TextRenderer::setPivot,
+                  Attr::tooltip("The point at the position of the object. [0, 0] is the bottom left"))
+        .property("layer", &TextRenderer::layer, &TextRenderer::setLayer, Attr::tooltip("A render layer"), Attr::choices("renderLayers"))
+        .property("order", &TextRenderer::order, &TextRenderer::setOrder,
+                  Attr::tooltip("Higher values are drawn on top within a layer"));
+
     registry.component<Camera>("Camera")
         .category("Rendering")
         .description("Shows a part of the world.")
         .property("height", &Camera::height, &Camera::setHeight, Attr::min(0.001), Attr::max(1e6),
                   Attr::tooltip("World units visible vertically"))
+        .property("zoom", &Camera::zoom, &Camera::setZoom, Attr::min(0.001), Attr::max(1000),
+                  Attr::tooltip("2 shows half the height"))
         .property("background", &Camera::background, &Camera::setBackground)
         .property("priority", &Camera::priority, &Camera::setPriority,
                   Attr::tooltip("The active camera with the highest value is used"))
         .property("follow", &Camera::follow, &Camera::setFollow, Attr::tooltip("GameObject to follow"))
-        .property("followOffset", &Camera::followOffset, &Camera::setFollowOffset);
+        .property("followOffset", &Camera::followOffset, &Camera::setFollowOffset,
+                  Attr::tooltip("Added to the position of the target"))
+        .property("smoothTime", &Camera::smoothTime, &Camera::setSmoothTime, Attr::min(0), Attr::max(60),
+                  Attr::tooltip("Seconds to cover about 63% of the distance to the target. 0 follows exactly"))
+        .property("deadZone", &Camera::deadZone, &Camera::setDeadZone, Attr::min(0),
+                  Attr::tooltip("Size of the area in which the target moves without moving the camera"))
+        .property("bounds", &Camera::bounds, &Camera::setBounds,
+                  Attr::tooltip("The view stays inside this area of the world. No limit if empty"))
+        .method("snap", &Camera::snap, {}, "Jumps to the target instead of moving there smoothly.");
 
     registry.service<ScreenService>("Screen")
         .description("The camera in use and the window. Positions are pixels from the top left, with Y down.")
         .method("camera", &ScreenService::camera, {}, "The camera in use, or nil.")
         .method("size", &ScreenService::size, {}, "The size of the window in pixels.")
+        .method("area", &ScreenService::area, {},
+                "The part of the window that shows the game, without the bars. Its y is the top edge.")
         .method("toWorld", &ScreenService::toWorld, {"point"},
                 "The world position of a screen position, as seen in the last frame.")
         .method("fromWorld", &ScreenService::fromWorld, {"point"},
@@ -111,23 +191,37 @@ void DalmatianModule::registerLoaders(labrador::AssetManager& assets) {
     auto loader = std::make_unique<TextureLoader>(gpu_, *registry_);
     packer_ = loader->packer();
     assets.addLoader<Texture>("texture", {".png"}, std::move(loader), "TextureSettings");
+    assets.addLoader<Font>("font", {".ttf", ".otf"}, std::make_unique<FontLoader>(fontLibrary_, *registry_),
+                           "FontSettings");
+    assets_ = &assets;
 }
 
 Result<void> DalmatianModule::configure(const collie::Value& section) {
-    MUTT_TRY_ASSIGN(settings_, readRenderingSettings(*registry_, section));
+    MUTT_TRY_ASSIGN(settings_, readRenderingSettings(*registry_, section, assets_));
     // Worlds hold on to it when the settings change.
     if (!renderer_) {
         MUTT_TRY_ASSIGN(renderer_, Renderer2D::create(gpu_));
     }
+    if (!fonts_) {
+        MUTT_TRY_ASSIGN(fonts_, TextFonts::create(gpu_, fontLibrary_));
+    }
+    fonts_->setDefaults(settings_.defaultFont, settings_.fallbackFonts);
     return {};
 }
 
 void DalmatianModule::addSystems(corgi::World& world) {
-    auto& rendering = world.addService<RenderingService>(world, *renderer_, settings_);
+    auto& rendering = world.addService<RenderingService>(world, *renderer_, *fonts_, settings_);
     world.addService<ScreenService>(world, rendering);
     world.addSystem<CameraSystem>();
     world.addSystem<RenderSystem>(packer_);
     world.addSystem<FinishSystem>();
+}
+
+void DalmatianModule::shutdown() {
+    fonts_.reset();
+    renderer_.reset();
+    settings_ = {};
+    assets_ = nullptr;
 }
 
 }  // namespace mutt::dalmatian

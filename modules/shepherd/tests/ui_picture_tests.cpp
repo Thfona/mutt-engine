@@ -131,9 +131,12 @@ TEST_CASE("the Assets panel shows pictures of images, and the settings have thei
     ui.click("square.png", "Files");
     ui.click("Edit", "MainMenuBar");
     ui.click("Project settings...");
-    for (const char* page : {"Rendering", "Physics", "Input"}) {
+    for (const char* page : {"Rendering", "Resolution", "Physics", "Input"}) {
         ui.click(page, "Pages");
-        for (int i = 0; i < 2; ++i) {
+        if (page == std::string("Resolution")) {
+            ui.click("##present", "Page");
+        }
+        for (int i = 0; i < 2 && page != std::string("Resolution"); ++i) {
             ui.click(page == std::string("Input") ? "Add action" : "Add layer", "Page");
             ui.frames(2);
         }

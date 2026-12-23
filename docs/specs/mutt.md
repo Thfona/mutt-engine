@@ -270,7 +270,7 @@ Each module reads the section named by `projectSection`. Unknown sections are ke
 | `fullscreen` | `false` | Borderless fullscreen on the current display |
 | `vsync` | `true` | Wait for the display. If the system cannot turn it off, a warning is logged |
 
-Fitting the game to different window shapes is described in [dalmatian.md §7.5](dalmatian.md#75-m2-game-resolution). Until M2, the camera shows more or less of the world horizontally.
+Fitting the game to different window shapes is described in [dalmatian.md §7.5](dalmatian.md#75-m2-game-resolution). Without a resolution, the camera shows more or less of the world horizontally.
 
 ### 6.2 File types
 
@@ -317,6 +317,10 @@ Dependencies are fetched with `FetchContent`, pinned by exact version and SHA-25
 | Dear ImGui | 1.93.1-docking | M1 | Library only |
 | SDL_mixer | 3.2.6 | M2 | Library only |
 | SDL_ttf | 3.2.2 | M2 | Library only (DEC-029) |
+| FreeType, for SDL_ttf | 2.13.2, commit `9973564cfa63763a3e4ac67c09147899539b1e07` | M2 | Through SDL_ttf |
+| HarfBuzz, for SDL_ttf | 8.5.0, commit `564bf9818a18709776856533829c0c04950773d6` | M2 | Through SDL_ttf |
+
+SDL_ttf needs FreeType to read fonts and HarfBuzz to shape text. Both are fetched at the commits that the submodules of this SDL_ttf release record, which are copies kept by the SDL project. Their optional libraries, for compressed and coloured fonts, are left out.
 
 Box2D 3.2.0 uses a C extension that MSVC only has since Visual Studio 2022 17.9. On older versions, `cmake/box2d_msvc_compat.h` replaces the one macro that needs it, without changing Box2D's source.
 

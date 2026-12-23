@@ -12,7 +12,9 @@
 #include "mutt/collie/aliases.h"
 #include "mutt/corgi/world.h"
 #include "mutt/dalmatian/renderer2d.h"
+#include "mutt/dalmatian/resolution.h"
 #include "mutt/dalmatian/sprite_renderer.h"
+#include "mutt/dalmatian/text.h"
 
 namespace mutt::dalmatian {
 
@@ -20,16 +22,24 @@ namespace mutt::dalmatian {
 struct RenderingSettings {
     float pixelsPerUnit = 32.0f;
     std::vector<std::string> layers{"default"};
+    std::optional<Resolution> resolution{};
+    // For text without a font. Without one, it is the engine's own.
+    labrador::AssetRef<Font> defaultFont{};
+    // For characters that other fonts lack.
+    std::vector<labrador::AssetRef<Font>> fallbackFonts{};
     // Old names of layers.
     collie::Aliases aliases{};
 };
-Result<RenderingSettings> readRenderingSettings(const collie::TypeRegistry& registry, const collie::Value& section);
+Result<RenderingSettings> readRenderingSettings(const collie::TypeRegistry& registry, const collie::Value& section,
+                                                labrador::AssetManager* assets = nullptr);
 
 struct CollectContext {
     // Anything outside this world area can be left out.
     Rect visible;
     // The position between the last two fixed steps. See corgi::Transform::renderMatrix.
     float alpha = 1.0f;
+    // Pixels on the screen that cover a world unit. 0 if only the shapes are wanted, and nothing is drawn.
+    float unitPixels = 0.0f;
 };
 
 // Adds what a module draws to the render list. There is one of each kind per world.
@@ -42,7 +52,8 @@ public:
 // Draws one world. Not visible to scripts.
 class RenderingService final : public collie::Reflected {
 public:
-    RenderingService(corgi::World& world, Renderer2D& renderer, const RenderingSettings& settings);
+    RenderingService(corgi::World& world, Renderer2D& renderer, TextFonts& fonts, const RenderingSettings& settings);
+    ~RenderingService() override;
 
     float pixelsPerUnit() const { return settings_.pixelsPerUnit; }
     const RenderingSettings& settings() const { return settings_; }
@@ -52,6 +63,7 @@ public:
     int layerIndex(const LayerName& layer, const corgi::Component& user) const;
     void addSource(std::unique_ptr<RenderSource> source) { sources_.push_back(std::move(source)); }
     Renderer2D& renderer() const { return renderer_; }
+    TextFonts& fonts() const { return fonts_; }
 
     // Draws everything that is visible from a view, and the debug lines on top. Between beginFrame and endFrame only.
     // Without a background, it is drawn over what is there.
@@ -74,29 +86,44 @@ public:
     // and whoever set it begins and ends the frame.
     void drawToWindow(float alpha);
     void finish();
-    // The window in this frame. Empty if nothing can be drawn. Modules that draw after the world use it.
-    const std::optional<RenderTarget>& window() const { return window_; }
+    // The picture of the game in this frame, without the bars. Empty if nothing can be drawn. Modules that draw after the
+    // world use it.
+    const std::optional<RenderTarget>& picture() const { return picture_; }
+    // How the game fits a window of this size.
+    ScreenLayout layoutFor(PixelSize window) const;
     // Of the last frame, or of the next one before the first.
     View lastView() const;
-    PixelSize lastSize() const;
+    ScreenLayout lastLayout() const;
 
 private:
     void collect(const CollectContext& context);
+    Result<void> drawLabels(const View& view, const RenderTarget& target);
+    Result<void> drawWorld(float alpha);
+    // Chooses where the picture is drawn, and the bars around it.
+    Result<void> preparePicture(Color background);
     // Creation indices of components, which say what drew an item.
     std::unordered_map<std::uint64_t, Handle<corgi::GameObject>> owners() const;
 
     corgi::World& world_;
     Renderer2D& renderer_;
+    TextFonts& fonts_;
     RenderingSettings settings_;
     int settingsVersion_ = 0;
     std::vector<std::unique_ptr<RenderSource>> sources_;
     RenderList list_;
+    // Labels of debug drawing that were there in the last picture, because most stay the same.
+    std::unordered_map<std::string, TextBlock> labels_;
     std::optional<RenderTarget> target_;
     std::optional<RenderTarget> window_;
+    std::optional<RenderTarget> picture_;
+    // Holds the picture in integer mode.
+    TextureId small_ = TextureId::None;
+    PixelSize smallSize_;
+    std::optional<ScreenLayout> layout_;
     bool inFrame_ = false;
     std::optional<View> view_;
-    std::optional<PixelSize> size_;
     bool warnedAboutCamera_ = false;
+    bool warnedAboutSize_ = false;
 };
 
 }  // namespace mutt::dalmatian

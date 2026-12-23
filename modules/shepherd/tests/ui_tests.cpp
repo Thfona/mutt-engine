@@ -670,3 +670,19 @@ TEST_CASE("the Scene view shows the running game, but does not move its objects"
     CHECK(position() == before);
     CHECK_FALSE(ui.session().drag);
 }
+
+TEST_CASE("the bounds of the selected camera are dragged in the Scene view") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    auto& camera = *ui.find("Camera").getComponent<dalmatian::Camera>();
+    camera.setBounds({-6, -3, 12, 6});
+    camera.transform().setPosition({1, -1});
+    ui.session().selection.set({ui.find("Camera").fileId()});
+    ui.frames(2);
+    ui.drag(at(ui, {6, 1}), at(ui, {4, 1}));
+    CHECK(camera.bounds().width == Approx(10).margin(0.1));
+    CHECK(camera.bounds().x == -6);
+    CHECK(camera.transform().position() == Vec2{1, -1});
+    ui.key(ctrl | ImGuiKey_Z);
+    CHECK(camera.bounds() == Rect{-6, -3, 12, 6});
+}

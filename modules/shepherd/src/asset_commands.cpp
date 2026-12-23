@@ -174,6 +174,11 @@ bool canRefer(const std::string& path) {
     return std::ranges::find(kinds, labrador::extensionOf(path)) != std::end(kinds);
 }
 
+// Whether its import settings do. Those of a font name others.
+bool settingsRefer(const labrador::AssetEntry& entry) {
+    return !collie::findAssetReferences(entry.settings).empty();
+}
+
 // --- Commands ---
 
 // Moves everything at once, and keeps references alive that name a path without an ID.
@@ -198,38 +203,48 @@ Result<std::vector<std::string>> relocate(Document& document, std::string name, 
 
     Command command;
     std::vector<std::string> scripts;
+    // As text, so that the rest of a file that was written by hand stays as it is.
+    const auto withNewPaths = [&](std::string text) {
+        for (const labrador::AssetEntry* asset : assets) {
+            const std::string old = '"' + asset->path + '"';
+            const std::string replacement = '"' + newPath(asset->path) + '"';
+            for (auto at = text.find(old); at != std::string::npos; at = text.find(old, at + replacement.size())) {
+                text.replace(at, old.size(), replacement);
+            }
+        }
+        return text;
+    };
+    const auto follow = [&](const std::string& path, const std::string& newName) {
+        const auto text = files.readText(fullPath(document, path));
+        if (text && searchText(path, *text, targets, index).byPathOnly) {
+            if (std::string changed = withNewPaths(*text); changed != *text) {
+                command.texts.push_back({relative(newName), *text, std::move(changed)});
+            }
+        }
+    };
     for (const auto& [path, entry] : index.entries()) {
+        if (settingsRefer(entry)) {
+            follow(path + ".meta", newPath(path) + ".meta");
+        }
         if (!canRefer(path)) {
             continue;
         }
-        const auto text = files.readText(fullPath(document, path));
-        const Found found = text ? searchText(path, *text, targets, index) : Found();
-        if (path.ends_with(".lua")) {
-            if (found.any) {
-                scripts.push_back(newPath(path));
-            }
-        } else if (found.byPathOnly) {
-            // As text, so that the rest of a file that was written by hand stays as it is.
-            std::string changed = *text;
-            for (const labrador::AssetEntry* asset : assets) {
-                const std::string old = '"' + asset->path + '"';
-                const std::string replacement = '"' + newPath(asset->path) + '"';
-                for (auto at = changed.find(old); at != std::string::npos;
-                     at = changed.find(old, at + replacement.size())) {
-                    changed.replace(at, old.size(), replacement);
-                }
-            }
-            if (changed != *text) {
-                command.texts.push_back({relative(newPath(path)), *text, std::move(changed)});
-            }
+        if (!path.ends_with(".lua")) {
+            follow(path, newPath(path));
+        } else if (const auto text = files.readText(fullPath(document, path));
+                   text && searchText(path, *text, targets, index).any) {
+            scripts.push_back(newPath(path));
         }
     }
+    MUTT_TRY_ASSIGN(const std::string before, files.readText(fullPath(document, projectFile)));
+    std::string after = searchText(projectFile, before, targets, index).byPathOnly ? withNewPaths(before) : before;
     const std::string& start = document.engine().project().startScene;
     if (const std::string moved = newPath(start); moved != start) {
-        MUTT_TRY_ASSIGN(const std::string before, files.readText(fullPath(document, projectFile)));
-        MUTT_TRY_ASSIGN(Object project, collie::parseFile(before, "mutt.project", projectVersion));
+        MUTT_TRY_ASSIGN(Object project, collie::parseFile(after, "mutt.project", projectVersion));
         project.set("startScene", moved);
-        MUTT_TRY_ASSIGN(std::string after, collie::write(std::move(project)));
+        MUTT_TRY_ASSIGN(after, collie::write(std::move(project)));
+    }
+    if (after != before) {
         command.texts.push_back({projectFile, before, std::move(after)});
     }
     command.name = std::move(name);
@@ -372,11 +387,22 @@ std::vector<std::string> findUses(const Document& document, std::span<const std:
     if (document.path().empty() && openText && searchText("", *openText, targets, index).any) {
         users.emplace_back();
     }
-    if (targets.paths.contains(document.engine().project().startScene)) {
+    const auto project = filesOf(document).readText(fullPath(document, projectFile));
+    if (targets.paths.contains(document.engine().project().startScene) ||
+        (project && searchText(projectFile, *project, targets, index).any)) {
         users.push_back(std::string(root) + projectFile);
     }
     for (const auto& [path, entry] : index.entries()) {
-        if (!canRefer(path) || targets.paths.contains(path)) {
+        if (targets.paths.contains(path)) {
+            continue;
+        }
+        if (Found found; settingsRefer(entry)) {
+            search(Value(entry.settings), targets, index, found);
+            if (found.any) {
+                users.push_back(path);
+            }
+        }
+        if (!canRefer(path)) {
             continue;
         }
         const auto text = path == document.path() && openText ? openText
@@ -415,7 +441,12 @@ std::vector<MissingAsset> findMissing(const Document& document) {
             }
         }
     };
+    const auto project = filesOf(document).readText(fullPath(document, projectFile));
+    if (const auto data = project ? collie::parse(*project) : Result<Value>(project.error())) {
+        check(check, *data, std::string(root) + projectFile);
+    }
     for (const auto& [path, entry] : index.entries()) {
+        check(check, Value(entry.settings), path);
         if (!canRefer(path) || path.ends_with(".lua")) {
             continue;
         }

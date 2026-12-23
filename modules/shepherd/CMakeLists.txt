@@ -46,9 +46,9 @@ function(mutt_add_imgui target)
   endif()
 endfunction()
 
-# The program carries its font and icon, so it needs no files beside it. The three programs below share one copy of the
+# The program carries its font, which games share, and its icon, so it needs no files beside it. The three programs below share one copy of the
 # headers, which a target of their own makes, so that they are not made three times at once.
-mutt_embed_file(resources/Anta-Regular.ttf interface_font MUTT_INTERFACE_FONT_HEADER)
+mutt_embed_file("${PROJECT_SOURCE_DIR}/modules/dalmatian/resources/Anta-Regular.ttf" interface_font MUTT_INTERFACE_FONT_HEADER)
 mutt_embed_file(resources/icon.png window_icon MUTT_WINDOW_ICON_HEADER)
 add_custom_target(mutt_shepherd_resources DEPENDS "${MUTT_INTERFACE_FONT_HEADER}" "${MUTT_WINDOW_ICON_HEADER}")
 
@@ -114,7 +114,8 @@ if(MUTT_BUILD_TESTS)
       tests/transform_tool_tests.cpp
       tests/undo_tests.cpp
     LIBRARIES mutt_terrier)
-  target_compile_definitions(mutt_shepherd_tests PRIVATE MUTT_SAMPLES_FOLDER="${PROJECT_SOURCE_DIR}/samples")
+  target_compile_definitions(mutt_shepherd_tests PRIVATE MUTT_SAMPLES_FOLDER="${PROJECT_SOURCE_DIR}/samples"
+    MUTT_ENGINE_FONT="${PROJECT_SOURCE_DIR}/modules/dalmatian/resources/Anta-Regular.ttf")
 endif()
 
 if(MUTT_BUILD_TESTS)
@@ -140,6 +141,8 @@ if(MUTT_BUILD_TESTS)
     target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/resources")
     add_dependencies(${target} mutt_shepherd_resources)
   endforeach()
+  target_compile_definitions(mutt_shepherd_ui_tests PRIVATE
+    MUTT_ENGINE_FONT="${PROJECT_SOURCE_DIR}/modules/dalmatian/resources/Anta-Regular.ttf")
   target_compile_definitions(mutt_shepherd_picture_tests PRIVATE
     MUTT_TUTORIAL_FOLDER="${PROJECT_SOURCE_DIR}/docs/tutorial"
     MUTT_OUTPUT_FOLDER="${CMAKE_BINARY_DIR}/test-output")

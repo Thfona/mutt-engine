@@ -203,10 +203,18 @@ Shows a part of the world.
 | Field | Type | Meaning |
 |---|---|---|
 | `height` | number | World units visible vertically. From 0.001 to 1e+06 |
+| `zoom` | number | 2 shows half the height. From 0.001 to 1000 |
 | `background` | Color |  |
 | `priority` | integer | The active camera with the highest value is used |
 | `follow` | GameObject | GameObject to follow |
-| `followOffset` | Vec2 |  |
+| `followOffset` | Vec2 | Added to the position of the target |
+| `smoothTime` | number | Seconds to cover about 63% of the distance to the target. 0 follows exactly. From 0 to 60 |
+| `deadZone` | Vec2 | Size of the area in which the target moves without moving the camera. At least 0 |
+| `bounds` | Rect | The view stays inside this area of the world. No limit if empty |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `component:snap()` | nothing | Jumps to the target instead of moving there smoothly. |
 
 ### CapsuleCollider
 
@@ -307,6 +315,22 @@ Draws an image.
 | `tint` | Color | The image is multiplied by this colour |
 | `flipX` | boolean | Mirrors left and right |
 | `flipY` | boolean | Mirrors top and bottom |
+| `pivot` | Vec2 | The point at the position of the object. [0, 0] is the bottom left |
+| `layer` | string | A render layer |
+| `order` | integer | Higher values are drawn on top within a layer |
+
+### TextRenderer
+
+Draws text in the world.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `text` | string | The text to draw |
+| `font` | Font path | The default font of the project if empty |
+| `size` | number | Height of a line in world units. From 0.001 to 1e+06 |
+| `color` | Color |  |
+| `align` | TextAlign | The side on which lines are even |
+| `wrapWidth` | number | Lines are broken to fit this width in world units. 0 does not break them. At least 0 |
 | `pivot` | Vec2 | The point at the position of the object. [0, 0] is the bottom left |
 | `layer` | string | A render layer |
 | `order` | integer | Higher values are drawn on top within a layer |
@@ -442,6 +466,7 @@ The camera in use and the window. Positions are pixels from the top left, with Y
 |---|---|---|
 | `Screen.camera()` | Component | The camera in use, or nil. |
 | `Screen.size()` | Vec2 | The size of the window in pixels. |
+| `Screen.area()` | Rect | The part of the window that shows the game, without the bars. Its y is the top edge. |
 | `Screen.toWorld(point: Vec2)` | Vec2 | The world position of a screen position, as seen in the last frame. |
 | `Screen.fromWorld(point: Vec2)` | Vec2 | The screen position of a world position, as seen in the last frame. |
 
@@ -591,3 +616,4 @@ Text with one of these values.
 | Type | Values |
 |---|---|
 | BodyType | `"dynamic"`, `"kinematic"`, `"static"` |
+| TextAlign | `"left"`, `"center"`, `"right"` |

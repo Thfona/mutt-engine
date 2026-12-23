@@ -3,6 +3,7 @@
 #include "mutt/boxer/rigidbody.h"
 #include "mutt/corgi/game_object.h"
 #include "mutt/dalmatian/image.h"
+#include "mutt/dalmatian/text_renderer.h"
 #include "mutt/terrier/headless_engine.h"
 
 using namespace mutt;
@@ -216,6 +217,11 @@ TEST_CASE("scripts control the screen, time, and the game") {
             assert(Screen.camera().gameObject.name == "Camera" and Screen.size() == Vec2(1280, 720))
             local point = Screen.fromWorld(Vec2(1, 1))
             assert(Screen.toWorld(point):distance(Vec2(1, 1)) < 0.001)
+            local area = Screen.area()
+            assert(area.x == 0 and area.y == 0 and area.width == 1280 and area.height == 720)
+            local camera = Screen.camera()
+            camera.zoom, camera.smoothTime, camera.bounds = 2, 0.5, Rect(-5, -5, 10, 10)
+            camera:snap()
             assert(Time.delta > 0 and Time.fixedDelta > 0 and Time.elapsed >= 0 and not Time.paused)
             Time.timeScale = 0.5
             assert(Time.timeScale == 0.5)
@@ -333,4 +339,36 @@ TEST_CASE("the body of a persistent object keeps moving through a scene change")
 
     REQUIRE(world.scene().path() == "res://next.scene");
     CHECK(world.scene().find("Ball")->transform().position().x > before + 0.5f);
+}
+
+TEST_CASE("scripts change the text that is drawn") {
+    HeadlessOptions options = Game::options(R"(
+        local Score = {}
+        function Score:OnStart()
+            local text = self:getComponent("TextRenderer")
+            assert(text.text == "0" and text.align == "center")
+            text.text = "Punkte: 12 \u{72AC}"
+            text.align = "right"
+            text.size = 0.5
+            text.wrapWidth = 4
+            text.color = Color("#FF0000FF")
+            Log.info("changed " .. text.text)
+        end
+        return Score
+    )");
+    options.files["test.scene"] = R"({"format": "mutt.scene", "version": 1, "objects": [
+        {"id": "0000000000000001", "name": "Camera", "components": [{"id": "00000000000000a1", "type": "Camera"}]},
+        {"id": "0000000000000002", "name": "Score", "components": [
+          {"id": "00000000000000a2", "type": "TextRenderer", "properties": {"text": "0"}},
+          {"id": "00000000000000a3", "type": "Script", "properties": {"script": {"path": "res://test.lua"}}}]}]})";
+    HeadlessEngine engine(std::move(options));
+    corgi::World& world = engine.loadScene("res://test.scene");
+
+    engine.run(3);
+
+    CHECK(engine.log().contains("changed Punkte: 12 \u72AC"));
+    CHECK(engine.log().errorCount() == 0);
+    const auto* text = world.scene().find("Score")->getComponent<dalmatian::TextRenderer>();
+    CHECK(text->size() == 0.5f);
+    CHECK(text->align() == dalmatian::TextAlign::Right);
 }

@@ -477,6 +477,31 @@ PropertyControls::Edit PropertyControls::control(Session& session, const Propert
 
 // --- Data of files ---
 
+void PropertyControls::References::begin(labrador::AssetManager& assets) {
+    // Another project has other assets.
+    if (assets_ != &assets) {
+        assets_ = &assets;
+        known_.clear();
+    }
+    frame_ = ImGui::GetFrameCount();
+    std::erase_if(known_, [&](const auto& entry) { return entry.second.frame < frame_ - 1; });
+}
+
+Result<Var> PropertyControls::References::object(const collie::FileReference&) {
+    return Error(ErrorCode::InvalidData, "settings cannot refer to objects");
+}
+
+Result<Var> PropertyControls::References::component(const collie::FileReference& reference) { return object(reference); }
+
+Result<Var> PropertyControls::References::asset(const collie::AssetReference& reference, const std::string& assetType) {
+    const auto [entry, isNew] = known_.try_emplace(assetType + "\n" + reference.id.toString() + "\n" + reference.path);
+    if (isNew) {
+        entry->second.asset = assets_->loadUntyped(reference, assetType, "the editor");
+    }
+    entry->second.frame = frame_;
+    return Var(entry->second.asset);
+}
+
 bool PropertyControls::drawData(Session& session, const collie::TypeInfo& type, collie::Object& data,
                                 std::span<const std::string_view> hidden) {
     bool changed = false;
@@ -486,13 +511,14 @@ bool PropertyControls::drawData(Session& session, const collie::TypeInfo& type, 
     ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 0.42f);
     ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.58f);
     ImGui::TableSetupColumn("Reset", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFrameHeight());
+    references_.begin(session.engine().assets());
     for (const Property& property : type.properties) {
         if (property.readOnly || std::ranges::find(hidden, property.name) != hidden.end()) {
             continue;
         }
         Var value = property.defaultValue;
         if (const collie::Value* stored = data.find(property.name)) {
-            if (auto read = collie::fromValue(property.type, *stored, nullptr)) {
+            if (auto read = collie::fromValue(property.type, *stored, &references_)) {
                 value = std::move(read).value();
             }
         }

@@ -59,9 +59,11 @@ Result<Object> writeProperties(const TypeInfo& type, const void* object, const R
 Result<void> readProperties(const TypeInfo& type, void* object, const Object& values, ReferenceReader* references,
                             std::string_view where, Object* unknown = nullptr);
 
-// Reads a registered struct, such as a project section. A null value gives the defaults.
+// Reads a registered struct, such as a project section. A null value gives the defaults. References may be null for data
+// that cannot contain any.
 template <class T>
-Result<T> readStruct(const TypeRegistry& registry, const Value& value, std::string_view where) {
+Result<T> readStruct(const TypeRegistry& registry, const Value& value, std::string_view where,
+                     ReferenceReader* references = nullptr) {
     const TypeInfo* type = registry.find<T>();
     MUTT_ASSERT_MSG(type, "the struct is not registered");
     T result;
@@ -73,7 +75,7 @@ Result<T> readStruct(const TypeRegistry& registry, const Value& value, std::stri
         return Error(ErrorCode::InvalidData,
                      std::string(where) + " must be an object, not " + std::string(value.typeName()));
     }
-    MUTT_TRY(readProperties(*type, &result, *object, nullptr, where));
+    MUTT_TRY(readProperties(*type, &result, *object, references, where));
     return result;
 }
 

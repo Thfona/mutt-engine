@@ -4,6 +4,7 @@
 
 #include "headless_editor.h"
 #include "mutt/beagle/log.h"
+#include "mutt/dalmatian/rendering_service.h"
 #include "mutt/dalmatian/sprite_renderer.h"
 #include "mutt/engine/engine.h"
 #include "mutt/shepherd/asset_commands.h"
@@ -275,4 +276,51 @@ TEST_CASE("files can be changed and undone while a game runs") {
     ui.frames(2);
     CHECK_FALSE(ui.files().isFolder(ui.full("art")));
     CHECK(ui.session().game());
+}
+
+TEST_CASE("the resolution of the game is set on its page, and shows what a camera sees") {
+    AssetsUi ui;
+    ui.openSettings("Resolution");
+    ui.click("##present", "Page");
+    ui.frames(2);
+    ui.click("##choice", "Page");
+    ui.click("letterbox");
+    ui.frames(2);
+    const collie::Value rendering = ui.section("rendering");
+    const collie::Value* resolution = rendering.asObject()->find("resolution");
+    REQUIRE(resolution);
+    REQUIRE(resolution->asObject()->find("mode"));
+    CHECK(*resolution->asObject()->find("mode") == collie::Value("letterbox"));
+    const auto layout = ui.document().world().service<dalmatian::RenderingService>()->layoutFor({2560, 1080});
+    CHECK(layout.picture == dalmatian::PixelSize{1920, 1080});
+
+    ui.key(ctrl | ImGuiKey_Z);
+    ui.key(ctrl | ImGuiKey_Z);
+    ui.frames(2);
+    const collie::Value before = ui.section("rendering");
+    CHECK_FALSE((before.asObject() && before.asObject()->contains("resolution")));
+}
+
+TEST_CASE("the default font of the game and the fallbacks of a font are chosen from lists") {
+    AssetsUi ui;
+    const std::string font = ui.files().readText(MUTT_ENGINE_FONT).value();
+    ui.write("title.ttf", font);
+    ui.write("other.ttf", font);
+    ui.openSettings("Rendering");
+    ui.click("##asset", "Page");
+    ui.click("res://title.ttf");
+    ui.frames(3);
+    const collie::Value rendering = ui.section("rendering");
+    REQUIRE(rendering.asObject()->find("defaultFont"));
+    CHECK(collie::readAssetReference(*rendering.asObject()->find("defaultFont"))->path == "res://title.ttf");
+    ui.key(ImGuiKey_Escape);
+
+    ui.click("other.ttf", "Files");
+    ui.click("Add", "Inspector");
+    ui.frames(2);
+    ui.click("##asset", "Inspector");
+    ui.click("res://title.ttf");
+    ui.frames(3);
+    CHECK(ui.read("other.ttf.meta").find("res://title.ttf") != std::string::npos);
+    CHECK(ui.editor().notices().list().empty());
 }

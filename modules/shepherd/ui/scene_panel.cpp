@@ -46,6 +46,16 @@ std::array<Vec2, 4> cornersOf(const dachshund::Tilemap& tilemap, const dachshund
     return {at(left, top), at(right, top), at(right, bottom), at(left, bottom)};
 }
 
+// The camera whose bounds can be dragged: the selected one, if it has any. nullptr while a game runs.
+const dalmatian::Camera* cameraWithBounds(const Session& session) {
+    const std::vector<Id64> selected = session.selection.existing(session.objects());
+    if (session.game() || session.painting.on || selected.size() != 1) {
+        return nullptr;
+    }
+    const auto* camera = session.objects().find(selected.front())->getComponent<dalmatian::Camera>();
+    return camera && camera->bounds().width > 0.0f && camera->bounds().height > 0.0f ? camera : nullptr;
+}
+
 dachshund::Cell cellAt(const dachshund::Tilemap& tilemap, Vec2 position) {
     const auto [x, y] = tilemap.worldToCell(position);
     return {x, y};
@@ -208,9 +218,14 @@ void ScenePanel::useMouse(Session& session) {
             const auto handle = frame && !session.game() ? handleAt(*frame, handleSize(), session.tool, pointer) : TransformHandle::None;
             session.finishChange();
             if (handle != TransformHandle::None && !session.drag) {
-                session.drag.emplace(session.document(), session.selection, session.tool, handle, session.state.axes,
-                                     handleSize(), pointer);
+                session.drag = std::make_unique<TransformDrag>(session.document(), session.selection, session.tool,
+                                                               handle, session.state.axes, handleSize(), pointer);
                 mouse_ = Mouse::Handle;
+            } else if (const auto* camera = session.drag ? nullptr : cameraWithBounds(session)) {
+                if (const auto side = areaHandleAt(camera->bounds(), handleSize(), pointer)) {
+                    session.drag = std::make_unique<BoundsDrag>(session.document(), *camera, *side, pointer);
+                    mouse_ = Mouse::Handle;
+                }
             }
         }
     }
@@ -399,6 +414,35 @@ void ScenePanel::drawHandles(Session& session, ImDrawList& list) {
                  line * 0.7f);
 }
 
+void ScenePanel::drawBounds(const Session& session, ImDrawList& list) {
+    const dalmatian::Camera* camera = cameraWithBounds(session);
+    if (!camera) {
+        return;
+    }
+    const Rect area = camera->bounds();
+    const auto hovered = session.drag || mouse_ != Mouse::None || !ImGui::IsItemHovered()
+                             ? std::nullopt
+                             : areaHandleAt(area, handleSize(), toWorld(ImGui::GetMousePos()));
+    const AreaHandle side = hovered.value_or(AreaHandle{});
+    const ImVec2 low = toWindow({area.x, area.max().y});
+    const ImVec2 high = toWindow({area.max().x, area.y});
+    const float line = ImGui::GetFontSize() * 0.1f;
+    list.AddRect(low, high, Colors::bounds, 0.0f, line);
+    const auto edge = [&](ImVec2 a, ImVec2 b) { list.AddLine(a, b, Colors::active, line * 2.0f); };
+    if (side.x != 0) {
+        const float x = side.x < 0 ? low.x : high.x;
+        edge({x, low.y}, {x, high.y});
+    }
+    if (side.y != 0) {
+        const float y = side.y > 0 ? low.y : high.y;
+        edge({low.x, y}, {high.x, y});
+    }
+    const ImVec2 center = toWindow(area.center());
+    const float half = handleSize().square / unitsPerPoint();
+    list.AddRectFilled({center.x - half, center.y - half}, {center.x + half, center.y + half},
+                       hovered && side == AreaHandle{} ? Colors::active : Colors::bounds);
+}
+
 void ScenePanel::drawOverlay(Session& session, ImDrawList& list) {
     const SceneObjects& document = session.objects();
     const float unit = ImGui::GetFontSize();
@@ -410,8 +454,10 @@ void ScenePanel::drawOverlay(Session& session, ImDrawList& list) {
         if (!camera) {
             continue;
         }
-        const dalmatian::View view = camera->view(1.0f);
-        const dalmatian::PixelSize shape = session.windowShape();
+        const dalmatian::ScreenLayout layout =
+            document.world().service<dalmatian::RenderingService>()->layoutFor(session.windowShape());
+        const dalmatian::View view = camera->view(1.0f, layout);
+        const dalmatian::PixelSize shape = layout.picture;
         const auto width = static_cast<float>(shape.width);
         const auto height = static_cast<float>(shape.height);
         list.AddQuad(toWindow(view.toWorld({0, 0}, shape)), toWindow(view.toWorld({width, 0}, shape)),
@@ -450,6 +496,7 @@ void ScenePanel::drawOverlay(Session& session, ImDrawList& list) {
             list.AddRect(toWindow({low.x, high.y}), toWindow({high.x, low.y}), Colors::selection, 0.0f, 2.0f);
         }
     }
+    drawBounds(session, list);
     drawHandles(session, list);
     if (mouse_ == Mouse::Box) {
         const ImVec2 mouse = ImGui::GetMousePos();

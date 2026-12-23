@@ -46,8 +46,9 @@ Image drawImage(HeadlessEngine& engine, GpuDevice& gpu, PixelSize size) {
     }
     const TextureId texture = orThrow(gpu.createTexture({.size = size, .target = true}));
     orThrow(gpu.beginFrame());
-    orThrow(engine.world().service<RenderingService>()->draw(camera->view(1.0f), {texture, size, TextureFormat::Rgba8},
-                                                             camera->background(), 1.0f));
+    RenderingService& rendering = *engine.world().service<RenderingService>();
+    orThrow(rendering.draw(camera->view(1.0f, rendering.layoutFor(size)), {texture, size, TextureFormat::Rgba8},
+                           camera->background(), 1.0f));
     orThrow(gpu.endFrame());
     Image image{size, orThrow(gpu.readTexture(texture))};
     gpu.destroyTexture(texture);

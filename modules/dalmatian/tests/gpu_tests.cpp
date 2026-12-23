@@ -1,3 +1,6 @@
+#include <format>
+
+#include "mutt/dalmatian/text_renderer.h"
 #include "rendering_fixture.h"
 
 using namespace mutt;
@@ -17,7 +20,24 @@ struct Scene : Rendering<GpuDevice> {
         REQUIRE(device.ok());
         return std::move(device).value();
     }
-    Scene() : Rendering(open()) {}
+    explicit Scene(const std::string& settings = "{}") : Rendering(open(), settings) {}
+
+    // What the player sees in a window of this size.
+    std::vector<std::byte> drawWindow(PixelSize size) {
+        const auto texture = gpu->createTexture({.size = size, .target = true});
+        REQUIRE(texture.ok());
+        service().setTarget(RenderTarget{*texture, size});
+        REQUIRE(gpu->beginFrame().ok());
+        frame();
+        REQUIRE(gpu->endFrame().ok());
+        auto pixels = gpu->readTexture(*texture);
+        REQUIRE(pixels.ok());
+        gpu->destroyTexture(*texture);
+        service().setTarget(std::nullopt);
+        width = size.width;
+        CHECK(log->count(beagle::Severity::Error) == 0);
+        return std::move(pixels).value();
+    }
 
     // One world unit is one image pixel.
     static constexpr float ppu = 32.0f;
@@ -184,4 +204,125 @@ TEST_CASE("debug lines appear on a real device") {
         green += pixels[i + 1] == std::byte{255} ? 1 : 0;
     }
     CHECK((green >= 60) == static_cast<bool>(MUTT_DEV));
+}
+
+TEST_CASE("letterbox fills the bars and the background with their colours") {
+    Scene scene(R"({"resolution": {"size": [20, 10], "mode": "letterbox", "barColor": "#FF0000FF"}})");
+    const auto image = scene.texture("white.png", solid(16, 16, Color::white()));
+    // Reaches beyond the view on both sides.
+    scene.sprite(image, {0, 0}).transform().setScale({100, 0.4f});
+    Camera& camera = scene.camera();
+    camera.setHeight(1);
+    camera.setBackground({0, 0, 1, 1});
+    const auto pixels = scene.drawWindow({60, 20});  // the area is 40 wide
+    CHECK(same(scene.at(pixels, 9, 10), {255, 0, 0, 255}));
+    CHECK(same(scene.at(pixels, 10, 10), {255, 255, 255, 255}));
+    CHECK(same(scene.at(pixels, 49, 10), {255, 255, 255, 255}));
+    CHECK(same(scene.at(pixels, 50, 10), {255, 0, 0, 255}));
+    CHECK(same(scene.at(pixels, 10, 0), {0, 0, 255, 255}));
+    CHECK(same(scene.at(pixels, 0, 0), {255, 0, 0, 255}));
+}
+
+TEST_CASE("in integer mode, every pixel of an image covers the same number of screen pixels") {
+    Scene scene(R"({"pixelsPerUnit": 16, "resolution": {"size": [32, 18], "mode": "integer", "barColor": "#FF0000FF"}})");
+    Image board = solid(16, 16, Color::white());
+    for (int y = 0; y < 16; ++y) {
+        for (int x = y % 2; x < 16; x += 2) {
+            setPixel(board, x, y, Color::black());
+        }
+    }
+    const auto image = scene.texture("board.png", board);
+    for (const float x : {-1.0f, 0.0f, 1.0f}) {
+        for (const float y : {-1.0f, 0.0f, 1.0f}) {
+            scene.sprite(image, {x, y});
+        }
+    }
+    const float offset = GENERATE(0.0f, 0.013f, -0.02f, 0.031f);
+    scene.camera({offset, offset});
+    const PixelSize window = GENERATE(PixelSize{96, 54}, PixelSize{96, 60}, PixelSize{128, 54}, PixelSize{101, 63});
+    const auto pixels = scene.drawWindow(window);
+    const int left = (window.width - 96) / 2;
+    const int top = (window.height - 54) / 2;
+    const Pixel first = scene.at(pixels, left, top);
+    INFO("offset " << offset << ", window " << window.width << " x " << window.height);
+    int wrong = 0;
+    for (int y = 0; y < 54; ++y) {
+        for (int x = 0; x < 96; ++x) {
+            const bool isFirst = (x / 3 + y / 3) % 2 == 0;
+            const int expected = isFirst ? first.r : 255 - first.r;
+            const Pixel actual = scene.at(pixels, left + x, top + y);
+            if (!same(actual, {expected, expected, expected, 255}) && wrong++ == 0) {
+                std::string row;
+                for (int i = 0; i < 96; ++i) {
+                    const Pixel p = scene.at(pixels, left + i, top + y);
+                    row += std::format(" {:02x}{:02x}{:02x}{:02x}", p.r, p.g, p.b, p.a);
+                }
+                UNSCOPED_INFO("the first wrong pixel is at " << x << ", " << y << ", in" << row);
+            }
+        }
+    }
+    CHECK(wrong == 0);
+    if (left > 0) {
+        CHECK(same(scene.at(pixels, left - 1, top), {255, 0, 0, 255}));
+    }
+}
+
+// --- Text ---
+
+TEST_CASE("text is sharp and on the right side at several sizes") {
+    const PixelSize size{320, 160};
+    for (const float height : {0.5f, 1.0f, 2.0f}) {
+        CAPTURE(height);
+        // Columns that contain something, for the first line and the second.
+        std::vector<std::pair<int, int>> ends;
+        for (const TextAlign align : {TextAlign::Left, TextAlign::Right}) {
+            Scene scene;
+            auto* text = scene.object("Text").addComponent<TextRenderer>();
+            text->setText("I\nHHH");
+            text->setSize(height);
+            text->setAlign(align);
+            const auto pixels = scene.draw(size);
+            int solid = 0;
+            for (const bool isUpper : {true, false}) {
+                std::pair<int, int> end{size.width, -1};
+                for (int y = isUpper ? 0 : size.height / 2; y < (isUpper ? size.height / 2 : size.height); ++y) {
+                    for (int x = 0; x < size.width; ++x) {
+                        const Pixel pixel = scene.at(pixels, x, y);
+                        solid += pixel.r > 250;
+                        if (pixel.r > 128) {
+                            end = {std::min(end.first, x), std::max(end.second, x)};
+                        }
+                    }
+                }
+                ends.push_back(end);
+            }
+            // Strokes are not blurred away, even in the smallest size.
+            CHECK(solid > 0);
+        }
+        const auto tolerance = static_cast<int>(height * 4.0f) + 2;
+        CHECK(std::abs(ends[0].first - ends[1].first) <= tolerance);
+        CHECK(std::abs(ends[2].second - ends[3].second) <= tolerance);
+        CHECK(ends[2].first > ends[0].first + tolerance);
+        // Centred as a whole.
+        CHECK(std::abs(ends[1].first + ends[1].second - size.width) <= tolerance);
+    }
+}
+
+TEST_CASE("text takes its colour, and is seen through where it is transparent") {
+    Scene scene;
+    auto* text = scene.object("Text").addComponent<TextRenderer>();
+    text->setText("HHHH");
+    text->setSize(4);
+    text->setColor({1, 0, 0, 0.5f});
+    const auto pixels = scene.draw({320, 160}, TextureFormat::Rgba8, {0, 0, 1, 1});
+    int inside = 0;
+    int outside = 0;
+    for (int y = 0; y < 160; ++y) {
+        for (int x = 0; x < 320; ++x) {
+            inside += same(scene.at(pixels, x, y), {128, 0, 127, 255}, 2);
+            outside += same(scene.at(pixels, x, y), {0, 0, 255, 255});
+        }
+    }
+    CHECK(inside > 500);
+    CHECK(outside > 5000);
 }

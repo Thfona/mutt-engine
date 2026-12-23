@@ -67,6 +67,10 @@ struct RenderTarget {
     TextureId texture = TextureId::None;  // None is the window
     PixelSize size;
     TextureFormat format = TextureFormat::Rgba8;
+    // Where the area to draw to begins, in pixels from the top left. Nothing is drawn outside it, but a pass that clears
+    // the target clears all of it.
+    int left = 0;
+    int top = 0;
     friend bool operator==(const RenderTarget&, const RenderTarget&) = default;
 };
 

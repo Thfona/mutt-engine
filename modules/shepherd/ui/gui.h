@@ -55,6 +55,7 @@ struct Colors {
     static constexpr ImU32 xAxis = IM_COL32(235, 80, 80, 255);
     static constexpr ImU32 yAxis = IM_COL32(110, 200, 80, 255);
     static constexpr ImU32 both = IM_COL32(240, 200, 60, 255);
+    static constexpr ImU32 bounds = IM_COL32(90, 170, 255, 255);
     static constexpr ImU32 active = IM_COL32(255, 255, 255, 255);
     static constexpr ImVec4 playing{0.25f, 0.75f, 0.4f, 1.0f};
     static constexpr ImVec4 paused{0.9f, 0.65f, 0.2f, 1.0f};

@@ -80,7 +80,8 @@ TEST_CASE("part of a value changes on every object while the rest stays differen
 
 // Every property of every built-in component goes through the same functions that the Inspector calls.
 TEST_CASE("every property can be read, changed, reset, and undone") {
-    HeadlessEditor editor({.files = {{"square.png", whiteSquare()}, {"a.lua", "return {}"},
+    const std::string font = newfoundland::FileSystem().readText(MUTT_ENGINE_FONT).value();
+    HeadlessEditor editor({.files = {{"square.png", whiteSquare()}, {"a.lua", "return {}"}, {"a.ttf", font},
                                      {"a.anim", R"({"format": "mutt.animation", "version": 1,
                                          "texture": {"path": "res://square.png"},
                                          "frames": [{"region": [0, 0, 8, 8], "duration": 0.1}]})"},
