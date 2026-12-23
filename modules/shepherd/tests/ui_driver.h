@@ -37,10 +37,14 @@ public:
     // --- Input. Each call takes as many frames as it needs ---
     // The window is a part of its name. Fails the test if there is no such control.
     void click(std::string_view label, std::string_view window = {});
+    // The last of several controls with the same label.
+    void clickLast(std::string_view label, std::string_view window);
     void doubleClick(std::string_view label, std::string_view window = {});
     void rightClick(std::string_view label, std::string_view window = {});
     // Brings a panel to the front by its tab.
     void clickTab(const char* panel);
+    // Opens a page of the tab bar "Pages" inside a panel.
+    void clickPage(const char* page, const char* panel);
     bool has(std::string_view label, std::string_view window = {}) const;
     ImVec2 centerOf(std::string_view label, std::string_view window = {}) const;
     ImRect areaOf(std::string_view label, std::string_view window = {}) const;
@@ -54,6 +58,8 @@ public:
     void key(ImGuiKeyChord chord);
     void hold(ImGuiKey key, bool down);
     void type(std::string_view text);
+    // Types a number into one of the fields with this label, which are counted from the top.
+    void fillNumber(std::string_view label, int index, std::string_view number, std::string_view window);
     // Replaces the text of a field.
     void fill(std::string_view label, std::string_view text, std::string_view window = {});
 

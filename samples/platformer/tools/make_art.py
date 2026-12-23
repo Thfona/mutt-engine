@@ -8,6 +8,7 @@ import struct
 import zlib
 
 ART = pathlib.Path(__file__).resolve().parent.parent / "art"
+TUTORIAL = pathlib.Path(__file__).resolve().parents[3] / "docs/tutorial/images"
 
 PALETTE = {
     ".": (0, 0, 0, 0),
@@ -182,7 +183,7 @@ def beside(pictures):
     return ["".join(parts) for parts in zip(*pictures)]
 
 
-def save(name, rows, scale=2):
+def save(name, rows, scale=2, folder=ART):
     width = len(rows[0])
     assert all(len(row) == width for row in rows), name
     data = b""
@@ -194,7 +195,7 @@ def save(name, rows, scale=2):
         return struct.pack(">I", len(content)) + kind + content + struct.pack(">I", zlib.crc32(kind + content))
 
     header = struct.pack(">IIBBBBB", width * scale, len(rows) * scale, 8, 6, 0, 0, 0)
-    (ART / name).write_bytes(
+    (folder / name).write_bytes(
         b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(data, 9)) + chunk(b"IEND", b"")
     )
 
@@ -211,6 +212,9 @@ def main():
     top = beside([earth(1, True), earth(2, False), earth(7, False), bricks()])
     bottom = beside([FLOWER, TUFT, CLOUD])
     save("tiles.png", top + bottom)
+    # The tutorial begins with a dog that does not move its legs.
+    save("dog.png", dog(STAND), folder=TUTORIAL)
+    save("tiles.png", top + bottom, folder=TUTORIAL)
 
 
 if __name__ == "__main__":

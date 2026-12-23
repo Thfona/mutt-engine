@@ -255,10 +255,19 @@ bool ProjectSettingsWindow::action(const std::string& name, Object& data) {
     const float gap = ImGui::GetStyle().ItemInnerSpacing.x;
     const float width = ImGui::GetFontSize() * 13.0f;
     bool edited = false;
-    int chosen = static_cast<int>(type);
+    const char* chosen = types[static_cast<int>(type)];
+    const char* const before = chosen;
     ImGui::SetNextItemWidth(width);
-    if (ImGui::Combo("Type", &chosen, types, 3)) {
-        data.set("type", types[chosen]);
+    if (beginCombo("Type", chosen)) {
+        for (const char* choice : types) {
+            if (ImGui::Selectable(choice, choice == before)) {
+                chosen = choice;
+            }
+        }
+        ImGui::EndCombo();
+    }
+    if (chosen != before) {
+        data.set("type", chosen);
         // Inputs that the new type cannot have would be a mistake in the file.
         const std::vector<std::string> allowed = inputNames(typeOf(data));
         std::erase_if(listIn(data, "bindings"), [&](const Value& binding) {

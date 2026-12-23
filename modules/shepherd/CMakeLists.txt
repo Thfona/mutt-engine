@@ -131,6 +131,7 @@ if(MUTT_BUILD_TESTS)
   mutt_add_tests(shepherd TARGET mutt_shepherd_picture_tests
     SOURCES
       tests/ui_driver.cpp
+      tests/tutorial_tests.cpp
       tests/ui_picture_tests.cpp
       ${MUTT_SHEPHERD_UI_SOURCES}
     LIBRARIES mutt_terrier mutt_imgui_testing mutt_newfoundland_interop mutt_dalmatian_interop
@@ -140,5 +141,6 @@ if(MUTT_BUILD_TESTS)
     add_dependencies(${target} mutt_shepherd_resources)
   endforeach()
   target_compile_definitions(mutt_shepherd_picture_tests PRIVATE
+    MUTT_TUTORIAL_FOLDER="${PROJECT_SOURCE_DIR}/docs/tutorial"
     MUTT_OUTPUT_FOLDER="${CMAKE_BINARY_DIR}/test-output")
 endif()
