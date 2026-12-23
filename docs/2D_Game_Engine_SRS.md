@@ -5,8 +5,8 @@
 |---|---|
 | Document | Software Requirements Specification |
 | Project | 2D Game Engine |
-| Version | 1.8 |
-| Status | Approved for M0 to M2; later milestones in draft |
+| Version | 1.9 |
+| Status | Approved for M0 to M3 |
 | Last updated | December 22, 2026 |
 | Target platforms | Windows, Linux |
 
@@ -75,7 +75,6 @@ Each requirement is assigned to the milestone in which it must first be verified
 | M1 | Editor core | The same level is built entirely in the editor, with undo, play mode, and saving. | 25 | 14 | 0 |
 | M2 | Shippable | A small complete game with UI, audio, saves, and prefabs is exported and runs on clean Windows and Linux machines. | 32 | 29 | 0 |
 | M3 | Breadth | An RPG or strategy sample adds Tiled import, pathfinding, and lighting. | 1 | 13 | 0 |
-| Later | Unscheduled | Not assigned to a release. | 0 | 0 | 5 |
 
 ## 1.7 Platform Coverage by Milestone
 
@@ -710,7 +709,7 @@ The engine should support asynchronous scene loading.
 **SCN-019 — Multiple Loaded Scenes**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M3
 
 The engine should support having more than one scene loaded at the same time.
@@ -1274,7 +1273,7 @@ The engine shall support ordered rendering layers and a configurable sort order 
 **REN-032 — Y-Sorting**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M3
 
 The engine should support sorting sprites within a layer by vertical position, using a configurable sort point per sprite.
@@ -1313,13 +1312,9 @@ The camera system should support smoothing and configurable follow behavior.
 
 **REN-009 — Camera Effects**
 
-- Priority: Could
-- Status: Proposed
-- Milestone: Later
+- Status: Retired
 
-The camera system could support shake and other visual effects.
-
-*Verification:* A script triggers a shake that ends at the original camera position.
+Withdrawn. Camera effects are not needed.
 
 **REN-033 — Camera View Controls**
 
@@ -1358,7 +1353,7 @@ Merged into REN-005.
 **REN-012 — Particle Systems**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M3
 
 The engine should support 2D particle effects.
@@ -1429,13 +1424,9 @@ Tiles should support metadata and custom properties.
 
 **REN-018 — Tile Animation**
 
-- Priority: Could
-- Status: Proposed
-- Milestone: Later
+- Status: Retired
 
-The engine could support animated tiles.
-
-*Verification:* An animated tile plays in sync across a map.
+Withdrawn. Animated tiles are not needed.
 
 **REN-019 — Tile Collision**
 
@@ -1460,7 +1451,7 @@ The engine should optimize rendering of large tilemaps through visibility cullin
 **REN-021 — Tiled Compatibility**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M3
 
 The engine should support importing maps created using the Tiled map editor.
@@ -1469,20 +1460,16 @@ The engine should support importing maps created using the Tiled map editor.
 
 **REN-022 — Isometric Tilemaps**
 
-- Priority: Could
-- Status: Proposed
-- Milestone: Later
+- Status: Retired
 
-The engine could support isometric tilemaps.
-
-*Verification:* An isometric map renders with correct depth order.
+Withdrawn. Isometric tilemaps are not needed.
 
 ## 9.4 Advanced Graphics
 
 **REN-023 — Custom Shaders**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M3
 
 The engine should allow games to supply custom shaders for sprites and full-screen effects. Shader import is covered by REN-029.
@@ -1492,7 +1479,7 @@ The engine should allow games to supply custom shaders for sprites and full-scre
 **REN-024 — 2D Lighting**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M3
 
 The engine should support 2D point and ambient lighting.
@@ -1501,23 +1488,15 @@ The engine should support 2D point and ambient lighting.
 
 **REN-025 — Shadows and Normal Maps**
 
-- Priority: Could
-- Status: Proposed
-- Milestone: Later
+- Status: Retired
 
-The engine could support 2D shadows and normal mapping.
-
-*Verification:* A light casts shadows from configured occluders.
+Withdrawn. Shadows and normal maps are not needed.
 
 **REN-026 — Post-Processing**
 
-- Priority: Could
-- Status: Proposed
-- Milestone: Later
+- Status: Retired
 
-The engine could support a configurable chain of post-processing effects.
-
-*Verification:* Two effects run in a configured order.
+Withdrawn. Post-processing chains are not needed.
 
 **REN-027 — Rendering Backend**
 
@@ -1542,7 +1521,7 @@ Engine shaders shall be authored in HLSL and compiled at build time to every for
 **REN-029 — Custom Shader Import**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M3
 
 The editor should compile user shaders on import, report errors with file and line number, and include the required formats in exported games.
@@ -1930,7 +1909,7 @@ The audio system should support fading and transitions.
 **AUD-008 — Spatial Audio**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M3
 
 The audio system should support 2D spatial audio, including distance-based attenuation and positioning.
@@ -2094,7 +2073,7 @@ The engine shall provide a mechanism for separating UI input from gameplay input
 **UI-009 — Localization**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M3
 
 The engine should support string tables per language and changing the active language at runtime.
@@ -2104,7 +2083,7 @@ The engine should support string tables per language and changing the active lan
 **UI-010 — Text Input**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M3
 
 The UI system should provide a text field with input method editor (IME) support.
@@ -2440,7 +2419,7 @@ The engine should provide safe mechanisms for deferring GameObject and component
 **NAV-001 — Grid Pathfinding**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M3
 
 The engine should provide pathfinding over tilemap grids with configurable per-tile movement costs.
@@ -2450,7 +2429,7 @@ The engine should provide pathfinding over tilemap grids with configurable per-t
 **NAV-002 — Pathfinding from Scripts**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M3
 
 Lua scripts should be able to request paths and receive the result without blocking the frame.
@@ -2832,7 +2811,7 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | ID | Decision | Resolution or candidates | Status | Needed by |
 |---|---|---|---|---|
 | DEC-001 | Rendering backend | SDL_GPU behind an engine-owned renderer | Confirmed | M0 |
-| DEC-002 | Graphics scope | Staged: sprites first, custom shaders and lighting in M3 | Proposed | M3 |
+| DEC-002 | Graphics scope | Staged: sprites first, custom shaders and lighting in M3 | Confirmed | M3 |
 | DEC-003 | Serialization formats | JSON for scenes, prefabs, configuration, and save data | Confirmed | M0 |
 | DEC-004 | Reflection architecture | Explicit C++ property registration shared by Inspector, serializer, and Lua | Confirmed | M0 |
 | DEC-005 | Editor UI framework | Dear ImGui with docking | Confirmed | M1 |
@@ -2900,6 +2879,10 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-067 | Color blending | Colors are tinted, filtered, and blended as stored, in sRGB, without converting to linear light | Confirmed | M0 |
 | DEC-068 | Top-down characters | A character controller setting turns off ground detection, slope handling, and one-way platforms | Confirmed | M2 |
 | DEC-069 | Target platforms | Windows and Linux. macOS support is removed, including Metal shaders, signing, and notarization | Confirmed | M0 |
+| DEC-070 | Flipped and rotated tiles | Stored as a mark on each cell, in the text format that DEC-061 introduces | Confirmed | M3 |
+| DEC-071 | Several tilesets in one layer | A tileset can combine other tilesets, and a tilemap keeps exactly one | Confirmed | M3 |
+| DEC-072 | Pathfinding for larger units | Square units of any whole number of tiles | Confirmed | M3 |
+| DEC-073 | Paths when tiles change | The grid updates, existing paths do not, and scripts are notified | Confirmed | M3 |
 
 ---
 
@@ -2989,11 +2972,17 @@ The following decisions have been explicitly confirmed:
 
 **Important:** The confirmed decisions above establish the project's direction. They do not mean every associated feature has already been fully specified or implemented.
 
-All M0, M1, and M2 requirements are confirmed, and so are their decisions. Changes to them follow Section 25.3. Requirements for later milestones should be reviewed and confirmed before each milestone starts.
+All requirements are confirmed, and so are their decisions. Changes to them follow Section 25.3. New requirements should be reviewed and confirmed before the milestone they belong to starts.
 
 ---
 
 # 27. Revision History
+
+## Version 1.9
+
+- Approved M3. Confirmed its remaining 12 requirements, along with DEC-002.
+- Added DEC-070 to DEC-073, all confirmed. They cover Tiled import and pathfinding.
+- Retired REN-009, REN-018, REN-022, REN-025, and REN-026, which are not needed. No unscheduled requirements remain, so the "Later" row was removed from Section 1.6.
 
 ## Version 1.8
 

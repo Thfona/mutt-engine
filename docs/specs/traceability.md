@@ -1,33 +1,33 @@
 # Requirements Traceability
 
-Every active requirement in the [SRS](../2D_Game_Engine_SRS_v1.0.md) is owned by one module. The link leads to its spec, where the last section says how the requirement is met. Requirements marked * are Should or Could; the rest are Must.
+Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one module. The link leads to its spec, where the last section says how the requirement is met. Requirements marked * are Should; the rest are Must.
 
 ## Summary
 
-| Module | M0 | M1 | M2 | M3 | Later | Total |
-|---|---|---|---|---|---|---|
-| [Mutt (architecture)](mutt.md) | 14 | 0 | 1 | 1 | 0 | 16 |
-| [Basenji](basenji.md) | 1 | 0 | 2 | 0 | 0 | 3 |
-| [Beagle](beagle.md) | 2 | 1 | 2 | 0 | 0 | 5 |
-| [Newfoundland](newfoundland.md) | 1 | 0 | 0 | 0 | 0 | 1 |
-| [Collie](collie.md) | 5 | 2 | 1 | 0 | 0 | 8 |
-| [Labrador](labrador.md) | 7 | 4 | 4 | 0 | 0 | 15 |
-| [Corgi](corgi.md) | 31 | 3 | 7 | 2 | 0 | 43 |
-| [Vizsla](vizsla.md) | 5 | 0 | 4 | 0 | 0 | 9 |
-| [Dalmatian](dalmatian.md) | 11 | 1 | 5 | 5 | 3 | 25 |
-| [Boxer](boxer.md) | 17 | 1 | 2 | 0 | 0 | 20 |
-| [Husky](husky.md) | 13 | 3 | 1 | 0 | 0 | 17 |
-| [Dachshund](dachshund.md) | 4 | 1 | 2 | 1 | 2 | 10 |
-| [Poodle](poodle.md) | 3 | 0 | 2 | 0 | 0 | 5 |
-| [Greyhound](greyhound.md) | 7 | 0 | 2 | 0 | 0 | 9 |
-| [Basset](basset.md) | 0 | 0 | 9 | 1 | 0 | 10 |
-| [Papillon](papillon.md) | 0 | 0 | 8 | 2 | 0 | 10 |
-| [Bloodhound](bloodhound.md) | 0 | 0 | 0 | 2 | 0 | 2 |
-| [Bernard](bernard.md) | 0 | 0 | 6 | 0 | 0 | 6 |
-| [Whippet](whippet.md) | 1 | 0 | 0 | 0 | 0 | 1 |
-| [Shepherd](shepherd.md) | 0 | 23 | 3 | 0 | 0 | 26 |
-| [Terrier](terrier.md) | 6 | 0 | 0 | 0 | 0 | 6 |
-| **Total** | 128 | 39 | 61 | 14 | 5 | 247 |
+| Module | M0 | M1 | M2 | M3 | Total |
+|---|---|---|---|---|---|
+| [Mutt (architecture)](mutt.md) | 14 | 0 | 1 | 1 | 16 |
+| [Basenji](basenji.md) | 1 | 0 | 2 | 0 | 3 |
+| [Beagle](beagle.md) | 2 | 1 | 2 | 0 | 5 |
+| [Newfoundland](newfoundland.md) | 1 | 0 | 0 | 0 | 1 |
+| [Collie](collie.md) | 5 | 2 | 1 | 0 | 8 |
+| [Labrador](labrador.md) | 7 | 4 | 4 | 0 | 15 |
+| [Corgi](corgi.md) | 31 | 3 | 7 | 2 | 43 |
+| [Vizsla](vizsla.md) | 5 | 0 | 4 | 0 | 9 |
+| [Dalmatian](dalmatian.md) | 11 | 1 | 5 | 5 | 22 |
+| [Boxer](boxer.md) | 17 | 1 | 2 | 0 | 20 |
+| [Husky](husky.md) | 13 | 3 | 1 | 0 | 17 |
+| [Dachshund](dachshund.md) | 4 | 1 | 2 | 1 | 8 |
+| [Poodle](poodle.md) | 3 | 0 | 2 | 0 | 5 |
+| [Greyhound](greyhound.md) | 7 | 0 | 2 | 0 | 9 |
+| [Basset](basset.md) | 0 | 0 | 9 | 1 | 10 |
+| [Papillon](papillon.md) | 0 | 0 | 8 | 2 | 10 |
+| [Bloodhound](bloodhound.md) | 0 | 0 | 0 | 2 | 2 |
+| [Bernard](bernard.md) | 0 | 0 | 6 | 0 | 6 |
+| [Whippet](whippet.md) | 1 | 0 | 0 | 0 | 1 |
+| [Shepherd](shepherd.md) | 0 | 23 | 3 | 0 | 26 |
+| [Terrier](terrier.md) | 6 | 0 | 0 | 0 | 6 |
+| **Total** | 128 | 39 | 61 | 14 | 242 |
 
 ## M0
 
@@ -291,16 +291,6 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS_v1.0.md) is owned by
 | NAV-001* | Grid Pathfinding | [Bloodhound](bloodhound.md) |
 | NAV-002* | Pathfinding from Scripts | [Bloodhound](bloodhound.md) |
 
-## Later
-
-| Requirement | Title | Module |
-|---|---|---|
-| REN-009* | Camera Effects | [Dalmatian](dalmatian.md) |
-| REN-018* | Tile Animation | [Dachshund](dachshund.md) |
-| REN-022* | Isometric Tilemaps | [Dachshund](dachshund.md) |
-| REN-025* | Shadows and Normal Maps | [Dalmatian](dalmatian.md) |
-| REN-026* | Post-Processing | [Dalmatian](dalmatian.md) |
-
 ## Retired requirements
 
-These IDs were merged into others or withdrawn, and have no owner: SER-007, TEC-007, OBJ-018, REN-010, REN-011, PHY-001, ANI-006, DBG-003, DBG-007, BLD-007.
+These IDs were merged into others or withdrawn, and have no owner: SER-007, TEC-007, OBJ-018, REN-009, REN-010, REN-011, REN-018, REN-022, REN-025, REN-026, PHY-001, ANI-006, DBG-003, DBG-007, BLD-007.

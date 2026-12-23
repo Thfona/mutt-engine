@@ -67,8 +67,7 @@ Boxer offers a `ChainCollider` interface for this, so Dachshund never uses Box2D
 
 ## 5. Later milestones
 
-- **Tiled import (M3).** Layers and object properties. Tiled uses Y-down, so rows are flipped. Two differences need a design first: Tiled can mirror and rotate single tiles, which `cells` cannot store yet, and one Tiled layer can use several tilesets, while a `Tilemap` has one.
-- **Later.** Animated and isometric tiles.
+- **Tiled import (M3).** Layers and object properties. Tiled uses Y-down, so rows are flipped. Flipped tiles and several tilesets are covered in §5.6. The rest is still to be specified, including which Tiled file types are read and what an import produces.
 
 ### 5.1 M1: Several layers
 
@@ -106,7 +105,39 @@ A 1,000 × 1,000 map must meet the frame rate target. Drawing already skips chun
 
 When a scene loads in the background, outlines are calculated on a worker.
 
+### 5.6 M3: Flipped tiles and several tilesets
+
+**Flipped and rotated tiles (DEC-070).** Each cell can be mirrored, then turned by 0, 90, 180, or 270 degrees counterclockwise. Those eight combinations cover everything Tiled can store.
+
+- In files, a mark follows the tile number: `7f` is mirrored left to right, `7r90` is turned, and `7fr90` is both. `4x7f` is four such tiles in a row. The marks belong to the text format that M2 introduces (§5.5), so M3 needs no new version. An M2 engine reports a marked tile as an error that names the cell.
+- Lua uses `setTile(x, y, tile, { flipX = true, rotation = 90 })`. Without the last argument, the tile is placed normally. `getTile` still returns only the number, and `getTileOrientation(x, y)` returns the rest.
+- Collision shapes turn with the tile. A one-way tile always blocks from above.
+- Only square tiles can turn by 90 or 270 degrees.
+- The importer converts Tiled's three flip flags to this form.
+
+**Several tilesets (DEC-071).** A tileset can be made of other tilesets instead of an image:
+
+```json
+{
+  "format": "mutt.tileset",
+  "version": 2,
+  "tilesets": [
+    { "first": 0, "tileset": { "path": "res://tiles/forest.tileset" } },
+    { "first": 1000, "tileset": { "path": "res://tiles/town.tileset" } }
+  ]
+}
+```
+
+- A tile's number is `first` plus its number in the smaller tileset. Tiled numbers its tiles the same way. The importer leaves gaps between the ranges, so a tileset can grow without changing the map.
+- The importer creates one combined tileset for each map. A `Tilemap` still has exactly one tileset, so painting, scripts, collision, and pathfinding work without changes.
+- Collision and tile properties stay in the smaller tilesets, and maps that share a tileset share its data.
+- All parts must have the same tile size. A combined tileset cannot contain another combined one.
+- A chunk that uses several images is drawn with one call for each. Tiles in a layer never overlap, so their order does not matter.
+
 ## 6. Tests
+
+- In M3: a tile in each of its eight orientations is drawn, collides, and survives a round trip.
+- In M3: a character crosses the border between solid tiles from two tilesets without catching.
 
 - Two tilemaps share one tileset.
 - Solid tiles block the player, and others do not.
@@ -126,9 +157,7 @@ When a scene loads in the background, outlines are calculated on a worker.
 | REN-015 | §2, §5.1 |
 | REN-016 | §1 |
 | REN-017 | §5.3 |
-| REN-018 | §5 |
 | REN-019 | §1, §4 |
 | REN-020 | §3, §5.5 |
-| REN-021 | §5 |
-| REN-022 | §5 |
+| REN-021 | §5, §5.6 |
 | PHY-021 | §4 |

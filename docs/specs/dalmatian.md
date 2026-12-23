@@ -117,7 +117,6 @@ These figures are starting estimates. Replace them with measurements once the be
 ## 7. Later milestones
 
 - **Effects (M3).** Vertical sorting, particles, custom shaders, and point and ambient lights. The editor compiles user shaders on import. The four rules in §1 and the colour rule in §3 prepare for these. Lights multiply the stored colour values.
-- **Later.** Camera shake, shadows, normal maps, and post-processing chains.
 
 ### 7.1 M1: Texture packing
 
@@ -239,13 +238,10 @@ Images loaded in the background are sent to the GPU in strips of at most 8 MB pe
 | REN-006 | §4 |
 | REN-007 | §4 |
 | REN-008 | §4, §7.4 |
-| REN-009 | §7 |
 | REN-012 | §7 |
 | REN-013 | §7.3 |
 | REN-023 | §7 |
 | REN-024 | §7 |
-| REN-025 | §7 |
-| REN-026 | §7 |
 | REN-027 | §1 |
 | REN-028 | §5 |
 | REN-029 | §7 |
