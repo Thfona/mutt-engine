@@ -124,6 +124,7 @@ void InputService::apply(const PlatformEvent& event) {
                    },
                    [&](const GamepadButtonEvent& e) { gamepads_[e.gamepad].buttons[indexOf(e.button)] = e.down; },
                    [&](const GamepadAxisEvent& e) { gamepads_[e.gamepad].axes[indexOf(e.axis)] = e.value; },
+                   [&](const GamepadDisconnectedEvent& e) { gamepads_.erase(e.gamepad); },
                    [](const auto&) {},
                },
                event);

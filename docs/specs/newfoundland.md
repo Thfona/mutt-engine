@@ -30,7 +30,7 @@ std::unique_ptr<NullPlatform> createNullPlatform();
 
 Greyhound calls `pumpEvents` once per frame, and other modules read `events`.
 
-`PlatformEvent` is an engine-owned variant covering quit, window resize and focus, key, mouse, wheel, and gamepad events. Keys are identified by physical position, so WASD stays in the same place on every keyboard layout.
+`PlatformEvent` is an engine-owned variant covering quit, window resize and focus, key, mouse, wheel, and gamepad events, including the removal of a gamepad. Gamepads are opened when they are connected. Keys are identified by physical position, so WASD stays in the same place on every keyboard layout.
 
 ## 2. Null platform
 
@@ -60,13 +60,14 @@ Some Linux systems have no dialog service. If a dialog cannot open, the editor a
 
 ### 3.2 M2: Game support
 
-- Gamepad connection, window focus, and system sleep arrive as platform events.
+- Gamepad names on connection and removal, window focus, and system sleep arrive as platform events.
 - Files can be read from any thread. Everything else in this module stays on the main thread.
 - `keyName` returns a key's name on the player's own keyboard layout.
 
 ## 4. Tests
 
 - Injected events arrive in order through the null platform.
+- A gamepad that SDL simulates works when it is present at the start, plugged in later, and plugged in again.
 - Killing a process during `writeAtomic` leaves a valid file.
 - File names with non-Latin characters work on every platform.
 - A review confirms that only Newfoundland, Dalmatian, Basset, and Shepherd link SDL.

@@ -12,7 +12,7 @@ Vizsla turns key presses, mouse movement, and gamepad input into named actions s
 
 Vizsla reads the platform events collected in step 1 and keeps the state of the keyboard, mouse, and gamepads. The mouse position is in screen pixels. `Screen.toWorld(Input.mousePosition())` converts it to world coordinates. Dalmatian provides `Screen`, so input does not depend on rendering.
 
-In M0, all connected gamepads control the same actions. Assigning gamepads to separate players is not covered by the SRS.
+In M0, all connected gamepads control the same actions. Assigning gamepads to separate players is not covered by the SRS. They can be connected and removed at any time, and removing one releases everything held on it.
 
 ## 2. Actions
 
@@ -77,11 +77,11 @@ A press and release within one frame still counts as a press. An unknown action 
 
 ## 4. Later milestones
 
-M0 only opens gamepads that are present at startup. M2 adds the following.
+M2 adds the following.
 
 ### 4.1 M2: Connecting gamepads
 
-Gamepads can be connected and removed at any time. Removing one releases everything held on it. The world channel receives `GamepadConnected` and `GamepadDisconnected`, with the gamepad's `name`, so a game can pause and show a message.
+Connecting and removing gamepads already works in M0. In M2, the world channel also receives `GamepadConnected` and `GamepadDisconnected`, with the gamepad's `name`, so a game can pause and show a message.
 
 `Input.lastDevice()` returns `"keyboard"`, `"mouse"`, or `"gamepad"`, which helps a game show the right button prompts. Stick movement inside the dead zone does not count.
 
@@ -136,7 +136,7 @@ When the window loses focus, everything held is released. Input is ignored until
 - Press, hold, and release are correct for keyboard, mouse, and gamepad events injected through the null platform.
 - One press is seen exactly once in `OnFixedUpdate` at 30, 60, and 144 FPS.
 - Stick values are correct inside, at, and outside the dead zone.
-- In M2: removing a gamepad releases its input, and reconnecting it restores control.
+- Removing a gamepad releases its input, and reconnecting it restores control.
 - In M2: a changed binding works at once and after a restart. Resetting restores the default.
 - In M2: each `blocks` value works as described. A key held while a context is pushed does not trigger it.
 - By hand: the sample game can be completed with a gamepad.
@@ -149,7 +149,7 @@ When the window loses focus, everything held is released. Input is ignored until
 | INP-002 | §1 |
 | INP-003 | §1 |
 | INP-004 | §2 |
-| INP-005 | §4.1 |
+| INP-005 | §1, §4.1 |
 | INP-006 | §2, §3 |
 | INP-007 | §4.2 |
 | INP-008 | §4.3 |

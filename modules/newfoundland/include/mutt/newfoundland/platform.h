@@ -74,8 +74,14 @@ struct GamepadAxisEvent {
     float value;
 };
 
+// Everything held on it counts as released.
+struct GamepadDisconnectedEvent {
+    GamepadId gamepad;
+};
+
 using PlatformEvent = std::variant<QuitEvent, WindowResizedEvent, WindowFocusEvent, KeyEvent, MouseMoveEvent,
-                                   MouseButtonEvent, MouseWheelEvent, GamepadButtonEvent, GamepadAxisEvent>;
+                                   MouseButtonEvent, MouseWheelEvent, GamepadButtonEvent, GamepadAxisEvent,
+                                   GamepadDisconnectedEvent>;
 
 class Platform {
 public:

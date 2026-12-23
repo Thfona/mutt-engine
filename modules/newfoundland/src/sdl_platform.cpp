@@ -88,7 +88,7 @@ std::optional<GamepadAxis> toAxis(Uint8 axis) {
 class SdlPlatform final : public Platform {
 public:
     ~SdlPlatform() override {
-        for (SDL_Gamepad* gamepad : gamepads_) {
+        for (const auto& [id, gamepad] : gamepads_) {
             SDL_CloseGamepad(gamepad);
         }
         for (const auto& [id, window] : windows_) {
@@ -106,16 +106,7 @@ public:
             MUTT_LOG_WARN("newfoundland", "gamepads are not available: {}", SDL_GetError());
             return {};
         }
-        int count = 0;
-        if (SDL_JoystickID* ids = SDL_GetGamepads(&count)) {
-            for (int i = 0; i < count; ++i) {
-                if (SDL_Gamepad* gamepad = SDL_OpenGamepad(ids[i])) {
-                    gamepads_.push_back(gamepad);
-                    MUTT_LOG_INFO("newfoundland", "using gamepad {}", SDL_GetGamepadName(gamepad));
-                }
-            }
-            SDL_free(ids);
-        }
+        // Gamepads that are already there are opened in the first call to pumpEvents, because SDL reports them as added.
         return {};
     }
 
@@ -183,6 +174,23 @@ private:
         return value > 0.0f ? value : 1.0f;
     }
 
+    static const char* nameOf(SDL_Gamepad* gamepad) {
+        const char* name = SDL_GetGamepadName(gamepad);
+        return name ? name : "without a name";
+    }
+
+    void openGamepad(SDL_JoystickID id) {
+        if (gamepads_.contains(id)) {
+            return;
+        }
+        if (SDL_Gamepad* gamepad = SDL_OpenGamepad(id)) {
+            gamepads_.emplace(id, gamepad);
+            MUTT_LOG_INFO("newfoundland", "using gamepad {}", nameOf(gamepad));
+        } else {
+            MUTT_LOG_WARN("newfoundland", "a gamepad could not be opened: {}", SDL_GetError());
+        }
+    }
+
     void translate(const SDL_Event& event) {
         switch (event.type) {
             case SDL_EVENT_QUIT:
@@ -229,6 +237,15 @@ private:
                 events_.push_back(MouseWheelEvent{Vec2{event.wheel.x, event.wheel.y} * sign});
                 break;
             }
+            case SDL_EVENT_GAMEPAD_ADDED: openGamepad(event.gdevice.which); break;
+            case SDL_EVENT_GAMEPAD_REMOVED:
+                if (const auto it = gamepads_.find(event.gdevice.which); it != gamepads_.end()) {
+                    MUTT_LOG_INFO("newfoundland", "gamepad {} was disconnected", nameOf(it->second));
+                    SDL_CloseGamepad(it->second);
+                    gamepads_.erase(it);
+                    events_.push_back(GamepadDisconnectedEvent{event.gdevice.which});
+                }
+                break;
             case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
             case SDL_EVENT_GAMEPAD_BUTTON_UP:
                 if (const auto button = toButton(event.gbutton.button)) {
@@ -251,7 +268,7 @@ private:
 
     FileSystem files_;
     std::unordered_map<WindowId, SDL_Window*> windows_;
-    std::vector<SDL_Gamepad*> gamepads_;
+    std::unordered_map<SDL_JoystickID, SDL_Gamepad*> gamepads_;
     std::vector<PlatformEvent> events_;
 };
 
