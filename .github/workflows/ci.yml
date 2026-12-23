@@ -57,7 +57,7 @@ jobs:
           path: build/tools/*/bin
           key: shadercross-${{ matrix.os }}-${{ hashFiles('cmake/shadercross/CMakeLists.txt', 'cmake/MuttPins.cmake') }}
       - run: cmake --preset ${{ matrix.preset }} -DMUTT_WARNINGS_AS_ERRORS=ON
-      - run: cmake --build --preset ${{ matrix.preset }}
+      - run: cmake --build --preset ${{ matrix.preset }} -- -k 0
       - name: Report the GPU adapter
         run: ./build/${{ matrix.preset }}/modules/terrier/mutt_gpu_smoke
       - run: ctest --preset ${{ matrix.preset }}
@@ -93,5 +93,5 @@ jobs:
           path: build/tools/*/bin
           key: shadercross-clang-${{ hashFiles('cmake/shadercross/CMakeLists.txt', 'cmake/MuttPins.cmake') }}
       - run: cmake --preset dev -DMUTT_WARNINGS_AS_ERRORS=ON "-DMUTT_SANITIZE=${{ matrix.sanitizer }}"
-      - run: cmake --build --preset dev
+      - run: cmake --build --preset dev -- -k 0
       - run: ctest --preset dev -LE gpu
