@@ -1,6 +1,6 @@
 # Mutt Engine Specifications
 
-These specs describe how the engine will meet the requirements in the [SRS](../2D_Game_Engine_SRS_v1.0.md). Each module is named after a dog breed. Put them together and you get a mutt.
+These specs describe how the engine will meet the requirements in the [SRS](../2D_Game_Engine_SRS.md). Each module is named after a dog breed. Put them together and you get a mutt.
 
 | Read this | For |
 |---|---|
@@ -38,12 +38,12 @@ These specs describe how the engine will meet the requirements in the [SRS](../2
 
 ## How firm each spec is
 
-The SRS approves M0 to M2, and leaves later milestones in draft. The specs follow that:
+The SRS approves M0 to M3. The specs are detailed as far as M2:
 
 - **M0 behaviour** is specified in enough detail to implement.
 - **M1 behaviour** is specified in the same detail, under "Later milestones" in each module and throughout [shepherd.md](shepherd.md).
 - **M2 behaviour** is specified in the same detail.
-- **M3 behaviour** appears as direction only. It should be detailed when its requirements are confirmed. Its requirements were checked against the M0 specs, and [mutt.md §8.1](mutt.md#81-m0) lists the rules that came from this.
+- **M3 behaviour** appears mostly as direction. Its requirements are confirmed, and it should be detailed before M3 starts. They were checked against the M0 specs, and [mutt.md §8.1](mutt.md#81-m0) lists the rules that came from this.
 
 ## Needed before M2 can finish
 
@@ -101,6 +101,10 @@ These points were open when the specs for each milestone were first written. All
 | DEC-067 | Are colours blended as stored, or converted to linear light first? | As stored, in sRGB | Transparency looks as it does in most image editors, and colours in files appear unchanged. Linear light mixes coloured lights more realistically, but makes ordinary transparency look different from the artist's image. It applies from M0, because changing it later would alter every transparent sprite. |
 | DEC-068 | How does `CharacterController` work in top-down games? | A `hasGround` setting turns off ground, slopes, snapping, and one-way platforms | Otherwise the slope handling added in M2 makes top-down characters stick to walls. |
 | DEC-069 | Is macOS supported? | No. Windows and Linux only | Removes the need for a Mac, an Apple Developer membership, a third shader format, and signing. SDL3 runs on macOS, so support could be added later. |
+| DEC-070 | How are flipped and rotated tiles stored? | As a mark on each cell, [added to the M2 text format](dachshund.md#56-m3-flipped-tiles-and-several-tilesets) | Covers everything Tiled can store, stays readable, and needs no third file version. |
+| DEC-071 | How can one layer use several tilesets? | A tileset can combine other tilesets | A `Tilemap` keeps exactly one tileset. Splitting a layer into one `Tilemap` per tileset would create collision seams where they meet. |
+| DEC-072 | Does pathfinding support units larger than one tile? | Yes, square units of any whole size | One extra number per cell makes it cheap. Adding it later would mean rebuilding the grid. |
+| DEC-073 | Do paths update when tiles change? | No. The grid updates, and scripts are told | Updating every path by itself could start hundreds of searches at once, and a path would change while a script is following it. |
 
 A later choice that the SRS does not cover should be raised here first, then added to the register once it is accepted.
 
