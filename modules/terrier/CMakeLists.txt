@@ -46,3 +46,20 @@ set_target_properties(mutt_gpu_smoke PROPERTIES FOLDER tests)
 
 add_test(NAME "terrier: gpu smoke" COMMAND mutt_gpu_smoke)
 set_tests_properties("terrier: gpu smoke" PROPERTIES LABELS "terrier;gpu")
+
+# Benchmarks run by hand, because the timing of shared machines is unreliable. The commit is the one that was configured.
+find_package(Git QUIET)
+if(GIT_FOUND)
+  execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --short HEAD
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" OUTPUT_VARIABLE mutt_commit OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+endif()
+add_executable(mutt_bench bench/bench.cpp)
+target_link_libraries(mutt_bench PRIVATE mutt_engine mutt_compiler)
+target_compile_definitions(mutt_bench PRIVATE
+  MUTT_BENCH_PROJECT="${CMAKE_CURRENT_SOURCE_DIR}/bench/project"
+  MUTT_COMMIT="${mutt_commit}")
+set_target_properties(mutt_bench PROPERTIES FOLDER tests)
+add_custom_target(mutt_bench_index ALL
+  COMMAND whippet --project "${CMAKE_CURRENT_SOURCE_DIR}/bench/project" --build-index --log-level warning
+  VERBATIM)
+set_target_properties(mutt_bench_index PROPERTIES FOLDER tests)
