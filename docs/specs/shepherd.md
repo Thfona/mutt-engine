@@ -63,6 +63,7 @@ One window has a page for each section of `project.mutt`:
 | Project | Name and first scene |
 | Window, Time | Ordinary property controls |
 | Rendering | Drawing layers, reordered by dragging |
+| Resolution | The [reference size](dalmatian.md#75-m2-game-resolution) and mode, which can be switched off (M2) |
 | Physics | Gravity, collision layers, and a grid showing which layers interact |
 | Input | Actions and bindings. **Press a key** records the next key, mouse button, or gamepad input |
 
@@ -413,8 +414,8 @@ Selecting an object under a `Canvas` switches the Scene view to that canvas, sho
 | Animation | Events on frames, and the lists for [states](poodle.md#31-m2-states) |
 | Tiles | Tile properties, which are added, changed, and removed below the large view of a tile, and one-way tiles as a fourth kind of collision |
 | Stats | [Profiling](beagle.md#32-m2-profiling) and the [resource report](beagle.md#33-m2-resource-report) |
-| Project settings | Pages for Audio, Resolution, and Export, and input contexts |
-| Scene view | Camera bounds as a rectangle that can be dragged |
+| Project settings | Pages for Audio and Export, and input contexts |
+| Scene view | The bounds of the selected camera, as a rectangle. Its sides and corners are dragged, and a square in the middle moves it. Snapping applies. A camera gets its first bounds in the Inspector |
 | Project menu | [Export](bernard.md#2-running-an-export) |
 
 ## 10. Tests

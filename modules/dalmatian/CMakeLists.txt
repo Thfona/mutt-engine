@@ -7,6 +7,7 @@ mutt_add_module(dalmatian
     src/render_list.cpp
     src/renderer2d.cpp
     src/rendering_service.cpp
+    src/resolution.cpp
     src/screen_service.cpp
     src/sdl_gpu_device.cpp
     src/sprite_renderer.cpp
@@ -30,6 +31,7 @@ mutt_add_tests(dalmatian
   SOURCES
     tests/camera_tests.cpp
     tests/rendering_tests.cpp
+    tests/resolution_tests.cpp
     tests/texture_packer_tests.cpp
     tests/texture_tests.cpp)
 

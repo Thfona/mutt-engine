@@ -318,6 +318,10 @@ public:
         if (!render) {
             return sdlError("could not start drawing");
         }
+        const SDL_GPUViewport viewport{static_cast<float>(pass.target.left), static_cast<float>(pass.target.top),
+                                       static_cast<float>(pass.target.size.width),
+                                       static_cast<float>(pass.target.size.height), 0.0f, 1.0f};
+        SDL_SetGPUViewport(render, &viewport);
         SDL_GPUGraphicsPipeline* bound = nullptr;
         for (std::size_t i = 0; i < pass.draws.size(); ++i) {
             const DrawCall& draw = pass.draws[i];

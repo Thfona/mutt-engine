@@ -16,6 +16,8 @@ public:
     // The camera in use, or an empty handle.
     Handle<corgi::Component> camera() const;
     Vec2 size() const;
+    // The part of the window that shows the game, without the bars.
+    Rect area() const;
     // These use the view of the last frame, which is what the player sees.
     Vec2 toWorld(Vec2 screen) const;
     Vec2 fromWorld(Vec2 world) const;

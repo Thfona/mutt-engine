@@ -32,6 +32,11 @@ public:
     Result<void> drawLines(std::span<const beagle::DebugDraw::Line> lines, const View& view,
                            const RenderTarget& target);
 
+    // Clears a whole target with one colour, and then fills its area with another.
+    Result<void> fill(const RenderTarget& target, Color outside, Color inside);
+    // Shows a texture in the area of a target, and clears the rest of it.
+    Result<void> show(TextureId texture, Filter filter, const RenderTarget& target, Color outside);
+
     // Since the last reset.
     const RenderStatistics& statistics() const { return statistics_; }
     void resetStatistics() { statistics_ = {}; }
@@ -42,6 +47,7 @@ private:
     GpuDevice& gpu_;
     ProgramId sprites_ = ProgramId::None;
     ProgramId lines_ = ProgramId::None;
+    ProgramId solid_ = ProgramId::None;
     RenderStatistics statistics_;
     std::vector<SpriteInstance> instances_;
     std::vector<DrawCall> draws_;

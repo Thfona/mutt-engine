@@ -85,8 +85,8 @@ TransformHandle handleAt(const HandleFrame& frame, const HandleSize& size, Trans
 
 TransformDrag::TransformDrag(Document& document, const Selection& selection, TransformTool tool,
                              TransformHandle handle, HandleAxes axes, const HandleSize& size, Vec2 start)
-    : document_(document),
-      edit_(document, commandName(document, tool, topmost(document, selection.ids()))),
+    : HandleDrag(document, commandName(document, tool, topmost(document, selection.ids()))),
+      document_(document),
       handle_(tool == TransformTool::Rotate ? TransformHandle::Ring : handle),
       size_(size),
       start_(start),
@@ -240,6 +240,62 @@ void TransformDrag::scale(Vec2 pointer, const SnapSettings& snap) {
             place(target, frame_.center + frame_.xAxis * (x * factor.x) + frame_.yAxis * (y * factor.y));
         }
     }
+}
+
+// --- Bounds of a camera ---
+
+std::optional<AreaHandle> areaHandleAt(const Rect& area, const HandleSize& size, Vec2 point) {
+    const Vec2 fromCenter = point - area.center();
+    if (std::abs(fromCenter.x) <= size.square && std::abs(fromCenter.y) <= size.square) {
+        return AreaHandle{};
+    }
+    const float t = size.tolerance;
+    if (point.x < area.x - t || point.x > area.max().x + t || point.y < area.y - t || point.y > area.max().y + t) {
+        return std::nullopt;
+    }
+    // The nearer one of two sides that are close together.
+    const auto side = [t](float value, float low, float high) {
+        const float toLow = std::abs(value - low);
+        const float toHigh = std::abs(value - high);
+        return std::min(toLow, toHigh) > t ? 0 : toLow < toHigh ? -1 : 1;
+    };
+    const AreaHandle handle{side(point.x, area.x, area.max().x), side(point.y, area.y, area.max().y)};
+    return handle == AreaHandle{} ? std::nullopt : std::optional(handle);
+}
+
+BoundsDrag::BoundsDrag(Document& document, const dalmatian::Camera& camera, AreaHandle handle, Vec2 start)
+    : HandleDrag(document, "Change the bounds of " + camera.gameObject().name()),
+      object_(camera.gameObject().fileId()),
+      camera_(camera.fileId()),
+      area_(camera.bounds()),
+      handle_(handle),
+      start_(start) {}
+
+void BoundsDrag::update(Vec2 pointer, const SnapSettings& snap) {
+    const Vec2 delta = pointer - start_;
+    const auto place = [&](float value) { return snap.enabled ? roundTo(value, snap.grid) : value; };
+    const float smallest = snap.enabled ? std::max(snap.grid, 0.01f) : 0.01f;
+    const auto along = [&](int side, float& low, float& length, float distance) {
+        if (side == 0) {
+            return;
+        }
+        const float high = low + length;
+        if (side < 0) {
+            low = std::min(place(low + distance), high - smallest);
+            length = high - low;
+        } else {
+            length = std::max(place(high + distance), low + smallest) - low;
+        }
+    };
+    Rect area = area_;
+    if (handle_ == AreaHandle{}) {
+        area.x = place(area.x + delta.x);
+        area.y = place(area.y + delta.y);
+    } else {
+        along(handle_.x, area.x, area.width, delta.x);
+        along(handle_.y, area.y, area.height, delta.y);
+    }
+    edit_.object(object_).set(camera_, "bounds", area);
 }
 
 }  // namespace mutt::shepherd

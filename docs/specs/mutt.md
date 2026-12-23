@@ -270,7 +270,7 @@ Each module reads the section named by `projectSection`. Unknown sections are ke
 | `fullscreen` | `false` | Borderless fullscreen on the current display |
 | `vsync` | `true` | Wait for the display. If the system cannot turn it off, a warning is logged |
 
-Fitting the game to different window shapes is described in [dalmatian.md §7.5](dalmatian.md#75-m2-game-resolution). Until M2, the camera shows more or less of the world horizontally.
+Fitting the game to different window shapes is described in [dalmatian.md §7.5](dalmatian.md#75-m2-game-resolution). Without a resolution, the camera shows more or less of the world horizontally.
 
 ### 6.2 File types
 

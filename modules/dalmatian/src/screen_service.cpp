@@ -10,16 +10,20 @@ Handle<corgi::Component> ScreenService::camera() const {
 }
 
 Vec2 ScreenService::size() const {
-    const PixelSize size = rendering_.lastSize();
+    const PixelSize size = rendering_.lastLayout().window;
     return {static_cast<float>(size.width), static_cast<float>(size.height)};
 }
 
+Rect ScreenService::area() const { return rendering_.lastLayout().area; }
+
 Vec2 ScreenService::toWorld(Vec2 screen) const {
-    return rendering_.lastView().toWorld(screen, rendering_.lastSize());
+    const ScreenLayout layout = rendering_.lastLayout();
+    return rendering_.lastView().toWorld(layout.toPicture(screen), layout.picture);
 }
 
 Vec2 ScreenService::fromWorld(Vec2 world) const {
-    return rendering_.lastView().toScreen(world, rendering_.lastSize());
+    const ScreenLayout layout = rendering_.lastLayout();
+    return layout.toWindow(rendering_.lastView().toScreen(world, layout.picture));
 }
 
 }  // namespace mutt::dalmatian

@@ -440,7 +440,7 @@ void ProjectSettingsWindow::draw(Session& session) {
         return;
     }
     ImGui::BeginChild("Pages", {unit * 9.0f, 0}, ImGuiChildFlags_Borders);
-    const char* pages[] = {"Project", "Window", "Time", "Rendering", "Physics", "Input"};
+    const char* pages[] = {"Project", "Window", "Time", "Rendering", "Resolution", "Physics", "Input"};
     for (int i = 0; i < IM_COUNTOF(pages); ++i) {
         if (ImGui::Selectable(pages[i], page_ == i)) {
             page_ = i;
@@ -460,7 +460,7 @@ void ProjectSettingsWindow::draw(Session& session) {
         case 2: plain("Time", "time", registry.findByName("TimeSettings")); break;
         case 3:
             section(session, "Rendering", "rendering", [&](Object& data) {
-                const std::string_view hidden[] = {"layers"};
+                const std::string_view hidden[] = {"layers", "resolution"};
                 bool edited = controls_.drawData(session, *registry.findByName("RenderingSettings"), data, hidden);
                 ImGui::SeparatorText("Layers, from back to front");
                 edited = layers(session, data, true, ~std::size_t{0}) || edited;
@@ -468,6 +468,12 @@ void ProjectSettingsWindow::draw(Session& session) {
             });
             break;
         case 4:
+            section(session, "Resolution", "rendering", [&](Object& data) {
+                const std::string_view hidden[] = {"pixelsPerUnit", "layers"};
+                return controls_.drawData(session, *registry.findByName("RenderingSettings"), data, hidden);
+            });
+            break;
+        case 5:
             section(session, "Physics", "physics", [&](Object& data) {
                 const std::string_view hidden[] = {"layers", "ignore"};
                 bool edited = controls_.drawData(session, *registry.findByName("PhysicsSettings"), data, hidden);

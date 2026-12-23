@@ -3,8 +3,11 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
+#include <utility>
 #include <vector>
 
+#include "mutt/dalmatian/camera.h"
 #include "mutt/shepherd/command.h"
 #include "mutt/shepherd/selection.h"
 
@@ -48,18 +51,32 @@ TransformHandle handleAt(const HandleFrame& frame, const HandleSize& size, Trans
 
 // One drag of a handle, which is one undo step. Values always come from the state at the start, so that errors do not
 // add up and snapped objects land exactly on the grid.
-class TransformDrag {
+class HandleDrag {
+public:
+    virtual ~HandleDrag() = default;
+    HandleDrag(const HandleDrag&) = delete;
+    HandleDrag& operator=(const HandleDrag&) = delete;
+
+    virtual void update(Vec2 pointer, const SnapSettings& snap) = 0;
+    Result<void> commit() { return edit_.commit(); }
+    void cancel() { edit_.cancel(); }
+    // None if it is no handle of the transform tools.
+    virtual TransformHandle handle() const { return TransformHandle::None; }
+
+protected:
+    HandleDrag(Document& document, std::string name) : edit_(document, std::move(name)) {}
+    CommandScope edit_;
+};
+
+class TransformDrag final : public HandleDrag {
 public:
     // The tool must have the handle, and something must be selected.
     TransformDrag(Document& document, const Selection& selection, TransformTool tool, TransformHandle handle,
                   HandleAxes axes, const HandleSize& size, Vec2 start);
 
-    void update(Vec2 pointer, const SnapSettings& snap);
-    Result<void> commit() { return edit_.commit(); }
-    void cancel() { edit_.cancel(); }
-
+    void update(Vec2 pointer, const SnapSettings& snap) override;
     const HandleFrame& frame() const { return frame_; }
-    TransformHandle handle() const { return handle_; }
+    TransformHandle handle() const override { return handle_; }
 
 private:
     struct Target {
@@ -76,7 +93,6 @@ private:
     void place(const Target& target, Vec2 worldPosition);
 
     Document& document_;
-    CommandScope edit_;
     TransformHandle handle_;
     bool scaling_ = false;
     HandleSize size_;
@@ -86,6 +102,32 @@ private:
     std::size_t primary_ = 0;  // the most recently selected one, which snaps
     float angle_ = 0.0f;       // turned so far, in degrees
     Vec2 last_;
+};
+
+// --- The bounds of a camera ---
+
+// A side or corner, such as {-1, 1} for the top left. {0, 0} moves the whole area.
+struct AreaHandle {
+    int x = 0;
+    int y = 0;
+    friend bool operator==(const AreaHandle&, const AreaHandle&) = default;
+};
+// The whole area is moved by a square in its middle.
+std::optional<AreaHandle> areaHandleAt(const Rect& area, const HandleSize& size, Vec2 point);
+
+class BoundsDrag final : public HandleDrag {
+public:
+    // The camera must have bounds.
+    BoundsDrag(Document& document, const dalmatian::Camera& camera, AreaHandle handle, Vec2 start);
+    // Snapped sides land on the grid. A side stops before the opposite one.
+    void update(Vec2 pointer, const SnapSettings& snap) override;
+
+private:
+    Id64 object_;
+    Id64 camera_;
+    Rect area_;
+    AreaHandle handle_;
+    Vec2 start_;
 };
 
 }  // namespace mutt::shepherd

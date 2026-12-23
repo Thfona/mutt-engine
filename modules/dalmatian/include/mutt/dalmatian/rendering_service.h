@@ -12,6 +12,7 @@
 #include "mutt/collie/aliases.h"
 #include "mutt/corgi/world.h"
 #include "mutt/dalmatian/renderer2d.h"
+#include "mutt/dalmatian/resolution.h"
 #include "mutt/dalmatian/sprite_renderer.h"
 
 namespace mutt::dalmatian {
@@ -20,6 +21,7 @@ namespace mutt::dalmatian {
 struct RenderingSettings {
     float pixelsPerUnit = 32.0f;
     std::vector<std::string> layers{"default"};
+    std::optional<Resolution> resolution{};
     // Old names of layers.
     collie::Aliases aliases{};
 };
@@ -43,6 +45,7 @@ public:
 class RenderingService final : public collie::Reflected {
 public:
     RenderingService(corgi::World& world, Renderer2D& renderer, const RenderingSettings& settings);
+    ~RenderingService() override;
 
     float pixelsPerUnit() const { return settings_.pixelsPerUnit; }
     const RenderingSettings& settings() const { return settings_; }
@@ -74,14 +77,20 @@ public:
     // and whoever set it begins and ends the frame.
     void drawToWindow(float alpha);
     void finish();
-    // The window in this frame. Empty if nothing can be drawn. Modules that draw after the world use it.
-    const std::optional<RenderTarget>& window() const { return window_; }
+    // The picture of the game in this frame, without the bars. Empty if nothing can be drawn. Modules that draw after the
+    // world use it.
+    const std::optional<RenderTarget>& picture() const { return picture_; }
+    // How the game fits a window of this size.
+    ScreenLayout layoutFor(PixelSize window) const;
     // Of the last frame, or of the next one before the first.
     View lastView() const;
-    PixelSize lastSize() const;
+    ScreenLayout lastLayout() const;
 
 private:
     void collect(const CollectContext& context);
+    Result<void> drawWorld(float alpha);
+    // Chooses where the picture is drawn, and the bars around it.
+    Result<void> preparePicture(Color background);
     // Creation indices of components, which say what drew an item.
     std::unordered_map<std::uint64_t, Handle<corgi::GameObject>> owners() const;
 
@@ -93,10 +102,15 @@ private:
     RenderList list_;
     std::optional<RenderTarget> target_;
     std::optional<RenderTarget> window_;
+    std::optional<RenderTarget> picture_;
+    // Holds the picture in integer mode.
+    TextureId small_ = TextureId::None;
+    PixelSize smallSize_;
+    std::optional<ScreenLayout> layout_;
     bool inFrame_ = false;
     std::optional<View> view_;
-    std::optional<PixelSize> size_;
     bool warnedAboutCamera_ = false;
+    bool warnedAboutSize_ = false;
 };
 
 }  // namespace mutt::dalmatian

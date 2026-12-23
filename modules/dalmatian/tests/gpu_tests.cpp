@@ -17,7 +17,24 @@ struct Scene : Rendering<GpuDevice> {
         REQUIRE(device.ok());
         return std::move(device).value();
     }
-    Scene() : Rendering(open()) {}
+    explicit Scene(const std::string& settings = "{}") : Rendering(open(), settings) {}
+
+    // What the player sees in a window of this size.
+    std::vector<std::byte> drawWindow(PixelSize size) {
+        const auto texture = gpu->createTexture({.size = size, .target = true});
+        REQUIRE(texture.ok());
+        service().setTarget(RenderTarget{*texture, size});
+        REQUIRE(gpu->beginFrame().ok());
+        frame();
+        REQUIRE(gpu->endFrame().ok());
+        auto pixels = gpu->readTexture(*texture);
+        REQUIRE(pixels.ok());
+        gpu->destroyTexture(*texture);
+        service().setTarget(std::nullopt);
+        width = size.width;
+        CHECK(log->count(beagle::Severity::Error) == 0);
+        return std::move(pixels).value();
+    }
 
     // One world unit is one image pixel.
     static constexpr float ppu = 32.0f;
@@ -184,4 +201,56 @@ TEST_CASE("debug lines appear on a real device") {
         green += pixels[i + 1] == std::byte{255} ? 1 : 0;
     }
     CHECK((green >= 60) == static_cast<bool>(MUTT_DEV));
+}
+
+TEST_CASE("letterbox fills the bars and the background with their colours") {
+    Scene scene(R"({"resolution": {"size": [20, 10], "mode": "letterbox", "barColor": "#FF0000FF"}})");
+    const auto image = scene.texture("white.png", solid(16, 16, Color::white()));
+    // Reaches beyond the view on both sides.
+    scene.sprite(image, {0, 0}).transform().setScale({100, 0.4f});
+    Camera& camera = scene.camera();
+    camera.setHeight(1);
+    camera.setBackground({0, 0, 1, 1});
+    const auto pixels = scene.drawWindow({60, 20});  // the area is 40 wide
+    CHECK(same(scene.at(pixels, 9, 10), {255, 0, 0, 255}));
+    CHECK(same(scene.at(pixels, 10, 10), {255, 255, 255, 255}));
+    CHECK(same(scene.at(pixels, 49, 10), {255, 255, 255, 255}));
+    CHECK(same(scene.at(pixels, 50, 10), {255, 0, 0, 255}));
+    CHECK(same(scene.at(pixels, 10, 0), {0, 0, 255, 255}));
+    CHECK(same(scene.at(pixels, 0, 0), {255, 0, 0, 255}));
+}
+
+TEST_CASE("in integer mode, every pixel of an image covers the same number of screen pixels") {
+    Scene scene(R"({"pixelsPerUnit": 16, "resolution": {"size": [32, 18], "mode": "integer", "barColor": "#FF0000FF"}})");
+    Image board = solid(16, 16, Color::white());
+    for (int y = 0; y < 16; ++y) {
+        for (int x = y % 2; x < 16; x += 2) {
+            setPixel(board, x, y, Color::black());
+        }
+    }
+    const auto image = scene.texture("board.png", board);
+    for (const float x : {-1.0f, 0.0f, 1.0f}) {
+        for (const float y : {-1.0f, 0.0f, 1.0f}) {
+            scene.sprite(image, {x, y});
+        }
+    }
+    const float offset = GENERATE(0.0f, 0.013f, -0.02f, 0.031f);
+    scene.camera({offset, offset});
+    const PixelSize window = GENERATE(PixelSize{96, 54}, PixelSize{96, 60}, PixelSize{128, 54}, PixelSize{101, 63});
+    const auto pixels = scene.drawWindow(window);
+    const int left = (window.width - 96) / 2;
+    const int top = (window.height - 54) / 2;
+    const Pixel first = scene.at(pixels, left, top);
+    int wrong = 0;
+    for (int y = 0; y < 54; ++y) {
+        for (int x = 0; x < 96; ++x) {
+            const bool isFirst = (x / 3 + y / 3) % 2 == 0;
+            const int expected = isFirst ? first.r : 255 - first.r;
+            wrong += same(scene.at(pixels, left + x, top + y), {expected, expected, expected, 255}) ? 0 : 1;
+        }
+    }
+    CHECK(wrong == 0);
+    if (left > 0) {
+        CHECK(same(scene.at(pixels, left - 1, top), {255, 0, 0, 255}));
+    }
 }

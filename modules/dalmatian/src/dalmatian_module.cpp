@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <format>
+#include <utility>
 
 #include "mutt/beagle/statistics.h"
 #include "mutt/collie/serialize.h"
+#include "mutt/corgi/game_object.h"
 #include "mutt/dalmatian/camera.h"
 #include "mutt/dalmatian/screen_service.h"
 
@@ -18,8 +20,19 @@ class CameraSystem final : public corgi::System {
 public:
     Phase phase() const override { return Phase::Camera; }
     void run(corgi::World& world, const corgi::FrameTime& time) override {
-        world.each<Camera>([&](Camera& camera) { camera.updateFollow(time.alpha); });
+        // Cameras that stay when the scene changes. The scenes are compared, but never used through this pointer.
+        const bool isNewScene = std::exchange(lastScene_, &world.scene()) != &world.scene();
+        world.each<Camera>([&](Camera& camera) {
+            if (isNewScene) {
+                camera.snap();
+            }
+            const corgi::GameObject* target = world.find(camera.follow());
+            camera.updateFollow(time.alpha, target ? time.deltaFor(*target) : time.delta);
+        });
     }
+
+private:
+    const void* lastScene_ = nullptr;
 };
 
 class RenderSystem final : public corgi::System {
@@ -49,11 +62,25 @@ public:
 
 void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
     registry_ = &registry;
+    registry.enum_<ResolutionMode>("ResolutionMode")
+        .description("How a game fits the shape of the window.")
+        .value("expand", ResolutionMode::Expand)
+        .value("letterbox", ResolutionMode::Letterbox)
+        .value("integer", ResolutionMode::Integer);
+    registry.struct_<Resolution>("Resolution")
+        .description("The shape and size that a game is made for.")
+        .property("size", &Resolution::size, Attr::tooltip("Width and height in pixels"))
+        .property("mode", &Resolution::mode,
+                  Attr::tooltip("expand shows more of the world in other shapes. letterbox adds bars. integer is for "
+                                "pixel art: it draws at this size and enlarges by whole numbers"))
+        .property("barColor", &Resolution::barColor, Attr::tooltip("Colour of the bars beside the game"));
     registry.struct_<RenderingSettings>("RenderingSettings")
         .description("The \"rendering\" section of the project file.")
         .property("pixelsPerUnit", &RenderingSettings::pixelsPerUnit, Attr::min(0.01), Attr::max(100000),
                   Attr::tooltip("Pixels of an image that cover one world unit"))
-        .property("layers", &RenderingSettings::layers, Attr::tooltip("Names of the layers, from back to front"));
+        .property("layers", &RenderingSettings::layers, Attr::tooltip("Names of the layers, from back to front"))
+        .property("resolution", &RenderingSettings::resolution,
+                  Attr::tooltip("Without one, a camera shows its height in every window"));
 
     registry.enum_<Filter>("TextureFilter")
         .description("How an image is enlarged and reduced.")
@@ -91,16 +118,28 @@ void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
         .description("Shows a part of the world.")
         .property("height", &Camera::height, &Camera::setHeight, Attr::min(0.001), Attr::max(1e6),
                   Attr::tooltip("World units visible vertically"))
+        .property("zoom", &Camera::zoom, &Camera::setZoom, Attr::min(0.001), Attr::max(1000),
+                  Attr::tooltip("2 shows half the height"))
         .property("background", &Camera::background, &Camera::setBackground)
         .property("priority", &Camera::priority, &Camera::setPriority,
                   Attr::tooltip("The active camera with the highest value is used"))
         .property("follow", &Camera::follow, &Camera::setFollow, Attr::tooltip("GameObject to follow"))
-        .property("followOffset", &Camera::followOffset, &Camera::setFollowOffset);
+        .property("followOffset", &Camera::followOffset, &Camera::setFollowOffset,
+                  Attr::tooltip("Added to the position of the target"))
+        .property("smoothTime", &Camera::smoothTime, &Camera::setSmoothTime, Attr::min(0), Attr::max(60),
+                  Attr::tooltip("Seconds to cover about 63% of the distance to the target. 0 follows exactly"))
+        .property("deadZone", &Camera::deadZone, &Camera::setDeadZone, Attr::min(0),
+                  Attr::tooltip("Size of the area in which the target moves without moving the camera"))
+        .property("bounds", &Camera::bounds, &Camera::setBounds,
+                  Attr::tooltip("The view stays inside this area of the world. No limit if empty"))
+        .method("snap", &Camera::snap, {}, "Jumps to the target instead of moving there smoothly.");
 
     registry.service<ScreenService>("Screen")
         .description("The camera in use and the window. Positions are pixels from the top left, with Y down.")
         .method("camera", &ScreenService::camera, {}, "The camera in use, or nil.")
         .method("size", &ScreenService::size, {}, "The size of the window in pixels.")
+        .method("area", &ScreenService::area, {},
+                "The part of the window that shows the game, without the bars. Its y is the top edge.")
         .method("toWorld", &ScreenService::toWorld, {"point"},
                 "The world position of a screen position, as seen in the last frame.")
         .method("fromWorld", &ScreenService::fromWorld, {"point"},

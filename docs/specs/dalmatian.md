@@ -94,7 +94,7 @@ Scripts use the `Screen` service for the camera in use:
 
 `toWorld` and `fromWorld` use the camera's position from the last drawn frame, which is what the player sees.
 
-Following happens in step 5 and uses the target's blended pose, the same one that will be drawn in step 7 (DEC-031). In M0 the camera follows exactly.
+Following happens in step 5 and uses the target's blended pose, the same one that will be drawn in step 7 (DEC-031). In M0 the camera follows exactly. [M2](#74-m2-camera-controls) adds zoom, smoothing, and bounds.
 
 ## 5. Shaders
 
@@ -192,14 +192,15 @@ SDL_ttf shapes the text and keeps glyphs in its own textures (DEC-029). Text is 
 | `Camera` property | Default | Meaning |
 |---|---|---|
 | `zoom` | `1` | 2 shows half the height. Must be above 0 |
-| `bounds` | None | World `Rect` that the view stays inside |
+| `bounds` | `[0, 0, 0, 0]` | World `Rect` that the view stays inside. No limit if its size is 0 |
 | `smoothTime` | `0` | Seconds to cover about 63% of the distance to the target. 0 follows exactly |
 | `deadZone` | `[0, 0]` | Size of the area in which the target moves without moving the camera |
 
 - **Rotation** comes from the camera's object, so the view turns with it. Following changes the position only.
-- **Smoothing** uses the exact solution for a target moving in a straight line during the frame, not a fixed fraction per frame. The path is therefore the same at every frame rate.
-- **Bounds** apply last, using the box that encloses the rotated view. If the view is larger than the bounds, it is zoomed in until it fits. If only one direction is too large, it still zooms in, so nothing outside is ever shown.
-- `camera:snap()` jumps to the target. This also happens when a scene loads and when the target is teleported.
+- **Smoothing** uses the exact solution for a target moving in a straight line during the frame, not a fixed fraction per frame. The path is therefore the same at every frame rate. The time is that of the target, so a camera stands still during a pause unless its target runs.
+- **The dead zone** turns with the camera. The goal of the camera moves only as far as the target has left the area around it, and smoothing then applies to the goal.
+- **Bounds** apply last, using the box that encloses the rotated view. If the view is larger than the bounds, it is zoomed in until it fits. If only one direction is too large, it still zooms in, so nothing outside is ever shown. They limit what is shown, not where the object of the camera is.
+- `camera:snap()` jumps to the target. This also happens when a scene loads and when the target is teleported. A camera that gets another target moves there smoothly.
 
 ### 7.5 M2: Game resolution
 
@@ -217,8 +218,9 @@ The `rendering` section gains:
 
 - `Camera.height` refers to the reference shape. In `expand` mode, a narrower window shows more height, and a wider one shows more width.
 - Without a `resolution` entry, cameras work as they did in M0.
-- In `integer` mode, one image pixel must be one reference pixel, or pixels would differ in size. The camera's height is therefore set to the reference height divided by `pixelsPerUnit`, its own `height` is ignored, and `zoom` is rounded to a whole number (DEC-054). The camera's position is rounded to whole pixels when drawing. The UI is drawn in the same low resolution.
+- In `integer` mode, one image pixel must be one reference pixel, or pixels would differ in size. The camera's height is therefore set to the reference height divided by `pixelsPerUnit`, its own `height` is ignored, and `zoom` is rounded to a whole number (DEC-054). The edges of the view are rounded to whole pixels when drawing, unless the camera is turned by something else than right angles. The UI is drawn in the same low resolution.
 - If the window is smaller than the reference size in `integer` mode, the picture is reduced to fit, and a warning is logged once.
+- In `letterbox` mode, everything is drawn straight into its part of the window. In `integer` mode, it is drawn into a small texture first. Modules that draw after the world get the place of the picture from `RenderingService::picture()`.
 - `Screen.area()` returns the part of the window inside the bars. `toWorld` and `fromWorld` take bars and scaling into account. A pointer over a bar gives a position outside the view.
 
 ### 7.6 M2: Uploading large images

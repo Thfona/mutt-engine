@@ -208,3 +208,36 @@ TEST_CASE("the pointer finds the handle that it is on") {
     CHECK(handleAt(frame, size, TransformTool::Rotate, {10, 10}) == TransformHandle::None);
     CHECK(handleAt(frame, size, TransformTool::Select, {10, 10}) == TransformHandle::None);
 }
+
+TEST_CASE("the sides and corners of an area are found, and its middle moves it") {
+    const Rect area{-10, -5, 20, 10};
+    const HandleSize size;
+    CHECK(areaHandleAt(area, size, {-10.05f, 2}) == AreaHandle{-1, 0});
+    CHECK(areaHandleAt(area, size, {9.95f, 5.05f}) == AreaHandle{1, 1});
+    CHECK(areaHandleAt(area, size, {3, -5}) == AreaHandle{0, -1});
+    CHECK(areaHandleAt(area, size, {0.1f, -0.1f}) == AreaHandle{0, 0});
+    CHECK_FALSE(areaHandleAt(area, size, {4, 2}));
+    CHECK_FALSE(areaHandleAt(area, size, {12, 5}));
+}
+
+TEST_CASE("the bounds of a camera are dragged by their sides in one step, and snap to the grid") {
+    Tool tool;
+    const auto id = createObject(tool.editor.document, "View", {}, {}, std::vector<std::string_view>{"Camera"});
+    REQUIRE(id.ok());
+    auto& camera = *tool.editor.find("View").getComponent<dalmatian::Camera>();
+    camera.setBounds({-10, -5, 20, 10});
+    const auto drag = [&](AreaHandle handle, Vec2 from, Vec2 to, SnapSettings settings = noSnap) {
+        BoundsDrag drag(tool.editor.document, camera, handle, from);
+        drag.update(lerp(from, to, 0.4f), settings);
+        drag.update(to, settings);
+        REQUIRE(drag.commit().ok());
+        return camera.bounds();
+    };
+    const std::size_t before = tool.editor.document.history().commandCount();
+    CHECK(drag({-1, 1}, {-10, 5}, {-12, 6}) == Rect{-12, -5, 22, 11});
+    CHECK(tool.editor.document.history().commandCount() == before + 1);
+    CHECK(drag({1, 0}, {10, 0}, {10.7f, 3}, snap) == Rect{-12, -5, 22.5f, 11});
+    CHECK(drag({0, 0}, {0, 0}, {1.1f, 2}, snap) == Rect{-11, -3, 22.5f, 11});
+    // A side does not pass the opposite one.
+    CHECK(drag({0, -1}, {0, -3}, {0, 50}, snap) == Rect{-11, 7.5f, 22.5f, 0.5f});
+}

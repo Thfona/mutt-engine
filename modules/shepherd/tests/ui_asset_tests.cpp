@@ -4,6 +4,7 @@
 
 #include "headless_editor.h"
 #include "mutt/beagle/log.h"
+#include "mutt/dalmatian/rendering_service.h"
 #include "mutt/dalmatian/sprite_renderer.h"
 #include "mutt/engine/engine.h"
 #include "mutt/shepherd/asset_commands.h"
@@ -275,4 +276,27 @@ TEST_CASE("files can be changed and undone while a game runs") {
     ui.frames(2);
     CHECK_FALSE(ui.files().isFolder(ui.full("art")));
     CHECK(ui.session().game());
+}
+
+TEST_CASE("the resolution of the game is set on its page, and shows what a camera sees") {
+    AssetsUi ui;
+    ui.openSettings("Resolution");
+    ui.click("##present", "Page");
+    ui.frames(2);
+    ui.click("##choice", "Page");
+    ui.click("letterbox");
+    ui.frames(2);
+    const collie::Value rendering = ui.section("rendering");
+    const collie::Value* resolution = rendering.asObject()->find("resolution");
+    REQUIRE(resolution);
+    REQUIRE(resolution->asObject()->find("mode"));
+    CHECK(*resolution->asObject()->find("mode") == collie::Value("letterbox"));
+    const auto layout = ui.document().world().service<dalmatian::RenderingService>()->layoutFor({2560, 1080});
+    CHECK(layout.picture == dalmatian::PixelSize{1920, 1080});
+
+    ui.key(ctrl | ImGuiKey_Z);
+    ui.key(ctrl | ImGuiKey_Z);
+    ui.frames(2);
+    const collie::Value before = ui.section("rendering");
+    CHECK_FALSE((before.asObject() && before.asObject()->contains("resolution")));
 }

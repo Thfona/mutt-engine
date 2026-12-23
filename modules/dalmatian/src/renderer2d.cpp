@@ -96,12 +96,19 @@ Result<std::unique_ptr<Renderer2D>> Renderer2D::create(GpuDevice& gpu) {
                                                       {VertexFormat::Color8, offsetof(LineVertex, color)}},
                                        .stride = sizeof(LineVertex),
                                        .topology = Topology::Lines}));
+    MUTT_TRY_ASSIGN(renderer->solid_,
+                    gpu.createProgram({.vertex = MUTT_SHADER(line_vert),
+                                       .fragment = MUTT_SHADER(line_frag),
+                                       .attributes = {{VertexFormat::Float2, offsetof(LineVertex, position)},
+                                                      {VertexFormat::Color8, offsetof(LineVertex, color)}},
+                                       .stride = sizeof(LineVertex)}));
     return renderer;
 }
 
 Renderer2D::~Renderer2D() {
     gpu_.destroyProgram(sprites_);
     gpu_.destroyProgram(lines_);
+    gpu_.destroyProgram(solid_);
 }
 
 Result<void> Renderer2D::draw(const RenderList& list, const View& view, const RenderTarget& target,
@@ -134,6 +141,22 @@ Result<void> Renderer2D::draw(const RenderList& list, const View& view, const Re
     MUTT_STAT_COUNT("dalmatian/sprites", instances_.size());
     const ViewUniforms uniforms = uniformsFor(view, target.size);
     return gpu_.submit({target, clear, bytesOf(uniforms), std::as_bytes(std::span(instances_)), draws_});
+}
+
+// A view of one unit in each direction from the centre covers the whole area.
+constexpr ViewUniforms wholeArea{{1, 0, 0, 0}, {0, 1, 0, 0}};
+
+Result<void> Renderer2D::fill(const RenderTarget& target, Color outside, Color inside) {
+    const std::uint32_t color = inside.toRgba8();
+    const std::array<LineVertex, 4> corners{{{{-1, -1}, color}, {{1, -1}, color}, {{-1, 1}, color}, {{1, 1}, color}}};
+    const DrawCall draw{.program = solid_, .blend = Blend::None, .count = 4};
+    return gpu_.submit({target, outside, bytesOf(wholeArea), std::as_bytes(std::span(corners)), {&draw, 1}});
+}
+
+Result<void> Renderer2D::show(TextureId texture, Filter filter, const RenderTarget& target, Color outside) {
+    const SpriteInstance picture{.xAxis = {2, 0}, .yAxis = {0, 2}, .position = {-1, -1}};
+    const DrawCall draw{.program = sprites_, .blend = Blend::None, .texture = texture, .filter = filter, .count = 1};
+    return gpu_.submit({target, outside, bytesOf(wholeArea), bytesOf(picture), {&draw, 1}});
 }
 
 Result<void> Renderer2D::drawLines(std::span<const beagle::DebugDraw::Line> lines, const View& view,

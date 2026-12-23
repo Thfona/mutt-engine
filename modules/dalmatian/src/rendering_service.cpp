@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <limits>
 #include <ranges>
 #include <unordered_map>
+#include <utility>
 
 #include "mutt/beagle/log.h"
 #include "mutt/corgi/game_object.h"
@@ -68,6 +70,12 @@ RenderingService::RenderingService(corgi::World& world, Renderer2D& renderer, co
     addSource(std::make_unique<SpriteSource>(*this));
 }
 
+RenderingService::~RenderingService() {
+    if (small_ != TextureId::None) {
+        renderer_.gpu().destroyTexture(small_);
+    }
+}
+
 Result<RenderingSettings> readRenderingSettings(const collie::TypeRegistry& registry, const collie::Value& section) {
     const collie::Object* object = section.asObject();
     collie::Object data = object ? *object : collie::Object();
@@ -87,6 +95,13 @@ Result<RenderingSettings> readRenderingSettings(const collie::TypeRegistry& regi
         if (it->empty() || std::find(layers.begin(), it, *it) != it) {
             return Error(ErrorCode::InvalidData,
                          std::format("rendering.layers contains an empty or repeated name: \"{}\"", *it));
+        }
+    }
+    if (settings.resolution) {
+        Vec2& size = settings.resolution->size;
+        size = {std::round(size.x), std::round(size.y)};
+        if (size.x < 1 || size.y < 1 || size.x > 16384 || size.y > 16384) {
+            return Error(ErrorCode::InvalidData, "rendering.resolution.size must be from 1 to 16384 pixels");
         }
     }
     if (auto checked = collie::checkAliases(settings.aliases, layers); !checked) {
@@ -205,8 +220,56 @@ Result<void> RenderingService::draw(const View& view, const RenderTarget& target
     return renderer_.drawLines(world_.debugDraw().lines(), view, target);
 }
 
+ScreenLayout RenderingService::layoutFor(PixelSize window) const {
+    return dalmatian::layoutFor(settings_.resolution, window, settings_.pixelsPerUnit);
+}
+
+Result<void> RenderingService::preparePicture(Color background) {
+    picture_ = window_;
+    if (!layout_->pixelUnits) {
+        picture_->size = layout_->picture;
+        picture_->left = static_cast<int>(layout_->area.x);
+        picture_->top = static_cast<int>(layout_->area.y);
+        // Clearing knows no area, so the background is drawn when there are bars.
+        return layout_->hasBars() ? renderer_.fill(*picture_, settings_.resolution->barColor, background)
+                                  : Result<void>();
+    }
+    if (small_ == TextureId::None || smallSize_ != layout_->picture) {
+        if (small_ != TextureId::None) {
+            renderer_.gpu().destroyTexture(std::exchange(small_, TextureId::None));
+        }
+        MUTT_TRY_ASSIGN(small_, renderer_.gpu().createTexture({.size = layout_->picture, .target = true}));
+        smallSize_ = layout_->picture;
+    }
+    picture_ = RenderTarget{small_, smallSize_, TextureFormat::Rgba8};
+    if (layout_->area.width < static_cast<float>(smallSize_.width) && !warnedAboutSize_) {
+        warnedAboutSize_ = true;
+        MUTT_LOG_WARN("dalmatian", "the window is smaller than the resolution of the game, so its pixels differ in size");
+    }
+    return {};
+}
+
+Result<void> RenderingService::drawWorld(float alpha) {
+    const Camera* camera = Camera::find(world_);
+    if (!camera && !warnedAboutCamera_) {
+        warnedAboutCamera_ = true;
+        MUTT_LOG_WARN("dalmatian", "the scene has no camera, so nothing is drawn");
+    }
+    layout_ = layoutFor(window_->size);
+    view_ = camera ? camera->view(alpha, *layout_) : View{};
+    const Color background = camera ? camera->background() : Color::black();
+    if (auto prepared = preparePicture(background); !prepared) {
+        picture_.reset();
+        return prepared;
+    }
+    const bool isFilled = layout_->hasBars() && !layout_->pixelUnits;
+    const std::optional<Color> clear = isFilled ? std::nullopt : std::optional(background);
+    return camera ? draw(*view_, *picture_, clear, alpha) : renderer_.draw(RenderList(), *view_, *picture_, clear);
+}
+
 void RenderingService::drawToWindow(float alpha) {
     window_.reset();
+    picture_.reset();
     inFrame_ = false;
     renderer_.resetStatistics();
     if (target_) {
@@ -224,23 +287,26 @@ void RenderingService::drawToWindow(float alpha) {
     if (!window_) {
         return;  // minimized
     }
-    const Camera* camera = Camera::find(world_);
-    if (!camera && !warnedAboutCamera_) {
-        warnedAboutCamera_ = true;
-        MUTT_LOG_WARN("dalmatian", "the scene has no camera, so nothing is drawn");
-    }
-    size_ = window_->size;
-    view_ = camera ? camera->view(alpha) : View{};
-    const Result<void> result =
-        camera ? draw(*view_, *window_, camera->background(), alpha)
-               : renderer_.draw(RenderList(), *view_, *window_, Color::black());
-    if (!result) {
+    if (const auto result = drawWorld(alpha); !result) {
         beagle::logger().writeRepeating("dalmatian.draw", beagle::Severity::Error, "dalmatian", result.error().text());
     }
 }
 
 void RenderingService::finish() {
+    if (picture_ && picture_->texture == small_ && small_ != TextureId::None) {
+        RenderTarget area = *window_;
+        area.size = {static_cast<int>(layout_->area.width), static_cast<int>(layout_->area.height)};
+        area.left = static_cast<int>(layout_->area.x);
+        area.top = static_cast<int>(layout_->area.y);
+        const Filter filter = area.size.width < smallSize_.width ? Filter::Linear : Filter::Nearest;
+        const Color bars = settings_.resolution ? settings_.resolution->barColor : Color::black();
+        if (const auto result = renderer_.show(small_, filter, area, bars); !result) {
+            beagle::logger().writeRepeating("dalmatian.draw", beagle::Severity::Error, "dalmatian",
+                                            result.error().text());
+        }
+    }
     window_.reset();
+    picture_.reset();
     if (!inFrame_) {
         return;
     }
@@ -255,11 +321,11 @@ View RenderingService::lastView() const {
         return *view_;
     }
     const Camera* camera = Camera::find(world_);
-    return camera ? camera->view(1.0f) : View{};
+    return camera ? camera->view(1.0f, lastLayout()) : View{};
 }
 
-PixelSize RenderingService::lastSize() const {
-    return size_ ? *size_ : target_ ? target_->size : renderer_.gpu().windowSize();
+ScreenLayout RenderingService::lastLayout() const {
+    return layout_ ? *layout_ : layoutFor(target_ ? target_->size : renderer_.gpu().windowSize());
 }
 
 }  // namespace mutt::dalmatian

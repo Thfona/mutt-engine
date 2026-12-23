@@ -216,6 +216,11 @@ TEST_CASE("scripts control the screen, time, and the game") {
             assert(Screen.camera().gameObject.name == "Camera" and Screen.size() == Vec2(1280, 720))
             local point = Screen.fromWorld(Vec2(1, 1))
             assert(Screen.toWorld(point):distance(Vec2(1, 1)) < 0.001)
+            local area = Screen.area()
+            assert(area.x == 0 and area.y == 0 and area.width == 1280 and area.height == 720)
+            local camera = Screen.camera()
+            camera.zoom, camera.smoothTime, camera.bounds = 2, 0.5, Rect(-5, -5, 10, 10)
+            camera:snap()
             assert(Time.delta > 0 and Time.fixedDelta > 0 and Time.elapsed >= 0 and not Time.paused)
             Time.timeScale = 0.5
             assert(Time.timeScale == 0.5)

@@ -188,6 +188,7 @@ private:
     void drawPainting(Session& session, const TextureLookup& textures, ImDrawList& list);
     void drawOverlay(Session& session, ImDrawList& list);
     void drawHandles(Session& session, ImDrawList& list);
+    void drawBounds(const Session& session, ImDrawList& list);
 
     dalmatian::GpuDevice& gpu_;
     dalmatian::TextureId texture_ = dalmatian::TextureId::None;

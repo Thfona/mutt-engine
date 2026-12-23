@@ -83,11 +83,11 @@ public:
     void finishChange();
     // Whether a control or a handle is being used, so that no other command can start.
     bool isBusy() const {
-        return scope_ != nullptr || draft_.has_value() || drag.has_value() || painting.stroke.has_value();
+        return scope_ != nullptr || draft_.has_value() || drag != nullptr || painting.stroke.has_value();
     }
     // Whether a command of a menu can change the open scene.
     bool canEdit() const { return !isBusy() && !play_; }
-    std::optional<TransformDrag> drag;
+    std::unique_ptr<HandleDrag> drag;
 
     // --- Painting tiles ---
 
