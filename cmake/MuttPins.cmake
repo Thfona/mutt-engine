@@ -1,0 +1,11 @@
+# Exact versions of every third-party dependency (TEC-008). docs/specs/mutt.md §7 lists them too.
+
+set(MUTT_SDL3_URL "https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz")
+set(MUTT_SDL3_HASH "SHA256=60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427")
+
+set(MUTT_CATCH2_URL "https://github.com/catchorg/Catch2/archive/refs/tags/v3.16.1.tar.gz")
+set(MUTT_CATCH2_HASH "SHA256=d16bd1b8b2364918bd472cb216394acb93bde6784890df0d91bccfb3f28d777d")
+
+# SDL_shadercross has no releases, so it is pinned by commit (DEC-027).
+set(MUTT_SHADERCROSS_REPOSITORY "https://github.com/libsdl-org/SDL_shadercross.git")
+set(MUTT_SHADERCROSS_COMMIT "45ffcfb83004651755c816c196666d0d7456ee63")
