@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cstdint>
 #include <format>
 #include <unordered_map>
 
@@ -20,18 +21,6 @@ constexpr std::string_view objectFields[] = {"name", "active", "runWhilePaused",
 
 Error invalid(std::string text) { return {ErrorCode::InvalidData, std::move(text)}; }
 
-Id64 idOf(const Object& object, std::string_view key = "id") {
-    const Value* value = object.find(key);
-    const std::string* text = value ? value->asString() : nullptr;
-    return text ? Id64::parse(*text).value_or(Id64{}) : Id64{};
-}
-
-const Array& listOf(const Object& object, std::string_view key) {
-    static const Array empty;
-    const Value* value = object.find(key);
-    return value && value->asArray() ? *value->asArray() : empty;
-}
-
 Result<void> checkList(const Object& object, std::string_view key) {
     const Value* value = object.find(key);
     return value && !value->asArray() ? Result<void>(invalid(std::format("\"{}\" must be a list", key)))
@@ -42,7 +31,7 @@ Result<void> checkList(const Object& object, std::string_view key) {
 Result<std::vector<Id64>> readTarget(const Object& entry) {
     MUTT_TRY(checkList(entry, "target"));
     std::vector<Id64> path;
-    for (const Value& item : listOf(entry, "target")) {
+    for (const Value& item : listIn(entry, "target")) {
         const auto id = item.asString() ? Id64::parse(*item.asString()) : std::nullopt;
         if (!id) {
             return invalid("a \"target\" must be a list of IDs");
@@ -70,9 +59,9 @@ void localize(Value& value, Id64 instance, Id64 root) {
         }
         return;
     }
-    if (const Id64 id = idOf(*object, "$object")) {
+    if (const Id64 id = idIn(*object, "$object")) {
         object->set("$object", (id == root ? instance : idInInstance(instance, id)).toString());
-        if (const Id64 component = idOf(*object, "component")) {
+        if (const Id64 component = idIn(*object, "component")) {
             object->set("component", idInInstance(instance, component).toString());
         }
     }
@@ -91,13 +80,13 @@ public:
     Expander(Id64 instance, std::string_view where) : instance_(instance), where_(where) {}
 
     void copy(const Object& file) {
-        root_ = idOf(*findPrefabRoot(file));
-        const Array& list = listOf(file, "objects");
+        root_ = idIn(*findPrefabRoot(file));
+        const Array& list = listIn(file, "objects");
         // The root comes first in the result.
         const auto add = [&](const Value& item) {
             Object object = *item.asObject();
-            const Id64 id = idOf(object);
-            const Id64 parent = idOf(object, "parent");
+            const Id64 id = idIn(object);
+            const Id64 parent = idIn(object, "parent");
             byId_.emplace(id, result.objects.size());
             object.set("id", (id == root_ ? instance_ : idInInstance(instance_, id)).toString());
             object.set(prefabIdKey, id.toString());
@@ -108,7 +97,7 @@ public:
             Value* components = object.find("components");
             for (Value& component : components && components->asArray() ? *components->asArray() : none_) {
                 Object* data = component.asObject();
-                const Id64 inPrefab = data ? idOf(*data) : Id64{};
+                const Id64 inPrefab = data ? idIn(*data) : Id64{};
                 if (inPrefab) {
                     data->set("id", idInInstance(instance_, inPrefab).toString());
                     data->set(prefabIdKey, inPrefab.toString());
@@ -121,7 +110,7 @@ public:
         };
         for (const bool wantRoot : {true, false}) {
             for (const Value& item : list) {
-                if ((idOf(*item.asObject()) == root_) == wantRoot) {
+                if ((idIn(*item.asObject()) == root_) == wantRoot) {
                     add(item);
                 }
             }
@@ -133,13 +122,13 @@ public:
         for (const std::string_view key : {"overrides", "added", "removed"}) {
             MUTT_TRY(checkList(entry, key));
         }
-        for (const Value& item : listOf(entry, "removed")) {
+        for (const Value& item : listIn(entry, "removed")) {
             MUTT_TRY(remove(item));
         }
-        for (const Value& item : listOf(entry, "overrides")) {
+        for (const Value& item : listIn(entry, "overrides")) {
             MUTT_TRY(change(item));
         }
-        for (const Value& item : listOf(entry, "added")) {
+        for (const Value& item : listIn(entry, "added")) {
             MUTT_TRY(add(item));
         }
         std::size_t index = 0;
@@ -161,7 +150,7 @@ private:
     Object* findComponent(Object& object, Id64 inPrefab) {
         Value* components = object.find("components");
         for (Value& item : components && components->asArray() ? *components->asArray() : none_) {
-            if (Object* data = item.asObject(); data && idOf(*data, prefabIdKey) == inPrefab) {
+            if (Object* data = item.asObject(); data && idIn(*data, prefabIdKey) == inPrefab) {
                 return data;
             }
         }
@@ -180,7 +169,7 @@ private:
         }
         MUTT_TRY_ASSIGN(const std::vector<Id64> target, readTarget(*entry));
         const bool isComponent = entry->contains("component");
-        const Id64 component = idOf(*entry, "component");
+        const Id64 component = idIn(*entry, "component");
         if (isComponent && !component) {
             return invalid("the \"component\" of an entry of \"removed\" must be an ID");
         }
@@ -194,7 +183,7 @@ private:
         }
         if (isComponent) {
             std::erase_if(*object->find("components")->asArray(), [&](const Value& value) {
-                return value.asObject() && idOf(*value.asObject(), prefabIdKey) == component;
+                return value.asObject() && idIn(*value.asObject(), prefabIdKey) == component;
             });
             return {};
         }
@@ -203,7 +192,7 @@ private:
         for (bool changed = true; changed;) {
             changed = false;
             for (std::size_t i = 0; i < result.objects.size(); ++i) {
-                const Id64 parent = idOf(result.objects[i], prefabParentKey);
+                const Id64 parent = idIn(result.objects[i], prefabParentKey);
                 const auto it = parent ? byId_.find(parent) : byId_.end();
                 if (!gone_[i] && it != byId_.end() && gone_[it->second]) {
                     gone_[i] = changed = true;
@@ -222,7 +211,7 @@ private:
         }
         MUTT_TRY_ASSIGN(const std::vector<Id64> target, readTarget(*entry));
         const bool isComponent = entry->contains("component");
-        const Id64 id = idOf(*entry, "component");
+        const Id64 id = idIn(*entry, "component");
         if (isComponent && !id) {
             return invalid("the \"component\" of an override must be an ID");
         }
@@ -234,18 +223,10 @@ private:
             return {};
         }
         if (component) {
-            constexpr std::string_view own = "properties.";
-            if (name == "enabled") {
-                component->set("enabled", *value);
-            } else if (name.starts_with(own)) {
-                childObject(childObject(*component, "properties"), "properties").set(name.substr(own.size()), *value);
-            } else {
-                childObject(*component, "properties").set(name, *value);
-            }
-        } else if (std::ranges::find(transformFields, name) != std::end(transformFields)) {
-            childObject(*object, "transform").set(name, *value);
-        } else if (std::ranges::find(objectFields, name) != std::end(objectFields)) {
-            object->set(name, *value);
+            setProperty(*component, true, name, *value);
+        } else if (std::ranges::find(transformFields, name) != std::end(transformFields) ||
+                   std::ranges::find(objectFields, name) != std::end(objectFields)) {
+            setProperty(*object, false, name, *value);
         } else {
             return invalid(std::format("an object has no property \"{}\"", name));
         }
@@ -281,12 +262,12 @@ private:
         if (object.contains("prefab")) {
             return invalid("an added object cannot be a prefab instance");
         }
-        const Id64 id = idOf(object);
+        const Id64 id = idIn(object);
         if (!id) {
             return invalid("an added object needs an \"id\" of 16 lowercase hex digits");
         }
         MUTT_TRY(checkList(object, "children"));
-        const Array children = listOf(object, "children");
+        const Array children = listIn(object, "children");
         object.erase("children");
         object.set("parent", parent);
         result.objects.push_back(std::move(object));
@@ -307,19 +288,73 @@ private:
     Array none_;
 };
 
+// The number that undoes a multiplication by an odd number.
+constexpr std::uint64_t inverseOf(std::uint64_t factor) {
+    std::uint64_t inverse = factor;
+    for (int i = 0; i < 6; ++i) {
+        inverse *= 2 - factor * inverse;
+    }
+    return inverse;
+}
+
+constexpr std::uint64_t undoShift(std::uint64_t x, int shift) {
+    std::uint64_t result = x;
+    for (int known = shift; known < 64; known += shift) {
+        result = x ^ (result >> shift);
+    }
+    return result;
+}
+
+constexpr std::uint64_t firstFactor = 0x9E3779B97F4A7C15ull;
+constexpr std::uint64_t secondFactor = 0xBF58476D1CE4E5B9ull;
+constexpr std::uint64_t thirdFactor = 0x94D049BB133111EBull;
+
 }  // namespace
+
+Id64 idIn(const Object& object, std::string_view key) {
+    const Value* value = object.find(key);
+    const std::string* text = value ? value->asString() : nullptr;
+    return text ? Id64::parse(*text).value_or(Id64{}) : Id64{};
+}
+
+const Array& listIn(const Object& object, std::string_view key) {
+    static const Array empty;
+    const Value* value = object.find(key);
+    return value && value->asArray() ? *value->asArray() : empty;
+}
+
+void setProperty(Object& owner, bool isComponent, std::string_view name, const Value& value) {
+    constexpr std::string_view own = "properties.";
+    if (!isComponent) {
+        const bool inTransform = std::ranges::find(transformFields, name) != std::end(transformFields);
+        (inTransform ? childObject(owner, "transform") : owner).set(name, value);
+    } else if (name == "enabled") {
+        owner.set("enabled", value);
+    } else if (name.starts_with(own)) {
+        childObject(childObject(owner, "properties"), "properties").set(name.substr(own.size()), value);
+    } else {
+        childObject(owner, "properties").set(name, value);
+    }
+}
+
+Id64 idInPrefab(Id64 instance, Id64 inInstance) {
+    std::uint64_t x = undoShift(inInstance.value, 31);
+    x = undoShift(x * inverseOf(thirdFactor), 27);
+    x = undoShift(x * inverseOf(secondFactor), 30);
+    return Id64{std::rotr((x ^ instance.value) * inverseOf(firstFactor), 31)};
+}
 
 Id64 idInInstance(Id64 instance, Id64 inPrefab) {
     // Mixes the bits well, so that two instances do not share an ID.
-    std::uint64_t x = instance.value ^ (std::rotl(inPrefab.value, 31) * 0x9E3779B97F4A7C15ull);
-    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
-    x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
+    std::uint64_t x = instance.value ^ (std::rotl(inPrefab.value, 31) * firstFactor);
+    x = (x ^ (x >> 30)) * secondFactor;
+    x = (x ^ (x >> 27)) * thirdFactor;
     x ^= x >> 31;
     return Id64{x == 0 ? 1 : x};
 }
 
 const Object* findPrefabRoot(const Object& file) {
-    for (const Value& item : listOf(file, "objects")) {
+    for (const Value& item : listIn(file, "objects")) {
         if (item.asObject() && !item.asObject()->contains("parent")) {
             return item.asObject();
         }
@@ -327,21 +362,30 @@ const Object* findPrefabRoot(const Object& file) {
     return nullptr;
 }
 
+Result<std::uint64_t> versionOf(const Object& file) {
+    MUTT_TRY_ASSIGN(const std::string text, collie::write(file));
+    std::uint64_t hash = 0xCBF29CE484222325ull;
+    for (const char c : text) {
+        hash = (hash ^ static_cast<unsigned char>(c)) * 0x100000001B3ull;
+    }
+    return hash == 0 ? 1 : hash;
+}
+
 Result<void> checkPrefabFile(const Object& file) {
     MUTT_TRY(checkList(file, "objects"));
     int roots = 0;
     std::unordered_map<Id64, int> ids;
-    for (const Value& item : listOf(file, "objects")) {
+    for (const Value& item : listIn(file, "objects")) {
         const Object* object = item.asObject();
-        if (!object || !idOf(*object)) {
+        if (!object || !idIn(*object)) {
             return invalid("every object of a prefab needs an \"id\" of 16 lowercase hex digits");
         }
         if (object->contains("prefab")) {
             return Error(ErrorCode::Unsupported,
                          "it contains another prefab, which this version of the engine does not support");
         }
-        if (++ids[idOf(*object)] > 1) {
-            return invalid(std::format("two objects have the ID {}", idOf(*object).toString()));
+        if (++ids[idIn(*object)] > 1) {
+            return invalid(std::format("two objects have the ID {}", idIn(*object).toString()));
         }
         roots += object->contains("parent") ? 0 : 1;
     }

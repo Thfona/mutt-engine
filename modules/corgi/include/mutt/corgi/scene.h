@@ -35,6 +35,7 @@ public:
 private:
     friend class GameObject;
     friend class World;
+    friend struct PrefabEdits;
     friend struct SceneReader;
     friend struct SceneWriter;
 

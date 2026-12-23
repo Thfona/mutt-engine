@@ -3,6 +3,7 @@ mutt_add_module(corgi
     src/component.cpp
     src/events.cpp
     src/game_object.cpp
+    src/prefab_edit.cpp
     src/prefab_file.cpp
     src/register_types.cpp
     src/scene.cpp
@@ -20,6 +21,7 @@ mutt_add_tests(corgi
     tests/hierarchy_tests.cpp
     tests/lifecycle_tests.cpp
     tests/persistent_tests.cpp
+    tests/prefab_edit_tests.cpp
     tests/prefab_tests.cpp
     tests/scene_edit_tests.cpp
     tests/scene_file_tests.cpp

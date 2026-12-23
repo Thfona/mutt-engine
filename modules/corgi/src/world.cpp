@@ -8,6 +8,7 @@
 #include "mutt/beagle/log.h"
 #include "mutt/beagle/statistics.h"
 #include "mutt/corgi/scene_service.h"
+#include "prefab_file.h"
 #include "scene_reader.h"
 
 namespace mutt::corgi {
@@ -507,6 +508,22 @@ Result<void> World::loadSceneText(std::string_view text, const std::string& path
     auto file = collie::parseFile(text, "mutt.scene", sceneVersion, &registry_.migrations());
     if (!file) {
         return std::move(file).error().withContext("could not load the scene " + path);
+    }
+    auto result = replaceScene(*file, path);
+    assets_.collect();
+    return result;
+}
+
+Result<void> World::loadPrefabText(std::string_view text, const std::string& path) {
+    MUTT_ASSERT_MSG(isEditMode(), "a prefab is not a scene during play");
+    const auto file = [&]() -> Result<collie::Object> {
+        MUTT_TRY_ASSIGN(collie::Object data,
+                        collie::parseFile(text, "mutt.prefab", sceneVersion, &registry_.migrations()));
+        MUTT_TRY(checkPrefabFile(data));
+        return data;
+    }();
+    if (!file) {
+        return Error(file.error()).withContext("could not load the prefab " + path);
     }
     auto result = replaceScene(*file, path);
     assets_.collect();

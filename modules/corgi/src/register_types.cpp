@@ -43,8 +43,9 @@ public:
         for (const collie::AssetReference& reference : collie::findAssetReferences(file)) {
             context.preload(reference);
         }
+        MUTT_TRY_ASSIGN(const std::uint64_t version, versionOf(file));
         return std::make_unique<PrefabAsset>(
-            PrefabAsset{std::make_shared<const collie::Object>(std::move(file))});
+            PrefabAsset{std::make_shared<const collie::Object>(std::move(file)), version});
     }
 
 private:
