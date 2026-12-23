@@ -50,14 +50,16 @@ SDL provides both parts: `SDL_FlushIO` flushes to disk, and `SDL_RenamePath` rep
 
 | Function | Purpose |
 |---|---|
-| `scanFolder` | Lists files with size and modification time. Labrador uses it to detect changes |
+| `FileSystem::list` | Lists a folder with size and modification time of its files. Labrador uses it to detect changes |
+| `FileSystem::copy`, `move`, `removeAll` | Files and folders with everything in them. Copying and moving never replace something |
 | `FileSystem::stamp` | Size and modification time of one file |
 | `FileSystem::lock` | Holds a file until it is released or the program ends, so that a second copy of the editor is noticed |
 | `WindowDesc::icon` | Picture of the window. On Windows, an icon in the program file is used instead, because it has every size |
 | `setWindowTitle` | Shows the scene and project |
-| `openFileDialog`, `openFolderDialog` | The system's own dialogs. SDL may answer on another thread, so results are passed on as platform events |
+| `openFolderDialog` | The system's own dialog. SDL may answer on another thread, so the result is passed on as a platform event |
+| `FilesDroppedEvent` | Files that the user dropped on a window from another program |
 | `openExternally` | Opens a file in its default program |
-| `runCommand` | Starts a program set in the user's preferences, without a shell, so file names cannot run commands |
+| `runCommand` | Starts a program set in the user's preferences, without a shell, so file names cannot run commands. Windows runs `.cmd` and `.bat` files with its shell regardless, so for these an argument with one of `& \| < > ^ % "` is refused |
 | `clipboardText`, `setClipboardText` | System clipboard |
 
 Some Linux systems have no dialog service. If a dialog cannot open, the editor asks for the path in a text field.

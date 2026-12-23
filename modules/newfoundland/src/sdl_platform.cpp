@@ -168,6 +168,35 @@ std::string findProgram(const std::string& name) {
     return name;
 }
 
+// Windows runs these files with its shell.
+bool isShellScript([[maybe_unused]] const std::string& program) {
+#ifdef _WIN32
+    std::string end = program.substr(program.size() - std::min<std::size_t>(program.size(), 4));
+    std::ranges::transform(end, end.begin(), [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; });
+    return end == ".cmd" || end == ".bat";
+#else
+    return false;
+#endif
+}
+
+// The command line for such a script. SDL would escape the spaces in its path, and then not find it. A script usually
+// hands its arguments on to another program, and the shell reads them again without any protection. The name of a file
+// could then run a command, so special characters are refused.
+Result<std::string> shellCommandLine(const std::string& program, const std::vector<std::string>& arguments) {
+    std::string line = '"' + program + '"';
+    std::ranges::replace(line, '/', '\\');
+    for (std::size_t i = 1; i < arguments.size(); ++i) {
+        if (arguments[i].find_first_of("&|<>^%\"\r\n") != std::string::npos) {
+            return Error(ErrorCode::InvalidArgument,
+                         program + " is a script of the Windows shell, which could run a part of this as a command: " +
+                             arguments[i]);
+        }
+        // A backslash before a quotation mark would take away its meaning.
+        line += " \"" + arguments[i] + (arguments[i].ends_with('\\') ? "\\\"" : "\"");
+    }
+    return line;
+}
+
 // What SDL_OpenURL needs to open a file.
 std::string fileUrl(const std::string& path) {
 #ifdef _WIN32
@@ -312,6 +341,10 @@ public:
             return Error(ErrorCode::InvalidArgument, "the command is empty");
         }
         const std::string program = findProgram(arguments.front());
+        std::string line;
+        if (isShellScript(program)) {
+            MUTT_TRY_ASSIGN(line, shellCommandLine(program, arguments));
+        }
         std::vector<const char*> pointers{program.c_str()};
         for (std::size_t i = 1; i < arguments.size(); ++i) {
             pointers.push_back(arguments[i].c_str());
@@ -319,6 +352,9 @@ public:
         pointers.push_back(nullptr);
         const SDL_PropertiesID properties = SDL_CreateProperties();
         SDL_SetPointerProperty(properties, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, pointers.data());
+        if (!line.empty()) {
+            SDL_SetStringProperty(properties, SDL_PROP_PROCESS_CREATE_CMDLINE_STRING, line.c_str());
+        }
         // It goes on when this program ends.
         SDL_SetBooleanProperty(properties, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);
         SDL_Process* process = SDL_CreateProcessWithProperties(properties);

@@ -1,5 +1,11 @@
-#include <catch2/catch_test_macros.hpp>
+#include <SDL3/SDL.h>
 
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <memory>
+
+#include "mutt/basenji/assert.h"
+#include "mutt/basenji/id.h"
 #include "mutt/newfoundland/platform.h"
 
 using namespace mutt;
@@ -45,3 +51,62 @@ TEST_CASE("every input name can be looked up again") {
     CHECK_FALSE(findKey("Unknown"));
     CHECK_FALSE(findMouseButton("Side"));
 }
+
+namespace {
+
+// A real platform without a window, and a folder of its own.
+struct Programs {
+    Programs() {
+        basenji::setMainThread();
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        auto created = createSdlPlatform();
+        REQUIRE(created.ok());
+        platform = std::move(created).value();
+        std::filesystem::create_directories(folder);
+    }
+    ~Programs() {
+        std::error_code ignored;
+        std::filesystem::remove_all(folder, ignored);
+    }
+    std::string path(const char* name) const { return (folder / name).generic_string(); }
+    // The program runs on its own, so its result takes a moment.
+    bool appears(const char* name) const {
+        for (int i = 0; i < 1000 && !std::filesystem::exists(folder / name); ++i) {
+            SDL_Delay(10);
+        }
+        return std::filesystem::exists(folder / name);
+    }
+
+    std::unique_ptr<Platform> platform;
+    std::filesystem::path folder = std::filesystem::temp_directory_path() / ("mutt programs " + Id64::random().toString());
+};
+
+}  // namespace
+
+TEST_CASE("a program is started with its arguments as they are") {
+    Programs programs;
+    const char* name = "a $HOME & 'b'";
+    REQUIRE(programs.platform->runCommand({MUTT_CMAKE, "-E", "touch", programs.path(name)}).ok());
+    CHECK(programs.appears(name));
+    CHECK_FALSE(programs.platform->runCommand({}).ok());
+    CHECK_FALSE(programs.platform->runCommand({"mutt-program-that-does-not-exist"}).ok());
+}
+
+#ifdef _WIN32
+TEST_CASE("the name of a file cannot run a command through a script of the Windows shell") {
+    Programs programs;
+    const std::string script = programs.path("editor.CMD");
+    const std::string text = "@\"" MUTT_CMAKE "\" -E touch %*\r\n";
+    REQUIRE(programs.platform->files().writeAtomic(script, std::string_view(text)).ok());
+    const auto started = programs.platform->runCommand({script, programs.path("fine.lua")});
+    INFO((started.ok() ? std::string() : started.error().text()));
+    REQUIRE(started.ok());
+    CHECK(programs.appears("fine.lua"));
+    for (const char* name : {"a&calc.lua", "%PATH%.lua", "a|b", "a\"b", "a^b"}) {
+        CAPTURE(name);
+        const auto result = programs.platform->runCommand({script, programs.path(name)});
+        REQUIRE_FALSE(result.ok());
+        CHECK(result.error().code() == ErrorCode::InvalidArgument);
+    }
+}
+#endif

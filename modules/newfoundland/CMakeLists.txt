@@ -27,6 +27,7 @@ mutt_add_tests(newfoundland
   LIBRARIES SDL3::SDL3)
 if(MUTT_BUILD_TESTS)
   target_compile_definitions(mutt_newfoundland_tests PRIVATE
-    MUTT_ATOMIC_WRITER="$<TARGET_FILE:mutt_atomic_writer>")
+    MUTT_ATOMIC_WRITER="$<TARGET_FILE:mutt_atomic_writer>"
+    MUTT_CMAKE="${CMAKE_COMMAND}")
   add_dependencies(mutt_newfoundland_tests mutt_atomic_writer)
 endif()
