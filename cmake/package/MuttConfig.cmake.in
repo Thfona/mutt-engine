@@ -24,10 +24,12 @@ else()
     set(CMAKE_BUILD_TYPE "${mutt_type}" CACHE STRING "Build type" FORCE)
   endif()
   if(NOT CMAKE_BUILD_TYPE IN_LIST mutt_installed)
+    # On Windows, CMake chooses Debug if nobody chose anything.
+    list(GET mutt_installed 0 mutt_type)
     list(JOIN mutt_installed ", " mutt_installed)
     set(Mutt_FOUND FALSE)
     set(Mutt_NOT_FOUND_MESSAGE
-      "this copy of Mutt has no ${CMAKE_BUILD_TYPE} libraries, only ${mutt_installed}. Build and install the engine with the matching preset, or change CMAKE_BUILD_TYPE")
+      "this copy of Mutt has no ${CMAKE_BUILD_TYPE} libraries, only ${mutt_installed}. Add -DCMAKE_BUILD_TYPE=${mutt_type}, or install the engine again with the matching preset")
     return()
   endif()
 endif()

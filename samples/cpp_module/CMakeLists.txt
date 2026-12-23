@@ -1,5 +1,6 @@
 # A game with its own C++ code. It is built with the engine, but this file is also all that a separate project needs:
-#   cmake -S samples/cpp_module -B build/game -G Ninja -DCMAKE_PREFIX_PATH=<installed copy of the engine>
+#   cmake -S samples/cpp_module -B build/game -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+#     -DCMAKE_PREFIX_PATH=<installed copy of the engine>
 cmake_minimum_required(VERSION 3.25)
 project(cpp_module LANGUAGES C CXX)
 

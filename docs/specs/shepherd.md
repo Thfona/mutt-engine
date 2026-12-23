@@ -76,12 +76,22 @@ C++ modules are linked at build time (DEC-036), so the standard editor cannot lo
 
 ```cmake
 find_package(Mutt REQUIRED)          # an installed copy of the engine
+
+add_library(my_module STATIC src/my_module.cpp)
+target_link_libraries(my_module PUBLIC mutt::engine)
+
 mutt_add_game(my_game MODULES my_module)
 ```
 
-This creates two programs: `my_game`, which is Whippet with the module, and `my_game_editor`, which is Shepherd with the module.
+One source file of the library says which class is the module, outside of any namespace. The first name is the one of the library:
 
-`project.mutt` lists its modules as `"modules": ["my_module"]`. If an editor without them opens the project, a banner names the missing modules. Their components appear as unknown, cannot be edited, and are kept unchanged when the scene is saved. Play is disabled.
+```cpp
+MUTT_GAME_MODULE(my_module, my_game::MyModule);
+```
+
+This creates two programs: `my_game`, which is Whippet with the module, and `my_game_editor`, which is Shepherd with the module. If the copy of the engine was built without the editor, only the first is created. The copy is described in [mutt.md §7.4](mutt.md#74-installed-copy).
+
+`project.mutt` lists its modules as `"modules": ["my_module"]`, with the names that `Module::name()` returns. If an editor without them opens the project, a banner names the missing modules. Their components appear as unknown, cannot be edited, and are kept unchanged when the scene is saved. Play is disabled.
 
 ## 3. Editing model
 
@@ -338,6 +348,8 @@ Single-letter shortcuts work only when no text field is active. Tile tool shortc
 ## 8. Tutorial
 
 `docs/tutorial/first-game.md` takes a new user from an empty project to a controllable character. The target is 30 minutes, checked by someone who has not used Mutt before. It covers creating a project, importing an image, painting a level, writing a movement script, and playing.
+
+A test does every step of it with the same clicks, using the script and the images from the tutorial itself. It cannot tell whether a person understands the text.
 
 ## 9. Later milestones
 

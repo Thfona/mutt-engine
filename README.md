@@ -19,6 +19,20 @@ ctest --preset dev
 
 The first configure also builds the shader compiler, which takes a few minutes. The `release` preset builds without development features, and `debug` builds without optimization.
 
+## Making a game
+
+[Your first game](docs/tutorial/first-game.md) is a tutorial that takes about 30 minutes. It begins with an empty project in the editor and ends with a character that runs and jumps. The [Lua reference](docs/reference/lua.md) lists everything that scripts can use.
+
+A game with its own C++ code is a separate CMake project that uses an installed copy of the engine:
+
+```text
+cmake --install build/dev --prefix <folder>
+cmake -S samples/cpp_module -B build/game -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_PREFIX_PATH=<folder>
+cmake --build build/game
+```
+
+The second and third command build `samples/cpp_module`, which is such a project. Its `CMakeLists.txt` is all it needs to build the game and an editor that knows its components.
+
 ## Playing the sample
 
 ```text
@@ -34,5 +48,3 @@ Help the dog find its doghouse, and collect coins on the way. Go into the doghou
 | Start over | R | Start |
 | Quit | Escape | Back |
 | Show colliders, in development builds | F3 | |
-
-`samples/cpp_module` shows how a game adds its own component in C++. The [Lua reference](docs/reference/lua.md) lists everything that scripts can use.
