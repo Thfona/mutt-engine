@@ -423,23 +423,24 @@ void ScenePanel::drawBounds(const Session& session, ImDrawList& list) {
     const auto hovered = session.drag || mouse_ != Mouse::None || !ImGui::IsItemHovered()
                              ? std::nullopt
                              : areaHandleAt(area, handleSize(), toWorld(ImGui::GetMousePos()));
+    const AreaHandle side = hovered.value_or(AreaHandle{});
     const ImVec2 low = toWindow({area.x, area.max().y});
     const ImVec2 high = toWindow({area.max().x, area.y});
     const float line = ImGui::GetFontSize() * 0.1f;
     list.AddRect(low, high, Colors::bounds, 0.0f, line);
     const auto edge = [&](ImVec2 a, ImVec2 b) { list.AddLine(a, b, Colors::active, line * 2.0f); };
-    if (hovered && hovered->x != 0) {
-        const float x = hovered->x < 0 ? low.x : high.x;
+    if (side.x != 0) {
+        const float x = side.x < 0 ? low.x : high.x;
         edge({x, low.y}, {x, high.y});
     }
-    if (hovered && hovered->y != 0) {
-        const float y = hovered->y > 0 ? low.y : high.y;
+    if (side.y != 0) {
+        const float y = side.y > 0 ? low.y : high.y;
         edge({low.x, y}, {high.x, y});
     }
     const ImVec2 center = toWindow(area.center());
     const float half = handleSize().square / unitsPerPoint();
     list.AddRectFilled({center.x - half, center.y - half}, {center.x + half, center.y + half},
-                       hovered == AreaHandle{} ? Colors::active : Colors::bounds);
+                       hovered && side == AreaHandle{} ? Colors::active : Colors::bounds);
 }
 
 void ScenePanel::drawOverlay(Session& session, ImDrawList& list) {
