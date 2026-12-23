@@ -154,9 +154,17 @@ Result<void> Renderer2D::fill(const RenderTarget& target, Color outside, Color i
 }
 
 Result<void> Renderer2D::show(TextureId texture, Filter filter, const RenderTarget& target, Color outside) {
-    const SpriteInstance picture{.xAxis = {2, 0}, .yAxis = {0, 2}, .position = {-1, -1}};
+    // The picture is placed by its corners and not by the viewport: the software GPU of Windows Server 2022 draws the
+    // first row or column wrong if a viewport begins at an odd pixel.
+    RenderTarget whole = target;
+    whole.left = whole.top = 0;
+    whole.size = {target.size.width + 2 * target.left, target.size.height + 2 * target.top};
+    const float width = 2.0f * static_cast<float>(target.size.width) / static_cast<float>(whole.size.width);
+    const float height = 2.0f * static_cast<float>(target.size.height) / static_cast<float>(whole.size.height);
+    const SpriteInstance picture{
+        .xAxis = {width, 0}, .yAxis = {0, height}, .position = {-width / 2.0f, -height / 2.0f}};
     const DrawCall draw{.program = sprites_, .blend = Blend::None, .texture = texture, .filter = filter, .count = 1};
-    return gpu_.submit({target, outside, bytesOf(wholeArea), bytesOf(picture), {&draw, 1}});
+    return gpu_.submit({whole, outside, bytesOf(wholeArea), bytesOf(picture), {&draw, 1}});
 }
 
 Result<void> Renderer2D::drawLines(std::span<const beagle::DebugDraw::Line> lines, const View& view,
