@@ -168,7 +168,7 @@ private:
 
 struct GpuOptions {
     // "d3d12" or "vulkan". Empty lets SDL choose.
-    std::string backend;
+    std::string backend{};
     bool verticalSync = true;
     // Checks every call. Slow, and needs the graphics tools of the system.
     bool validate = false;

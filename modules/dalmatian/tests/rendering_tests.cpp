@@ -16,7 +16,9 @@ struct Scene : Rendering<NullGpuDevice> {
         REQUIRE_FALSE(gpu->passes().empty());
         const auto& pass = gpu->passes().front();
         std::vector<SpriteInstance> sprites(pass.vertices.size() / sizeof(SpriteInstance));
-        std::memcpy(sprites.data(), pass.vertices.data(), pass.vertices.size());
+        if (!sprites.empty()) {
+            std::memcpy(sprites.data(), pass.vertices.data(), pass.vertices.size());
+        }
         return sprites;
     }
     // Their horizontal centres, which the tests use as names.

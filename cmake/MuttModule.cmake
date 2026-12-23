@@ -23,7 +23,9 @@ endfunction()
 
 # mutt_add_tests(<breed> SOURCES ... [LIBRARIES ...] [TARGET <name>] [LABELS ...])
 #
-# Defines a test program. Every test gets the breed as a label, so `ctest -L boxer` runs one module's tests.
+# Defines a test program. Every test gets the breed as a label, so `ctest -L boxer` runs one module's tests. More labels
+# are joined to it, as in "dalmatian-gpu", because catch_discover_tests keeps only the first of a list. CTest looks for
+# text inside labels, so `-L dalmatian` and `-LE gpu` both work.
 function(mutt_add_tests breed)
   if(NOT MUTT_BUILD_TESTS)
     return()
@@ -38,6 +40,12 @@ function(mutt_add_tests breed)
     target_link_libraries(${ARG_TARGET} PRIVATE mutt_${breed})
   endif()
   set_target_properties(${ARG_TARGET} PROPERTIES FOLDER tests)
+  list(JOIN ARG_LABELS "-" labels)
+  if(labels)
+    set(labels "${breed}-${labels}")
+  else()
+    set(labels "${breed}")
+  endif()
   catch_discover_tests(${ARG_TARGET} TEST_PREFIX "${breed}: " DISCOVERY_MODE PRE_TEST
-    PROPERTIES LABELS "${breed};${ARG_LABELS}")
+    PROPERTIES LABELS "${labels}")
 endfunction()

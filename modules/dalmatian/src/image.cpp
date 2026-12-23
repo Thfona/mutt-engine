@@ -20,6 +20,9 @@ constexpr int maximumSize = 16384;
 }  // namespace
 
 Result<Image> decodePng(std::span<const std::byte> bytes) {
+    if (bytes.empty()) {
+        return Error(ErrorCode::InvalidData, "not a valid PNG file: it is empty");
+    }
     SDL_IOStream* stream = SDL_IOFromConstMem(bytes.data(), bytes.size());
     const Surface file(stream ? SDL_LoadPNG_IO(stream, true) : nullptr);
     if (!file) {
