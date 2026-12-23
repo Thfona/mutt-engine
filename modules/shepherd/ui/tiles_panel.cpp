@@ -1,6 +1,8 @@
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <format>
+#include <iterator>
 #include <utility>
 
 #include "panels.h"

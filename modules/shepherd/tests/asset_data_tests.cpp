@@ -1,5 +1,8 @@
 #include "mutt/shepherd/asset_data.h"
 
+#include <cmath>
+#include <map>
+
 #include "headless_editor.h"
 #include "mutt/dalmatian/image.h"
 #include "mutt/shepherd/asset_commands.h"
