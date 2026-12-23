@@ -1111,7 +1111,7 @@ private:
     struct Hit {
         const Mover* oneWay = nullptr;
         float fraction = 1.0f;
-        Vec2 normal;
+        Vec2 normal{};
     };
 
     Simulation& simulation_;
