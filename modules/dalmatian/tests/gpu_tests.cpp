@@ -1,3 +1,5 @@
+#include <format>
+
 #include "mutt/dalmatian/text_renderer.h"
 #include "rendering_fixture.h"
 
@@ -242,12 +244,21 @@ TEST_CASE("in integer mode, every pixel of an image covers the same number of sc
     const int left = (window.width - 96) / 2;
     const int top = (window.height - 54) / 2;
     const Pixel first = scene.at(pixels, left, top);
+    INFO("offset " << offset << ", window " << window.width << " x " << window.height);
     int wrong = 0;
     for (int y = 0; y < 54; ++y) {
         for (int x = 0; x < 96; ++x) {
             const bool isFirst = (x / 3 + y / 3) % 2 == 0;
             const int expected = isFirst ? first.r : 255 - first.r;
-            wrong += same(scene.at(pixels, left + x, top + y), {expected, expected, expected, 255}) ? 0 : 1;
+            const Pixel actual = scene.at(pixels, left + x, top + y);
+            if (!same(actual, {expected, expected, expected, 255}) && wrong++ == 0) {
+                std::string row;
+                for (int i = 0; i < 96; ++i) {
+                    const Pixel p = scene.at(pixels, left + i, top + y);
+                    row += std::format(" {:02x}{:02x}{:02x}{:02x}", p.r, p.g, p.b, p.a);
+                }
+                UNSCOPED_INFO("the first wrong pixel is at " << x << ", " << y << ", in" << row);
+            }
         }
     }
     CHECK(wrong == 0);

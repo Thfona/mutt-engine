@@ -55,6 +55,9 @@ struct Scene : Rendering<NullGpuDevice> {
     std::vector<SpriteInstance> glyphs() const {
         std::vector<SpriteInstance> result;
         for (const auto& pass : gpu->passes()) {
+            if (pass.vertices.empty()) {
+                continue;
+            }
             std::vector<SpriteInstance> all(pass.vertices.size() / sizeof(SpriteInstance));
             std::memcpy(all.data(), pass.vertices.data(), all.size() * sizeof(SpriteInstance));
             result.insert(result.end(), all.begin(), all.end());
