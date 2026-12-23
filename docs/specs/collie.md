@@ -129,6 +129,7 @@ A module registers functions that convert one version of a format to the next:
 registry.migrations().add("mutt.scene", 1, [](Value& file) -> Result<void> { /* 1 to 2 */ });
 ```
 
+- Several modules can each convert their own data for the same version. Corgi registers every version of scenes and prefabs, so a file loads even if the module whose data changed is missing.
 - They run in order on the `Value`, before any objects are created. A file from version 1 passes through every step up to the current version.
 - Loading does not change the file. It is written in the new version when next saved, and Shepherd says so when it opens an older file.
 - They run on worker threads for files that are loaded in the background, so they change only the data they are given.

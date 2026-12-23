@@ -56,6 +56,11 @@ void addShape(Lines& lines, const ColliderShape& shape, const Affine2& matrix, C
         }
         case ColliderShape::Kind::Polygon:
         case ColliderShape::Kind::Chain: outline = std::move(points); break;
+        case ColliderShape::Kind::OpenChain:
+            for (std::size_t i = 1; i + 2 < points.size(); ++i) {
+                lines.push_back({points[i], points[i + 1], color});
+            }
+            return;
     }
     addPolygon(lines, outline, color);
 }

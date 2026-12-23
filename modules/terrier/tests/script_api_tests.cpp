@@ -29,7 +29,7 @@ struct Game {
                   "aim": {"type": "vector", "bindings": ["pad:LeftStick"]}}}}})"},
             {"image.png", std::string(reinterpret_cast<const char*>(png->data()), png->size())},
             {"some.tileset", R"({"format": "mutt.tileset", "version": 1, "texture": {"path": "res://image.png"},
-                "tileSize": [32, 32], "tiles": {"1": {"collision": "full"}}})"},
+                "tileSize": [32, 32], "tiles": {"1": {"collision": "full", "properties": {"damage": 5, "surface": "lava"}}}})"},
             {"walk.anim", R"({"format": "mutt.anim", "version": 1, "texture": {"path": "res://image.png"},
                 "loop": false, "frames": [{"region": [0, 0, 32, 32], "duration": 0.1},
                                           {"region": [32, 0, 32, 32], "duration": 0.1}]})"},
@@ -65,6 +65,13 @@ TEST_CASE("scripts use tilemaps") {
             local x, y = map:worldToCell(Vec2(2.5, -0.5))
             assert(x == 2 and y == -1 and math.type(x) == "integer")
             assert(not pcall(function() map:setTile(0, 0, 99) end))
+            assert(map:getTileProperty(2, -1, "damage") == 5 and map:getTileProperty(2, -1, "surface") == "lava")
+            assert(map:getTileProperty(2, -1, "other") == nil and map:getTileProperty(0, 0, "damage") == nil)
+            for name, value in pairs({ damage = 5, surface = "lava" }) do
+                local cells = map:findTiles(name, value)
+                assert(#cells == 1 and cells[1].x == 2 and cells[1].y == -1)
+            end
+            assert(#map:findTiles("damage", 6) == 0)
             print("done")
         end
         return Test)lua");

@@ -219,6 +219,59 @@ TEST_CASE("clicking tiles of a tileset makes them solid, and a shape is drawn fo
     CHECK_FALSE(ui.document().isChanged());
 }
 
+TEST_CASE("a tile becomes one-way and gets properties, which its collision does not affect") {
+    TilesUi ui;
+    ui.doubleClick("ground.tileset", "Files");
+    ui.frames(3);
+    const auto tile = [&](int number) {
+        const TilesetData data = readTileset(ui.document(), tileset).value();
+        const auto found = data.tiles.find(number);
+        return found == data.tiles.end() ? Tile{} : found->second;
+    };
+    ui.clickAt(ui.tile(1, 0, "Tiles/Collision"));
+    ui.frames(2);
+    ui.reveal("One-way", "Tiles");
+    ui.click("One-way", "Tiles");
+    ui.frames(2);
+    CHECK(tile(1).oneWay);
+    CHECK(tile(1).collision == Tile::Collision::None);
+
+    ui.reveal("Add property", "Tiles");
+    ui.fill("##property", "damage", "Tiles");
+    ui.click("Add property", "Tiles");
+    ui.frames(2);
+    ui.reveal("damage", "Tiles");
+    ui.fill("damage", "2.5", "Tiles");
+    ui.key(ImGuiKey_Enter);
+    ui.frames(2);
+    CHECK(tile(1).properties.at("damage") == collie::Value(2.5));
+    ui.reveal("Add property", "Tiles");
+    ui.fill("##property", "surface", "Tiles");
+    ui.click("##kind", "Tiles");
+    ui.click("Text");
+    ui.click("Add property", "Tiles");
+    ui.frames(2);
+    ui.reveal("surface", "Tiles");
+    ui.fill("surface", "ice", "Tiles");
+    ui.key(ImGuiKey_Enter);
+    ui.frames(2);
+    CHECK(tile(1).properties.at("surface") == collie::Value("ice"));
+
+    ui.reveal("Solid", "Tiles");
+    ui.click("Solid", "Tiles");
+    ui.frames(2);
+    CHECK_FALSE(tile(1).oneWay);
+    CHECK(tile(1).collision == Tile::Collision::Full);
+    CHECK(tile(1).properties.size() == 2);
+    ui.reveal("Remove", "Tiles");
+    ui.click("Remove", "Tiles");
+    ui.frames(2);
+    CHECK(tile(1).properties.size() == 1);
+    ui.key(ctrl | ImGuiKey_Z);
+    CHECK(tile(1).properties.size() == 2);
+    CHECK(ui.problems() == 0);
+}
+
 TEST_CASE("the size of tiles is changed, and a size that makes no sense is refused") {
     TilesUi ui;
     ui.doubleClick("ground.tileset", "Files");

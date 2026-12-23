@@ -166,10 +166,7 @@ void Simulation::refresh() {
             slot->key = component.handle();
         }
         if (slot->body != &body) {
-            for (Shapes::Part& part : slot->parts) {
-                destroyPart(part);
-            }
-            slot->parts.clear();
+            destroyParts(*slot);
             slot->body = &body;
         }
         slot->object = component.gameObject().handle();
@@ -211,9 +208,7 @@ void Simulation::refresh() {
         if (shapes.seen) {
             return false;
         }
-        for (Shapes::Part& part : shapes.parts) {
-            destroyPart(part);
-        }
+        destroyParts(shapes);
         return true;
     });
     std::erase_if(bodies_, [&](auto& entry) {
@@ -357,7 +352,16 @@ void Simulation::destroyPart(Shapes::Part& part) {
     part.ids.clear();
 }
 
-void Simulation::createParts(Shapes& shapes, std::vector<ColliderShape> wanted) {
+void Simulation::destroyParts(Shapes& shapes) {
+    for (auto& [id, group] : shapes.groups) {
+        for (Shapes::Part& part : group.parts) {
+            destroyPart(part);
+        }
+    }
+    shapes.groups.clear();
+}
+
+void Simulation::createParts(Shapes& shapes, std::vector<Shapes::Part>& parts, std::vector<ColliderShape> wanted) {
     b2ShapeDef definition = b2DefaultShapeDef();
     definition.material.friction = shapes.friction;
     definition.material.restitution = shapes.restitution;
@@ -426,8 +430,14 @@ void Simulation::createParts(Shapes& shapes, std::vector<ColliderShape> wanted) 
                 add(b2CreatePolygonShape(shapes.body->id, &definition, &polygon));
                 break;
             }
-            case ColliderShape::Kind::Chain: {
-                if (!finite || points.size() < 3) {
+            case ColliderShape::Kind::Chain:
+            case ColliderShape::Kind::OpenChain: {
+                const bool closed = shape.kind == ColliderShape::Kind::Chain;
+                bool usable = finite && points.size() >= (closed ? std::size_t{3} : std::size_t{4});
+                for (std::size_t i = closed ? 0 : 1; usable && i < points.size(); ++i) {
+                    usable = b2Distance(points[i], points[i == 0 ? points.size() - 1 : i - 1]) > B2_LINEAR_SLOP;
+                }
+                if (!usable) {
                     complain();
                     break;
                 }
@@ -437,7 +447,13 @@ void Simulation::createParts(Shapes& shapes, std::vector<ColliderShape> wanted) 
                 b2ChainDef chain = b2DefaultChainDef();
                 chain.points = points.data();
                 chain.pointCount = static_cast<int>(points.size());
-                chain.isLoop = true;
+                chain.isLoop = closed;
+                if (!closed) {
+                    ++chain.points;
+                    chain.pointCount -= 2;
+                    chain.ghost1 = points.front();
+                    chain.ghost2 = points.back();
+                }
                 chain.filter = definition.filter;
                 chain.enableSensorEvents = true;
                 chain.materials = &definition.material;
@@ -452,7 +468,7 @@ void Simulation::createParts(Shapes& shapes, std::vector<ColliderShape> wanted) 
             byShape_[b2StoreShapeId(id)] = &shapes;
         }
         part.shape = std::move(shape);
-        shapes.parts.push_back(std::move(part));
+        parts.push_back(std::move(part));
     }
 }
 
@@ -477,9 +493,6 @@ void Simulation::refreshShapes(Shapes& shapes) {
     const auto [layer, mask] =
         layerBits(collider ? collider->layer() : controller->layer(), shapes.component->gameObject());
     const bool trigger = collider && collider->isTrigger();
-    std::vector<ColliderShape> wanted =
-        collider ? collider->shapes() : std::vector<ColliderShape>{controller->shape()};
-
     const bool keep = shapes.built && sameMatrix && layer == shapes.layer && mask == shapes.mask && trigger == shapes.trigger;
     if (!keep) {
         shapes.matrix = matrix;
@@ -493,26 +506,50 @@ void Simulation::refreshShapes(Shapes& shapes) {
     const bool newMaterial = friction != shapes.friction || restitution != shapes.restitution;
     shapes.friction = friction;
     shapes.restitution = restitution;
-    // Shapes that stay the same are kept, together with their contacts.
-    std::vector<Shapes::Part> kept;
-    for (Shapes::Part& part : shapes.parts) {
-        const auto it = keep ? std::ranges::find(wanted, part.shape) : wanted.end();
-        if (it != wanted.end()) {
-            wanted.erase(it);
-            if (newMaterial) {
+    if (!keep) {
+        destroyParts(shapes);
+    }
+    const std::vector<ShapeGroup> groups =
+        collider ? collider->shapeGroups() : std::vector<ShapeGroup>{{0, controller->revision_}};
+    std::erase_if(shapes.groups, [&](auto& entry) {
+        if (std::ranges::binary_search(groups, entry.first, {}, &ShapeGroup::id)) {
+            return false;
+        }
+        for (Shapes::Part& part : entry.second.parts) {
+            destroyPart(part);
+        }
+        return true;
+    });
+    for (const ShapeGroup& wantedGroup : groups) {
+        const auto [entry, isNew] = shapes.groups.try_emplace(wantedGroup.id);
+        Shapes::Group& group = entry->second;
+        if (isNew || group.version != wantedGroup.version) {
+            group.version = wantedGroup.version;
+            std::vector<ColliderShape> wanted =
+                collider ? collider->shapesIn(wantedGroup.id) : std::vector<ColliderShape>{controller->shape()};
+            // Shapes that stay the same are kept, together with their contacts.
+            std::vector<Shapes::Part> kept;
+            for (Shapes::Part& part : group.parts) {
+                if (const auto it = std::ranges::find(wanted, part.shape); it != wanted.end()) {
+                    wanted.erase(it);
+                    kept.push_back(std::move(part));
+                } else {
+                    destroyPart(part);
+                }
+            }
+            group.parts = std::move(kept);
+            createParts(shapes, group.parts, std::move(wanted));
+        }
+        if (newMaterial) {
+            for (const Shapes::Part& part : group.parts) {
                 for (const b2ShapeId id : part.ids) {
                     b2Shape_SetFriction(id, friction);
                     b2Shape_SetRestitution(id, restitution);
                 }
             }
-            kept.push_back(std::move(part));
-        } else {
-            destroyPart(part);
         }
     }
-    shapes.parts = std::move(kept);
-    createParts(shapes, std::move(wanted));
-    body.massChanged = true;
+    body.massChanged = body.massChanged || body.type != BodyType::Static;
     if (newMaterial) {
         materialsChanged_ = true;
         // What rests on it may start to slide.

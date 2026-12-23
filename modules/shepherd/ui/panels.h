@@ -252,6 +252,7 @@ private:
     void tilesetPage(Session& session, const TextureLookup& textures);
     void sizes(Session& session);
     void drawTile(Session& session, const TextureLookup& textures);
+    void tileProperties(Session& session);
     void tilesetCombo(Session& session);
     // Loads tileset_ again if it has changed. Returns nullptr if it cannot be shown.
     const dachshund::Tileset* load(Session& session);
@@ -277,6 +278,9 @@ private:
     std::vector<int> marked_;
     bool markSolid_ = true;
     int tile_ = 0;
+    // The next property to add.
+    std::string property_;
+    int propertyKind_ = 0;
     // The corners of a shape that has too few of them to be saved.
     bool drawing_ = false;
     std::vector<Vec2> points_;

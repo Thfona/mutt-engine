@@ -23,7 +23,7 @@ void Document::replaced(std::string path) {
 
 void Document::create() {
     MUTT_ASSERT_MSG(!editing_, "a command is still open");
-    const auto result = world().loadSceneText(R"({"format": "mutt.scene", "version": 1, "objects": []})", "");
+    const auto result = world().loadSceneText(R"({"format": "mutt.scene", "version": 2, "objects": []})", "");
     MUTT_ASSERT_MSG(result.ok(), "an empty scene could not be loaded");
     scene().createObject("Camera")->addComponent<dalmatian::Camera>();
     replaced("");
@@ -35,6 +35,11 @@ Result<void> Document::open(const std::string& path) {
     // Read directly, because the asset manager could still have an older version.
     MUTT_TRY_ASSIGN(std::string text, engine_.assets().readText(path));
     MUTT_TRY(world().loadSceneText(text, path));
+    if (const auto version = collie::versionOf(text); version && *version < corgi::sceneVersion) {
+        MUTT_LOG_INFO("shepherd",
+                      "{} was saved by an older version of the engine. It was converted, and the file changes when you save it",
+                      path);
+    }
     replaced(path);
     remember(std::move(text));
     return {};

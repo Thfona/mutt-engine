@@ -21,9 +21,12 @@ Result<collie::AssetReference> referenceTo(const Document& document, const std::
 using TilesetData = dachshund::Tileset::Decoded;
 Result<TilesetData> readTileset(const Document& document, const std::string& path);
 Result<void> changeTileset(Document& document, const std::string& path, std::string name, const TilesetData& data);
-// Marks tiles as solid or not solid, or gives them a shape.
+// Marks tiles as solid, one-way, or not solid, or gives them a shape. Their properties stay the same.
 Result<void> setCollision(Document& document, const std::string& path, const std::vector<int>& tiles,
                           const dachshund::Tile& collision);
+// Adds or changes a property of a tile, or removes it without a value.
+Result<void> setTileProperty(Document& document, const std::string& path, int tile, const std::string& name,
+                             std::optional<collie::Value> value);
 // The smallest convex shape around the points, counterclockwise. Fewer than three points if there is no area. A tile
 // can have at most eight, so a point that would be one too many is refused.
 std::optional<std::vector<Vec2>> collisionShape(std::vector<Vec2> points);

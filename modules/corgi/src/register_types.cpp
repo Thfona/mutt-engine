@@ -82,6 +82,10 @@ void CorgiModule::registerTypes(collie::TypeRegistry& registry) {
                   Attr::tooltip("The position among the new siblings, starting at 1. The last by default"));
 
     registry_ = &registry;
+    // Only data of other modules changed. They add their own steps.
+    for (const char* format : {"mutt.scene", "mutt.prefab"}) {
+        registry.migrations().add(format, 1, [](collie::Value&) -> Result<void> { return {}; });
+    }
     registry.struct_<InstantiateOptions>("InstantiateOptions")
         .description("How an instance of a prefab is created.")
         .property("position", &InstantiateOptions::position, Attr::tooltip("In the parent, or in the world without one"))

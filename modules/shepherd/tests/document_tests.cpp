@@ -8,7 +8,7 @@ namespace {
 
 const char* const alienScene = R"({
   "format": "mutt.scene",
-  "version": 1,
+  "version": 2,
   "objects": [
     {
       "id": "0000000000000001",
@@ -115,4 +115,14 @@ TEST_CASE("components of a missing C++ module are kept unchanged") {
     REQUIRE(editor.document.undo().ok());
     REQUIRE(editor.document.undo().ok());
     CHECK(editor.text() == alienScene);
+}
+
+TEST_CASE("a scene from an older version is converted, and its file changes only when it is saved") {
+    const std::string old = R"({"format": "mutt.scene", "version": 1, "objects": []})";
+    HeadlessEditor editor({.files = {{"old.scene", old}}});
+    REQUIRE(editor.document.open("res://old.scene").ok());
+    CHECK(editor.engine.log().contains("res://old.scene was saved by an older version of the engine"));
+    CHECK(fileText(editor, "old.scene") == old);
+    REQUIRE(editor.document.save().ok());
+    CHECK(fileText(editor, "old.scene").find("\"version\": 2") != std::string::npos);
 }

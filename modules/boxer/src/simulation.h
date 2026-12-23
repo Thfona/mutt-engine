@@ -70,10 +70,14 @@ struct Shapes {
         std::vector<b2ShapeId> ids;
         b2ChainId chain = b2_nullChainId;
     };
+    struct Group {
+        std::uint32_t version = 0;
+        std::vector<Part> parts;
+    };
     Handle<Component> key;
     Handle<GameObject> object;
     Body* body = nullptr;
-    std::vector<Part> parts;
+    std::map<std::uint64_t, Group> groups;
     std::uint32_t revision = 0;
     std::uint64_t layer = 1;
     std::uint64_t mask = 0;
@@ -160,7 +164,8 @@ private:
     void refresh();
     void refreshBody(Body& body, float seconds);
     void refreshShapes(Shapes& shapes);
-    void createParts(Shapes& shapes, std::vector<ColliderShape> wanted);
+    void createParts(Shapes& shapes, std::vector<Shapes::Part>& parts, std::vector<ColliderShape> wanted);
+    void destroyParts(Shapes& shapes);
     void destroyPart(Shapes::Part& part);
     void updateMass(Body& body);
     std::pair<std::uint64_t, std::uint64_t> layerBits(const std::string& layer, const GameObject& object);

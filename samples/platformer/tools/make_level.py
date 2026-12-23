@@ -3,8 +3,10 @@
 Run it from anywhere: python samples/platformer/tools/make_level.py
 """
 
+import itertools
 import json
 import pathlib
+import re
 
 SCENES = pathlib.Path(__file__).resolve().parent.parent / "scenes"
 CHUNK = 32
@@ -72,12 +74,18 @@ def script(name):
     return ("Script", {"script": asset(f"scripts/{name}.lua")})
 
 
+def as_text(chunk):
+    """Groups repeated tiles, such as "31x3 -1 992x7"."""
+    groups = [(tile, len(list(same))) for tile, same in itertools.groupby(chunk)]
+    return " ".join(f"{count}x{tile}" if count > 1 else str(tile) for tile, count in groups)
+
+
 def tilemap(cells, **properties):
     chunks = {}
     for (x, y), tile in cells.items():
         chunk = chunks.setdefault((x // CHUNK, y // CHUNK), [-1] * CHUNK * CHUNK)
         chunk[y % CHUNK * CHUNK + x % CHUNK] = tile
-    named = {f"{x},{y}": chunk for (x, y), chunk in sorted(chunks.items())}
+    named = {f"{x},{y}": as_text(chunk) for (x, y), chunk in sorted(chunks.items())}
     return ("Tilemap", {"tileset": asset("tiles.tileset"), **properties, "cells": named})
 
 
@@ -147,33 +155,12 @@ def build(picture, manager):
 
 
 def write(name, objects):
-    text = json.dumps({"format": "mutt.scene", "version": 1, "objects": objects}, indent=2)
-    # One line for each short list, and for each row of tiles.
-    lines, result = text.split("\n"), []
-    i = 0
-    while i < len(lines):
-        if not lines[i].endswith("["):
-            result.append(lines[i])
-            i += 1
-            continue
-        end = i + 1
-        while lines[end].strip().rstrip(",").lstrip("-").replace(".", "", 1).isdigit():
-            end += 1
-        if end == i + 1:
-            result.append(lines[i])
-            i += 1
-            continue
-        numbers = [line.strip().rstrip(",") for line in lines[i + 1 : end]]
-        if len(numbers) <= 4:
-            result.append(lines[i] + ", ".join(numbers) + lines[end].strip())
-        else:
-            indent = " " * (len(lines[end]) - len(lines[end].lstrip()) + 2)
-            result.append(lines[i])
-            rows = [", ".join(numbers[r : r + CHUNK]) for r in range(0, len(numbers), CHUNK)]
-            result += [indent + row + ("," if r < len(rows) - 1 else "") for r, row in enumerate(rows)]
-            result.append(lines[end])
-        i = end + 1
-    (SCENES / name).write_text("\n".join(result) + "\n", encoding="utf-8", newline="\n")
+    text = json.dumps({"format": "mutt.scene", "version": 2, "objects": objects}, indent=2)
+    # One line for each list of numbers.
+    text = re.sub(
+        r"\[\s+([-\d.,\s]+?)\s+\]", lambda found: f"[{', '.join(part.strip() for part in found[1].split(','))}]", text
+    )
+    (SCENES / name).write_text(text + "\n", encoding="utf-8", newline="\n")
 
 
 def main():

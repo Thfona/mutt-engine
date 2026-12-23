@@ -55,7 +55,8 @@ struct SceneAsset {
 };
 
 // Prefabs have the same structure, and the same version.
-inline constexpr int sceneVersion = 1;
+// 2: the tiles of a tilemap are text (docs/specs/dachshund.md §5.5).
+inline constexpr int sceneVersion = 2;
 
 // See docs/specs/corgi.md §6. The text is the same every time for the same scene.
 Result<std::string> writeScene(const Scene& scene);

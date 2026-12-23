@@ -1,0 +1,11 @@
+{
+  "format": "mutt.tileset",
+  "version": 1,
+  "texture": { "path": "res://coin.png" },
+  "tileSize": [16, 16],
+  "tiles": {
+    "1": { "collision": "full" },
+    "2": { "collision": [[0, 0], [16, 0], [16, 16]] },
+    "3": { "oneWay": true }
+  }
+}

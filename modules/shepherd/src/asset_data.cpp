@@ -105,7 +105,18 @@ Result<void> changeTileset(Document& document, const std::string& path, std::str
                 points.emplace_back(Array{point.x, point.y});
             }
             entry.set("collision", std::move(points));
-        } else {
+        }
+        if (tile.oneWay) {
+            entry.set("oneWay", true);
+        }
+        if (!tile.properties.empty()) {
+            Object properties;
+            for (const auto& [key, value] : tile.properties) {
+                properties.set(key, value);
+            }
+            entry.set("properties", std::move(properties));
+        }
+        if (entry.empty()) {
             continue;
         }
         tiles.set(std::to_string(number), std::move(entry));
@@ -118,9 +129,25 @@ Result<void> setCollision(Document& document, const std::string& path, const std
                           const dachshund::Tile& collision) {
     MUTT_TRY_ASSIGN(TilesetData data, readTileset(document, path));
     for (const int tile : tiles) {
-        data.tiles[tile] = collision;
+        data.tiles[tile].collision = collision.collision;
+        data.tiles[tile].polygon = collision.polygon;
+        data.tiles[tile].oneWay = collision.oneWay;
     }
     return changeTileset(document, path, "Change Collision", data);
+}
+
+Result<void> setTileProperty(Document& document, const std::string& path, int tile, const std::string& name,
+                             std::optional<collie::Value> value) {
+    if (name.empty()) {
+        return Error(ErrorCode::InvalidArgument, "a property needs a name");
+    }
+    MUTT_TRY_ASSIGN(TilesetData data, readTileset(document, path));
+    if (value) {
+        data.tiles[tile].properties.insert_or_assign(name, *std::move(value));
+    } else {
+        data.tiles[tile].properties.erase(name);
+    }
+    return changeTileset(document, path, "Change Tile Property", data);
 }
 
 std::optional<std::vector<Vec2>> collisionShape(std::vector<Vec2> points) {

@@ -411,7 +411,7 @@ Selecting an object under a `Canvas` switches the Scene view to that canvas, sho
 |---|---|
 | Assets | Play audio, and preview fonts with sample text |
 | Animation | Events on frames, and the lists for [states](poodle.md#31-m2-states) |
-| Tiles | Tile properties, one-way tiles |
+| Tiles | Tile properties, which are added, changed, and removed below the large view of a tile, and one-way tiles as a fourth kind of collision |
 | Stats | [Profiling](beagle.md#32-m2-profiling) and the [resource report](beagle.md#33-m2-resource-report) |
 | Project settings | Pages for Audio, Resolution, and Export, and input contexts |
 | Scene view | Camera bounds as a rectangle that can be dragged |

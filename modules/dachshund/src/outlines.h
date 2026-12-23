@@ -1,50 +1,79 @@
 #pragma once
 
+#include <array>
+#include <cstdint>
 #include <functional>
 #include <map>
-#include <unordered_map>
+#include <set>
 #include <vector>
 
+#include "mutt/basenji/jobs.h"
 #include "mutt/dachshund/tilemap.h"
 
 namespace mutt::dachshund {
 
-struct CellHash {
-    std::size_t operator()(Cell cell) const {
-        const std::uint64_t bits =
-            (std::uint64_t{static_cast<std::uint32_t>(cell.x)} << 32) | static_cast<std::uint32_t>(cell.y);
-        return static_cast<std::size_t>((bits * 0x9E3779B97F4A7C15u) >> 16);
-    }
+// Exact positions, so that neighbours always agree on where their borders meet. A tile is `unit` wide and high.
+struct TilePoint {
+    std::int64_t x = 0;
+    std::int64_t y = 0;
+    friend auto operator<=>(const TilePoint&, const TilePoint&) = default;
 };
 
-// Merges solid cells into outlines, so that there are no seams between them. See docs/specs/dachshund.md §4.
-class Outlines {
+// The solid area of a tile: convex, counterclockwise, and relative to the bottom left corner of its cell.
+class TileShape {
 public:
-    using Loop = std::vector<Cell>;  // corners of cells, with the solid side on the left
+    static constexpr std::int64_t unit = 1 << 16;
 
-    // Whether a cell is completely solid.
-    void set(Cell cell, bool solid);
-    void clear();
-    // Recalculates only connected groups that changed.
-    void update();
+    explicit TileShape(const std::vector<TilePoint>& points);
 
-    // Every closed outline. Each has at least four corners, and none touches itself.
-    template <class Function>
-    void each(Function&& function) const {
-        for (const auto& [id, loops] : groups_) {
-            for (const Loop& loop : loops) {
-                function(loop);
-            }
-        }
-    }
+    // The part of a side of the cell that is solid. Sides are bottom, right, top, and left. Empty if low == high.
+    struct Side {
+        std::int64_t low = 0;
+        std::int64_t high = 0;
+    };
+    const std::array<Side, 4>& sides() const { return sides_; }
+    // Edges that are not on a side of the cell.
+    const std::vector<std::array<TilePoint, 2>>& inner() const { return inner_; }
 
 private:
-    static std::vector<Loop> trace(std::vector<Cell> cells, const std::function<bool(Cell)>& solid);
+    std::array<Side, 4> sides_{};
+    std::vector<std::array<TilePoint, 2>> inner_;
+};
 
-    std::unordered_map<Cell, int, CellHash> solid_;  // the group of each solid cell
-    std::map<int, std::vector<Loop>> groups_;
-    std::vector<Cell> changed_;
-    int nextGroup_ = 1;
+// Merges solid tiles into outlines, so that there are no seams between them. Each chunk has the parts of the outlines that
+// belong to its own cells, so a change only concerns the chunks around it. See docs/specs/dachshund.md §4.
+class Outlines {
+public:
+    // With the solid side on the left. If it is not closed, the first and the last point belong to the neighbouring parts.
+    struct Line {
+        std::vector<TilePoint> points;
+        bool closed = false;
+    };
+    // The shape of the tile in a cell, or nullptr. Called on several threads at once.
+    using Lookup = std::function<const TileShape*(Cell)>;
+    struct Chunk {
+        std::vector<Line> lines;
+        std::uint32_t version = 0;
+    };
+
+    // Something in the cell changed, which can also concern the chunks next to it.
+    void touch(Cell cell);
+    void touchChunk(Cell chunk) { changed_.insert(chunk); }
+    void clear();
+    // All parts have to be used again, although they are the same.
+    void renew();
+    // Recalculates only what changed. Many chunks are shared among the workers, while this waits for them.
+    void update(const Lookup& lookup, basenji::JobSystem& jobs);
+
+    // Only chunks with at least one line.
+    const std::map<Cell, Chunk>& chunks() const { return chunks_; }
+
+private:
+    static std::vector<Line> trace(Cell chunk, const Lookup& lookup);
+
+    std::map<Cell, Chunk> chunks_;
+    std::set<Cell> changed_;
+    std::uint32_t version_ = 0;
 };
 
 }  // namespace mutt::dachshund

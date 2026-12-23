@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -118,6 +119,8 @@ Result<Value> parse(std::string_view text, Format format = Format::Json);
 Result<std::string> write(const Value& value, Format format = Format::Json);
 
 class Migrations;
+// The "version" entry of a file. Empty if there is none.
+std::optional<int> versionOf(std::string_view text);
 // Parses a file and checks its "format" and "version" entries (docs/specs/collie.md §4). Older versions are converted if
 // there are migrations for them. savedVersion receives the version in the text.
 Result<Object> parseFile(std::string_view text, std::string_view format, int currentVersion,

@@ -87,3 +87,15 @@ TEST_CASE("the assets of the sample load") {
     engine.run(10);
     CHECK(engine.log().errorCount() == 0);
 }
+
+TEST_CASE("the level of the sample as it was saved in version 1 still loads, with the same content") {
+    HeadlessEngine engine(platformer());
+    engine.loadScene("res://scenes/level1.scene");
+    const auto current = corgi::writeScene(engine.world().scene());
+    const auto old = engine.platform().files().readText(MUTT_SOURCE_FOLDER "/modules/terrier/tests/old_files/level_version1.scene");
+    REQUIRE(old.ok());
+
+    REQUIRE(engine.world().loadSceneText(*old, "res://old.scene").ok());
+
+    CHECK(*corgi::writeScene(engine.world().scene()) == *current);
+}
