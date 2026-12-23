@@ -2,6 +2,7 @@
 mutt_add_module(shepherd
   SOURCES
     src/asset_commands.cpp
+    src/asset_data.cpp
     src/command.cpp
     src/document.cpp
     src/game_platform.cpp
@@ -88,6 +89,7 @@ if(MUTT_BUILD_TESTS)
   mutt_add_tests(shepherd
     SOURCES
       tests/asset_command_tests.cpp
+      tests/asset_data_tests.cpp
       tests/document_tests.cpp
       tests/history_tests.cpp
       tests/play_tests.cpp
