@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -33,6 +34,13 @@ public:
     // What saving would write.
     Result<std::string> text() const { return corgi::writeScene(scene()); }
 
+    // Whether another program changed the file since it was opened or saved. Reads the file only if its size or time
+    // differ, so this can be called often.
+    bool isChangedOnDisk();
+    // The answers to that: opens the new file, or keeps the open version, which then has unsaved changes.
+    Result<void> reload() { return open(std::string(path_)); }
+    void keepOpenVersion();
+
     // --- Content ---
 
     corgi::World& world() const { return *world_; }
@@ -52,12 +60,16 @@ private:
     friend class CommandScope;
 
     void replaced(std::string path);
+    void remember(std::string text);
     Result<void> apply(const Command& command, bool forward);
     Result<std::string> filePath(const std::string& path) const;
 
     Engine& engine_;
     std::unique_ptr<corgi::World> world_;
     std::string path_;
+    // The file as it was last read or written.
+    std::string fileText_;
+    std::optional<newfoundland::FileStamp> fileStamp_;
     History history_;
     bool editing_ = false;
     mutable std::unordered_map<Id64, Handle<corgi::GameObject>> byId_;

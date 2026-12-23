@@ -1,0 +1,110 @@
+#pragma once
+
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "gui.h"
+#include "mutt/shepherd/command.h"
+#include "mutt/shepherd/document.h"
+#include "mutt/shepherd/project_files.h"
+#include "mutt/shepherd/run_editor.h"
+#include "mutt/shepherd/selection.h"
+#include "mutt/shepherd/transform_tool.h"
+
+namespace mutt::shepherd::ui {
+
+// A short message in the corner of the window. Problems stay until they are clicked.
+struct Notice {
+    std::string text;
+    bool problem = false;
+    double shownAt = -1.0;  // seconds, set when it is drawn first
+};
+
+class Notices {
+public:
+    void inform(std::string text) { list_.push_back({std::move(text)}); }
+    void warn(std::string text);
+    // Returns whether it worked.
+    bool check(const Result<void>& result);
+    void draw();
+    const std::vector<Notice>& list() const { return list_; }
+
+private:
+    std::vector<Notice> list_;
+};
+
+// The open project, and everything that the panels share.
+class Session {
+public:
+    // The devices must outlive the session.
+    static Result<std::unique_ptr<Session>> open(newfoundland::Platform& platform, dalmatian::GpuDevice& gpu,
+                                                 const std::string& folder, const EditorHost& host, Notices& notices);
+    ~Session();
+    Session(const Session&) = delete;
+    Session& operator=(const Session&) = delete;
+
+    newfoundland::Platform& platform() const { return platform_; }
+    Engine& engine() const { return *engine_; }
+    Document& document() const { return *document_; }
+    Notices& notices() const { return notices_; }
+    // The size of the game's window, which decides how much a camera shows.
+    dalmatian::PixelSize windowShape() const { return windowShape_; }
+    Selection selection;
+    ProjectState state;
+    TransformTool tool = TransformTool::Move;
+
+    // --- One command for as long as the user holds a control ---
+
+    // Makes a change that belongs to the control that is active now. If there is none, the command is complete at the
+    // end of the frame.
+    void change(const std::string& name, const std::function<void(CommandScope&)>& make);
+    // Called after the panels in every frame. Escape gives up the change.
+    void endFrame();
+    // Before anything else that needs the document.
+    void finishChange();
+    // Whether a control or a handle is being used, so that no other command can start.
+    bool isBusy() const { return scope_ != nullptr || drag.has_value(); }
+    std::optional<TransformDrag> drag;
+
+    // Runs at the end of the frame, because objects must not come or go while a panel goes through them. Dropped if a
+    // control or a handle is still being used then.
+    void later(std::function<void()> action) { later_.push_back(std::move(action)); }
+
+    // --- Commands of menus and shortcuts, for the selected objects ---
+
+    void createObject(const std::string& name, Id64 parent, const std::vector<std::string_view>& components = {});
+    void deleteSelection();
+    void duplicateSelection();
+    bool copySelection();
+    void cutSelection();
+    void paste();
+    void selectAll();
+    void undo();
+    void redo();
+    // Shows a result of a command that creates objects by selecting them.
+    void selectCreated(const Result<std::vector<Id64>>& created);
+
+    // The Hierarchy starts to rename this object.
+    Id64 renaming;
+    // The Scene view shows the selection in the next frame.
+    bool frameSelection = false;
+
+    Result<void> saveState();
+
+private:
+    Session(newfoundland::Platform& platform, Notices& notices) : platform_(platform), notices_(notices) {}
+
+    newfoundland::Platform& platform_;
+    Notices& notices_;
+    std::unique_ptr<Engine> engine_;
+    std::unique_ptr<Document> document_;
+    dalmatian::PixelSize windowShape_{1280, 720};
+    std::unique_ptr<CommandScope> scope_;
+    ImGuiID scopeControl_ = 0;
+    std::vector<std::function<void()>> later_;
+};
+
+}  // namespace mutt::shepherd::ui

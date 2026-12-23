@@ -1,0 +1,232 @@
+#include "session.h"
+
+#include <algorithm>
+#include <utility>
+
+#include "imgui_internal.h"
+#include "mutt/beagle/log.h"
+#include "mutt/engine/engine.h"
+#include "mutt/engine/window_settings.h"
+#include "mutt/shepherd/object_commands.h"
+
+namespace mutt::shepherd::ui {
+
+void Notices::warn(std::string text) {
+    MUTT_LOG_WARN("shepherd", "{}", text);
+    // The same problem once is enough.
+    std::erase_if(list_, [&](const Notice& notice) { return notice.text == text; });
+    list_.push_back({std::move(text), true});
+}
+
+bool Notices::check(const Result<void>& result) {
+    if (!result) {
+        warn(result.error().text());
+    }
+    return result.ok();
+}
+
+void Notices::draw() {
+    constexpr double seconds = 5.0;
+    const double now = ImGui::GetTime();
+    std::erase_if(list_, [&](const Notice& notice) {
+        return !notice.problem && notice.shownAt >= 0.0 && now - notice.shownAt > seconds;
+    });
+    const ImGuiViewport& viewport = *ImGui::GetMainViewport();
+    const float gap = ImGui::GetFontSize() * 0.6f;
+    const float width = ImGui::GetFontSize() * 24.0f;
+    float bottom = viewport.WorkPos.y + viewport.WorkSize.y - gap;
+    std::optional<std::size_t> closed;
+    for (std::size_t i = list_.size(); i-- > 0;) {
+        Notice& notice = list_[i];
+        notice.shownAt = notice.shownAt < 0.0 ? now : notice.shownAt;
+        ImGui::SetNextWindowPos({viewport.WorkPos.x + viewport.WorkSize.x - gap, bottom}, ImGuiCond_Always, {1, 1});
+        ImGui::SetNextWindowSizeConstraints({0, 0}, {width, viewport.WorkSize.y});
+        ImGui::SetNextWindowBgAlpha(0.95f);
+        const std::string name = "##notice" + std::to_string(i);
+        ImGui::Begin(name.c_str(), nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDocking |
+                         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+                         ImGuiWindowFlags_NoNav);
+        ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
+        if (notice.problem) {
+            warningIcon("Click to close");
+            ImGui::SameLine();
+        }
+        ImGui::PushTextWrapPos(width - gap);
+        ImGui::TextUnformatted(notice.text.c_str());
+        ImGui::PopTextWrapPos();
+        if (ImGui::IsWindowHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+            closed = i;
+        }
+        bottom -= ImGui::GetWindowSize().y + gap * 0.5f;
+        ImGui::End();
+    }
+    if (closed) {
+        list_.erase(list_.begin() + static_cast<std::ptrdiff_t>(*closed));
+    }
+}
+
+Result<std::unique_ptr<Session>> Session::open(newfoundland::Platform& platform, dalmatian::GpuDevice& gpu,
+                                               const std::string& folder, const EditorHost& host, Notices& notices) {
+    const newfoundland::FileSystem& files = platform.files();
+    EngineOptions options;
+    MUTT_TRY_ASSIGN(options.project, loadProject(files, folder));
+    options.gpu = &gpu;
+    // Playing must not touch the saves of a player.
+    options.userFolder = newfoundland::joinPath(folder, ".mutt-cache/user");
+    MUTT_TRY(files.createFolder(options.userFolder));
+    // Also in release builds, because the editor changes assets.
+    options.indexSource = labrador::IndexSource::Scan;
+    if (host.modules) {
+        options.modules = host.modules();
+    }
+    std::unique_ptr<Session> session(new Session(platform, notices));
+    MUTT_TRY_ASSIGN(session->engine_, Engine::create(platform, std::move(options)));
+    session->document_ = std::make_unique<Document>(*session->engine_);
+    session->state = loadProjectState(files, folder);
+    if (const auto window = readWindowSettings(session->engine_->project())) {
+        session->windowShape_ = {std::max(window->width, 1), std::max(window->height, 1)};
+    }
+
+    const std::string& start = session->engine_->project().startScene;
+    const std::string scene = session->state.scene.empty() ? start : session->state.scene;
+    session->document_->create();
+    if (!scene.empty()) {
+        Result<void> opened = session->document_->open(scene);
+        if (!opened && scene != start && !start.empty()) {
+            opened = session->document_->open(start);  // the last scene may have been deleted
+        }
+        notices.check(opened);
+    }
+    return session;
+}
+
+Session::~Session() {
+    drag.reset();
+    scope_.reset();
+}
+
+void Session::change(const std::string& name, const std::function<void(CommandScope&)>& make) {
+    const ImGuiID control = ImGui::GetActiveID();
+    if (drag || (scope_ && control != scopeControl_)) {
+        return;
+    }
+    if (!scope_) {
+        scope_ = std::make_unique<CommandScope>(*document_, name);
+        scopeControl_ = control;
+    }
+    make(*scope_);
+}
+
+void Session::endFrame() {
+    if (scope_) {
+        if (scopeControl_ != 0 && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+            scope_->cancel();
+            scope_.reset();
+            ImGui::ClearActiveID();
+        } else if (scopeControl_ == 0 || ImGui::GetActiveID() != scopeControl_ || scope_->error()) {
+            finishChange();
+        }
+    }
+    const auto actions = std::exchange(later_, {});
+    for (const auto& action : actions) {
+        if (!isBusy()) {
+            action();
+        }
+    }
+}
+
+void Session::finishChange() {
+    if (scope_) {
+        notices_.check(scope_->commit());
+        scope_.reset();
+    }
+}
+
+void Session::selectCreated(const Result<std::vector<Id64>>& created) {
+    if (created) {
+        selection.set(*created);
+    } else {
+        notices_.warn(created.error().text());
+    }
+}
+
+void Session::createObject(const std::string& name, Id64 parent,
+                           const std::vector<std::string_view>& components) {
+    const auto* object = document_->find(parent);
+    const Vec2 position = object ? object->transform().worldPosition() : state.viewPosition;
+    const auto created = shepherd::createObject(*document_, name, parent, position, components);
+    if (created) {
+        selection.set({*created});
+        renaming = *created;
+    } else {
+        notices_.warn(created.error().text());
+    }
+}
+
+void Session::deleteSelection() {
+    if (!isBusy() && !selection.existing(*document_).empty()) {
+        notices_.check(deleteObjects(*document_, selection.ids()));
+    }
+}
+
+void Session::duplicateSelection() {
+    if (!isBusy() && !selection.existing(*document_).empty()) {
+        selectCreated(duplicateObjects(*document_, selection.ids()));
+    }
+}
+
+bool Session::copySelection() {
+    if (isBusy() || selection.existing(*document_).empty()) {
+        return false;
+    }
+    const auto text = copyObjects(*document_, selection.ids());
+    if (!text) {
+        notices_.warn(text.error().text());
+        return false;
+    }
+    return notices_.check(platform_.setClipboardText(*text));
+}
+
+void Session::cutSelection() {
+    if (copySelection()) {
+        deleteSelection();
+    }
+}
+
+void Session::paste() {
+    if (isBusy()) {
+        return;
+    }
+    // Other text on the clipboard is not a mistake.
+    if (const std::string text = platform_.clipboardText(); isClipboardText(text)) {
+        selectCreated(pasteObjects(*document_, text));
+    }
+}
+
+void Session::selectAll() {
+    std::vector<Id64> all;
+    for (const auto& root : document_->scene().roots()) {
+        forEachInTree(*root, [&](const corgi::GameObject& object) { all.push_back(object.fileId()); });
+    }
+    selection.set(std::move(all));
+}
+
+void Session::undo() {
+    if (!isBusy()) {
+        notices_.check(document_->undo());
+    }
+}
+
+void Session::redo() {
+    if (!isBusy()) {
+        notices_.check(document_->redo());
+    }
+}
+
+Result<void> Session::saveState() {
+    state.scene = document_->path();
+    return saveProjectState(platform_.files(), engine_->project().folder, state);
+}
+
+}  // namespace mutt::shepherd::ui

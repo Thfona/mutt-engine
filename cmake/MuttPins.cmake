@@ -18,3 +18,7 @@ set(MUTT_CATCH2_HASH "SHA256=d16bd1b8b2364918bd472cb216394acb93bde6784890df0d91b
 # SDL_shadercross has no releases, so it is pinned by commit (DEC-027).
 set(MUTT_SHADERCROSS_REPOSITORY "https://github.com/libsdl-org/SDL_shadercross.git")
 set(MUTT_SHADERCROSS_COMMIT "45ffcfb83004651755c816c196666d0d7456ee63")
+
+# For the editor only.
+set(MUTT_IMGUI_URL "https://github.com/ocornut/imgui/archive/refs/tags/v1.93.1-docking.tar.gz")
+set(MUTT_IMGUI_HASH "SHA256=055a0b9023905e7ad9c0852706a7b19ca4cc8a34e56f4b25732edb9d8efda961")

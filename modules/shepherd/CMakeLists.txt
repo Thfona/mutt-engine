@@ -4,13 +4,91 @@ mutt_add_module(shepherd
     src/command.cpp
     src/document.cpp
     src/history.cpp
+    src/inspection.cpp
+    src/object_commands.cpp
+    src/project_files.cpp
+    src/scene_queries.cpp
+    src/selection.cpp
+    src/transform_tool.cpp
   DEPENDS engine)
+
+# Dear ImGui is a set of source files, and its settings are in ui/imgui_settings.h.
+function(mutt_add_imgui target)
+  add_library(${target} STATIC
+    "${imgui_SOURCE_DIR}/imgui.cpp"
+    "${imgui_SOURCE_DIR}/imgui_draw.cpp"
+    "${imgui_SOURCE_DIR}/imgui_tables.cpp"
+    "${imgui_SOURCE_DIR}/imgui_widgets.cpp"
+    "${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp"
+    "${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp"
+    "${imgui_SOURCE_DIR}/backends/imgui_impl_sdlgpu3.cpp")
+  target_include_directories(${target} SYSTEM PUBLIC "${imgui_SOURCE_DIR}" "${imgui_SOURCE_DIR}/backends")
+  target_include_directories(${target} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/ui")
+  target_compile_definitions(${target} PUBLIC IMGUI_USER_CONFIG="imgui_settings.h" ${ARGN})
+  target_link_libraries(${target} PUBLIC mutt_basenji SDL3::SDL3)
+  target_compile_features(${target} PUBLIC cxx_std_20)
+  set_target_properties(${target} PROPERTIES FOLDER third-party)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /w /utf-8)
+  else()
+    target_compile_options(${target} PRIVATE -w)
+  endif()
+endfunction()
+
+# The panels. They only show state and send commands.
+set(MUTT_SHEPHERD_UI_SOURCES
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/editor.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/gui.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/hierarchy_panel.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/inspector_panel.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/scene_panel.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/sdl_gui.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/session.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/start_screen.cpp")
+
+mutt_add_imgui(mutt_imgui)
+add_library(mutt_shepherd_ui STATIC ui/run_editor.cpp ${MUTT_SHEPHERD_UI_SOURCES})
+target_link_libraries(mutt_shepherd_ui
+  PUBLIC mutt_shepherd
+  PRIVATE mutt_compiler mutt_imgui mutt_newfoundland_interop mutt_dalmatian_interop)
+set_target_properties(mutt_shepherd_ui PROPERTIES FOLDER modules)
+
+add_executable(shepherd app/main.cpp)
+if(WIN32)
+  target_sources(shepherd PRIVATE ../whippet/src/whippet.manifest)
+endif()
+target_link_libraries(shepherd PRIVATE mutt_shepherd_ui mutt_compiler)
 
 if(MUTT_BUILD_TESTS)
   mutt_add_tests(shepherd
     SOURCES
       tests/document_tests.cpp
       tests/history_tests.cpp
+      tests/inspection_tests.cpp
+      tests/object_command_tests.cpp
+      tests/project_file_tests.cpp
+      tests/scene_query_tests.cpp
+      tests/transform_tool_tests.cpp
       tests/undo_tests.cpp
     LIBRARIES mutt_terrier)
+endif()
+
+if(MUTT_BUILD_TESTS)
+  # The panels again, with a Dear ImGui that tells the tests where every control is.
+  mutt_add_imgui(mutt_imgui_testing IMGUI_ENABLE_TEST_ENGINE)
+  mutt_add_tests(shepherd TARGET mutt_shepherd_ui_tests
+    SOURCES
+      tests/ui_driver.cpp
+      tests/ui_tests.cpp
+      ${MUTT_SHEPHERD_UI_SOURCES}
+    LIBRARIES mutt_terrier mutt_imgui_testing mutt_newfoundland_interop mutt_dalmatian_interop)
+  mutt_add_tests(shepherd TARGET mutt_shepherd_picture_tests
+    SOURCES
+      tests/ui_driver.cpp
+      tests/ui_picture_tests.cpp
+      ${MUTT_SHEPHERD_UI_SOURCES}
+    LIBRARIES mutt_terrier mutt_imgui_testing mutt_newfoundland_interop mutt_dalmatian_interop
+    LABELS gpu)
+  target_compile_definitions(mutt_shepherd_picture_tests PRIVATE
+    MUTT_OUTPUT_FOLDER="${CMAKE_BINARY_DIR}/test-output")
 endif()
