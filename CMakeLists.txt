@@ -28,6 +28,7 @@ include(MuttCompiler)
 include(MuttDependencies)
 include(MuttModule)
 include(MuttShaders)
+include(MuttGame)
 
 add_subdirectory(modules/basenji)
 add_subdirectory(modules/beagle)
@@ -46,6 +47,14 @@ add_subdirectory(engine)
 add_subdirectory(modules/whippet)
 if(MUTT_BUILD_EDITOR)
   add_subdirectory(modules/shepherd)
+endif()
+# mutt_add_game takes its files from here. A copy of the engine has them in one folder.
+set(MUTT_GAME_FILES "${PROJECT_BINARY_DIR}/game-files")
+file(COPY cmake/package/game_main.cpp.in cmake/package/editor_main.cpp.in modules/whippet/src/whippet.manifest
+  modules/shepherd/resources/shepherd.rc modules/shepherd/resources/shepherd.ico
+  DESTINATION "${MUTT_GAME_FILES}")
+if(PROJECT_IS_TOP_LEVEL)
+  include(MuttInstall)
 endif()
 add_subdirectory(samples)
 if(MUTT_BUILD_TESTS)

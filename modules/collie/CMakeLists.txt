@@ -6,7 +6,7 @@ mutt_add_module(collie
     src/serialize.cpp
     src/value.cpp
   DEPENDS basenji beagle
-  PRIVATE_LIBRARIES nlohmann_json::nlohmann_json)
+  PRIVATE_LIBRARIES $<BUILD_INTERFACE:nlohmann_json::nlohmann_json>)
 
 mutt_add_tests(collie
   SOURCES

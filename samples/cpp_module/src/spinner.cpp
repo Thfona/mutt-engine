@@ -31,3 +31,5 @@ void SpinnerModule::registerTypes(mutt::collie::TypeRegistry& registry) {
 }
 
 }  // namespace sample
+
+MUTT_GAME_MODULE(spinner, sample::SpinnerModule);

@@ -32,8 +32,9 @@ function(mutt_add_imgui target)
     "${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp"
     "${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp"
     "${imgui_SOURCE_DIR}/backends/imgui_impl_sdlgpu3.cpp")
-  target_include_directories(${target} SYSTEM PUBLIC "${imgui_SOURCE_DIR}" "${imgui_SOURCE_DIR}/backends")
-  target_include_directories(${target} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/ui")
+  target_include_directories(${target} SYSTEM PUBLIC
+    "$<BUILD_INTERFACE:${imgui_SOURCE_DIR}>" "$<BUILD_INTERFACE:${imgui_SOURCE_DIR}/backends>")
+  target_include_directories(${target} PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/ui>")
   target_compile_definitions(${target} PUBLIC IMGUI_USER_CONFIG="imgui_settings.h" ${ARGN})
   target_link_libraries(${target} PUBLIC mutt_basenji SDL3::SDL3)
   target_compile_features(${target} PUBLIC cxx_std_20)
@@ -74,7 +75,12 @@ mutt_add_imgui(mutt_imgui)
 add_library(mutt_shepherd_ui STATIC ui/run_editor.cpp ${MUTT_SHEPHERD_UI_SOURCES})
 target_link_libraries(mutt_shepherd_ui
   PUBLIC mutt_shepherd
-  PRIVATE mutt_compiler mutt_imgui mutt_newfoundland_interop mutt_dalmatian_interop)
+  PRIVATE
+    mutt_imgui
+    $<BUILD_INTERFACE:mutt_compiler>
+    $<BUILD_INTERFACE:mutt_newfoundland_interop>
+    $<BUILD_INTERFACE:mutt_dalmatian_interop>)
+add_library(mutt::shepherd_ui ALIAS mutt_shepherd_ui)
 target_include_directories(mutt_shepherd_ui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/resources")
 add_dependencies(mutt_shepherd_ui mutt_shepherd_resources)
 set_target_properties(mutt_shepherd_ui PROPERTIES FOLDER modules)

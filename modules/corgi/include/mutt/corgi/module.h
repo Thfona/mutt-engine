@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <string_view>
 
 #include "mutt/collie/registry.h"
@@ -27,6 +28,15 @@ public:
 };
 
 }  // namespace mutt::corgi
+
+// Tells mutt_add_game how to create the module of a game. It belongs outside of any namespace, in one source file of the
+// library. The first name is the one of the library in CMake.
+#define MUTT_GAME_MODULE(library, Type)                              \
+    std::unique_ptr<::mutt::corgi::Module> mutt_create_##library();  \
+    std::unique_ptr<::mutt::corgi::Module> mutt_create_##library() { \
+        return std::make_unique<Type>();                             \
+    }                                                                \
+    static_assert(true, "a semicolon follows")
 
 namespace mutt {
 using corgi::Module;

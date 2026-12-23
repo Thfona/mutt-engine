@@ -5,7 +5,7 @@ mutt_add_module(basenji
     src/math.cpp
     src/string_id.cpp)
 
-target_compile_definitions(mutt_basenji PUBLIC MUTT_DEV=$<BOOL:${MUTT_DEVELOPMENT}>)
+target_compile_definitions(mutt_basenji PUBLIC MUTT_DEV=$<NOT:$<CONFIG:Release,MinSizeRel>>)
 find_package(Threads REQUIRED)
 target_link_libraries(mutt_basenji PUBLIC Threads::Threads)
 
