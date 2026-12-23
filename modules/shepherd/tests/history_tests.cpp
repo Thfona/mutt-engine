@@ -10,7 +10,7 @@ namespace {
 Command command(const std::string& name, std::size_t bytes = 0) {
     corgi::ObjectState state;
     state.data.set("text", std::string(bytes, 'x'));
-    return {name, {{Id64{1}, std::nullopt, state}}};
+    return {.name = name, .objects = {{Id64{1}, std::nullopt, state}}};
 }
 
 }  // namespace

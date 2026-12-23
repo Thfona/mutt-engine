@@ -69,6 +69,7 @@ private:
     void replaced(std::string path);
     void remember(std::string text);
     Result<void> apply(const Command& command, bool forward);
+    Result<void> applyTiles(std::span<const TilePatch> patches, bool forward);
     Result<void> applyFiles(const Command& command, bool forward);
     // Renamed layers get their current names.
     void renameLayers();

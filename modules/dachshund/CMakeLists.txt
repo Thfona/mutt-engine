@@ -1,5 +1,6 @@
 mutt_add_module(dachshund
   SOURCES
+    src/cells.cpp
     src/dachshund_module.cpp
     src/outlines.cpp
     src/tilemap.cpp
@@ -8,6 +9,7 @@ mutt_add_module(dachshund
 
 mutt_add_tests(dachshund
   SOURCES
+    tests/cell_tests.cpp
     tests/tile_collision_tests.cpp
     tests/tilemap_tests.cpp
     tests/tileset_tests.cpp)

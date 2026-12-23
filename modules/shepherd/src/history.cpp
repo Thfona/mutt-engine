@@ -37,6 +37,9 @@ std::size_t Command::size() const {
         size += sizeof(ObjectPatch) + (patch.before ? sizeOf(patch.before->data) : 0) +
                 (patch.after ? sizeOf(patch.after->data) : 0);
     }
+    for (const TilePatch& patch : tiles) {
+        size += sizeof(TilePatch) + (patch.before.size() + patch.after.size()) * sizeof(dachshund::CellTile);
+    }
     for (const FileMove& move : moves) {
         size += sizeof(FileMove) + move.from.size() + move.to.size();
     }

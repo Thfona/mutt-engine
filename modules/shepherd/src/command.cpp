@@ -6,6 +6,7 @@
 
 #include "mutt/basenji/assert.h"
 #include "mutt/beagle/log.h"
+#include "mutt/dachshund/tilemap.h"
 
 namespace mutt::shepherd {
 
@@ -39,12 +40,8 @@ ObjectEdit& ObjectEdit::reset(Id64 id, std::string_view property) {
 }
 
 Component* ObjectEdit::component(Id64 id) const {
-    if (const GameObject* object = scope_->scene_.find(id_)) {
-        for (Component* candidate : object->allComponents()) {
-            if (candidate->fileId() == id && !candidate->isDestroyed()) {
-                return candidate;
-            }
-        }
+    if (Component* found = findComponent(scope_->scene_, id_, id)) {
+        return found;
     }
     scope_->fail(Error(ErrorCode::NotFound, std::format("there is no component {}", id.toString())));
     return nullptr;
@@ -130,6 +127,34 @@ void ObjectEdit::change(Component& component, std::string_view name, std::option
     if (own) {
         component.gameObject().addRequirements(component.requirements());
     }
+}
+
+ObjectEdit& ObjectEdit::setTiles(Id64 id, std::span<const dachshund::CellTile> cells) {
+    auto* tilemap = findTilemap(scope_->scene_, id_, id);
+    if (!tilemap) {
+        scope_->fail(Error(ErrorCode::NotFound, std::format("there is no tilemap {}", id.toString())));
+        return *this;
+    }
+    // Once the object is touched, its data already has the map as it was then.
+    const bool record = scope_->document_ && !scope_->touched_.contains(id_);
+    std::vector<dachshund::CellTile> before;
+    if (record) {
+        before.reserve(cells.size());
+        for (const dachshund::CellTile& cell : cells) {
+            before.push_back({cell.cell, tilemap->getTile(cell.cell.x, cell.cell.y)});
+        }
+    }
+    if (auto result = tilemap->setTiles(cells); !result) {
+        scope_->fail(std::move(result).error());
+        return *this;
+    }
+    if (record) {
+        auto& changed = scope_->tiles_[{id_, id}];
+        for (std::size_t i = 0; i < cells.size(); ++i) {
+            changed.try_emplace(cells[i].cell, CommandScope::Cells{before[i].tile, 0}).first->second.after = cells[i].tile;
+        }
+    }
+    return *this;
 }
 
 ObjectEdit& ObjectEdit::setParent(Id64 parentId, corgi::Keep keep, int index) {
@@ -320,13 +345,30 @@ void CommandScope::fail(Error error) {
     }
 }
 
+std::vector<TilePatch> CommandScope::tilePatches() const {
+    std::vector<TilePatch> patches;
+    for (const auto& [place, cells] : tiles_) {
+        TilePatch patch{.object = place.first, .component = place.second};
+        for (const auto& [cell, tiles] : cells) {
+            if (tiles.before != tiles.after) {
+                patch.before.push_back({cell, tiles.before});
+                patch.after.push_back({cell, tiles.after});
+            }
+        }
+        if (!patch.before.empty()) {
+            patches.push_back(std::move(patch));
+        }
+    }
+    return patches;
+}
+
 Result<Command> CommandScope::finish() const {
     if (deleted_) {
         corgi::clearDeadReferences(scene_.scene());
     }
     const Places after = places();
     const Places& before = placesBefore_ ? *placesBefore_ : after;
-    Command command{name_, {}};
+    Command command{.name = name_, .tiles = tilePatches()};
     for (const auto& [id, data] : before_) {
         const GameObject* object = scene_.find(id);
         ObjectPatch patch{id, {}, {}};
@@ -368,7 +410,7 @@ Result<void> CommandScope::commit() {
     if (placesBefore_) {
         scene_.world().orderByTree();
     }
-    if (!command.objects.empty()) {
+    if (command.changesScene()) {
         document_->history_.add(std::move(command));
     }
     return {};
@@ -395,6 +437,11 @@ void CommandScope::cancel() {
     }
     if (const auto result = corgi::applyChanges(scene_.scene(), changes); !result) {
         MUTT_LOG_ERROR("shepherd", "{} could not be cancelled completely: {}", name_, result.error().text());
+    }
+    for (const TilePatch& patch : tilePatches()) {
+        if (auto* tilemap = findTilemap(scene_, patch.object, patch.component)) {
+            tilemap->restoreTiles(patch.before);
+        }
     }
 }
 

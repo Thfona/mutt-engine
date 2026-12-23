@@ -283,12 +283,29 @@ Result<void> Document::apply(const Command& command, bool forward) {
     if (command.changesFiles()) {
         return applyFiles(command, forward);
     }
+    if (forward) {
+        MUTT_TRY(applyTiles(command.tiles, true));
+    }
     std::vector<corgi::ObjectChange> changes;
     changes.reserve(command.objects.size());
     for (const ObjectPatch& patch : command.objects) {
         changes.push_back({patch.id, forward ? patch.after : patch.before});
     }
-    return corgi::applyChanges(scene(), changes);
+    if (!changes.empty()) {
+        MUTT_TRY(corgi::applyChanges(scene(), changes));
+    }
+    return forward ? Result<void>() : applyTiles(command.tiles, false);
+}
+
+Result<void> Document::applyTiles(std::span<const TilePatch> patches, bool forward) {
+    for (const TilePatch& patch : patches) {
+        dachshund::Tilemap* tilemap = findTilemap(*this, patch.object, patch.component);
+        if (!tilemap) {
+            return Error(ErrorCode::NotFound, "the tilemap of a command is gone");
+        }
+        tilemap->restoreTiles(forward ? patch.after : patch.before);
+    }
+    return {};
 }
 
 namespace {

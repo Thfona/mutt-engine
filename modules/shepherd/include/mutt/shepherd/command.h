@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -30,6 +31,9 @@ public:
     // Back to the default value.
     ObjectEdit& reset(std::string_view path);
     ObjectEdit& reset(Id64 component, std::string_view property);
+
+    // Changes cells of a tilemap. The history then keeps only these cells, and not the whole map.
+    ObjectEdit& setTiles(Id64 component, std::span<const dachshund::CellTile> cells);
 
     // An empty ID means the top level, and -1 the last place.
     ObjectEdit& setParent(Id64 parent, corgi::Keep keep = corgi::Keep::World, int index = -1);
@@ -95,6 +99,7 @@ private:
     void fail(Error error);
     bool refuseWhileRunning();
     Places places() const;
+    std::vector<TilePatch> tilePatches() const;
     // What changed since the scope was opened.
     Result<Command> finish() const;
 
@@ -104,6 +109,12 @@ private:
     // The data of every object that may have changed, as it was. Empty for new objects. In order of the first change.
     std::vector<std::pair<Id64, std::optional<collie::Object>>> before_;
     std::unordered_set<Id64> touched_;
+    // The cells that changed before their object was touched, by object and component.
+    struct Cells {
+        int before;
+        int after;
+    };
+    std::map<std::pair<Id64, Id64>, std::map<dachshund::Cell, Cells>> tiles_;
     std::unordered_set<Id64> moved_;
     std::optional<Places> placesBefore_;
     bool deleted_ = false;

@@ -4,6 +4,7 @@
 #include <unordered_map>
 
 #include "mutt/corgi/world.h"
+#include "mutt/dachshund/tilemap.h"
 
 namespace mutt::shepherd {
 
@@ -25,5 +26,9 @@ private:
     std::unique_ptr<corgi::World> world_;
     mutable std::unordered_map<Id64, Handle<corgi::GameObject>> byId_;
 };
+
+// nullptr if there is no such component.
+corgi::Component* findComponent(const SceneObjects& scene, Id64 object, Id64 component);
+dachshund::Tilemap* findTilemap(const SceneObjects& scene, Id64 object, Id64 component);
 
 }  // namespace mutt::shepherd
