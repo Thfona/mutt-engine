@@ -37,9 +37,6 @@ Text labels are not available until M2, when text rendering arrives.
 
 ## 3. Later milestones
 
-- **Profiling (M2).** `MUTT_PROFILE_SCOPE("name")` records nested timings. A capture covers a chosen number of frames, with time per phase and per script.
-- **Resource report (M2).** Lists loaded resources with memory use and reference counts, using data from Labrador.
-
 ### 3.1 M1: Statistics
 
 ```cpp
@@ -50,6 +47,24 @@ MUTT_STAT_TIME("boxer/step");
 Values are collected per frame, and the last 600 frames are kept. M1 provides frame time, time per frame phase, fixed steps, dropped time, draw calls, sprites, texture pages, objects, components, active bodies, and Lua memory. The calls do nothing in release builds.
 
 While playing, only the running game is counted. The editor's own work appears separately, so it does not distort the game's numbers.
+
+### 3.2 M2: Profiling
+
+`MUTT_PROFILE_SCOPE("name")` measures a block of code. Every frame phase, system, and script callback is measured, and scripts are listed by file and function.
+
+A capture records a chosen number of frames, 120 by default. It is started from Shepherd's Stats panel, or with `whippet --profile <frames> <file>`. The panel shows:
+
+- A bar for each frame, so slow ones stand out
+- The nested timings of the selected frame
+- Totals by phase, by system, and by script
+
+Captures are saved in the Chrome trace format, which other tools can open. When no capture is running, a scope costs one check. Release builds contain no scopes.
+
+### 3.3 M2: Resource report
+
+Lists every loaded asset with its type, memory use, number of references, and what holds them. It also lists assets that failed to load, with the reason. Labrador supplies the data. The Stats panel shows the report, and `whippet --resource-report <file>` writes it when the game ends.
+
+Memory is counted in main memory and on the GPU separately. Images in shared textures count for the area they use.
 
 ## 4. Tests
 
@@ -65,5 +80,5 @@ While playing, only the running game is counted. The editor's own work appears s
 | DBG-001 | §1 |
 | DBG-002 | §1 and [mutt.md §5.2](mutt.md#52-errors) |
 | DBG-004 | §3.1, shown by Shepherd |
-| DBG-005 | §3 |
-| DBG-006 | §3 |
+| DBG-005 | §3.2 |
+| DBG-006 | §3.3 |

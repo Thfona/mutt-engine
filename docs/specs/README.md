@@ -6,7 +6,7 @@ These specs describe how the engine will meet the requirements in the [SRS](../2
 |---|---|
 | [mutt.md](mutt.md) | Architecture: dependencies, frame order, threading, conventions, build |
 | The module specs below | What each module does and how it behaves |
-| [lua-api.md](lua-api.md) | Every function and property available to scripts in M0, and what M1 adds |
+| [lua-api.md](lua-api.md) | Every function and property available to scripts in M0, and what M1 and M2 add |
 | [traceability.md](traceability.md) | Which module owns each requirement |
 
 ## The pack
@@ -38,11 +38,20 @@ These specs describe how the engine will meet the requirements in the [SRS](../2
 
 ## How firm each spec is
 
-The SRS approves M0 and M1, and leaves later milestones in draft. The specs follow that:
+The SRS approves M0 to M2, and leaves later milestones in draft. The specs follow that:
 
 - **M0 behaviour** is specified in enough detail to implement.
 - **M1 behaviour** is specified in the same detail, under "Later milestones" in each module and throughout [shepherd.md](shepherd.md).
-- **M2 and M3 behaviour** appears as direction only. It should be detailed when its requirements are confirmed.
+- **M2 behaviour** is specified in the same detail.
+- **M3 behaviour** appears as direction only. It should be detailed when its requirements are confirmed.
+
+## Needed before M2 can finish
+
+Three things cannot be settled in a spec, and M2 cannot be finished without them:
+
+- **A Mac** for development and testing (DEC-023).
+- **A low-end test machine** with integrated graphics (DEC-015).
+- **An Apple Developer membership**, which is paid yearly, to test signing and notarization (BLD-007).
 
 ## Decisions behind these specs
 
@@ -75,6 +84,24 @@ These points were open when the specs for each milestone were first written. All
 | DEC-046 | How is undo history organized? | One history, cleared when another scene opens | Undo always reverses the last thing done. |
 | DEC-047 | Can panels move to separate windows? | Not in M1 | Docking inside one window meets TEC-010. Extra windows need testing on each platform. |
 | DEC-048 | What happens when a layer is renamed? | The old name is kept as an alias | Avoids rewriting every scene file, and can be undone. |
+| DEC-049 | Which audio formats are supported? | WAV and Ogg Vorbis | WAV suits short sounds and Ogg suits music. Neither adds a library to ship. MP3 adds silence at the ends, so it does not loop cleanly. |
+| DEC-050 | Does a game pause stop audio? | Yes, except for groups that opt out. Music and UI do by default | Music usually continues in a pause menu, while effects should not. |
+| DEC-051 | How are UI elements positioned? | By distance inwards from the edge they are anchored to | Avoids choosing between Y-up and Y-down for UI, and no negative numbers are needed. |
+| DEC-052 | Can UI be placed in the world? | Not in M2 | Text and sprites already cover labels and health bars. |
+| DEC-053 | How does a game fit other window shapes by default? | `expand`: it shows more of the world | No bars, and nothing important is cut off. |
+| DEC-054 | How does the camera work in pixel art mode? | Its height follows from the resolution, and zoom uses whole numbers | Any other value would make pixels differ in size. |
+| DEC-055 | Can prefab instances add or remove objects and components? | Yes | The file format reserved space for it. Without it, a small difference would need a whole new prefab. |
+| DEC-056 | What prevents duplicates of persistent objects? | The loader skips one that still exists | Otherwise each return to the first scene adds another copy, a common mistake in other engines. |
+| DEC-057 | How are saves stored? | Readable JSON with a backup, not encrypted | Easy to debug and recover. Players can edit them, which encryption would only slow down. |
+| DEC-058 | What does the archive format look like? | One file, without compression or encryption | Images and audio are already compressed. A key would have to ship with the game. |
+| DEC-059 | Which systems are supported? | Windows 10 22H2, Linux with glibc 2.39 (Ubuntu 24.04), and macOS 14 on Apple silicon | Current, testable systems. Intel Macs would need a second test machine. |
+| DEC-060 | How are libraries shipped? | Linked into one program file | Nothing to install, and nothing can be missing. |
+| DEC-061 | How are large tilemaps stored? | As text that groups repeated tiles. The scene format becomes version 2 | Smaller files that are still easy to compare. It also gives migrations a real case to handle. |
+| DEC-062 | How do characters use one-way platforms? | A second collision bit and a separate query | Box2D's movement cast cannot skip single shapes. **Needs a prototype.** |
+| DEC-063 | Is there a diagram editor for animation states? | No, lists of states and transitions | Much less work, and enough for small state machines. |
+| DEC-064 | Where is the user manual published? | As Markdown in the repository | No website to build or host yet. |
+| DEC-065 | What is the M2 sample game? | A new three-level platformer about a dog collecting bones, with original art and sound | The exit test needs a complete game. No outside licences apart from fonts. |
+| DEC-066 | Are exported Windows games signed? | Not by Mutt in M2 | No requirement asks for it, and it needs a paid certificate. Developers can sign the file themselves. |
 
 A later choice that the SRS does not cover should be raised here first, then added to the register once it is accepted.
 

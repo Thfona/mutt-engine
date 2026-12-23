@@ -53,6 +53,12 @@ SDL provides both parts: `SDL_FlushIO` flushes to disk, and `SDL_RenamePath` rep
 
 Some Linux systems have no dialog service. If a dialog cannot open, the editor asks for the path in a text field.
 
+### 3.2 M2: Game support
+
+- Gamepad connection, window focus, and system sleep arrive as platform events.
+- Files can be read from any thread. Everything else in this module stays on the main thread.
+- `keyName` returns a key's name on the player's own keyboard layout.
+
 ## 4. Tests
 
 - Injected events arrive in order through the null platform.

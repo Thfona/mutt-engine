@@ -61,14 +61,12 @@ Outlines cover the whole tilemap, not single chunks, because a chunk border woul
 - Box2D chains are one-sided, with the solid side set by point order. Outer outlines run counterclockwise, and outlines around holes run clockwise.
 - Where solid tiles touch only at a corner, the outline is split there, because a chain must not touch or cross itself.
 - Chains have no interior. A body placed inside solid ground is not pushed out.
-- Polygon tiles, such as slopes, are separate shapes in M0. Joins between a slope and flat ground can therefore still catch. Merging them is planned with slope support (PHY-020) in M2.
+- Polygon tiles, such as slopes, are separate shapes in M0. Joins between a slope and flat ground can therefore still catch. They are merged from M2 (§5.4).
 
 Boxer offers a `ChainCollider` interface for this, so Dachshund never uses Box2D directly.
 
 ## 5. Later milestones
 
-- **Tile properties (M2).** Custom values readable from Lua.
-- **Large maps (M2).** A 1,000 × 1,000 map meets the frame rate target. Chunks may need a more compact file format.
 - **Tiled import (M3).** Layers and object properties. Tiled uses Y-down, so rows are flipped.
 - **Later.** Animated and isometric tiles.
 
@@ -82,6 +80,32 @@ A map with several layers is a parent GameObject with one child per layer, each 
 - `cellsInLine`, `cellsInRect`, and `connectedCells` provide the shapes for the [tile tools](shepherd.md#46-tiles).
 - When a tileset's collision data changes, every tilemap using it rebuilds its outlines.
 
+### 5.3 M2: Tile properties
+
+A tile can have named values, which are numbers, text, or `true` and `false`:
+
+```json
+"tiles": { "12": { "properties": { "damage": 5, "surface": "lava" } } }
+```
+
+Lua reads them with `tilemap:getTileProperty(x, y, "damage")`, which returns `nil` if the tile has none, and `tilemap:findTiles("surface", "lava")`, which returns a table of cells. They are edited in the tileset panel.
+
+### 5.4 M2: Slopes and one-way tiles
+
+**Slopes.** Polygon tiles now join the merged outlines, so characters cross from flat ground to a slope without catching. Where two solid tiles share part of a cell border, that part is removed from both. The remaining edges are joined into outlines as before.
+
+**One-way tiles.** A tile with `"oneWay": true` acts as a [one-way platform](boxer.md#73-m2-one-way-platforms). Each unbroken row of such tiles becomes one thin box along the top, so there are no seams within it. One-way tiles are never part of the solid outlines.
+
+### 5.5 M2: Large maps
+
+A 1,000 × 1,000 map must meet the frame rate target. Drawing already skips chunks outside the view. Three things change:
+
+- **Files.** Each chunk is written as text that groups repeated tiles, such as `"0,0": "31x3 -1 992x7"`. This makes typical maps many times smaller while keeping changes easy to compare. It raises the scene and prefab formats to version 2, and older files are [migrated](collie.md#53-m2-migrations) (DEC-061).
+- **Changing tiles.** Only the outlines passing through a changed cell are rebuilt, not the whole connected group.
+- **Long outlines.** Outlines are split into open chains of at most 256 edges. Each chain is given the neighbouring points as Box2D ghost points, which keeps movement across the joins smooth.
+
+When a scene loads in the background, outlines are calculated on a worker.
+
 ## 6. Tests
 
 - Two tilemaps share one tileset.
@@ -89,6 +113,9 @@ A map with several layers is a parent GameObject with one child per layer, each 
 - A character and a sliding box cross 100 adjacent tiles at constant speed with no unexpected contacts, including across chunk borders.
 - Outlines are correct for a single tile, an L shape, a ring with a hole, and tiles touching at a corner.
 - Changing a tile updates collision before the next step.
+- In M2: a script reads a tile's property. A character walks from flat tiles onto a slope and back without catching.
+- In M2: a 1,000 × 1,000 map meets the frame rate target while the camera moves, and changing one tile takes less than 1 ms.
+- In M2: a character crosses the join between two chains of a long outline without unexpected contacts.
 - In M1: background, main, and foreground layers draw in order.
 
 ## 7. Requirements owned
@@ -98,10 +125,10 @@ A map with several layers is a parent GameObject with one child per layer, each 
 | REN-014 | §2, §3 |
 | REN-015 | §2, §5.1 |
 | REN-016 | §1 |
-| REN-017 | §5 |
+| REN-017 | §5.3 |
 | REN-018 | §5 |
 | REN-019 | §1, §4 |
-| REN-020 | §3, §5 |
+| REN-020 | §3, §5.5 |
 | REN-021 | §5 |
 | REN-022 | §5 |
 | PHY-021 | §4 |

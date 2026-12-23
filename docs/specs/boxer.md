@@ -62,7 +62,7 @@ A dynamic body can be a child object. Physics controls its world pose, and the l
 
 The project file lists up to 32 layers and the pairs that ignore each other. All other pairs interact, and the rule always applies both ways.
 
-Each layer is one bit in Box2D's 64-bit collision filter. Bit 63 is reserved for character movement (§5).
+Each layer is one bit in Box2D's 64-bit collision filter. Bit 63 is reserved for character movement (§5), and bit 62 for one-way platforms (§7.3).
 
 ## 4. Events and queries
 
@@ -151,8 +151,7 @@ The `physics` channel shows collider outlines coloured by body type, triggers, c
 
 ## 7. Later milestones
 
-- **Slopes (M2).** Snapping to the ground when walking downhill, and sliding on steep slopes.
-- **One-way platforms (M2).** Rigid bodies can use Box2D's pre-solve callback. For characters, `b2World_CastMover` offers no per-shape callback, so one-way shapes will need their own filter bit and a separate check. Prototype this before confirming PHY-019.
+- **Later.** Joints, and characters carried by moving platforms.
 
 ### 7.1 M1: Materials
 
@@ -167,6 +166,43 @@ The defaults are Box2D's own, and M0 uses the same values, so existing scenes be
 
 Character controllers ignore both, because their movement is set directly. Shared material assets are not planned, since copying a component does the same job.
 
+### 7.2 M2: Slopes
+
+`CharacterController` gains `snapDistance`, 0.2 world units by default. `move` changes in three ways:
+
+1. **Keeping speed.** If the character was grounded and is not moving upwards, its sideways movement is turned to follow the ground. Walking speed is then the same uphill, downhill, and on the flat.
+2. **Standing still.** On walkable ground, downward velocity is removed before moving. Gravity therefore never makes a character creep down a gentle slope.
+3. **Snapping.** If the character was grounded and has just left the ground without moving upwards, `b2World_CastShape` looks down by `snapDistance`. If it finds walkable ground, the character is placed on it and stays `grounded`.
+
+A jump has upward velocity, so it is never cancelled by snapping. On ground steeper than `maxGroundAngle`, none of this applies: the character is not grounded, and gravity slides it down.
+
+Slope tiles join their neighbours without catching, as described in [dachshund.md §5.4](dachshund.md#54-m2-slopes-and-one-way-tiles).
+
+### 7.3 M2: One-way platforms
+
+`BoxCollider` and `PolygonCollider` gain `oneWay`, `false` by default. Such a collider blocks only what lands on it from above, meaning from the direction its own up axis points. Everything else passes through.
+
+**Characters.** Box2D's movement cast cannot skip single shapes, so one-way colliders are kept out of the normal queries and checked separately (DEC-062). Bit 62 is reserved for this, next to bit 63:
+
+| Shape or query | Category bits | Mask bits |
+|---|---|---|
+| One-way collider | Its layer | Layers it interacts with, plus bit 62, without bit 63 |
+| One-way query | Bit 62 only | Layers the character interacts with |
+
+When the character is not moving away from the platform's top, `move` adds these steps:
+
+1. `b2World_CastShape` looks along the movement using the one-way query. Unlike the movement cast, it reports every shape it hits.
+2. A hit counts only if the surface faces the platform's up direction, and the bottom of the capsule was above that surface when `move` began.
+3. The nearest valid hit limits the movement, and its surface joins the others in `b2SolvePlanes`.
+
+`controller:dropThrough()` ignores the one-way platforms the character is standing on until it no longer overlaps them.
+
+**Rigid bodies.** One-way colliders turn on Box2D's pre-solve callback. It removes a contact, by setting its point count to zero, unless the surface faces up and the body is not already deep inside. In M2, Box2D still uses one worker, so the callback runs on the main thread.
+
+A one-way collider cannot be a trigger. Raycasts and overlap queries see it like any other collider.
+
+**Prototype this first.** The approach follows from reading Box2D's source, but it has not been tried. Characters on fast platforms and on platforms next to walls are the cases most likely to need changes.
+
 ## 8. Tests
 
 - Each body type responds correctly to gravity, forces, and collisions. An impulse on a known mass gives the expected velocity.
@@ -177,6 +213,8 @@ Character controllers ignore both, because their movement is set directly. Share
 - A character is not blocked by its own hidden body or by triggers.
 - The same scene simulated at 30 FPS and 144 FPS gives the same result after the same number of fixed steps.
 - Transform ownership matches §2.1 for every body type.
+- In M2: a character walks up and down a slope at constant speed without losing contact, stands still on it without creeping, and slides down a steeper one. Jumping from a slope works.
+- In M2: a character jumps up through a one-way platform, lands on it, and drops through it. A crate thrown from below passes through and then lands. Walking into its side has no effect.
 - In M1: a body slides further with lower friction and bounces higher with higher restitution.
 
 ## 9. Requirements owned
@@ -201,5 +239,5 @@ Character controllers ignore both, because their movement is set directly. Share
 | PHY-016 | §5 |
 | PHY-017 | §6 |
 | PHY-018 | §3 |
-| PHY-019 | §7 |
-| PHY-020 | §7 |
+| PHY-019 | §7.3 |
+| PHY-020 | §7.2 |

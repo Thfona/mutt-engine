@@ -108,8 +108,6 @@ These figures are starting estimates. Replace them with measurements once the be
 
 ## 7. Later milestones
 
-- **Text (M2).** SDL_ttf shapes UTF-8 text and supplies fallback fonts (DEC-029). Glyphs go through the normal batches.
-- **Camera controls and resolution (M2).** Zoom, rotation, bounds, and smoothing that does not depend on frame rate. The game draws at a reference resolution, then fits the window by letterbox, expand, or integer scaling.
 - **Effects (M3).** Vertical sorting, particles, custom shaders, and point and ambient lights. The editor compiles user shaders on import.
 - **Later.** Camera shake, shadows, normal maps, and post-processing chains.
 
@@ -135,6 +133,76 @@ void drawWorld(World&, const View&, RenderTarget&);
 
 This draws a world from any view into a texture, which Shepherd uses for its Scene and Game panels. `View` holds a position, height, and rotation, and does not need a `Camera` component. The renderer also reports what was drawn at a given point, front to back, for selecting objects.
 
+### 7.3 M2: Text
+
+`TextRenderer` draws text in the world. `UIText` in [Papillon](papillon.md#42-uitext) uses the same code.
+
+| Property | Default | Meaning |
+|---|---|---|
+| `text` | `""` | UTF-8. `\n` starts a new line |
+| `font` | The project's `defaultFont` | |
+| `size` | `1` | Line height in world units |
+| `color` | `#FFFFFFFF` | |
+| `align` | `center` | `left`, `center`, or `right` |
+| `wrapWidth` | `0` | World units. 0 means no wrapping |
+| `pivot`, `layer`, `order` | As for sprites | |
+
+SDL_ttf shapes the text and keeps glyphs in its own textures (DEC-029). Text is drawn in the same order as sprites, but as draw calls of its own.
+
+| Font import setting | Default | Meaning |
+|---|---|---|
+| `fallbacks` | None | Fonts to try, in order, for characters this font lacks |
+| `pixelSize` | `0` | 0 draws sharp text at any scale. Any other value always draws at that size and scales it, which pixel fonts need |
+| `filter` | `linear` | `nearest` suits pixel fonts |
+
+- `rendering.defaultFont` and `rendering.fallbackFonts` in the project file apply to every font, after its own fallbacks. The engine includes a small Latin font as a last resort.
+- A character that no font has is drawn as a box, and logged once.
+- SDL_ttf needs fallback fonts to be open at the same size as the main one. Dalmatian opens each font once per size in use, and closes sizes that have not been used for 10 seconds.
+- Glyphs are drawn at the size they have on screen, rounded up to one of a fixed set of sizes. Zooming therefore does not create new glyphs every frame.
+- Line breaks are chosen at one reference size and then kept, with hinting off. Text wraps the same way in every window size.
+- Text is laid out again only when its content, font, or width changes.
+- Text that runs right to left is displayed correctly within a line, but the interface is not mirrored.
+
+[Debug drawing](beagle.md#2-debug-drawing) gains text labels, using the engine's font.
+
+### 7.4 M2: Camera controls
+
+| `Camera` property | Default | Meaning |
+|---|---|---|
+| `zoom` | `1` | 2 shows half the height. Must be above 0 |
+| `bounds` | None | World `Rect` that the view stays inside |
+| `smoothTime` | `0` | Seconds to cover about 63% of the distance to the target. 0 follows exactly |
+| `deadZone` | `[0, 0]` | Size of the area in which the target moves without moving the camera |
+
+- **Rotation** comes from the camera's object, so the view turns with it. Following changes the position only.
+- **Smoothing** uses the exact solution for a target moving in a straight line during the frame, not a fixed fraction per frame. The path is therefore the same at every frame rate.
+- **Bounds** apply last, using the box that encloses the rotated view. If the view is larger than the bounds, it is zoomed in until it fits. If only one direction is too large, it still zooms in, so nothing outside is ever shown.
+- `camera:snap()` jumps to the target. This also happens when a scene loads and when the target is teleported.
+
+### 7.5 M2: Game resolution
+
+The `rendering` section gains:
+
+```json
+"resolution": { "size": [1280, 720], "mode": "expand", "barColor": "#000000FF" }
+```
+
+| Mode | Behaviour |
+|---|---|
+| `expand` (default, DEC-053) | The whole reference area is always visible, and a differently shaped window shows more of the world. No bars |
+| `letterbox` | Exactly the reference shape is shown, with bars at the sides or top |
+| `integer` | The game is drawn at the reference size, then enlarged by the largest whole number that fits, with bars around it. For pixel art |
+
+- `Camera.height` refers to the reference shape. In `expand` mode, a narrower window shows more height, and a wider one shows more width.
+- Without a `resolution` entry, cameras work as they did in M0.
+- In `integer` mode, one image pixel must be one reference pixel, or pixels would differ in size. The camera's height is therefore set to the reference height divided by `pixelsPerUnit`, its own `height` is ignored, and `zoom` is rounded to a whole number (DEC-054). The camera's position is rounded to whole pixels when drawing. The UI is drawn in the same low resolution.
+- If the window is smaller than the reference size in `integer` mode, the picture is reduced to fit, and a warning is logged once.
+- `Screen.area()` returns the part of the window inside the bars. `toWorld` and `fromWorld` take bars and scaling into account. A pointer over a bar gives a position outside the view.
+
+### 7.6 M2: Uploading large images
+
+Images loaded in the background are sent to the GPU in strips of at most 8 MB per frame, so a large texture does not cause a slow frame. The texture is ready once the last strip has arrived.
+
 ## 8. Tests
 
 - Reference images cover region, tint, transparency, flipping, layers, and a rotated and scaled child. At most 0.1% of pixels may differ by more than 2 out of 255 in any channel.
@@ -143,6 +211,9 @@ This draws a world from any view into a texture, which Shepherd uses for its Sce
 - Moving the camera does not change world positions.
 - A followed object moving at constant speed stays still on screen at 144 FPS.
 - The benchmark scene meets the frame time target.
+- In M2: text renders at several sizes with the right alignment and line breaks. A string mixing Latin, Cyrillic, and Japanese uses the fallback fonts.
+- In M2: smoothing follows the same path at 30, 60, and 144 FPS. The view stays inside its bounds at every zoom and rotation.
+- In M2: each resolution mode is correct at 16:9, 16:10, and 21:9. In `integer` mode, every source pixel covers the same number of screen pixels.
 - In M1: 10,000 overlapping sprites using 64 small images in mixed order use fewer than 10 draw calls, and look the same as without packing.
 
 ## 9. Requirements owned
@@ -156,10 +227,10 @@ This draws a world from any view into a texture, which Shepherd uses for its Sce
 | REN-005 | §3 |
 | REN-006 | §4 |
 | REN-007 | §4 |
-| REN-008 | §7 |
+| REN-008 | §4, §7.4 |
 | REN-009 | §7 |
 | REN-012 | §7 |
-| REN-013 | §7 |
+| REN-013 | §7.3 |
 | REN-023 | §7 |
 | REN-024 | §7 |
 | REN-025 | §7 |
@@ -168,9 +239,9 @@ This draws a world from any view into a texture, which Shepherd uses for its Sce
 | REN-028 | §5 |
 | REN-029 | §7 |
 | REN-030 | §3 |
-| REN-031 | §7 |
+| REN-031 | §7.5 |
 | REN-032 | §7 |
-| REN-033 | §7 |
-| REN-034 | §7 |
+| REN-033 | §7.4 |
+| REN-034 | §7.3 |
 | REN-035 | §2, §7.1 |
 | NFR-003 | §6 |

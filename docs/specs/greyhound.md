@@ -66,8 +66,20 @@ The target is 1,000 active bodies and 500 objects with Lua `OnUpdate` at a 99th-
 ## 5. Later milestones
 
 - **Editor control (M1).** `suspend`, `resume`, and `step`. A step runs exactly one fixed step followed by one update of the same length, then suspends again. `runEditFrame` runs only the systems allowed in [edit mode](mutt.md#23-edit-mode).
-- **Focus (M2).** An event reports focus changes, and a project setting can pause the game when focus is lost.
-- **No allocations in a steady frame (M2).** Verified by a counting allocator, excluding Lua.
+
+### 5.1 M2: Focus
+
+The world channel receives `FocusChanged { focused }`. By default the game continues.
+
+If the `time` section has `"pauseWhenUnfocused": true`, a game pause starts when focus is lost and ends when it returns. A game that was already paused stays paused. Muting is a separate [audio setting](basset.md#4-pausing).
+
+Held input is released in every case. If the system suspends the computer, the time spent asleep is ignored by the 0.25 second limit in §2.
+
+In Shepherd, moving between the Game view and other panels does not count as losing focus.
+
+### 5.2 M2: No allocations in a steady frame
+
+Once a scene has settled, a frame makes no heap allocations, apart from those made by Lua. Modules reuse their buffers from frame to frame. Terrier counts allocations with replaced `new` and `delete` operators, together with the allocation hooks of SDL and Box2D. The benchmark scenes fail if a frame after the warm-up allocates.
 
 ## 6. Tests
 
@@ -86,6 +98,6 @@ The target is 1,000 active bodies and 500 objects with Lua `OnUpdate` at a 99th-
 | RUN-003 | §2 |
 | RUN-004 | §1 and [mutt.md §3](mutt.md#3-frame-order) |
 | RUN-005 | §3 |
-| RUN-006 | §5 |
+| RUN-006 | §5.1 |
 | NFR-004 | §4 |
-| NFR-005 | §5 |
+| NFR-005 | §5.2 |

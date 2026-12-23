@@ -255,6 +255,8 @@ Each module reads the section named by `projectSection`. Unknown sections are ke
 | `rendering` | Dalmatian | [dalmatian.md §3](dalmatian.md#3-drawing-order-and-batching) |
 | `physics` | Boxer | [boxer.md §3](boxer.md#3-layers) |
 | `input` | Vizsla | [vizsla.md §2](vizsla.md#2-actions) |
+| `audio`, from M2 | Basset | [basset.md §3](basset.md#3-groups) |
+| `export`, from M2 | Bernard | [bernard.md §1](bernard.md#1-settings) |
 
 ### 6.1 Window settings
 
@@ -266,7 +268,7 @@ Each module reads the section named by `projectSection`. Unknown sections are ke
 | `fullscreen` | `false` | Borderless fullscreen on the current display |
 | `vsync` | `true` | Wait for the display. If the system cannot turn it off, a warning is logged |
 
-Fitting the game to different window shapes is part of REN-031 in M2. Until then the camera shows more or less of the world horizontally.
+Fitting the game to different window shapes is described in [dalmatian.md §7.5](dalmatian.md#75-m2-game-resolution). Until M2, the camera shows more or less of the world horizontally.
 
 ### 6.2 File types
 
@@ -277,6 +279,16 @@ Fitting the game to different window shapes is part of REN-031 in M2. Until then
 | `.meta` | Asset ID and import settings | [labrador.md](labrador.md) |
 | `.tileset` | Tile definitions | [dachshund.md](dachshund.md) |
 | `.anim` | Animation clip | [poodle.md](poodle.md) |
+| `.states` | Animation states, from M2 | [poodle.md §3.1](poodle.md#31-m2-states) |
+| `.save` | Player's saved data, from M2 | [labrador.md §4.4](labrador.md#44-m2-save-data) |
+| `.pack` | Archive of an exported game, from M2 | [bernard.md §4.2](bernard.md#42-archive-format) |
+
+### 6.3 M2: Project identity
+
+Two entries join `name` at the top of the project file:
+
+- `identifier`, such as `"com.example.goodboy"`, names the player's data folder and the macOS app. It should never change after release, or players would lose their saves. If it is missing, it is made from `name`, and export asks for it.
+- `saveVersion` is a whole number, 1 by default. The game raises it when the content of its [saves](labrador.md#44-m2-save-data) changes.
 
 ## 7. Build
 
@@ -381,6 +393,33 @@ Two parts carry the most risk and deserve an early prototype: compiling HLSL for
 
 Undo is built first on purpose. Adding it after the panels exist would mean rewriting every one of them.
 
+### 8.3 M2
+
+| Stage | Work | Result |
+|---|---|---|
+| 1 | Job system, background loading, prefabs and persistent objects, migrations | Large scenes load without a pause |
+| 2 | Slopes, one-way platforms, slope tiles, large tilemaps. Prototype one-way platforms first | Platformer movement is complete |
+| 3 | Resolution modes, camera controls, text | The same scene looks right in every window shape |
+| 4 | Input contexts, rebinding, gamepad connection, focus, UI | Menus work with mouse and gamepad |
+| 5 | Audio, coroutines, animation states and events, saves | All parts of the sample game exist |
+| 6 | Prefab editing, crash recovery, custom controls, UI editing, profiling | The sample game is built in the editor |
+| 7 | Archives, export, licences, macOS signing, user manual | The M2 exit test |
+
+macOS should be tested from stage 1, not left for stage 7. Metal is first used here, and problems with it could affect the renderer's design.
+
+### 8.4 User manual
+
+NFR-009 asks for documentation of the engine, editor, scripting, and architecture:
+
+| Part | Location | Source |
+|---|---|---|
+| Tutorials | `docs/tutorial/` | Written by hand. The first arrives in M1 |
+| Manual | `docs/manual/` | Written by hand, with one page per topic, such as sprites, physics, UI, audio, and exporting |
+| Scripting reference | `docs/reference/` | Generated from Collie's registry |
+| Architecture | `docs/specs/` | These specs |
+
+It is plain Markdown in the repository, with no website in M2 (DEC-064). A test runs every Lua example in the manual, so none can become outdated.
+
 ## 9. Requirements owned
 
 | Requirement | Where |
@@ -401,4 +440,4 @@ Undo is built first on purpose. Adding it after the panels exist would mean rewr
 | TST-003 | §7.3 |
 | NFR-001 | §1.2: each module has its own test target |
 | NFR-002 | §2 |
-| NFR-009 | User documentation is planned for M2. Husky generates the scripting reference |
+| NFR-009 | §8.4 |

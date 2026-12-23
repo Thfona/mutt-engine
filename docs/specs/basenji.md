@@ -48,7 +48,24 @@ The main thread is recorded at startup. `MUTT_ASSERT_MAIN_THREAD()` compares it 
 
 ## 4. Later milestones
 
-**Job system (M2).** A fixed pool of workers, one fewer than the number of hardware threads and at least one. `submit` returns a `Job<T>` that can be polled or cancelled. A completion callback, if given, runs on the main thread. Waiting on a job from inside another job is not allowed, which rules out that kind of deadlock.
+### 4.1 M2: Job system
+
+```cpp
+Job<Image> job = jobs.submit(Priority::Normal, [bytes = std::move(bytes)](JobContext& ctx) {
+    return decodePng(bytes, ctx);          // returns Result<Image>
+});
+job.then(*this, [this](Result<Image> image) { /* main thread, step 1 */ });
+```
+
+- The pool has one worker fewer than the number of hardware threads, with a minimum of one and a maximum of eight.
+- Work with high priority starts first. Jobs that wait for the disk use two threads of their own, so they do not block calculations.
+- `job.cancel()` prevents a job from starting. A running job can check `ctx.cancelled()` and stop early. After cancelling, `then` is not called.
+- Waiting for a job from inside another job is not allowed, which rules out that kind of deadlock. The main thread may wait.
+- Destroying a `Job` does not cancel it, but its `then` is skipped if the owner given to `then` no longer exists.
+- When the program closes, waiting jobs are cancelled and running ones are finished.
+- Jobs never receive a `World`, `GameObject`, or `Component`, as described in [mutt.md §4](mutt.md#4-threading).
+
+Tests can use a pool with no workers. Jobs then run on the main thread in a fixed order, so results are repeatable.
 
 ## 5. Tests
 
@@ -56,12 +73,13 @@ The main thread is recorded at startup. `MUTT_ASSERT_MAIN_THREAD()` compares it 
 - A slot at its last generation is retired.
 - Matrix composition, inversion, and decomposition match known values.
 - The main-thread assertion fires on another thread.
+- In M2: cancelled jobs never call back. 10,000 small jobs finish correctly under thread sanitizer.
 - From M2: assets loaded on workers match those loaded on the main thread.
 
 ## 6. Requirements owned
 
 | Requirement | Where |
 |---|---|
-| ARC-006 | §4 |
+| ARC-006 | §4.1 |
 | ARC-007 | §3 and [mutt.md §4](mutt.md#4-threading) |
-| ARC-008 | §4 |
+| ARC-008 | §4.1 |

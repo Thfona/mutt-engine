@@ -157,7 +157,7 @@ Both use the same structure. Overrides and nesting are part of version 1, althou
 | `prefab` | Marks a prefab instance and replaces `components` |
 | `overrides[].target` | Path of file IDs from the instance to the object. More than one entry reaches into a nested prefab |
 | `overrides[].component` | File ID of the component. Omitted for the object's own fields: transform, `name`, `active`, or `runWhilePaused` |
-| `added`, `removed` | Objects and components added to or removed from the instance. Reserved: they must be empty until defined in M2 |
+| `added`, `removed` | Objects and components added to or removed from the instance. Must be empty before M2. Described in [§7.3](#73-m2-prefabs) |
 
 - Objects are listed in tree order, parents before children, so saved files are stable. When loading, any order is accepted.
 - A `.prefab` file has the format `mutt.prefab` and exactly one root object.
@@ -165,8 +165,6 @@ Both use the same structure. Overrides and nesting are part of version 1, althou
 
 ## 7. Later milestones
 
-- **Prefabs (M2).** Instances store only their overrides. Changing a prefab updates every property that is not overridden.
-- **Persistent objects and background scene loading (M2).** Persistent objects live in a scene of their own that is never unloaded.
 - **Nested prefabs and several loaded scenes (M3).** Loaded scenes share one physics simulation, so their objects can collide.
 
 ### 7.1 M1: Component requirements
@@ -200,8 +198,74 @@ Lua uses `object:setParent(parent, options)`, where `options` can be `{ keepLoca
 - Keeping the local transform moves the object in the world. A physics body is then teleported.
 - Moving an object to another scene is part of M3.
 
+### 7.3 M2: Prefabs
+
+A prefab is a file with one root object and its descendants. A scene can contain linked **instances** of it.
+
+```lua
+local arrow = Scene.instantiate("res://arrow.prefab", {
+    position = self.transform.worldPosition, rotation = 90, parent = nil, name = "Arrow",
+})
+```
+
+`Scene.instantiate` returns the root object immediately. As with any object created during play, OnCreate runs in step 6 (DEC-030), so properties can be set first. If the prefab is not loaded yet, the call loads it and may cause a slow frame. Scripts avoid this by holding the prefab in a [property](husky.md#61-m1-script-properties), which loads it with the scene.
+
+**What an instance stores.** Only its differences from the prefab:
+
+| Entry | Meaning |
+|---|---|
+| `overrides` | Changed properties. A list or struct is replaced as a whole |
+| `added` | Components, and objects with their descendants, that the prefab does not have (DEC-055) |
+| `removed` | Objects and components of the prefab that this instance does not have |
+
+```json
+"added": [
+  { "target": [], "component": { "id": "71c0…", "type": "BoxCollider", "properties": {} } },
+  { "target": ["44d1f7a2960be35c"], "object": { "id": "c3a8…", "name": "Hat", "components": [] } }
+],
+"removed": [ { "target": ["44d1f7a2960be35c"], "component": "5ac07e13b2d98f46" } ]
+```
+
+`target` works as it does in `overrides`, and an empty list means the root. In `added`, it names the object that receives the component or child. A nested `object` can have `children` in the same form.
+
+- The root's name, position, and rotation always belong to the instance, so moving a prefab's root does not move its instances.
+- An instance is built from the prefab and its differences each time a scene loads. A changed prefab therefore updates every instance, and overridden values stay.
+- If a difference refers to something the prefab no longer has, it is ignored with a warning. It stays in the file until someone removes it.
+- To refer to an object inside an instance, a file uses the path from the instance: `{"$object": ["b81e5529c3f04d6a", "44d1f7a2960be35c"]}`.
+- References inside a prefab point to objects of the same instance. A prefab cannot refer to objects in a scene.
+- During play, instances are ordinary objects with no link to the prefab.
+- A prefab that contains another prefab is an error until M3.
+
+### 7.4 M2: Persistent objects
+
+`persistent` is a setting on top-level objects, `false` by default. A persistent object and its descendants are kept when the scene changes. Its physics bodies, scripts, and subscriptions continue, and OnDestroy is not called.
+
+- Returning to the scene that contains the object would create a second copy. The loader therefore skips a persistent object if the one it created before still exists (DEC-056). This is checked by file ID and scene.
+- References from a persistent object to the old scene become invalid.
+- Setting `persistent` on a child object is an error.
+
+### 7.5 M2: Loading scenes in the background
+
+```lua
+local loading = Scene.loadAsync("res://level2.scene", { activate = false })
+-- loading.progress is 0 to 1, loading.ready is true or false, loading.error is text or nil
+loading:activate()
+```
+
+- The scene file and its assets are read and decoded on workers, while the current scene keeps running.
+- When everything is ready, the change happens in step 6. With `activate = false`, it waits for `activate()`.
+- Creating the objects still happens in a single frame, because it runs game code.
+- If loading fails, the current scene stays, and `error` gives the reason.
+- Starting another load cancels the first.
+
+`Scene.load` stays as it was: it waits for the load to finish. For a loading screen, load a small scene first and call `loadAsync` from there.
+
 ## 8. Tests
 
+- In M2: a prefab with overrides, additions, and removals survives a round trip. Changing the prefab updates only values that are not overridden.
+- In M2: two instances of one prefab keep their internal references separate.
+- In M2: a persistent object keeps its state through a scene change, and returning to its scene does not duplicate it.
+- In M2: an animation keeps playing smoothly while a large scene loads. A failed load leaves the current scene running.
 - In M1: adding a component adds its requirements, and removing a required one is refused.
 - In M1: world position, rotation, and scale are unchanged after reparenting under a uniformly scaled parent.
 - A world in edit mode draws its objects and calls no lifecycle callbacks.
@@ -247,16 +311,16 @@ Lua uses `object:setParent(parent, options)`, where `options` can be `{ keepLoca
 | SCN-009 | §5 |
 | SCN-010 | §5 |
 | SCN-011 | §5 |
-| SCN-012 | §7 |
-| SCN-013 | §7 |
-| SCN-014 | §6, §7 |
-| SCN-015 | §7 |
+| SCN-012 | §7.4 |
+| SCN-013 | §7.5 |
+| SCN-014 | §7.3 |
+| SCN-015 | §7.3 |
 | SCN-016 | §6, §7 |
-| SCN-017 | §6, §7 |
-| SCN-018 | §7 |
+| SCN-017 | §6, §7.3 |
+| SCN-018 | §7.3 |
 | SCN-019 | §7 |
 | DAT-001 | §6 |
 | DAT-002 | §6 |
-| DAT-004 | §6, §7 |
+| DAT-004 | §6, §7.3 |
 | DAT-005 | §6 and [collie.md §3](collie.md#3-references) |
 | RUN-007 | §3 |

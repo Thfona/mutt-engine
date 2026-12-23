@@ -1,6 +1,6 @@
 # Lua API
 
-This lists everything a script can use in M0. Section 6 lists what M1 adds. [Husky](husky.md) explains how scripts run, handle errors, and are sandboxed. Later milestones add to this API and should not break it.
+This lists everything a script can use in M0. Section 6 lists what M1 adds, and section 7 what M2 adds. [Husky](husky.md) explains how scripts run, handle errors, and are sandboxed. Later milestones add to this API and should not break it.
 
 The build also generates a reference from the engine's registry. If the two disagree, a test fails until one is corrected.
 
@@ -44,7 +44,7 @@ return Door
 | `self:subscribe(event, handler)` | Listens to the owner's events. See §4 |
 | `self:destroy()` | Removes this script from its object |
 
-These names, and the callback names, cannot be used for a script's own fields. Assigning to one is an error, apart from `enabled`. `executionOrder`, `properties`, and `requires` are also reserved, because the engine reads them from the script's table.
+These names, and the callback names, cannot be used for a script's own fields. Assigning to one is an error, apart from `enabled`. `executionOrder`, `properties`, and `requires` are also reserved, because the engine reads them from the script's table. So are `start`, `after`, and `every`, which M2 uses.
 
 ## 2. Values
 
@@ -201,3 +201,32 @@ Every component has `gameObject` (read-only), `enabled`, `:destroy()`, and `:isV
 | `friction` and `restitution` on colliders and `Tilemap` | [boxer.md §7.1](boxer.md#71-m1-materials) |
 
 `Script` stands for the table a script file returns.
+
+## 7. Added in M2
+
+| Addition | Specified in |
+|---|---|
+| `self:start(fn)`, `self:after(seconds, fn)`, `self:every(seconds, fn)`, and the `Wait` functions | [husky.md §6.4](husky.md#64-m2-coroutines-and-timers) |
+| `Scene.instantiate(path, options)` | [corgi.md §7.3](corgi.md#73-m2-prefabs) |
+| `object.persistent` | [corgi.md §7.4](corgi.md#74-m2-persistent-objects) |
+| `Scene.loadAsync(path, options)` | [corgi.md §7.5](corgi.md#75-m2-loading-scenes-in-the-background) |
+| `Assets.loadAsync(paths)` | [labrador.md §4.2](labrador.md#42-m2-background-loading) |
+| `Save` service | [labrador.md §4.4](labrador.md#44-m2-save-data) |
+| `Audio` service and `AudioSource` | [basset.md §2](basset.md#2-playing-sounds) |
+| `UI` service, `Canvas`, `UIRect`, `UIStack`, `UIImage`, `UIText`, `UIButton` | [papillon.md](papillon.md) |
+| `TextRenderer` | [dalmatian.md §7.3](dalmatian.md#73-m2-text) |
+| `Camera`: `zoom`, `bounds`, `smoothTime`, `deadZone`, `:snap()`. `Screen.area()` | [dalmatian.md §7.4](dalmatian.md#74-m2-camera-controls) |
+| `Input`: contexts, rebinding, `lastDevice` | [vizsla.md §4](vizsla.md#4-later-milestones) |
+| `Animator`: `states`, `state`, `:set(name, value)`, `:trigger(name)` | [poodle.md §3.1](poodle.md#31-m2-states) |
+| `CharacterController`: `snapDistance`, `:dropThrough()`. `oneWay` on box and polygon colliders | [boxer.md §7](boxer.md#7-later-milestones) |
+| `Tilemap`: `:getTileProperty(x, y, name)`, `:findTiles(name, value)` | [dachshund.md §5.3](dachshund.md#53-m2-tile-properties) |
+
+| Engine event | Sent to | Fields |
+|---|---|---|
+| `Clicked`, `Hovered`, `Focused` | The UI element's object | `button` |
+| `Cancelled` | The canvas's object | None |
+| `SoundFinished` | The source's object | `source`, `clip` |
+| `AnimationEvent` | The animator's object | `name`, `clip` |
+| `AnimationFinished` | The animator's object | `clip` |
+| `FocusChanged` | The world channel | `focused` |
+| `GamepadConnected`, `GamepadDisconnected` | The world channel | `name` |

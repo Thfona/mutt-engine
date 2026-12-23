@@ -5,8 +5,8 @@
 |---|---|
 | Document | Software Requirements Specification |
 | Project | 2D Game Engine |
-| Version | 1.4 |
-| Status | Approved for M0 and M1; later milestones in draft |
+| Version | 1.5 |
+| Status | Approved for M0 to M2; later milestones in draft |
 | Last updated | December 22, 2026 |
 | Target platforms | Windows, Linux, macOS |
 
@@ -347,7 +347,7 @@ GameObject and component lifecycle operations, scene management, Lua execution, 
 **ARC-008 — Background Tasks**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine should support background execution for file operations, asset processing, asynchronous loading, and other independent tasks.
@@ -695,7 +695,7 @@ The engine shall provide mechanisms for transitioning between scenes.
 **SCN-012 — Persistent GameObjects**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine should support GameObjects that persist across scene transitions.
@@ -705,7 +705,7 @@ The engine should support GameObjects that persist across scene transitions.
 **SCN-013 — Asynchronous Scene Loading**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine should support asynchronous scene loading.
@@ -727,7 +727,7 @@ The engine should support having more than one scene loaded at the same time.
 **SCN-014 — Prefab Assets**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine shall support reusable GameObject configurations as prefab assets.
@@ -737,7 +737,7 @@ The engine shall support reusable GameObject configurations as prefab assets.
 **SCN-015 — Prefab Instantiation**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine shall allow prefabs to be instantiated at runtime and in the editor.
@@ -767,7 +767,7 @@ The engine should support overriding individual properties on a prefab instance 
 **SCN-018 — Prefab Updates**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 When a prefab asset changes, existing instances should receive the new value for every property they have not overridden, and should keep their overridden values.
@@ -957,7 +957,7 @@ The engine shall support validation of editable component properties.
 **EDT-018 — Custom Property Editors**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The editor should support custom Inspector controls for specialized property types.
@@ -1009,7 +1009,7 @@ The transform tools should support snapping to a configurable grid and rotation 
 **EDT-023 — Crash Recovery**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The editor should save recovery data periodically and offer to restore it after an abnormal exit.
@@ -1039,7 +1039,7 @@ The editor shall export a runnable game for the platform it is running on. Expor
 **EDT-026 — Prefab Editing**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The editor shall support creating a prefab from existing GameObjects and editing prefab assets.
@@ -1183,7 +1183,7 @@ The engine shall embed the standard Lua 5.4 implementation, pinned to an exact 5
 **SCR-014 — Coroutines and Timers**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 Scripts should be able to suspend a coroutine for a duration, until the next frame, or until an event, and to schedule delayed callbacks.
@@ -1309,7 +1309,7 @@ The camera system should support following GameObjects.
 **REN-008 — Camera Smoothing**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The camera system should support smoothing and configurable follow behavior.
@@ -1329,7 +1329,7 @@ The camera system could support shake and other visual effects.
 **REN-033 — Camera View Controls**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 Cameras shall support zoom, rotation, and configurable movement bounds.
@@ -1339,7 +1339,7 @@ Cameras shall support zoom, rotation, and configurable movement bounds.
 **REN-031 — Game Resolution and Scaling**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 A project shall be able to define a reference resolution and choose how it fits the window: letterbox, expand, or integer scaling for pixel art.
@@ -1373,7 +1373,7 @@ The engine should support 2D particle effects.
 **REN-013 — Text Rendering**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine shall support rendering text in game scenes.
@@ -1383,7 +1383,7 @@ The engine shall support rendering text in game scenes.
 **REN-034 — Unicode Text**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 Text rendering shall accept UTF-8 and support font fallback for missing glyphs.
@@ -1425,7 +1425,7 @@ The engine shall support reusable tilesets and tile definitions.
 **REN-017 — Tile Metadata**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 Tiles should support metadata and custom properties.
@@ -1455,7 +1455,7 @@ The engine shall support collision configuration for tiles.
 **REN-020 — Large Tilemap Optimization**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine should optimize rendering of large tilemaps through visibility culling or equivalent techniques.
@@ -1737,7 +1737,7 @@ Colliders shall be assignable to named collision layers, with configurable rules
 **PHY-019 — One-Way Platforms**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine shall support platforms that block movement from one side only, for both rigid bodies and character controllers.
@@ -1747,7 +1747,7 @@ The engine shall support platforms that block movement from one side only, for b
 **PHY-020 — Slope Handling**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 Character controllers shall support a configurable maximum walkable slope and shall stay grounded when walking down walkable slopes.
@@ -1811,7 +1811,7 @@ The input system shall support analog values from supported devices.
 **INP-005 — Gamepad Hotplugging**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The input system should support connecting and disconnecting gamepads while the application is running.
@@ -1831,7 +1831,7 @@ The input system shall provide logical actions that abstract physical device inp
 **INP-007 — Configurable Bindings**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 Users shall be able to configure bindings between logical actions and physical inputs.
@@ -1841,7 +1841,7 @@ Users shall be able to configure bindings between logical actions and physical i
 **INP-008 — Input Contexts**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine should support input contexts or maps for different gameplay states.
@@ -1851,7 +1851,7 @@ The engine should support input contexts or maps for different gameplay states.
 **INP-009 — Input Prioritization**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The input system should support prioritization or consumption of input events by different systems.
@@ -1865,7 +1865,7 @@ The input system should support prioritization or consumption of input events by
 **AUD-001 — Audio Playback**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine shall support playing sound effects and music.
@@ -1875,7 +1875,7 @@ The engine shall support playing sound effects and music.
 **AUD-002 — Multiple Audio Sources**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The audio system shall support multiple simultaneous audio sources.
@@ -1885,7 +1885,7 @@ The audio system shall support multiple simultaneous audio sources.
 **AUD-003 — Playback Control**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 Audio playback shall support play, pause, resume, and stop operations.
@@ -1895,7 +1895,7 @@ Audio playback shall support play, pause, resume, and stop operations.
 **AUD-004 — Looping**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The audio system shall support looping audio playback.
@@ -1905,7 +1905,7 @@ The audio system shall support looping audio playback.
 **AUD-005 — Volume Control**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The audio system shall support volume control for individual sources.
@@ -1915,7 +1915,7 @@ The audio system shall support volume control for individual sources.
 **AUD-006 — Audio Groups**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The audio system should support audio buses or groups for centralized volume management.
@@ -1925,7 +1925,7 @@ The audio system should support audio buses or groups for centralized volume man
 **AUD-007 — Fading**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The audio system should support fading and transitions.
@@ -1945,7 +1945,7 @@ The audio system should support 2D spatial audio, including distance-based atten
 **AUD-009 — Audio Streaming**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The audio system should support streaming larger audio files.
@@ -1989,7 +1989,7 @@ Animations shall support configurable playback speed and looping.
 **ANI-004 — Animation States**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The animation system should support animation states and transitions.
@@ -1999,7 +1999,7 @@ The animation system should support animation states and transitions.
 **ANI-005 — Animation Events**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The animation system should support events or callbacks triggered during animation playback.
@@ -2023,7 +2023,7 @@ The engine could support skeletal 2D animation in a later development phase.
 **UI-001 — In-Game UI System**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine shall provide a system for creating and displaying in-game user interfaces.
@@ -2033,7 +2033,7 @@ The engine shall provide a system for creating and displaying in-game user inter
 **UI-002 — Text and Image Elements**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The UI system shall support text and image elements.
@@ -2043,7 +2043,7 @@ The UI system shall support text and image elements.
 **UI-003 — Interactive Elements**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The UI system shall support interactive elements such as buttons.
@@ -2053,7 +2053,7 @@ The UI system shall support interactive elements such as buttons.
 **UI-004 — Mouse Interaction**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The UI system shall support mouse-based interaction.
@@ -2063,7 +2063,7 @@ The UI system shall support mouse-based interaction.
 **UI-005 — Controller Navigation**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The UI system should support navigation using gamepad or controller input.
@@ -2073,7 +2073,7 @@ The UI system should support navigation using gamepad or controller input.
 **UI-006 — Layout and Anchoring**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The UI system shall support layout and anchoring mechanisms.
@@ -2083,7 +2083,7 @@ The UI system shall support layout and anchoring mechanisms.
 **UI-007 — Resolution Independence**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The UI system shall support adapting layouts to different screen resolutions and aspect ratios.
@@ -2093,7 +2093,7 @@ The UI system shall support adapting layouts to different screen resolutions and
 **UI-008 — Input Separation**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine shall provide a mechanism for separating UI input from gameplay input.
@@ -2137,7 +2137,7 @@ The engine shall support assets stored externally to the engine executable durin
 **RES-002 — Asset Types**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The resource system shall support textures, audio files, fonts, scripts, scenes, prefabs, and other required game assets.
@@ -2177,7 +2177,7 @@ The resource system shall provide mechanisms for resource loading, unloading, an
 **RES-006 — Asynchronous Resource Loading**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The resource system should support asynchronous loading and preparation where appropriate.
@@ -2207,7 +2207,7 @@ The engine shall support logical asset paths independent of the physical locatio
 **RES-009 — Virtual Filesystem**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine should provide a virtual filesystem abstraction for accessing resources from different sources.
@@ -2217,7 +2217,7 @@ The engine should provide a virtual filesystem abstraction for accessing resourc
 **RES-010 — Asset Packaging**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine should support optional asset packaging or archives for game distribution.
@@ -2291,7 +2291,7 @@ The engine shall support serializing component data and configurable properties.
 **DAT-004 — Prefab Serialization**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine shall support serializing and loading prefab assets.
@@ -2321,7 +2321,7 @@ Serialized data shall include version information or an equivalent mechanism for
 **DAT-007 — Data Migration**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine should support migrating older serialized data to newer formats.
@@ -2331,7 +2331,7 @@ The engine should support migrating older serialized data to newer formats.
 **DAT-008 — Save Data**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine shall provide mechanisms for games to persist and restore runtime game state.
@@ -2425,7 +2425,7 @@ The runtime shall support pausing and resuming game execution.
 **RUN-006 — Application Focus**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The runtime should handle application focus changes and related lifecycle events.
@@ -2509,7 +2509,7 @@ The editor should display relevant runtime performance statistics.
 **DBG-005 — Profiling**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine should provide profiling capabilities for identifying performance bottlenecks.
@@ -2519,7 +2519,7 @@ The engine should provide profiling capabilities for identifying performance bot
 **DBG-006 — Resource Diagnostics**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine should provide diagnostic information about resource usage and loading failures.
@@ -2579,7 +2579,7 @@ The engine shall support distributing games as native desktop applications.
 **BLD-004 — Runtime Dependencies**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The distribution process shall handle required runtime dependencies.
@@ -2589,7 +2589,7 @@ The distribution process shall handle required runtime dependencies.
 **BLD-005 — Asset Distribution**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The distribution process shall include or package all assets required for the game to execute.
@@ -2609,7 +2609,7 @@ The project should support automated builds for its target platforms through CI/
 **BLD-007 — macOS Signing and Notarization**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The export process shall support signing and notarizing macOS builds using credentials supplied by the game developer.
@@ -2731,7 +2731,7 @@ The runtime shall sustain 120 FPS with 1,000 active physics bodies and 500 GameO
 **NFR-005 — Resource Efficiency**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The engine should manage memory and resources efficiently, avoiding unnecessary duplication and allocations during normal runtime operation.
@@ -2775,7 +2775,7 @@ The visual editor shall provide an accessible workflow for common game developme
 **NFR-009 — Documentation**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M2
 
 The project shall provide documentation for engine usage, editor workflows, scripting APIs, and architecture.
@@ -2886,6 +2886,24 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-046 | Undo history | One history for the project, cleared when another scene is opened | Confirmed | M1 |
 | DEC-047 | Editor windows | Panels dock inside the main window and cannot become separate windows in M1 | Confirmed | M1 |
 | DEC-048 | Renamed layers | The project file keeps the old name as an alias | Confirmed | M1 |
+| DEC-049 | Audio formats | WAV and Ogg Vorbis | Confirmed | M2 |
+| DEC-050 | Audio during a game pause | Pauses, except for groups that opt out. Music and UI do by default | Confirmed | M2 |
+| DEC-051 | UI positioning | By distance inwards from the edge an element is anchored to | Confirmed | M2 |
+| DEC-052 | UI in the world | Not supported in M2. Canvases always cover the screen | Confirmed | M2 |
+| DEC-053 | Default resolution mode | Expand: a differently shaped window shows more of the world | Confirmed | M2 |
+| DEC-054 | Camera in integer scaling | The camera height follows from the reference resolution, and zoom uses whole numbers | Confirmed | M2 |
+| DEC-055 | Prefab instance changes | Instances can add and remove objects and components, as well as override properties | Confirmed | M2 |
+| DEC-056 | Persistent object duplicates | Loading a scene skips a persistent object that still exists | Confirmed | M2 |
+| DEC-057 | Save files | Readable JSON with a backup, not encrypted | Confirmed | M2 |
+| DEC-058 | Archive format | One file, without compression or encryption | Confirmed | M2 |
+| DEC-059 | Supported systems | Windows 10 22H2 or later, 64-bit Linux with glibc 2.39 or later, and macOS 14 or later on Apple silicon | Confirmed | M2 |
+| DEC-060 | Library linking | Exported games link their libraries statically into one program file | Confirmed | M2 |
+| DEC-061 | Tilemap storage | Text that groups repeated tiles. The scene and prefab formats become version 2 | Confirmed | M2 |
+| DEC-062 | One-way platforms | Characters use a separate collision bit and query. To be prototyped before the rest of the platform work | Confirmed | M2 |
+| DEC-063 | Animation state editing | Lists of states and transitions, without a diagram editor | Confirmed | M2 |
+| DEC-064 | User manual | Markdown in the repository, without a website in M2 | Confirmed | M2 |
+| DEC-065 | M2 sample game | A three-level platformer with original art and sound | Confirmed | M2 |
+| DEC-066 | Windows signing | Exported Windows games are not signed by the engine in M2 | Confirmed | M2 |
 
 ---
 
@@ -2951,7 +2969,7 @@ The following decisions have been explicitly confirmed:
 | Asset approach | External assets |
 | Multithreading approach | Selective |
 | Rendering backend | SDL_GPU |
-| Audio library | SDL_mixer |
+| Audio library | SDL_mixer, playing WAV and Ogg Vorbis |
 | Image decoding | SDL's built-in PNG loader |
 | Text rendering | SDL_ttf, from M2 |
 | Shader compiler | SDL_shadercross |
@@ -2970,15 +2988,23 @@ The following decisions have been explicitly confirmed:
 | C++ error handling | Result values; no exceptions across module boundaries |
 | C++ game modules | Linked at build time |
 | macOS | Compiled from M0, verified in M2 |
+| Supported systems | Windows 10 22H2, Linux with glibc 2.39, and macOS 14 on Apple silicon, or later |
+| Save files | Readable JSON with a backup |
 | Delivery | Milestones M0 to M3 |
 
 **Important:** The confirmed decisions above establish the project's direction. They do not mean every associated feature has already been fully specified or implemented.
 
-All M0 and M1 requirements and decisions are confirmed. Changes to them follow Section 25.3. Requirements for later milestones should be reviewed and confirmed before each milestone starts. DEC-023 must be resolved before M2 verification begins.
+All M0, M1, and M2 requirements are confirmed, and so are their decisions, except DEC-023. Changes to them follow Section 25.3. Requirements for later milestones should be reviewed and confirmed before each milestone starts. DEC-023 must be resolved before M2 verification begins.
 
 ---
 
 # 27. Revision History
+
+## Version 1.5
+
+- Approved M2. Confirmed its remaining 56 requirements.
+- Added DEC-049 to DEC-066, all confirmed. They settle the points the M2 specifications had left for review.
+- Updated the baseline in Section 26 to match. DEC-023 (Mac hardware) stays open.
 
 ## Version 1.4
 

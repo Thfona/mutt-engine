@@ -88,8 +88,6 @@ There is one Lua state per `World`, used only on the main thread. Playing in the
 
 ## 6. Later milestones
 
-- **Coroutines and timers (M2).** `self:start(fn)` runs a coroutine that can wait for seconds, the next frame, or an event. Waits use game time and stop when the component is destroyed.
-
 ### 6.1 M1: Script properties
 
 ```lua
@@ -136,6 +134,44 @@ All other state is discarded, including state inside required files. Events defi
 
 Development builds check the time every 100,000 Lua instructions. A call that has run for 5 seconds is stopped with a script error showing where it was. The limit is a preference, and 0 turns it off for debugging. Release builds have no check.
 
+### 6.4 M2: Coroutines and timers
+
+```lua
+function Door:OnCreate()
+    self:subscribe("Opened", self.onOpened)
+end
+
+function Door:onOpened()
+    self.task = self:start(function()
+        Wait.seconds(1)
+        self.animator:play("res://door_close.anim")
+        local event = Wait.event(self.gameObject, "AnimationFinished")
+        Audio.playOnce("res://sounds/thud.wav")
+    end)
+end
+```
+
+| Function | Effect |
+|---|---|
+| `self:start(fn)` | Runs `fn` as a task until its first wait, and returns the task |
+| `self:after(seconds, fn)` | Calls `fn` once |
+| `self:every(seconds, fn)` | Calls `fn` repeatedly. Missed calls after a slow frame are made up, so the count stays right |
+| `task:cancel()`, `task:isRunning()` | Works for all three |
+| `Wait.seconds(n)` | Game time |
+| `Wait.unscaledSeconds(n)` | Real time, ignoring `timeScale` and pausing |
+| `Wait.frame()` | Until the next frame |
+| `Wait.fixedStep()` | Until the next fixed step |
+| `Wait.event(object, event)` | Until the event arrives, and returns it. `World` can be used as the object |
+| `Wait.condition(fn)` | Until `fn` returns true, checked once per frame |
+
+- Waiting tasks continue in step 4, after every `OnUpdate`. Tasks waiting for a fixed step continue after `OnFixedUpdate`, and those waiting for an event continue as soon as it is delivered.
+- Tasks follow the same rules as `OnUpdate`. They stop while the game is paused, unless the object has `runWhilePaused`, and while the component is disabled. The remaining time is kept.
+- Tasks end when their component is destroyed or reloaded.
+- An error ends only that task, and is logged with the place where it was started.
+- Calling a `Wait` function outside a task is an error.
+
+`start`, `after`, and `every` are reserved names from M0, so later scripts do not break.
+
 ## 7. Tests
 
 - A script receives every callback in the documented order.
@@ -148,6 +184,8 @@ Development builds check the time every 100,000 Lua instructions. A call that ha
 - Entering Lua from another thread triggers the assertion.
 - In M1: a declared property is saved with the scene. After a reload, it keeps its current value, other fields return to their initial values, and old subscriptions are gone.
 - In M1: a reload with a syntax error leaves the old version running. Changing a required file reloads the scripts that use it.
+- In M2: a task waits one second of game time, and pausing the game pauses the wait. Destroying the component ends its tasks.
+- In M2: `every` makes the same number of calls at 30, 60, and 144 FPS.
 - In M1: an endless loop is stopped, and other scripts continue.
 
 ## 8. Requirements owned
@@ -168,6 +206,6 @@ Development builds check the time every 100,000 Lua instructions. A call that ha
 | SCR-011 | §5 |
 | SCR-012 | §4 |
 | SCR-013 | [mutt.md §7](mutt.md#7-build) and §7 |
-| SCR-014 | §6 |
+| SCR-014 | §6.4 |
 | SCR-015 | §6.2 |
 | NFR-006 | §3, §6.3 |
