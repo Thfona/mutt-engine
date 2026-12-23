@@ -29,12 +29,13 @@ public:
     Value& set(std::string_view key, Value value);
     bool erase(std::string_view key);
 
-    std::size_t size() const { return entries_.size(); }
-    bool empty() const { return entries_.empty(); }
-    auto begin() { return entries_.begin(); }
-    auto end() { return entries_.end(); }
-    auto begin() const { return entries_.begin(); }
-    auto end() const { return entries_.end(); }
+    // Defined below, because they need the complete Value.
+    std::size_t size() const;
+    bool empty() const;
+    std::vector<Entry>::iterator begin();
+    std::vector<Entry>::iterator end();
+    std::vector<Entry>::const_iterator begin() const;
+    std::vector<Entry>::const_iterator end() const;
 
     friend bool operator==(const Object&, const Object&);
 
@@ -86,6 +87,25 @@ public:
 private:
     std::variant<std::monostate, bool, std::int64_t, double, std::string, Array, Object> data_;
 };
+
+inline std::size_t Object::size() const {
+    return entries_.size();
+}
+inline bool Object::empty() const {
+    return entries_.empty();
+}
+inline std::vector<Object::Entry>::iterator Object::begin() {
+    return entries_.begin();
+}
+inline std::vector<Object::Entry>::iterator Object::end() {
+    return entries_.end();
+}
+inline std::vector<Object::Entry>::const_iterator Object::begin() const {
+    return entries_.begin();
+}
+inline std::vector<Object::Entry>::const_iterator Object::end() const {
+    return entries_.end();
+}
 
 inline bool operator==(const Object& a, const Object& b) {
     return a.entries_ == b.entries_;

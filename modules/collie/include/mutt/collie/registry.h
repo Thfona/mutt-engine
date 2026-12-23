@@ -45,8 +45,8 @@ struct PropertyType {
     Kind kind = Kind::None;
     bool optional = false;            // may be empty
     const TypeInfo* type = nullptr;   // for Enum, Struct, and a Component that must have a certain type
-    std::string assetType;            // for Asset
-    std::shared_ptr<const PropertyType> element;  // for Array
+    std::string assetType{};          // for Asset
+    std::shared_ptr<const PropertyType> element{};  // for Array
 
     // For messages and the scripting reference, such as "Vec2" or "list of Component".
     std::string name() const;
