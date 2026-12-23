@@ -139,11 +139,11 @@ TEST_CASE("a pause stops animations except on marked objects") {
     CHECK(shown(marked) == 1);
 }
 
-TEST_CASE("an animator without a sprite warns once") {
+TEST_CASE("an animator brings its sprite and keeps it") {
     Animation scene;
     auto* animator = scene.world->scene().createObject("Lonely")->addComponent<Animator>();
     animator->setClip(scene.clip("a.anim", {"0.1", "0.1"}, true));
     scene.begin();
-    scene.frame(0.1f);
-    CHECK(scene.log->warningCount() == 1);
+    CHECK(shown(*animator) == 0);
+    CHECK_FALSE(animator->gameObject().getComponent<dalmatian::SpriteRenderer>()->destroy().ok());
 }

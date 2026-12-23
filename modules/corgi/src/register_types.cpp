@@ -17,6 +17,11 @@ public:
     }
 };
 
+struct ReparentOptions {
+    bool keepLocal = false;
+    std::optional<std::int32_t> index{};
+};
+
 Handle<GameObject> handleOf(const GameObject* object) {
     return object ? object->handle() : Handle<GameObject>{};
 }
@@ -24,6 +29,13 @@ Handle<GameObject> handleOf(const GameObject* object) {
 }  // namespace
 
 void CorgiModule::registerTypes(collie::TypeRegistry& registry) {
+    registry.struct_<ReparentOptions>("ReparentOptions")
+        .description("How an object gets another parent.")
+        .property("keepLocal", &ReparentOptions::keepLocal,
+                  Attr::tooltip("Keeps the local transform, which moves the object in the world"))
+        .property("index", &ReparentOptions::index,
+                  Attr::tooltip("The position among the new siblings, starting at 1. The last by default"));
+
     registry.object<GameObject>("GameObject")
         .description("An object in a scene.")
         .property("name", &GameObject::name, &GameObject::setName)
@@ -48,6 +60,22 @@ void CorgiModule::registerTypes(collie::TypeRegistry& registry) {
             "findChild",
             [](GameObject& object, const std::string& name) { return handleOf(object.findChild(name)); }, {"name"},
             "The first match among all descendants, or nil.")
+        .method(
+            "setParent",
+            [](GameObject& object, Handle<GameObject> parent, std::optional<ReparentOptions> options) -> Result<void> {
+                GameObject* target = object.world().find(parent);
+                if (parent && !target) {
+                    return Error(ErrorCode::InvalidArgument, "the new parent no longer exists");
+                }
+                const ReparentOptions chosen = options.value_or(ReparentOptions{});
+                if (chosen.index && *chosen.index < 1) {
+                    return Error(ErrorCode::InvalidArgument, "the first position is 1");
+                }
+                return object.setParent(target, chosen.keepLocal ? Keep::Local : Keep::World,
+                                        chosen.index ? *chosen.index - 1 : -1);
+            },
+            {"parent", "options"},
+            "Moves the object into another one, or to the top level with nil. It stays where it is in the world.")
         .method("destroy", &GameObject::destroy, {},
                 "Destroys the object and its children in step 6 of the frame.");
 

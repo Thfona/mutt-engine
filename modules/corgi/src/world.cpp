@@ -132,16 +132,59 @@ void World::destroyObject(GameObject& object) {
     pendingDestroyObjects_.push_back(object.handle());
 }
 
-void World::destroyComponent(Component& component) {
+Result<void> World::destroyComponent(Component& component) {
     MUTT_ASSERT_MAIN_THREAD();
-    if (&component == &component.gameObject().transform()) {
-        MUTT_LOG_ERROR("corgi", "the Transform of \"{}\" cannot be removed", component.gameObject().name());
-        return;
+    const GameObject& object = component.gameObject();
+    if (&component == &object.transform()) {
+        return Error(ErrorCode::InvalidArgument,
+                     std::format("the Transform of \"{}\" cannot be removed", object.name()));
     }
-    if (!component.destroyed_) {
-        component.destroyed_ = true;
-        pendingDestroyComponents_.push_back(component.handle_);
+    if (component.isDestroyed()) {
+        return {};
     }
+    const auto satisfies = [](const Component& candidate, const collie::Requirement& requirement) {
+        return !candidate.isDestroyed() && candidate.type_ && candidate.type_->isA(*requirement.type);
+    };
+    for (const auto& other : object.components_) {
+        if (other.get() == &component || other->isDestroyed()) {
+            continue;
+        }
+        for (const collie::Requirement& requirement : other->requirements()) {
+            if (satisfies(component, requirement) &&
+                std::ranges::none_of(object.components_, [&](const auto& candidate) {
+                    return candidate.get() != &component && satisfies(*candidate, requirement);
+                })) {
+                return Error(ErrorCode::InvalidArgument,
+                             std::format("the {} of \"{}\" cannot be removed, because its {} needs it",
+                                         component.typeName(), object.name(), other->typeName()));
+            }
+        }
+    }
+    component.destroyed_ = true;
+    pendingDestroyComponents_.push_back(component.handle_);
+    return {};
+}
+
+void World::applyDestruction() {
+    MUTT_ASSERT_MAIN_THREAD();
+    MUTT_ASSERT_MSG(isEditMode(), "a running game frees objects in step 6 of the frame");
+    runStructure();
+}
+
+void World::orderByTree() {
+    MUTT_ASSERT_MAIN_THREAD();
+    MUTT_ASSERT_MSG(isEditMode(), "the order of a running game must not change");
+    for (const auto& root : scene().roots()) {
+        forEachInTree(*root, [&](GameObject& object) {
+            for (Component* component : object.allComponents()) {
+                component->creationIndex_ = nextCreationIndex_++;
+            }
+        });
+    }
+    for (auto& [type, components] : byType_) {
+        std::ranges::sort(components, {}, [](const Component* c) { return c->creationIndex(); });
+    }
+    ++structureRevision_;
 }
 
 namespace {
@@ -306,7 +349,24 @@ void World::destroyAll(Scene& scene) {
 
 // --- Scenes -----------------------------------------------------------------------------------------------------
 
+void World::addMissingRequirements(Scene& scene) {
+    for (const auto& root : scene.roots_) {
+        forEachInTree(*root, [](GameObject& object) {
+            // New components are added at the end, and are complete already.
+            const std::size_t count = object.components_.size();
+            for (std::size_t i = 0; i < count; ++i) {
+                const Component& component = *object.components_[i];
+                for (const Component* added : object.addRequirements(component.requirements())) {
+                    MUTT_LOG_WARN("corgi", "the {} of \"{}\" needs a {}, which is not in the scene file. It was added",
+                                  component.typeName(), object.name(), added->typeName());
+                }
+            }
+        });
+    }
+}
+
 void World::makeLive(Scene& scene) {
+    addMissingRequirements(scene);
     scene.live_ = true;
     ++structureRevision_;
     std::vector<Component*> components;

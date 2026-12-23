@@ -62,6 +62,7 @@ void BoxerModule::registerTypes(collie::TypeRegistry& registry) {
         .value("kinematic", BodyType::Kinematic)
         .value("static", BodyType::Static);
     registry.component<Rigidbody>("Rigidbody")
+        .category("Physics")
         .description("Lets physics move an object, or lets an object push others.")
         .property("bodyType", &Rigidbody::bodyType, &Rigidbody::setBodyType,
                   Attr::tooltip("dynamic is moved by physics, kinematic by scripts, and static stays in place"))
@@ -87,8 +88,10 @@ void BoxerModule::registerTypes(collie::TypeRegistry& registry) {
                 "Changes the angular velocity at once.");
 
     registry.component<Collider>("Collider")
+        .category("Physics")
         .description("Base of everything that is solid or a trigger.")
-        .property("layer", &Collider::layer, &Collider::setLayer, Attr::tooltip("A collision layer of the project"));
+        .property("layer", &Collider::layer, &Collider::setLayer, Attr::tooltip("A collision layer of the project"),
+                  Attr::choices("collisionLayers"));
     const auto size = Attr::tooltip("Width and height");
     registerShapeCollider(registry.component<BoxCollider>("BoxCollider")
                               .description("A rectangle.")
@@ -112,13 +115,14 @@ void BoxerModule::registerTypes(collie::TypeRegistry& registry) {
         .property("hitCeiling", &MoveResult::hitCeiling)
         .property("groundNormal", &MoveResult::groundNormal, Attr::tooltip("Zero if the character is in the air"));
     registry.component<CharacterController>("CharacterController")
+        .category("Physics")
         .description("Moves a character that is stopped by colliders but not pushed by physics.")
         .property("size", &CharacterController::size, &CharacterController::setSize,
                   Attr::tooltip("Width and height of the capsule. The height is at least the width"))
         .property("offset", &CharacterController::offset, &CharacterController::setOffset,
                   Attr::tooltip("Centre of the capsule, relative to the object"))
         .property("layer", &CharacterController::layer, &CharacterController::setLayer,
-                  Attr::tooltip("A collision layer of the project"))
+                  Attr::tooltip("A collision layer of the project"), Attr::choices("collisionLayers"))
         .property("maxGroundAngle", &CharacterController::maxGroundAngle, &CharacterController::setMaxGroundAngle,
                   Attr::min(0), Attr::max(89), Attr::tooltip("The steepest surface to stand on, in degrees"))
         .property("grounded", &CharacterController::grounded, Attr::tooltip("The result of the last move"))

@@ -167,6 +167,20 @@ TEST_CASE("a kinematic body keeps moving at its velocity") {
     CHECK(platform.velocity() == Vec2{3, 0});
 }
 
+TEST_CASE("a kinematic body that keeps its local position under a new parent teleports") {
+    Physics physics;
+    GameObject& far = physics.object("Far", {100, 0});
+    Rigidbody& lift = physics.body("Lift", {0, 0});
+    lift.setBodyType(BodyType::Kinematic);
+    Rigidbody& bystander = physics.body("Bystander", {50, 0});
+    bystander.setGravityScale(0);
+    physics.step(2);
+    REQUIRE(lift.gameObject().setParent(&far, corgi::Keep::Local).ok());
+    physics.step(5);
+    CHECK(positionOf(lift).x == Approx(100.0f));
+    CHECK(positionOf(bystander).x == Approx(50.0f).margin(1e-3));  // was not swept away
+}
+
 TEST_CASE("a static collider can be moved, and a sleeping body on it wakes up") {
     Physics physics;
     Rigidbody& crate = physics.body("Crate", {0, 1});
@@ -175,7 +189,7 @@ TEST_CASE("a static collider can be moved, and a sleeping body on it wakes up") 
 
     SECTION("by its transform") { ground.transform().setPosition({50, 0}); }
     SECTION("by being disabled") { ground.setActive(false); }
-    SECTION("by losing its collider") { ground.getComponent<BoxCollider>()->destroy(); }
+    SECTION("by losing its collider") { REQUIRE(ground.getComponent<BoxCollider>()->destroy().ok()); }
     SECTION("by getting another size") { ground.getComponent<BoxCollider>()->setSize({0.1f, 0.1f}); }
     physics.step(60);
     CHECK(positionOf(crate).y < 0.6f);

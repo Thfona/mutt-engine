@@ -89,6 +89,9 @@ Result<void> GameObject::setParent(GameObject* parent, Keep keep, int index) {
     const bool changed = parent_ != parent;
     parent_ = parent;
     if (!changed) {
+        if (world_->isEditMode()) {
+            ++world_->structureRevision_;  // the order in which it is drawn
+        }
         return {};
     }
     ++world_->structureRevision_;
@@ -100,6 +103,11 @@ Result<void> GameObject::setParent(GameObject* parent, Keep keep, int index) {
                       "the world transform of \"{}\" could not be kept exactly, because its new parent has unequal X "
                       "and Y scale",
                       name_);
+    }
+    if (keep == Keep::Local) {
+        // It jumps to another place, so it must not streak across the screen, and a body goes with it.
+        ++transform_.teleportCount_;
+        transform_.resetFixedPose();
     }
     updateActiveInHierarchy();
     world_->refreshRunning(*this);
@@ -128,7 +136,31 @@ Component* GameObject::getComponent(const collie::TypeInfo& type) const {
     return nullptr;
 }
 
+std::vector<Component*> GameObject::addRequirements(std::span<const collie::Requirement> requirements) {
+    std::vector<Component*> added;
+    for (const collie::Requirement& requirement : requirements) {
+        if (getComponent(*requirement.type)) {
+            continue;
+        }
+        const std::vector<Component*> deeper = addRequirements(requirement.add->requirements);
+        added.insert(added.end(), deeper.begin(), deeper.end());
+        const auto component = createComponent(*requirement.add);
+        MUTT_ASSERT_MSG(component.ok(), "the registry accepted a requirement that cannot be created");
+        if (component) {
+            added.push_back(*component);
+        }
+    }
+    return added;
+}
+
 Result<Component*> GameObject::addComponent(const collie::TypeInfo& type) {
+    if (type.kind == collie::TypeKind::Component && type.create) {
+        addRequirements(type.requirements);
+    }
+    return createComponent(type);
+}
+
+Result<Component*> GameObject::createComponent(const collie::TypeInfo& type) {
     if (type.kind != collie::TypeKind::Component) {
         return Error(ErrorCode::InvalidArgument, type.name + " is not a component");
     }
@@ -148,6 +180,9 @@ Result<Component*> GameObject::addComponent(const collie::TypeInfo& type) {
 void GameObject::attach(std::unique_ptr<Component> component, std::type_index type) {
     const collie::TypeInfo* info = world_->registry().find(type);
     MUTT_ASSERT_MSG(info, "the component type is not registered");
+    if (info) {
+        addRequirements(info->requirements);
+    }
     attach(std::move(component), info);
 }
 

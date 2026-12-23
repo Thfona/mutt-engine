@@ -19,6 +19,10 @@ std::string_view Component::typeName() const {
     return type_ ? std::string_view(type_->name) : "Unknown";
 }
 
+std::span<const collie::Requirement> Component::requirements() const {
+    return type_ ? std::span<const collie::Requirement>(type_->requirements) : std::span<const collie::Requirement>();
+}
+
 void Component::setEnabled(bool enabled) {
     if (enabled_ != enabled) {
         enabled_ = enabled;
@@ -36,8 +40,8 @@ bool Component::isActive() const {
     return enabled_ && object_->activeInHierarchy() && !isDestroyed() && (created_ || world().isEditMode());
 }
 
-void Component::destroy() {
-    world().destroyComponent(*this);
+Result<void> Component::destroy() {
+    return world().destroyComponent(*this);
 }
 
 }  // namespace mutt::corgi

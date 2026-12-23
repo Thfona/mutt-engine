@@ -123,6 +123,29 @@ const ScriptClass* Runtime::classFor(const std::string& path) {
     return it->second.get();
 }
 
+void Runtime::readRequirements(lua_State* L, int table, ScriptClass& type) const {
+    const int kind = lua_getfield(L, table, "requires");
+    if (kind == LUA_TNIL) {
+        return;
+    }
+    const int list = lua_gettop(L);
+    if (kind != LUA_TTABLE) {
+        throw ScriptError{std::format("{}: requires must be a list of component names", type.path)};
+    }
+    for (lua_Integer i = 1; lua_rawgeti(L, list, i) != LUA_TNIL; ++i, lua_pop(L, 1)) {
+        const std::string name = lua_type(L, -1) == LUA_TSTRING ? lua_tostring(L, -1) : describe(L, -1);
+        const collie::TypeInfo* component = world_.registry().findByName(name);
+        if (!component || component->kind != collie::TypeKind::Component) {
+            throw ScriptError{std::format("{}: requires: there is no component called \"{}\"", type.path, name)};
+        }
+        if (!component->create) {
+            throw ScriptError{std::format("{}: requires: {} cannot be added itself. Name one of its variants", type.path,
+                                          name)};
+        }
+        type.requirements.push_back({.type = component, .add = component});
+    }
+}
+
 void Runtime::loadClass(lua_State* L, ScriptClass& type) {
     pushFile(L, type.path);
     const int table = lua_gettop(L);
@@ -148,6 +171,7 @@ void Runtime::loadClass(lua_State* L, ScriptClass& type) {
         }
         type.executionOrder = static_cast<int>(lua_tointeger(L, -1));
     }
+    readRequirements(L, table, type);
     for (std::size_t i = 0; i < callbackNames.size(); ++i) {
         const int kind = lua_getfield(L, table, callbackNames[i]);
         if (kind == LUA_TNIL) {

@@ -105,3 +105,77 @@ TEST_CASE("duplicate names and unregistered types are reported") {
     CHECK(result.error().message().find("Physics is registered twice") != std::string::npos);
     CHECK(result.error().message().find("Physics.use uses a type that is not registered") != std::string::npos);
 }
+
+TEST_CASE("properties carry what the editor shows") {
+    TypeRegistry registry;
+    class Body : public Reflected {
+    public:
+        float maxGroundAngle = 0;
+        std::string layer;
+    };
+    class Special final : public Body {};
+    registry.component<Body>("Body")
+        .category("Physics")
+        .property("maxGroundAngle", &Body::maxGroundAngle, Attr::step(0.5))
+        .property("layer", &Body::layer, Attr::label("Collides as"), Attr::choices("collisionLayers"), Attr::multiline());
+    registry.component<Special>("Special").base<Body>();
+    REQUIRE(registry.finish().ok());
+
+    const TypeInfo& type = *registry.findByName("Special");
+    CHECK(type.category == "Physics");
+    CHECK(type.findProperty("maxGroundAngle")->label == "Max Ground Angle");
+    CHECK(type.findProperty("maxGroundAngle")->step == 0.5);
+    CHECK(type.findProperty("layer")->label == "Collides as");
+    CHECK(type.findProperty("layer")->choices == "collisionLayers");
+    CHECK(type.findProperty("layer")->multiline);
+}
+
+TEST_CASE("names are split into words, and abbreviations stay together") {
+    CHECK(labelFor("speed") == "Speed");
+    CHECK(labelFor("flipX") == "Flip X");
+    CHECK(labelFor("baseURLPath") == "Base URL Path");
+    CHECK(labelFor("") == "");
+}
+
+TEST_CASE("mistakes in requirements are found at startup") {
+    class A : public Reflected {};
+    class B : public Reflected {};
+    class C : public Reflected {};
+    class Shape : public Reflected {
+    public:
+        virtual void draw() = 0;
+    };
+    class Box final : public Shape {
+    public:
+        void draw() override {}
+    };
+    TypeRegistry registry;
+    const auto messageOf = [&] {
+        const auto result = registry.finish();
+        return result ? std::string() : std::string(result.error().message());
+    };
+
+    SECTION("requirements may be declared in any order") {
+        registry.component<A>("A").requires_<B>().requires_<Shape, Box>();
+        registry.component<B>("B").requires_<C>();
+        registry.component<C>("C");
+        registry.component<Shape>("Shape");
+        registry.component<Box>("Box").base<Shape>();
+        CHECK(messageOf() == "");
+    }
+    SECTION("a circle") {
+        registry.component<A>("A").requires_<B>();
+        registry.component<B>("B").requires_<C>();
+        registry.component<C>("C").requires_<A>();
+        CHECK(messageOf().find("the requirements of A lead back to itself") != std::string::npos);
+    }
+    SECTION("a type that is not registered") {
+        registry.component<A>("A").requires_<B>();
+        CHECK(messageOf().find("A requires a component that is not registered") != std::string::npos);
+    }
+    SECTION("a base type without a variant to add") {
+        registry.component<A>("A").requires_<Shape>();
+        registry.component<Shape>("Shape");
+        CHECK(messageOf().find("A requires Shape, but does not say which kind to add") != std::string::npos);
+    }
+}

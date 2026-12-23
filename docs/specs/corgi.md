@@ -178,13 +178,14 @@ A type declares what it needs on the same object:
 r.component<Animator>("Animator").requires_<SpriteRenderer>();
 ```
 
-A script uses `Player.requires = { "Rigidbody" }`.
+A script uses `Player.requires = { "Rigidbody" }`. The names must be of types that can be added themselves.
 
 - Adding a component first adds the missing requirements with default values, including theirs in turn. In the editor this is one undo step.
 - A base type is satisfied by any type derived from it. If it is missing and the base cannot be created itself, the declaration must name a type to add: `requires_<Collider, BoxCollider>()`.
 - Removing a component that another one needs returns an error that names both. Destroying the whole object is always allowed.
 - A circle of requirements is an error at startup.
 - A scene file with a missing requirement still loads. The component is added, with a warning.
+- In edit mode, the requirements of scripts are unknown until scripts have [types of their own](collie.md#52-m1-types-from-scripts), because no script file is run.
 
 `Animator` is the only built-in component with a requirement in M1.
 

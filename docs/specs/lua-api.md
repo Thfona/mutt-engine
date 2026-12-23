@@ -82,6 +82,7 @@ Assigning a value of the wrong type is an error. A number outside the allowed ra
 | `runWhilePaused` | Keeps updating during a game pause |
 | `transform`, `parent` | Read-only. `parent` is `nil` at the top level |
 | `:getChildren()` | Table of direct children, in order |
+| `:setParent(parent, options)` | Moves the object into another one, or to the top level with `nil` |
 | `:findChild(name)` | First match among all descendants, or `nil` |
 | `:getComponent(type)` | First match, or `nil` |
 | `:getComponents(type)` | Table of all matches |
@@ -94,7 +95,7 @@ Assigning a value of the wrong type is an error. A number outside the allowed ra
 | `:destroy()` | Destroys the object and its children in step 6 of the frame |
 | `:isValid()` | `false` once the object is gone |
 
-Changing `parent` at runtime arrives with reparenting (SCN-007) in M1. Until then, set it when creating the object.
+`:setParent(parent, options)` keeps the object where it is in the world. The options are optional: `keepLocal = true` keeps the local transform instead, which moves the object, and `index` is the position among the new siblings, starting at 1. See [corgi.md §7.2](corgi.md#72-m1-reparenting).
 
 ### 3.2 Components
 

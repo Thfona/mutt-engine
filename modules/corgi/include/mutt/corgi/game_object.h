@@ -82,7 +82,8 @@ public:
     // The transform first, then the others in the order in which they were added.
     std::vector<Component*> allComponents() const;
 
-    // Asserts that the type is registered. During play, OnCreate runs in step 6 of the frame.
+    // Adds the components that it requires first. Asserts that the type is registered. During play, OnCreate runs in
+    // step 6 of the frame.
     template <class T>
     T* addComponent() {
         auto component = std::make_unique<T>();
@@ -91,6 +92,8 @@ public:
         return raw;
     }
     Result<Component*> addComponent(const collie::TypeInfo& type);
+    // Adds what is missing, with default values, and returns it.
+    std::vector<Component*> addRequirements(std::span<const collie::Requirement> requirements);
 
     // This object's own channel.
     EventChannel& events() { return events_; }
@@ -108,7 +111,9 @@ private:
 
     GameObject(World& world, Scene& scene, Handle<GameObject> handle, std::string name);
     void attach(std::unique_ptr<Component> component, std::type_index type);
+    // Without adding requirements.
     void attach(std::unique_ptr<Component> component, const collie::TypeInfo* type);
+    Result<Component*> createComponent(const collie::TypeInfo& type);
     // Recalculates activeInHierarchy for this object and its descendants, without running callbacks.
     void updateActiveInHierarchy();
 

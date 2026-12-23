@@ -53,6 +53,19 @@ std::string PropertyType::name() const {
     return "unknown";
 }
 
+std::string labelFor(std::string_view name) {
+    std::string label;
+    for (std::size_t i = 0; i < name.size(); ++i) {
+        const auto isUpper = [&](std::size_t at) { return at < name.size() && name[at] >= 'A' && name[at] <= 'Z'; };
+        // Abbreviations stay together: "baseURLPath" becomes "Base URL Path".
+        if (i > 0 && isUpper(i) && (!isUpper(i - 1) || (i + 1 < name.size() && !isUpper(i + 1)))) {
+            label += ' ';
+        }
+        label += i == 0 && name[i] >= 'a' && name[i] <= 'z' ? static_cast<char>(name[i] - 'a' + 'A') : name[i];
+    }
+    return label;
+}
+
 Error wrongType(std::string_view expected, const Var& actual) {
     return Error(ErrorCode::InvalidArgument, std::format("expected {}, but got {}", expected, actual.typeName()));
 }
@@ -183,6 +196,39 @@ TypeInfo& TypeRegistry::add(std::string name, TypeKind kind, std::type_index typ
     return *types_.back();
 }
 
+void TypeRegistry::checkRequirements() {
+    for (const auto& type : types_) {
+        for (Requirement& requirement : type->requirements) {
+            requirement.describe(requirement, *this);
+            if (!requirement.type || !requirement.add || requirement.type->kind != TypeKind::Component) {
+                addProblem(type->name + " requires a component that is not registered");
+            } else if (!requirement.add->create) {
+                addProblem(type->name + " requires " + requirement.type->name + ", but does not say which kind to add");
+            }
+        }
+    }
+    if (!problems_.empty()) {
+        return;
+    }
+    // Adding a component adds its requirements first, which would never end if they led back to it.
+    std::unordered_map<const TypeInfo*, bool> done;
+    const std::function<bool(const TypeInfo&)> isEndless = [&](const TypeInfo& type) {
+        const auto [it, isNew] = done.emplace(&type, false);
+        if (!isNew) {
+            return !it->second;
+        }
+        const bool endless = std::ranges::any_of(
+            type.requirements, [&](const Requirement& requirement) { return isEndless(*requirement.add); });
+        done[&type] = !endless;
+        return endless;
+    };
+    for (const auto& type : types_) {
+        if (!done.contains(type.get()) && isEndless(*type)) {
+            addProblem("the requirements of " + type->name + " lead back to itself");
+        }
+    }
+}
+
 Result<void> TypeRegistry::finish() {
     for (const auto& type : types_) {
         for (Property& property : type->properties) {
@@ -207,6 +253,7 @@ Result<void> TypeRegistry::finish() {
             }
         }
     }
+    checkRequirements();
     if (problems_.empty()) {
         for (const auto& type : types_) {
             std::unique_ptr<Reflected> component = type->create ? type->create() : nullptr;

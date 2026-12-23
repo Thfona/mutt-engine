@@ -32,6 +32,7 @@ public:
 
 void HuskyModule::registerTypes(collie::TypeRegistry& registry) {
     registry.component<Script>("Script")
+        .category("Scripting")
         .description("Runs a Lua script on an object.")
         .property("script", &Script::script, &Script::setScript, Attr::tooltip("The script file"));
 }

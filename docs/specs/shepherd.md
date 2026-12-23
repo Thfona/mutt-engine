@@ -105,12 +105,17 @@ Every change goes through a command. A command contains one or more patches, eac
 ```cpp
 CommandScope edit(document, "Move Player");
 edit.object(id).set("transform.position", Vec2{4, 2});
-edit.commit();                    // without this, the changes are rolled back
+MUTT_TRY(edit.commit());          // without this, the changes are rolled back
 ```
+
+A mistake, such as a value of the wrong type or removing a component that another one needs, is remembered by the scope. `commit` then rolls everything back and returns the error.
 
 - Undo applies the "before" states in reverse order, and redo applies the "after" states. Both restore exact data, so the saved scene matches byte for byte.
 - A continuous action, such as dragging a handle, moving a slider, or painting a stroke, is one command. Escape cancels it while it is in progress.
 - Deleting an object also clears references to it from other objects, as part of the same command. Undo restores both.
+- Only one scope can be open at a time, and undo waits until it is finished.
+- An object that only moves up or down because a sibling came or went gets no patch. Applying a command first takes all of its objects out of the tree and then inserts them from first to last, so every object ends in its exact place.
+- Objects and components that still exist are changed, not replaced, and only properties that differ are set.
 - New and pasted objects receive their file IDs when the command is first made, so redo produces the same IDs.
 
 ### 3.3 History

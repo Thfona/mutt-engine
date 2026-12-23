@@ -1,0 +1,332 @@
+#include "mutt/shepherd/command.h"
+
+#include <algorithm>
+#include <format>
+#include <span>
+
+#include "mutt/basenji/assert.h"
+#include "mutt/beagle/log.h"
+
+namespace mutt::shepherd {
+
+using corgi::Component;
+using corgi::GameObject;
+
+// --- ObjectEdit --------------------------------------------------------------------------------------------------
+
+ObjectEdit& ObjectEdit::set(std::string_view path, collie::Var value) {
+    change(path, std::move(value));
+    return *this;
+}
+
+ObjectEdit& ObjectEdit::reset(std::string_view path) {
+    change(path, std::nullopt);
+    return *this;
+}
+
+ObjectEdit& ObjectEdit::set(Id64 id, std::string_view property, collie::Var value) {
+    if (Component* target = component(id)) {
+        change(*target, property, std::move(value));
+    }
+    return *this;
+}
+
+ObjectEdit& ObjectEdit::reset(Id64 id, std::string_view property) {
+    if (Component* target = component(id)) {
+        change(*target, property, std::nullopt);
+    }
+    return *this;
+}
+
+Component* ObjectEdit::component(Id64 id) const {
+    if (const GameObject* object = scope_->document_.find(id_)) {
+        for (Component* candidate : object->allComponents()) {
+            if (candidate->fileId() == id && !candidate->isDestroyed()) {
+                return candidate;
+            }
+        }
+    }
+    scope_->fail(Error(ErrorCode::NotFound, std::format("there is no component {}", id.toString())));
+    return nullptr;
+}
+
+void ObjectEdit::change(std::string_view path, std::optional<collie::Var> value) {
+    GameObject* object = scope_->document_.find(id_);
+    if (!object) {
+        scope_->fail(Error(ErrorCode::NotFound, std::format("there is no object {}", id_.toString())));
+        return;
+    }
+    const std::size_t dot = path.find('.');
+    if (dot != std::string_view::npos) {
+        const std::string_view name = path.substr(0, dot);
+        const collie::TypeInfo* type =
+            scope_->document_.world().registry().findByName(name == "transform" ? "Transform" : name);
+        Component* target =
+            type && type->kind == collie::TypeKind::Component ? object->getComponent(*type) : nullptr;
+        if (!target) {
+            scope_->fail(Error(ErrorCode::NotFound, std::format("\"{}\" has no {}", object->name(), name)));
+            return;
+        }
+        change(*target, path.substr(dot + 1), std::move(value));
+        return;
+    }
+    scope_->touch(*object);
+    const auto flag = [&](bool fallback) -> std::optional<bool> {
+        const bool* given = value ? value->get<bool>() : &fallback;
+        if (!given) {
+            scope_->fail(collie::wrongType("true or false", *value).withContext(std::string(path)));
+        }
+        return given ? std::optional(*given) : std::nullopt;
+    };
+    if (path == "name") {
+        const std::string fallback = "GameObject";
+        if (const std::string* name = value ? value->get<std::string>() : &fallback) {
+            object->setName(*name);
+        } else {
+            scope_->fail(collie::wrongType("text", *value).withContext("name"));
+        }
+    } else if (path == "active") {
+        if (const auto active = flag(true)) {
+            object->setActive(*active);
+        }
+    } else if (path == "runWhilePaused") {
+        if (const auto run = flag(false)) {
+            object->setRunWhilePaused(*run);
+        }
+    } else {
+        scope_->fail(Error(ErrorCode::NotFound, std::format("a GameObject has no \"{}\" that can be changed", path)));
+    }
+}
+
+void ObjectEdit::change(Component& component, std::string_view name, std::optional<collie::Var> value) {
+    scope_->touch(component.gameObject());
+    const bool isTransform = &component == &component.transform();
+    if (name == "enabled" && !isTransform) {
+        const bool fallback = true;
+        if (const bool* enabled = value ? value->get<bool>() : &fallback) {
+            component.setEnabled(*enabled);
+        } else {
+            scope_->fail(collie::wrongType("true or false", *value).withContext("enabled"));
+        }
+        return;
+    }
+    const collie::Property* property = component.type() ? component.type()->findProperty(name) : nullptr;
+    if (!property || property->readOnly) {
+        scope_->fail(Error(ErrorCode::NotFound,
+                           std::format("{} has no property \"{}\" that can be changed", component.typeName(), name)));
+        return;
+    }
+    auto result = property->set(collie::TypeInfo::pointer(component), value ? std::move(*value) : property->defaultValue);
+    if (!result) {
+        scope_->fail(std::move(result).error().withContext(std::format("{}.{}", component.typeName(), name)));
+    }
+}
+
+ObjectEdit& ObjectEdit::setParent(Id64 parentId, corgi::Keep keep, int index) {
+    GameObject* object = scope_->document_.find(id_);
+    GameObject* parent = parentId ? scope_->document_.find(parentId) : nullptr;
+    if (!object || (parentId && !parent)) {
+        scope_->fail(Error(ErrorCode::NotFound, "the object or its new parent does not exist"));
+        return *this;
+    }
+    scope_->rememberPlaces();
+    scope_->touch(*object);
+    scope_->moved_.insert(id_);
+    if (auto result = object->setParent(parent, keep, index); !result) {
+        scope_->fail(std::move(result).error());
+    }
+    return *this;
+}
+
+Id64 ObjectEdit::addComponent(std::string_view typeName) {
+    GameObject* object = scope_->document_.find(id_);
+    const collie::TypeInfo* type = scope_->document_.world().registry().findByName(typeName);
+    if (!object || !type) {
+        scope_->fail(Error(ErrorCode::NotFound, std::format("there is no {} {}", object ? "component called" : "object",
+                                                            object ? std::string(typeName) : id_.toString())));
+        return {};
+    }
+    scope_->touch(*object);
+    auto component = object->addComponent(*type);
+    if (!component) {
+        scope_->fail(std::move(component).error());
+        return {};
+    }
+    return (*component)->fileId();
+}
+
+ObjectEdit& ObjectEdit::removeComponent(Id64 id) {
+    if (Component* target = component(id)) {
+        scope_->touchAll();
+        if (auto result = target->destroy(); !result) {
+            scope_->fail(std::move(result).error());
+        }
+        scope_->document_.world().applyDestruction();
+    }
+    return *this;
+}
+
+void ObjectEdit::destroy() {
+    GameObject* object = scope_->document_.find(id_);
+    if (!object) {
+        return;  // deleted together with its parent
+    }
+    scope_->rememberPlaces();
+    scope_->touchAll();
+    object->destroy();
+    scope_->document_.world().applyDestruction();
+}
+
+// --- CommandScope ------------------------------------------------------------------------------------------------
+
+CommandScope::CommandScope(Document& document, std::string name) : document_(document), name_(std::move(name)) {
+    MUTT_ASSERT_MSG(!document_.editing_, "another command is still open");
+    document_.editing_ = true;
+}
+
+CommandScope::~CommandScope() {
+    cancel();
+}
+
+ObjectEdit CommandScope::object(Id64 id) {
+    if (!document_.find(id)) {
+        fail(Error(ErrorCode::NotFound, std::format("there is no object {}", id.toString())));
+    }
+    return {*this, id};
+}
+
+ObjectEdit CommandScope::createObject(std::string name, Id64 parentId, int index) {
+    GameObject* parent = parentId ? document_.find(parentId) : nullptr;
+    if (parentId && !parent) {
+        fail(Error(ErrorCode::NotFound, std::format("there is no object {}", parentId.toString())));
+    }
+    rememberPlaces();
+    GameObject* object = document_.scene().createObject(std::move(name), parent);
+    const Id64 id = object->fileId();
+    touched_.insert(id);
+    before_.emplace_back(id, std::nullopt);
+    if (index >= 0) {
+        if (auto result = object->setParent(parent, corgi::Keep::Local, index); !result) {
+            fail(std::move(result).error());
+        }
+    }
+    return {*this, id};
+}
+
+void CommandScope::touch(const GameObject& object) {
+    MUTT_ASSERT_MSG(open_, "the command is finished");
+    if (!touched_.insert(object.fileId()).second) {
+        return;
+    }
+    auto data = corgi::writeObject(object);
+    if (!data) {
+        fail(std::move(data).error());
+        touched_.erase(object.fileId());
+        return;
+    }
+    before_.emplace_back(object.fileId(), std::move(data).value());
+}
+
+void CommandScope::touchAll() {
+    deleted_ = true;
+    for (const auto& root : document_.scene().roots()) {
+        forEachInTree(*root, [&](const GameObject& object) { touch(object); });
+    }
+}
+
+void CommandScope::rememberPlaces() {
+    if (!placesBefore_) {
+        placesBefore_ = places();
+    }
+}
+
+CommandScope::Places CommandScope::places() const {
+    Places result;
+    const auto add = [&](const auto& self, std::span<const std::unique_ptr<GameObject>> siblings, Id64 parent) -> void {
+        for (std::size_t i = 0; i < siblings.size(); ++i) {
+            result.emplace(siblings[i]->fileId(), Place{parent, i});
+            self(self, siblings[i]->children(), siblings[i]->fileId());
+        }
+    };
+    add(add, document_.scene().roots(), {});
+    return result;
+}
+
+void CommandScope::fail(Error error) {
+    if (!error_) {
+        error_ = std::move(error);
+    }
+}
+
+Result<Command> CommandScope::finish() const {
+    if (deleted_) {
+        corgi::clearDeadReferences(document_.scene());
+    }
+    const Places after = places();
+    const Places& before = placesBefore_ ? *placesBefore_ : after;
+    Command command{name_, {}};
+    for (const auto& [id, data] : before_) {
+        const GameObject* object = document_.find(id);
+        ObjectPatch patch{id, {}, {}};
+        if (data) {
+            const Place& place = before.at(id);
+            patch.before = corgi::ObjectState{place.parent, place.index, *data};
+        }
+        if (object) {
+            const Place& place = after.at(id);
+            MUTT_TRY_ASSIGN(collie::Object now, corgi::writeObject(*object));
+            patch.after = corgi::ObjectState{place.parent, place.index, std::move(now)};
+        }
+        // An object also gets another index when a sibling comes or goes. That is not a change of its own.
+        const bool same = !patch.before || !patch.after
+                              ? !patch.before && !patch.after
+                              : patch.before->data == patch.after->data &&
+                                    (!moved_.contains(id) || *patch.before == *patch.after);
+        if (!same) {
+            command.objects.push_back(std::move(patch));
+        }
+    }
+    return command;
+}
+
+Result<void> CommandScope::commit() {
+    MUTT_ASSERT_MSG(open_, "the command is finished");
+    if (error_) {
+        Error error = *error_;
+        cancel();
+        return error;
+    }
+    MUTT_TRY_ASSIGN(Command command, finish());
+    open_ = false;
+    document_.editing_ = false;
+    if (placesBefore_) {
+        document_.world().orderByTree();
+    }
+    if (!command.objects.empty()) {
+        document_.history_.add(std::move(command));
+    }
+    return {};
+}
+
+void CommandScope::cancel() {
+    if (!open_) {
+        return;
+    }
+    open_ = false;
+    document_.editing_ = false;
+    const Places before = placesBefore_ ? *placesBefore_ : places();
+    std::vector<corgi::ObjectChange> changes;
+    for (const auto& [id, data] : before_) {
+        corgi::ObjectChange change{id, {}};
+        if (data) {
+            const Place& place = before.at(id);
+            change.state = corgi::ObjectState{place.parent, place.index, *data};
+        }
+        changes.push_back(std::move(change));
+    }
+    if (const auto result = corgi::applyChanges(document_.scene(), changes); !result) {
+        MUTT_LOG_ERROR("shepherd", "{} could not be cancelled completely: {}", name_, result.error().text());
+    }
+}
+
+}  // namespace mutt::shepherd

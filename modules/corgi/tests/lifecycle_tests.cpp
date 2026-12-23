@@ -131,14 +131,13 @@ TEST_CASE("a component can be destroyed without its object, but a Transform cann
     GameObject& object = a->gameObject();
     f.frame();
     f.take();
-    a->destroy();
-    object.transform().destroy();
+    REQUIRE(a->destroy().ok());
+    CHECK_FALSE(object.transform().destroy().ok());
     CHECK(object.getComponent<Recorder>() == nullptr);
     f.frame();
     CHECK(f.take() == Lines{"a OnDisable", "a OnDestroy"});
     CHECK(f.world->objectCount() == 1);
     CHECK(object.getComponent<Transform>() == &object.transform());
-    CHECK(f.log->contains("cannot be removed"));
 }
 
 TEST_CASE("objects created while step 6 runs are created in the same step") {

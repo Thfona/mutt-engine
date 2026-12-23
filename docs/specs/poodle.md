@@ -27,7 +27,7 @@ A `region` is in pixels from the top left, as in a `SpriteRenderer`. Durations a
 
 ## 2. Playing clips
 
-The `Animator` component controls the `SpriteRenderer` on the same object. Without one, it logs a warning and does nothing.
+The `Animator` component controls the `SpriteRenderer` on the same object. It [requires](corgi.md#71-m1-component-requirements) one, so adding an `Animator` adds it as well.
 
 | Property | Default | Meaning |
 |---|---|---|

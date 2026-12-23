@@ -88,12 +88,7 @@ void Animator::advance(float seconds) {
     changed_ = false;
     auto* sprite = gameObject().getComponent<dalmatian::SpriteRenderer>();
     if (!sprite) {
-        if (!warned_) {
-            warned_ = true;
-            MUTT_LOG_WARN("poodle", "\"{}\" has an Animator but no SpriteRenderer, so nothing is shown",
-                          gameObject().name());
-        }
-        return;
+        return;  // only while the object is being destroyed, because an Animator requires one
     }
     if (sprite->sprite() != clip->texture()) {
         sprite->setSprite(clip->texture());

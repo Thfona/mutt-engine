@@ -48,7 +48,6 @@ private:
     // A script has already decided whether the animation plays.
     bool controlled_ = false;
     bool changed_ = false;
-    bool warned_ = false;
 };
 
 }  // namespace mutt::poodle

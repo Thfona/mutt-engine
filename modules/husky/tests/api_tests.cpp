@@ -64,6 +64,25 @@ TEST_CASE("objects are found, created, and changed") {
     CHECK(scene.world->objectCount() == 3);
 }
 
+TEST_CASE("an object gets another parent") {
+    Scene scene;
+    scene.object("Parent").transform().setPosition({10, 0});
+    scene.object("Other", scene.world->scene().find("Parent"));
+    scene.object("A").transform().setPosition({1, 2});
+    scene.run(R"lua(
+        local a, parent = Scene.find("A"), Scene.find("Parent")
+        a:setParent(parent)
+        assert(a.parent == parent and a.transform.worldPosition == Vec2(1, 2))
+        assert(parent:getChildren()[2] == a)
+        a:setParent(parent, {index = 1})
+        assert(parent:getChildren()[1] == a)
+        a:setParent(nil, {keepLocal = true})
+        assert(a.parent == nil and a.transform.worldPosition == Vec2(-9, 2)))lua");
+    CHECK_THAT(scene.errorOf("local p = Scene.find('Parent') p:setParent(p:getChildren()[1])"),
+               ContainsSubstring("cannot be placed inside itself"));
+    CHECK_THAT(scene.errorOf("Scene.find('A'):setParent(nil, {index = 0})"), ContainsSubstring("the first position is 1"));
+}
+
 TEST_CASE("equal handles are the same value, so they work as table keys") {
     Scene scene;
     scene.object("A");

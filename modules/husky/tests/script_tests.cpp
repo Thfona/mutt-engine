@@ -270,3 +270,32 @@ TEST_CASE("entering Lua from another thread triggers the assertion") {
     CHECK(refused);
 }
 #endif
+
+TEST_CASE("a script brings the components that it requires") {
+    Scene scene(Files{{"needy.lua", "return {requires = {\"Sample\"}}"}});
+    SECTION("when it is added") {
+        scene.object("A");
+        scene.run("Scene.find('A'):addScript('res://needy.lua')");
+    }
+    SECTION("when a scene file does not have them") {
+        REQUIRE(scene.world
+                    ->loadSceneText(R"({"format": "mutt.scene", "version": 1, "objects": [
+                        {"id": "0000000000000001", "name": "A", "components": [
+                          {"id": "00000000000000a1", "type": "Script",
+                           "properties": {"script": {"path": "res://needy.lua"}}}]}]})",
+                                    "res://a.scene")
+                    .ok());
+        CHECK(scene.log->contains("needs a Sample"));
+    }
+    CHECK_THAT(scene.errorOf("Scene.find('A'):getComponent('Sample'):destroy()"),
+               ContainsSubstring("the Sample of \"A\" cannot be removed, because its Script needs it"));
+}
+
+TEST_CASE("a mistake in the requirements of a script is an error") {
+    Scene scene(Files{{"unknown.lua", "return {requires = {\"Nope\"}}"}, {"text.lua", "return {requires = \"Sample\"}"}});
+    scene.object("A");
+    CHECK_THAT(scene.errorOf("Scene.find('A'):addScript('res://unknown.lua')"), ContainsSubstring("did not load"));
+    CHECK(scene.log->contains("there is no component called \"Nope\""));
+    CHECK_THAT(scene.errorOf("Scene.find('A'):addScript('res://text.lua')"), ContainsSubstring("did not load"));
+    CHECK(scene.log->contains("requires must be a list of component names"));
+}

@@ -91,6 +91,7 @@ An object in a scene.
 |---|---|---|
 | `object:getChildren()` | list of GameObject | Direct children, in order. |
 | `object:findChild(name: string)` | GameObject | The first match among all descendants, or nil. |
+| `object:setParent(parent: GameObject, options: ReparentOptions or nil)` | nothing | Moves the object into another one, or to the top level with nil. It stays where it is in the world. |
 | `object:destroy()` | nothing | Destroys the object and its children in step 6 of the frame. |
 | `object:getComponent(type)` | | The first component of a type or a type based on it, or nil. |
 | `object:getComponents(type)` | | All components of a type or a type based on it. |
@@ -440,6 +441,15 @@ A collider leaves a trigger.
 | `otherCollider` | Component | The collider or CharacterController of other |
 
 ## Tables
+
+### ReparentOptions
+
+How an object gets another parent.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `keepLocal` | boolean | Keeps the local transform, which moves the object in the world |
+| `index` | integer or nil | The position among the new siblings, starting at 1. The last by default |
 
 ### MoveResult
 
