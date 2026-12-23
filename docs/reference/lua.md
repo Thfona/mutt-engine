@@ -216,6 +216,17 @@ Shows a part of the world.
 |---|---|---|
 | `component:snap()` | nothing | Jumps to the target instead of moving there smoothly. |
 
+### Canvas
+
+Shows the UI elements below its object on the screen, above the world.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `referenceSize` | Vec2 | The size that the layout is designed for, in UI units. All of it is always visible |
+| `order` | integer | Higher canvases are drawn on top and receive input first |
+| `modal` | boolean | Keeps all input from the game and from canvases below |
+| `firstFocus` | GameObject | The button that is in focus when the canvas appears |
+
 ### CapsuleCollider
 
 A rectangle with round ends, vertical or horizontal.
@@ -375,6 +386,80 @@ Position, rotation, and scale. Every object has one, which cannot be disabled or
 | `component:toWorld(point: Vec2)` | Vec2 | Converts a point from local to world space. |
 | `component:toLocal(point: Vec2)` | Vec2 | Converts a point from world to local space. |
 
+### UIButton
+
+Can be pressed with a pointer, a keyboard, or a gamepad. It sends Clicked to its object, and changes how the UIImage there looks.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `interactable` | boolean | Whether it can be pressed now |
+| `hoverTint` | Color | Laid over the image, as strongly as its opacity, while the pointer is on the button |
+| `pressedTint` | Color | Laid over the image while the button is pressed |
+| `disabledTint` | Color | Laid over the image while the button cannot be pressed |
+| `focusTint` | Color | Laid over the image while the button is in focus |
+| `hoverSprite` | Texture path | Replaces the image while the pointer is on the button |
+| `pressedSprite` | Texture path | Replaces the image while the button is pressed |
+| `disabledSprite` | Texture path | Replaces the image while the button cannot be pressed |
+| `focusSprite` | Texture path | Replaces the image while the button is in focus |
+| `up` | GameObject | The next button upwards. The nearest if empty |
+| `down` | GameObject | The next button downwards. The nearest if empty |
+| `left` | GameObject | The next button to the left. The nearest if empty |
+| `right` | GameObject | The next button to the right. The nearest if empty |
+
+### UIImage
+
+Draws an image or a plain rectangle in the UI.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `sprite` | Texture path | A plain rectangle if empty |
+| `tint` | Color | The image is multiplied by this colour |
+| `border` | list of number | Edges that do not stretch, in pixels of the image: left, top, right, bottom |
+| `keepAspect` | boolean | Fits the image inside the element without distorting it |
+| `fill` | number | How much of the image is drawn, for example for a health bar. From 0 to 1 |
+| `fillDirection` | FillDirection | The direction in which it grows |
+
+### UIRect
+
+The place of a UI element in its parent. It sets the position of the object.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `horizontal` | HorizontalAnchor | The side of the parent that offset starts from, or stretch |
+| `vertical` | VerticalAnchor | The side of the parent that offset starts from, or stretch |
+| `offset` | Vec2 | Distance inwards from the sides. For a centred element, to the right and up |
+| `size` | Vec2 | In UI units. Ignored in a direction that stretches. At least 0 |
+| `margins` | list of number | Gaps in a direction that stretches: left, top, right, bottom |
+| `blocksPointer` | boolean | Keeps clicks from what is behind the element, even if it is not a button |
+
+### UIStack
+
+Arranges the UI elements directly below its object in a row or a column.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `direction` | StackDirection |  |
+| `spacing` | number | Gap between two elements |
+| `padding` | list of number | Gaps at the edges: left, top, right, bottom |
+| `align` | StackAlign | Across the direction |
+| `distribute` | StackDistribute | Along the direction. space puts all free room between the elements |
+| `fit` | boolean | Makes the stack as large as its contents |
+
+### UIText
+
+Draws text in the UI.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `text` | string | The text to draw |
+| `font` | Font path | The default font of the project if empty |
+| `size` | number | Height of a line in UI units. From 0.1 to 10000 |
+| `color` | Color |  |
+| `align` | TextAlign |  |
+| `verticalAlign` | VerticalAlign |  |
+| `wrap` | boolean | Breaks lines at the width of the element |
+| `overflow` | TextOverflow | shrink reduces the size until the text fits |
+
 ## Services
 
 ### World
@@ -424,6 +509,15 @@ The actions of the project file, and the mouse.
 | `Input.mousePosition()` | Vec2 | The position of the pointer in pixels from the top left of the window. |
 | `Input.mouseDelta()` | Vec2 | The movement of the pointer in pixels, over the same time as wasPressed. |
 | `Input.mouseWheel()` | number | The movement of the wheel, over the same time as wasPressed. Positive is away from the player. |
+| `Input.lastDevice()` | string | The device that was used last: "keyboard", "mouse", or "gamepad". |
+| `Input.pushContext(self: Component, context: string)` | nothing | Activates an input context above the others from the next frame, until popContext or until the script is destroyed. |
+| `Input.popContext(self: Component, context: string)` | nothing | Ends an input context that this script has activated, from the next frame. |
+| `Input.bindings(action: string)` | list of Binding | The bindings of an action, in order. |
+| `Input.listen(self: Component, options: ListenOptions, handler: function)` | nothing | Waits for the next key, button, or stick movement, and calls handler(self, binding) with its name, or with nil if it was the one that cancels. The input does nothing else. |
+| `Input.conflicts(action: string, binding: string)` | list of string | The names of other actions in the same context that already use an input. |
+| `Input.rebind(action: string, index: integer, binding: string, part: string or nil)` | nothing | Replaces a binding of an action and saves it for the player. The part is "negative" or "positive", for an axis of two inputs. |
+| `Input.resetBindings(action: string or nil)` | nothing | Restores the bindings of the project, for all actions if none is given. |
+| `Input.displayName(binding: string)` | string | The name of an input for players. Keys are named as on the player's keyboard. |
 
 ### Physics
 
@@ -487,7 +581,33 @@ The time of the game. Units are seconds.
 |---|---|---|
 | `Time.setPaused(paused: boolean)` | nothing | Pauses or resumes from the next frame. |
 
+### UI
+
+The focus of menus, for players without a pointer.
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `UI.focus(object: GameObject)` | nothing | Puts the UIButton of an object in focus. |
+| `UI.focused()` | GameObject | The object that is in focus, or nil. |
+| `UI.clearFocus()` | nothing | Takes the focus away, so that all keys work in the game again. |
+
 ## Events
+
+### Cancelled
+
+Sent to the object of a Canvas when the player wants to go back.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `canvas` | Component | The Canvas |
+
+### Clicked
+
+Sent to the object of a UIButton when it was pressed.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `button` | Component | The UIButton |
 
 ### CollisionBegin
 
@@ -512,6 +632,46 @@ Two solid colliders stop touching.
 | `other` | GameObject | The other GameObject. It may already be destroyed |
 | `selfCollider` | Component | The collider or CharacterController of self |
 | `otherCollider` | Component | The collider or CharacterController of other |
+
+### FocusChanged
+
+Sent on the world channel when the window gets or loses the focus.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `focused` | boolean | Whether the window has the focus now |
+
+### Focused
+
+Sent to the object of a UIButton when it came into focus, in any way.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `button` | Component | The UIButton |
+
+### GamepadConnected
+
+Sent on the world channel when a gamepad was connected.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | string | The name of the gamepad |
+
+### GamepadDisconnected
+
+Sent on the world channel when a gamepad was removed.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | string | The name of the gamepad |
+
+### Hovered
+
+Sent to the object of a UIButton when the pointer moved onto it. Focused is sent as well, unless the button was in focus already.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `button` | Component | The UIButton |
 
 ### TriggerBegin
 
@@ -568,6 +728,26 @@ The place of a tile.
 | `x` | integer | The column, which increases to the right |
 | `y` | integer | The row, which increases up |
 
+### Binding
+
+One binding of an action. It has either binding, or both negative and positive.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `binding` | string or nil | The input, such as "key:Space" |
+| `negative` | string or nil | The input towards -1, for an axis of two inputs |
+| `positive` | string or nil | The input towards 1, for an axis of two inputs |
+
+### ListenOptions
+
+What Input.listen waits for.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `type` | ActionType | The type of the action that the input is for. It decides what a stick gives: one direction, an axis, or the whole stick |
+| `device` | string or nil | "keyboard", "mouse", or "gamepad". Any of them if empty |
+| `cancel` | string or nil | An input that stops waiting |
+
 ### QueryOptions
 
 Settings of a physics query.
@@ -617,3 +797,12 @@ Text with one of these values.
 |---|---|
 | BodyType | `"dynamic"`, `"kinematic"`, `"static"` |
 | TextAlign | `"left"`, `"center"`, `"right"` |
+| FillDirection | `"right"`, `"left"`, `"up"`, `"down"` |
+| HorizontalAnchor | `"left"`, `"center"`, `"right"`, `"stretch"` |
+| VerticalAnchor | `"top"`, `"center"`, `"bottom"`, `"stretch"` |
+| StackDirection | `"row"`, `"column"` |
+| StackAlign | `"start"`, `"center"`, `"end"`, `"stretch"` |
+| StackDistribute | `"start"`, `"center"`, `"end"`, `"space"` |
+| VerticalAlign | `"top"`, `"middle"`, `"bottom"` |
+| TextOverflow | `"show"`, `"shrink"` |
+| ActionType | `"button"`, `"axis"`, `"vector"` |

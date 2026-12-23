@@ -259,7 +259,8 @@ Var initialValue(const collie::PropertyType& type) {
             }
             return fields;
         }
-        case Kind::Array: return collie::VarList();
+        case Kind::Array:
+            return collie::VarList(type.parts.size(), type.element ? initialValue(*type.element) : collie::Var());
         default: return {};
     }
 }

@@ -34,6 +34,7 @@ target_link_libraries(mutt_dalmatian_interop INTERFACE mutt_dalmatian SDL3::SDL3
 mutt_embed_shaders(mutt_dalmatian
   shaders/line.frag.hlsl
   shaders/line.vert.hlsl
+  shaders/silhouette.frag.hlsl
   shaders/sprite.frag.hlsl
   shaders/sprite.vert.hlsl)
 

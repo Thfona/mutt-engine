@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string_view>
 
@@ -74,6 +75,9 @@ public:
     // that another one on the object needs.
     Result<void> destroy();
     bool isDestroyed() const;
+    // Expires after OnDestroy, and also when a script starts again with a new version of its file. For services that do
+    // something for a component until then.
+    std::weak_ptr<const void> lifetime() const;
 
 protected:
     friend class GameObject;
@@ -111,6 +115,7 @@ private:
     bool started_ = false;    // OnStart has run
     bool destroyed_ = false;  // waits for step 6
     bool removed_ = false;    // about to be freed
+    mutable std::shared_ptr<const void> lifetime_;  // made when first needed
     collie::Object unknownProperties_;
     collie::Object unusedProperties_;
 };

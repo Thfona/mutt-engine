@@ -20,6 +20,18 @@
 namespace mutt::newfoundland {
 namespace {
 
+Key toKey(SDL_Scancode code);
+
+// The opposite of toKey.
+SDL_Scancode toScancode(Key key) {
+    for (int code = SDL_SCANCODE_UNKNOWN + 1; code < SDL_SCANCODE_COUNT; ++code) {
+        if (toKey(static_cast<SDL_Scancode>(code)) == key) {
+            return static_cast<SDL_Scancode>(code);
+        }
+    }
+    return SDL_SCANCODE_UNKNOWN;
+}
+
 Key toKey(SDL_Scancode code) {
     if (code >= SDL_SCANCODE_A && code <= SDL_SCANCODE_Z) {
         return static_cast<Key>(static_cast<int>(Key::A) + (code - SDL_SCANCODE_A));
@@ -93,6 +105,15 @@ std::optional<GamepadAxis> toAxis(Uint8 axis) {
         case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER: return GamepadAxis::RightTrigger;
         default: return std::nullopt;
     }
+}
+
+SDL_GamepadButton fromButton(GamepadButton button) {
+    for (int candidate = 0; candidate < SDL_GAMEPAD_BUTTON_COUNT; ++candidate) {
+        if (toButton(static_cast<Uint8>(candidate)) == button) {
+            return static_cast<SDL_GamepadButton>(candidate);
+        }
+    }
+    return SDL_GAMEPAD_BUTTON_INVALID;
 }
 
 // SDL may answer a dialog on another thread, or after the platform is gone.
@@ -329,6 +350,34 @@ public:
                                  folder.empty() ? nullptr : folder.c_str(), false);
     }
 
+    std::string keyLabel(Key key) const override {
+        const SDL_Scancode code = toScancode(key);
+        if (code == SDL_SCANCODE_UNKNOWN) {
+            return {};
+        }
+        // The third argument asks for the key as it is typed, and not as events name it.
+        const char* name = SDL_GetKeyName(SDL_GetKeyFromScancode(code, SDL_KMOD_NONE, false));
+        return name ? name : "";
+    }
+
+    std::string buttonLabel(GamepadButton button) const override {
+        SDL_Gamepad* gamepad = newestGamepad_ != 0 ? SDL_GetGamepadFromID(newestGamepad_) : nullptr;
+        if (!gamepad) {
+            return {};
+        }
+        switch (SDL_GetGamepadButtonLabel(gamepad, fromButton(button))) {
+            case SDL_GAMEPAD_BUTTON_LABEL_A: return "A";
+            case SDL_GAMEPAD_BUTTON_LABEL_B: return "B";
+            case SDL_GAMEPAD_BUTTON_LABEL_X: return "X";
+            case SDL_GAMEPAD_BUTTON_LABEL_Y: return "Y";
+            case SDL_GAMEPAD_BUTTON_LABEL_CROSS: return "Cross";
+            case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE: return "Circle";
+            case SDL_GAMEPAD_BUTTON_LABEL_SQUARE: return "Square";
+            case SDL_GAMEPAD_BUTTON_LABEL_TRIANGLE: return "Triangle";
+            default: return {};
+        }
+    }
+
     Result<void> openExternally(const std::string& path) override {
         if (!SDL_OpenURL(fileUrl(path).c_str())) {
             return Error(ErrorCode::Unavailable, "no program could open " + path + ": " + SDL_GetError());
@@ -384,7 +433,7 @@ private:
 
     static const char* nameOf(SDL_Gamepad* gamepad) {
         const char* name = SDL_GetGamepadName(gamepad);
-        return name ? name : "without a name";
+        return name ? name : "Unknown gamepad";
     }
 
     void openGamepad(SDL_JoystickID id) {
@@ -393,6 +442,8 @@ private:
         }
         if (SDL_Gamepad* gamepad = SDL_OpenGamepad(id)) {
             gamepads_.emplace(id, gamepad);
+            newestGamepad_ = id;
+            events_.push_back(GamepadConnectedEvent{id, nameOf(gamepad)});
             MUTT_LOG_INFO("newfoundland", "using gamepad {}", nameOf(gamepad));
         } else {
             MUTT_LOG_WARN("newfoundland", "a gamepad could not be opened: {}", SDL_GetError());
@@ -492,6 +543,7 @@ private:
     FileSystem files_;
     std::unordered_map<WindowId, SDL_Window*> windows_;
     std::unordered_map<SDL_JoystickID, SDL_Gamepad*> gamepads_;
+    SDL_JoystickID newestGamepad_ = 0;
     std::vector<PlatformEvent> events_;
     std::vector<std::string> dropped_;  // files that arrive one by one
     std::function<void(const SDL_Event&)> hook_;

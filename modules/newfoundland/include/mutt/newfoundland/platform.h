@@ -57,7 +57,7 @@ struct KeyEvent {
 // Positions are in pixels from the top left of the window, with Y down.
 struct MouseMoveEvent {
     Vec2 position;
-    Vec2 delta;
+    Vec2 delta{};
 };
 struct MouseButtonEvent {
     MouseButton button;
@@ -78,6 +78,11 @@ struct GamepadAxisEvent {
     float value;
 };
 
+// Also sent for each gamepad that is there when the program starts, before its input.
+struct GamepadConnectedEvent {
+    GamepadId gamepad;
+    std::string name{};
+};
 // Everything held on it counts as released.
 struct GamepadDisconnectedEvent {
     GamepadId gamepad;
@@ -97,7 +102,7 @@ struct FilesDroppedEvent {
 
 using PlatformEvent = std::variant<QuitEvent, WindowResizedEvent, WindowFocusEvent, KeyEvent, MouseMoveEvent,
                                    MouseButtonEvent, MouseWheelEvent, GamepadButtonEvent, GamepadAxisEvent,
-                                   GamepadDisconnectedEvent, FolderChosenEvent, FilesDroppedEvent>;
+                                   GamepadConnectedEvent, GamepadDisconnectedEvent, FolderChosenEvent, FilesDroppedEvent>;
 
 class Platform {
 public:
@@ -115,6 +120,10 @@ public:
     // Nanoseconds since an unspecified start. Never goes backwards.
     virtual std::uint64_t ticksNs() const = 0;
     virtual FileSystem& files() = 0;
+    // What is printed on a key in the user's keyboard layout, or empty.
+    virtual std::string keyLabel(Key key) const = 0;
+    // What is printed on a button of the gamepad that was connected last, such as "A" or "Cross". Empty if unknown.
+    virtual std::string buttonLabel(GamepadButton button) const = 0;
     // Shows a message box and waits for it to close.
     virtual void showError(std::string_view title, std::string_view text) = 0;
 
@@ -143,6 +152,8 @@ public:
     std::span<const PlatformEvent> events() const override { return current_; }
     std::uint64_t ticksNs() const override { return ticks_; }
     FileSystem& files() override { return files_; }
+    std::string keyLabel(Key key) const override;
+    std::string buttonLabel(GamepadButton button) const override;
     void showError(std::string_view title, std::string_view text) override;
     void setWindowTitle(WindowId window, const std::string& title) override;
     std::string clipboardText() override { return clipboard_; }
@@ -156,6 +167,8 @@ public:
     const std::vector<std::vector<std::string>>& commands() const { return commands_; }
 
     std::string windowTitle(WindowId window) const;
+    void setKeyLabel(Key key, std::string label) { keyLabels_[key] = std::move(label); }
+    void setButtonLabel(GamepadButton button, std::string label) { buttonLabels_[button] = std::move(label); }
     // The event is returned by the next call to pumpEvents.
     void push(PlatformEvent event);
     void advance(std::uint64_t nanoseconds) { ticks_ += nanoseconds; }
@@ -171,6 +184,8 @@ private:
     std::vector<std::string> shownErrors_;
     std::unordered_map<WindowId, std::string> titles_;
     std::string clipboard_;
+    std::unordered_map<Key, std::string> keyLabels_;
+    std::unordered_map<GamepadButton, std::string> buttonLabels_;
     std::vector<std::string> openedFiles_;
     std::vector<std::vector<std::string>> commands_;
 };

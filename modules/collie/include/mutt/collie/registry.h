@@ -39,6 +39,7 @@ enum class Kind {
     None,  // a method that returns nothing
     Bool, Int32, Int64, Float, Double, String, Vec2, Rect, Color, Enum, Struct, Object, Component, Asset, Array,
     Shared,  // a SharedObject, which scripts receive from the engine and cannot make or save
+    Callback,  // a function that the engine calls later
     Raw,   // a Value that is stored as it is
     Any,   // any Var, used by events that scripts define
 };
@@ -49,6 +50,8 @@ struct PropertyType {
     const TypeInfo* type = nullptr;   // for Enum, Struct, Shared, and a Component that must have a certain type
     std::string assetType{};          // for Asset
     std::shared_ptr<const PropertyType> element{};  // for Array
+    // For an Array that always has the same items, what each of them is, such as "Left". Empty for any other.
+    std::vector<std::string> parts{};
 
     // For messages and the scripting reference, such as "Vec2" or "list of Component".
     std::string name() const;
@@ -252,6 +255,19 @@ struct TypeTraits<std::shared_ptr<const Value>> {
     static Result<std::shared_ptr<const Value>> fromVar(const TypeRegistry&, const Var& var) {
         const auto* value = var.get<std::shared_ptr<const Value>>();
         return value ? Result<std::shared_ptr<const Value>>(*value) : wrongType("plain data", var);
+    }
+};
+
+template <>
+struct TypeTraits<std::shared_ptr<Callback>> {
+    static PropertyType describe(const TypeRegistry&) { return {.kind = Kind::Callback}; }
+    static Var toVar(const TypeRegistry&, const std::shared_ptr<Callback>& value) {
+        return std::shared_ptr<Opaque>(value);
+    }
+    static Result<std::shared_ptr<Callback>> fromVar(const TypeRegistry&, const Var& var) {
+        const auto* value = var.get<std::shared_ptr<Opaque>>();
+        auto callback = value ? std::dynamic_pointer_cast<Callback>(*value) : nullptr;
+        return callback ? Result<std::shared_ptr<Callback>>(std::move(callback)) : wrongType("a function", var);
     }
 };
 

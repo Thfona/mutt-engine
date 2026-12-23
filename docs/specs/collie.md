@@ -42,7 +42,7 @@ Parameters may be optional if they come last. A registered struct can be passed 
 
 ### 1.1 Property types
 
-`bool`, `int32`, `int64`, `float`, `double`, `string`, `Vec2`, `Rect`, `Color`, registered enums and structs, object, component, and asset references, and arrays of any of these.
+`bool`, `int32`, `int64`, `float`, `double`, `string`, `Vec2`, `Rect`, `Color`, registered enums and structs, object, component, and asset references, and arrays of any of these. From M2, a method can also take a script function. It arrives as a `Callback`, which cannot be saved or be a property.
 
 ### 1.2 Attributes
 

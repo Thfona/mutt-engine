@@ -221,6 +221,25 @@ PropertyControls::Edit PropertyControls::arrayControl(Session& session, const Pr
     const float width = ImGui::CalcItemWidth();
     for (std::size_t i = 0; i < count; ++i) {
         ImGui::PushID(static_cast<int>(i));
+        const auto items = partsOf(values, [&](const Var& value) { return (*value.get<collie::VarList>())[i]; });
+        const auto drawItem = [&](float itemWidth) {
+            ImGui::PushItemWidth(itemWidth);
+            if (const Edit edit = control(session, property, *type.element, items)) {
+                result = change([edit, i](collie::VarList& list) {
+                    if (i < list.size()) {
+                        list[i] = (*edit)(list[i]);
+                    }
+                });
+            }
+            ImGui::PopItemWidth();
+        };
+        if (!type.parts.empty()) {
+            drawItem(width * 0.6f);
+            ImGui::SameLine(0.0f, gap);
+            ImGui::TextUnformatted(i < type.parts.size() ? type.parts[i].c_str() : "");
+            ImGui::PopID();
+            continue;
+        }
         ImGui::Button("=", {button, 0});
         ImGui::SetItemTooltip("Drag to change the order");
         if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoPreviewTooltip)) {
@@ -245,16 +264,7 @@ PropertyControls::Edit PropertyControls::arrayControl(Session& session, const Pr
         }
         ImGui::SameLine(0.0f, gap);
         ImGui::BeginGroup();
-        ImGui::PushItemWidth(width - 2.0f * (button + gap));
-        const auto items = partsOf(values, [&](const Var& value) { return (*value.get<collie::VarList>())[i]; });
-        if (const Edit edit = control(session, property, *type.element, items)) {
-            result = change([edit, i](collie::VarList& list) {
-                if (i < list.size()) {
-                    list[i] = (*edit)(list[i]);
-                }
-            });
-        }
-        ImGui::PopItemWidth();
+        drawItem(width - 2.0f * (button + gap));
         ImGui::EndGroup();
         ImGui::SameLine(0.0f, gap);
         if (ImGui::Button("x", {button, 0})) {
@@ -267,7 +277,7 @@ PropertyControls::Edit PropertyControls::arrayControl(Session& session, const Pr
         ImGui::SetItemTooltip("Remove");
         ImGui::PopID();
     }
-    if (ImGui::Button("Add", {width, 0})) {
+    if (type.parts.empty() && ImGui::Button("Add", {width, 0})) {
         // The last item is often close to what the next one should be.
         const Var fresh = initialValue(*type.element);
         result = change([fresh](collie::VarList& list) { list.push_back(list.empty() ? fresh : list.back()); });

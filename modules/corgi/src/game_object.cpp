@@ -107,9 +107,7 @@ Result<void> GameObject::setParent(GameObject* parent, Keep keep, int index) {
                       parent->name_);
     }
     if (!changed) {
-        if (world_->isEditMode()) {
-            ++world_->structureRevision_;  // the order in which it is drawn
-        }
+        ++world_->structureRevision_;  // the order among its siblings
         return {};
     }
     ++world_->structureRevision_;

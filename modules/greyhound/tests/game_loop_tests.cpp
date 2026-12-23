@@ -2,6 +2,7 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <limits>
 
 #include "mutt/basenji/assert.h"
@@ -237,4 +238,35 @@ TEST_CASE("a step during a game pause updates only objects that run while paused
     CHECK(normal->updates == before);
     CHECK(menu->updates == menuBefore + 1);
     CHECK(menu->lastDelta == Catch::Approx(1.0f / 60.0f));
+}
+
+TEST_CASE("losing the focus pauses the game only if the project asks for it") {
+    const bool pauses = GENERATE(false, true);
+    Fixture f(pauses ? R"({"pauseWhenUnfocused": true})" : "{}");
+    Mover* game = f.add("game");
+    std::vector<bool> seen;
+    f.world->events().subscribe<FocusChanged>(*game, [&](const FocusChanged& event) { seen.push_back(event.focused); });
+    f.run(2, 1.0 / 60.0);
+    const int updates = game->updates;
+
+    f.platform->push(newfoundland::WindowFocusEvent{false});
+    f.run(10, 1.0 / 60.0);
+    CHECK(f.time().paused() == pauses);
+    CHECK(game->updates == updates + (pauses ? 0 : 10));
+
+    f.platform->push(newfoundland::WindowFocusEvent{true});
+    f.run(1, 1.0 / 60.0);
+    CHECK_FALSE(f.time().paused());
+    CHECK(seen == std::vector<bool>{false, true});
+}
+
+TEST_CASE("a game that was paused stays paused when the focus returns") {
+    Fixture f(R"({"pauseWhenUnfocused": true})");
+    f.time().setPaused(true);
+    f.run(1, 1.0 / 60.0);
+    f.platform->push(newfoundland::WindowFocusEvent{false});
+    f.run(1, 1.0 / 60.0);
+    f.platform->push(newfoundland::WindowFocusEvent{true});
+    f.run(1, 1.0 / 60.0);
+    CHECK(f.time().paused());
 }

@@ -36,8 +36,12 @@ FrameResult GameLoop::update(corgi::World& world, double elapsedSeconds) {
     }
 
     // Events are collected before the Input phase, where systems read them from the platform.
+    const bool wasUnfocused = service->unfocused_;
     for (const newfoundland::PlatformEvent& event : platform_.pumpEvents()) {
         result.quit = result.quit || std::holds_alternative<newfoundland::QuitEvent>(event);
+        if (const auto* focus = std::get_if<newfoundland::WindowFocusEvent>(&event)) {
+            service->unfocused_ = !focus->focused;
+        }
     }
 
     const double fixedDelta = 1.0 / static_cast<double>(service->settings_.fixedRate);
@@ -45,7 +49,7 @@ FrameResult GameLoop::update(corgi::World& world, double elapsedSeconds) {
     const double unscaled = step ? fixedDelta : std::min(elapsed, maximumDelta);
 
     corgi::FrameTime& time = service->time_;
-    time.paused = service->requestedPause_;
+    time.paused = service->requestedPause_ || (service->unfocused_ && service->settings_.pauseWhenUnfocused);
     const double scale = step ? 1.0 : static_cast<double>(service->timeScale_);
     const double delta = time.paused ? 0.0 : unscaled * scale;
     time.unscaledDelta = static_cast<float>(unscaled);
@@ -58,6 +62,9 @@ FrameResult GameLoop::update(corgi::World& world, double elapsedSeconds) {
     time.alpha = static_cast<float>(std::clamp(service->accumulator_ / fixedDelta, 0.0, 1.0));
 
     world.runPhase(Phase::Input, time);
+    if (service->unfocused_ != wasUnfocused) {
+        world.events().emit(FocusChanged{!service->unfocused_});
+    }
     world.runPhase(Phase::Start, time);
     const auto runFixedStep = [&] {
         world.runPhase(Phase::FixedUpdate, time);

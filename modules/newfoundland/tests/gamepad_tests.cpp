@@ -72,6 +72,29 @@ TEST_CASE("a gamepad works when it is plugged in after the start, and again afte
     }
 }
 
+TEST_CASE("a gamepad is announced before its input, and its buttons have the labels of its kind") {
+    basenji::setMainThread();
+    SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+    auto platform = createSdlPlatform();
+    REQUIRE(platform.ok());
+    (*platform)->pumpEvents();
+    CHECK((*platform)->keyLabel(Key::W) == "W");
+
+    const SDL_JoystickID id = plugIn();
+    int announced = 0;
+    for (const PlatformEvent& event : (*platform)->pumpEvents()) {
+        const auto* connected = std::get_if<GamepadConnectedEvent>(&event);
+        announced += connected && connected->gamepad == id && !connected->name.empty();
+    }
+    CHECK(announced == 1);
+    const std::string label = (*platform)->buttonLabel(GamepadButton::South);
+    CHECK((label.empty() || label == "A" || label == "B" || label == "Cross"));
+    CHECK((*platform)->buttonLabel(GamepadButton::Start).empty());
+    REQUIRE(SDL_DetachVirtualJoystick(id));
+    (*platform)->pumpEvents();
+    CHECK((*platform)->buttonLabel(GamepadButton::South).empty());
+}
+
 TEST_CASE("a gamepad that is present at the start works") {
     basenji::setMainThread();
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");

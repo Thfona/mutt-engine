@@ -49,6 +49,7 @@ std::string PropertyType::name() const {
         case Kind::Component: return type ? type->name : "Component";
         case Kind::Asset: return assetType;
         case Kind::Array: return "list of " + element->name();
+        case Kind::Callback: return "function";
         case Kind::Raw: return "data";
         case Kind::Any: return "any";
     }
@@ -121,9 +122,9 @@ bool clampNumber(T& value, const std::optional<double>& min, const std::optional
 
 bool isMissing(const PropertyType& type) {
     if (type.kind == Kind::Array) {
-    return (type.kind == Kind::Enum || type.kind == Kind::Struct || type.kind == Kind::Shared) && !type.type;
+        return type.element && isMissing(*type.element);
     }
-    return (type.kind == Kind::Enum || type.kind == Kind::Struct) && !type.type;
+    return (type.kind == Kind::Enum || type.kind == Kind::Struct || type.kind == Kind::Shared) && !type.type;
 }
 
 }  // namespace

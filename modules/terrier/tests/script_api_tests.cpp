@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 
 #include "mutt/boxer/rigidbody.h"
@@ -27,7 +28,9 @@ struct Game {
                 "input": {"actions": {
                   "fire": {"type": "button", "bindings": ["key:F", "mouse:Left"]},
                   "move": {"type": "axis", "bindings": [{"negative": "key:A", "positive": "key:D"}]},
-                  "aim": {"type": "vector", "bindings": ["pad:LeftStick"]}}}}})"},
+                  "aim": {"type": "vector", "bindings": ["pad:LeftStick"]},
+                  "pause": {"type": "button", "bindings": ["key:Escape", "pad:Start"]}},
+                  "contexts": {"vehicle": {"actions": {"honk": {"type": "button", "bindings": ["key:F"]}}}}}}})"},
             {"image.png", std::string(reinterpret_cast<const char*>(png->data()), png->size())},
             {"some.tileset", R"({"format": "mutt.tileset", "version": 1, "texture": {"path": "res://image.png"},
                 "tileSize": [32, 32], "tiles": {"1": {"collision": "full", "properties": {"damage": 5, "surface": "lava"}}}})"},
@@ -371,4 +374,162 @@ TEST_CASE("scripts change the text that is drawn") {
     const auto* text = world.scene().find("Score")->getComponent<dalmatian::TextRenderer>();
     CHECK(text->size() == 0.5f);
     CHECK(text->align() == dalmatian::TextAlign::Right);
+}
+
+TEST_CASE("scripts change what the player presses") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnCreate()
+            self.frames = 0
+            self.heard = {}
+            self.gamepads = {}
+            World.subscribe(self, "GamepadConnected", function(_, e) table.insert(self.gamepads, "+" .. e.name) end)
+            World.subscribe(self, "GamepadDisconnected", function(_, e) table.insert(self.gamepads, "-" .. e.name) end)
+            World.subscribe(self, "FocusChanged", function(_, e) self.focusedWindow = e.focused end)
+        end
+        function Test:onInput(binding)
+            table.insert(self.heard, binding or "none")
+        end
+        function Test:OnUpdate()
+            self.frames = self.frames + 1
+            if self.frames == 1 then
+                local bindings = Input.bindings("move")
+                assert(#bindings == 1 and bindings[1].negative == "key:A" and bindings[1].positive == "key:D")
+                assert(Input.bindings("fire")[2].binding == "mouse:Left")
+                assert(Input.conflicts("fire", "key:A")[1] == "move" and #Input.conflicts("fire", "key:Q") == 0)
+                assert(Input.displayName("key:Space") == "Space")
+                Input.listen(self, { type = "button", device = "keyboard", cancel = "key:Escape" }, self.onInput)
+            elseif self.frames == 2 then
+                assert(self.heard[1] == "key:Q" and Input.lastDevice() == "keyboard")
+                Input.rebind("fire", 1, self.heard[1])
+                Input.rebind("move", 1, "key:J", "negative")
+                assert(Input.bindings("fire")[1].binding == "key:Q" and Input.bindings("move")[1].negative == "key:J")
+                Input.resetBindings("move")
+                assert(Input.bindings("move")[1].negative == "key:A" and Input.bindings("fire")[1].binding == "key:Q")
+                Input.resetBindings()
+                assert(Input.bindings("fire")[1].binding == "key:F")
+                assert(not pcall(Input.rebind, "fire", 9, "key:Q"))
+                Input.pushContext(self, "vehicle")
+            elseif self.frames == 3 then
+                -- F was pressed in this frame.
+                assert(Input.isDown("honk") and Input.wasPressed("vehicle/honk") and not Input.isDown("fire"))
+                Input.popContext(self, "vehicle")
+            elseif self.frames == 5 then
+                assert(self.gamepads[1] == "+Pad" and self.gamepads[2] == "-Pad")
+                assert(self.focusedWindow == false)
+                print("done")
+            end
+        end
+        return Test)lua");
+    game.engine.run(1);
+    game.engine.press("key:Q");
+    game.engine.run(1);
+    game.engine.release("key:Q");
+    game.engine.press("key:F");
+    game.engine.run(1);
+    game.engine.release("key:F");
+    game.engine.platform().push(newfoundland::GamepadConnectedEvent{1, "Pad"});
+    game.engine.run(1);
+    game.engine.platform().push(newfoundland::GamepadDisconnectedEvent{1});
+    game.engine.platform().push(newfoundland::WindowFocusEvent{.focused = false});
+    game.finish(1);
+}
+
+TEST_CASE("a pause menu made in Lua works with a mouse, a keyboard, and a gamepad") {
+    // The game is paused with Escape or Start. The menu has two buttons in a stack.
+    Game game(R"lua(
+        local Test = {}
+        local function label(parent, text)
+            local object = Scene.createObject("Label", parent)
+            object:addComponent("UIRect", { horizontal = "stretch", vertical = "stretch", margins = { 8, 4, 8, 4 } })
+            object:addComponent("UIText", { text = text, overflow = "shrink" })
+        end
+        function Test:button(parent, name, handler)
+            local object = Scene.createObject(name, parent)
+            object:addComponent("UIRect", { size = Vec2(240, 60) })
+            object:addComponent("UIImage", { tint = Color(0.2, 0.3, 0.5, 1) })
+            object:addComponent("UIButton")
+            label(object, name)
+            object:subscribe(self, "Clicked", handler)
+            object:subscribe(self, "Focused", function(_, e)
+                assert(e.button.gameObject == object)
+                self.sounds = self.sounds + 1
+            end)
+            object:subscribe(self, "Hovered", function(_, e) print("hovered " .. e.button.gameObject.name) end)
+            return object
+        end
+        function Test:OnCreate()
+            self.sounds = 0
+            self.menu = Scene.createObject("Menu")
+            self.menu.runWhilePaused = true
+            local panel = Scene.createObject("Panel", self.menu)
+            panel:addComponent("UIStack", { spacing = 20, fit = true, padding = { 30, 30, 30, 30 } })
+            panel:addComponent("UIImage", { tint = Color(0, 0, 0, 0.5) })
+            self.resume = self:button(panel, "Resume", self.onResume)
+            self.quit = self:button(panel, "Quit", self.onQuit)
+            self.menu:addComponent("Canvas", { modal = true, firstFocus = self.resume })
+            self.menu:subscribe(self, "Cancelled", self.onResume)
+            self.menu.active = false
+        end
+        function Test:onResume()
+            print("resumed")
+            Time.setPaused(false)
+            self.menu.active = false
+        end
+        function Test:onQuit()
+            assert(UI.focused() == self.quit)
+            UI.clearFocus()
+            assert(UI.focused() == nil)
+            UI.focus(self.resume)
+            assert(not pcall(UI.focus, self.menu))
+            print("quit after " .. self.sounds .. " sounds")
+        end
+        function Test:OnUpdate()
+            if Input.wasPressed("pause") then
+                Time.setPaused(true)
+                self.menu.active = true
+            end
+        end
+        return Test)lua");
+    HeadlessEngine& engine = game.engine;
+    const auto count = [&](std::string_view text) {
+        return std::ranges::count_if(engine.log().messages(), [&](const auto& m) { return m.text.find(text) != std::string::npos; });
+    };
+    const auto tap = [&](const char* input) {
+        engine.press(input);
+        engine.run(2);
+        engine.release(input);
+        engine.run(2);
+    };
+    engine.run(2);
+
+    // The key that opens the menu does not close it.
+    tap("key:Escape");
+    CHECK(engine.find("Menu")->active());
+    CHECK(count("resumed") == 0);
+    tap("key:Escape");
+    CHECK_FALSE(engine.find("Menu")->active());
+    CHECK(count("resumed") == 1);
+
+    // With a gamepad, down to the second button and up again.
+    tap("pad:Start");
+    REQUIRE(engine.find("Menu")->active());
+    tap("pad:DPadDown");
+    tap("pad:South");
+    CHECK(count("quit after") == 1);
+    tap("pad:South");  // the handler has put the first one in focus
+    CHECK(count("resumed") == 2);
+
+    // With the mouse. The buttons are 80 units apart.
+    tap("pad:Start");
+    engine.platform().push(newfoundland::MouseMoveEvent{.position = {640, 400}});
+    tap("mouse:Left");
+    CHECK(count("hovered Quit") == 1);
+    CHECK(count("quit after") == 2);
+    engine.platform().push(newfoundland::MouseMoveEvent{.position = {640, 320}});
+    tap("mouse:Left");
+    CHECK(count("resumed") == 3);
+    CHECK_FALSE(engine.find("Menu")->active());
+    CHECK(engine.log().errorCount() == 0);
+    CHECK(engine.log().warningCount() == 0);
 }

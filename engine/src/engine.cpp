@@ -11,6 +11,7 @@
 #include "mutt/dalmatian/dalmatian_module.h"
 #include "mutt/greyhound/greyhound_module.h"
 #include "mutt/husky/husky_module.h"
+#include "mutt/papillon/papillon_module.h"
 #include "mutt/poodle/poodle_module.h"
 #include "mutt/engine/window_settings.h"
 #include "mutt/vizsla/vizsla_module.h"
@@ -40,6 +41,7 @@ Result<void> Engine::start(EngineOptions options) {
     modules_.push_back(std::make_unique<dachshund::DachshundModule>());
     modules_.push_back(std::make_unique<poodle::PoodleModule>());
     modules_.push_back(std::make_unique<vizsla::VizslaModule>(platform_));
+    modules_.push_back(std::make_unique<papillon::PapillonModule>());
     modules_.push_back(std::make_unique<husky::HuskyModule>());
     for (auto& module : options.modules) {
         modules_.push_back(std::move(module));

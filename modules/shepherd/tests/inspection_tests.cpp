@@ -117,7 +117,11 @@ TEST_CASE("every property can be read, changed, reset, and undone") {
                 REQUIRE_FALSE(entries.empty());
                 return editor.asset(entries.front()->path.c_str(), type.assetType.c_str());
             }
-            case collie::Kind::Array: return collie::VarList{Vec2{0, 0}, Vec2{1, 0}, Vec2{1, 1}, Vec2{0, 1}};
+            case collie::Kind::Array:
+                if (type.element->kind == collie::Kind::Float) {
+                    return collie::VarList{1.0, 2.0, 3.0, 4.0};
+                }
+                return collie::VarList{Vec2{0, 0}, Vec2{1, 0}, Vec2{1, 1}, Vec2{0, 1}};
             default: return {};
         }
     };

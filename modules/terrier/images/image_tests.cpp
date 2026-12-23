@@ -1,9 +1,13 @@
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstring>
 #include <fstream>
 #include <iterator>
 
 #include "image_compare.h"
+#include "mutt/corgi/game_object.h"
+#include "mutt/papillon/elements.h"
+#include "mutt/papillon/ui_service.h"
 
 using namespace mutt;
 using namespace mutt::dalmatian;
@@ -66,6 +70,85 @@ std::string sprite(int id, const std::string& position, const std::string& prope
            R"(", "type": "SpriteRenderer", "properties": {"sprite": {"$asset": "000000000000000000000000000000aa",
               "path": "res://image.png"})" + properties + "}}]}";
 }
+
+// A 12 x 12 panel with corners of 4 pixels in other colours than its edges and its middle.
+std::string panelImage() {
+    Image image{{12, 12}, std::vector<std::byte>(std::size_t{12} * 12 * 4)};
+    for (int y = 0; y < 12; ++y) {
+        for (int x = 0; x < 12; ++x) {
+            const bool sideX = x < 4 || x >= 8;
+            const bool sideY = y < 4 || y >= 8;
+            const bool cut = (x == 0 || x == 11) && (y == 0 || y == 11);  // transparent, to round the corners
+            const Color color = cut              ? Color{0, 0, 0, 0}
+                                : sideX && sideY ? Color{1, 0.8f, 0.2f, 1}
+                                : sideX          ? Color{0.2f, 0.6f, 1, 1}
+                                : sideY          ? Color{0.3f, 0.9f, 0.4f, 1}
+                                                 : Color{0.85f, 0.85f, 0.9f, 1};
+            const std::uint32_t packed = color.toRgba8();
+            std::memcpy(&image.pixels[static_cast<std::size_t>(y * 12 + x) * 4], &packed, 4);
+        }
+    }
+    const auto bytes = encodePng(image);
+    REQUIRE(bytes.ok());
+    return {reinterpret_cast<const char*>(bytes->data()), bytes->size()};
+}
+
+// A game with a UI that covers its reference size exactly.
+struct UiScene {
+    std::unique_ptr<GpuDevice> gpu;
+    std::unique_ptr<HeadlessEngine> engine;
+    papillon::Canvas* canvas = nullptr;
+    PixelSize size;
+
+    explicit UiScene(PixelSize pixels) : size(pixels) {
+        basenji::setMainThread();
+        auto device = createOffscreenGpuDevice();
+        REQUIRE(device.ok());
+        gpu = std::move(*device);
+        std::ifstream font(MUTT_NOTO_SANS, std::ios::binary);
+        REQUIRE(font);
+        HeadlessOptions options;
+        options.gpu = gpu.get();
+        options.files = {
+            {"project.mutt", R"({"format": "mutt.project", "version": 1, "name": "Images", "sections": {"rendering": {
+                "defaultFont": {"path": "res://font.ttf"}}}})"},
+            {"font.ttf", std::string(std::istreambuf_iterator<char>(font), {})},
+            {"image.png", testImage()},
+            {"panel.png", panelImage()},
+            {"test.scene", R"({"format": "mutt.scene", "version": 1, "objects": [
+                {"id": "00000000000000ff", "name": "Camera", "components": [{"id": "00000000000000fe", "type": "Camera",
+                 "properties": {"background": "#303040FF"}}]}]})"}};
+        engine = std::make_unique<HeadlessEngine>(std::move(options));
+        engine->loadScene("res://test.scene");
+        canvas = engine->world().scene().createObject("Canvas")->addComponent<papillon::Canvas>();
+        canvas->setReferenceSize({static_cast<float>(size.width), static_cast<float>(size.height)});
+    }
+    // From the top left.
+    corgi::GameObject& element(const Rect& place) {
+        corgi::GameObject& object = *engine->world().scene().createObject("Element", &canvas->gameObject());
+        auto& rect = *object.addComponent<papillon::UIRect>();
+        rect.setHorizontal(papillon::HorizontalAnchor::Left);
+        rect.setVertical(papillon::VerticalAnchor::Top);
+        rect.setOffset(place.min());
+        rect.setSize(place.size());
+        return object;
+    }
+    papillon::UIImage& image(const Rect& place, const char* sprite) {
+        auto& image = *element(place).addComponent<papillon::UIImage>();
+        if (sprite) {
+            image.setSprite(engine->world().assets().load<Texture>(sprite));
+            REQUIRE(image.sprite());
+        }
+        return image;
+    }
+    Image draw() {
+        Image picture = drawFrame(*engine, *gpu, size);
+        CHECK(engine->log().errorCount() == 0);
+        CHECK(engine->log().warningCount() == 0);
+        return picture;
+    }
+};
+
 const std::string arrow = R"(, "region": [0, 0, 16, 16])";
 const std::string square = R"(, "region": [16, 0, 16, 16])";
 
@@ -148,4 +231,120 @@ TEST_CASE("text in several alphabets, sizes, and alignments looks right") {
     CHECK(engine.log().errorCount() == 0);
     CHECK(engine.log().warningCount() == 0);
     CHECK(compareWithReference(drawImage(engine, **gpu, {512, 512}), "text") == "");
+}
+
+TEST_CASE("images in the UI keep their borders, and are filled from every side") {
+    using papillon::FillDirection;
+    UiScene ui({320, 200});
+    ui.image({10, 10, 100, 60}, "res://panel.png").setBorder({4, 4, 4, 4});
+    ui.image({120, 10, 100, 60}, "res://panel.png");
+    ui.image({230, 10, 6, 60}, "res://panel.png").setBorder({4, 4, 4, 4});  // too narrow for both borders
+    ui.image({250, 10, 60, 60}, "res://image.png").setKeepAspect(true);
+    float x = 10;
+    for (const FillDirection direction :
+         {FillDirection::Right, FillDirection::Left, FillDirection::Up, FillDirection::Down}) {
+        auto& framed = ui.image({x, 80, 65, 40}, "res://panel.png");
+        framed.setBorder({4, 4, 4, 4});
+        framed.setFill(0.7f);
+        framed.setFillDirection(direction);
+        auto& plain = ui.image({x, 130, 65, 20}, nullptr);
+        plain.setTint({1, 0.3f, 0.3f, 1});
+        plain.setFill(0.3f);
+        plain.setFillDirection(direction);
+        x += 75;
+    }
+    auto& turned = ui.image({30, 165, 60, 20}, "res://panel.png");
+    turned.setBorder({4, 4, 4, 4});
+    turned.setTint({1, 1, 1, 0.5f});
+    turned.gameObject().transform().setRotation(15);
+    turned.gameObject().transform().setScale({1.5f, 1});
+    CHECK(compareWithReference(ui.draw(), "ui_images") == "");
+}
+
+TEST_CASE("text in the UI is aligned, wrapped, and made smaller to fit") {
+    using papillon::VerticalAlign;
+    UiScene ui({360, 220});
+    const auto text = [&](const Rect& place, const char* content) -> papillon::UIText& {
+        auto& object = ui.element(place);
+        object.addComponent<papillon::UIImage>()->setTint({0, 0, 0, 0.5f});
+        auto& component = *object.addComponent<papillon::UIText>();
+        component.setText(content);
+        component.setSize(16);
+        return component;
+    };
+    float y = 10;
+    for (const VerticalAlign vertical : {VerticalAlign::Top, VerticalAlign::Middle, VerticalAlign::Bottom}) {
+        float x = 10;
+        for (const TextAlign align : {TextAlign::Left, TextAlign::Center, TextAlign::Right}) {
+            auto& component = text({x, y, 80, 40}, "Start");
+            component.setAlign(align);
+            component.setVerticalAlign(vertical);
+            component.setWrap(false);
+            x += 90;
+        }
+        y += 50;
+    }
+    text({280, 10, 70, 140}, "Lines are broken at the width of the element").setColor({1, 0.8f, 0.2f, 1});
+    text({10, 165, 160, 45}, "This text would be too large, so it is made smaller until all of it fits")
+        .setOverflow(papillon::TextOverflow::Shrink);
+    auto& shown = text({200, 180, 130, 16}, "This one leaves its box");
+    shown.setWrap(false);
+    shown.setSize(20);
+    CHECK(compareWithReference(ui.draw(), "ui_text") == "");
+}
+
+TEST_CASE("buttons show their state") {
+    constexpr PixelSize part{100, 150};
+    UiScene ui(part);
+    ui.canvas->setModal(true);
+    // A coloured image, a white rectangle, and one with an image of its own for each state. Without their borders of 4
+    // pixels, they are whole multiples of the images, so that no pixel is exactly between two texels, where GPUs differ.
+    std::array<papillon::UIButton*, 3> buttons{};
+    for (int i = 0; i < 3; ++i) {
+        auto& image = ui.image({10, 10 + 45 * static_cast<float>(i), 80, 40}, i == 1 ? nullptr : "res://panel.png");
+        image.setBorder({4, 4, 4, 4});
+        buttons[static_cast<std::size_t>(i)] = image.gameObject().addComponent<papillon::UIButton>();
+    }
+    using State = papillon::UIButton::State;
+    auto& own = *buttons[2];
+    const auto other = ui.engine->world().assets().load<Texture>("res://image.png");
+    own.setSprite<State::Hover>(other);
+    own.setTint<State::Hover>({1, 0, 0, 0.5f});
+    own.setSprite<State::Pressed>(other);
+    own.setSprite<State::Disabled>(other);
+    own.setSprite<State::Focus>(other);
+    own.setTint<State::Focus>({0, 0, 0, 0});
+
+    // From left to right: normal, focus, hover, pressed, disabled. Only one button can be in focus at a time.
+    Image all{{part.width * 5, part.height}, {}};
+    all.pixels.resize(static_cast<std::size_t>(all.size.width * all.size.height) * 4);
+    const auto copy = [&](const Image& picture, int column, int top, int height) {
+        for (int y = top; y < top + height; ++y) {
+            const std::size_t line = static_cast<std::size_t>(part.width) * 4;
+            std::memcpy(&all.pixels[(static_cast<std::size_t>(y) * 5 + static_cast<std::size_t>(column)) * line],
+                        &picture.pixels[static_cast<std::size_t>(y) * line], line);
+        }
+    };
+    ui.draw();
+    copy(ui.draw(), 0, 0, part.height);
+    auto& service = *ui.engine->world().service<papillon::UiService>();
+    auto& platform = ui.engine->platform();
+    for (int i = 0; i < 3; ++i) {
+        const int top = i == 0 ? 0 : 5 + 45 * i;
+        const int height = (i == 2 ? part.height : 5 + 45 * (i + 1)) - top;
+        REQUIRE(service.focus(buttons[static_cast<std::size_t>(i)]->gameObject().handle()).ok());
+        ui.draw();
+        copy(ui.draw(), 1, top, height);
+        platform.push(newfoundland::MouseMoveEvent{.position = {50, 27 + 45 * static_cast<float>(i)}});
+        copy(ui.draw(), 2, top, height);
+        platform.push(newfoundland::MouseButtonEvent{newfoundland::MouseButton::Left, true});
+        copy(ui.draw(), 3, top, height);
+        platform.push(newfoundland::MouseButtonEvent{newfoundland::MouseButton::Left, false});
+        ui.draw();
+    }
+    for (papillon::UIButton* button : buttons) {
+        button->setInteractable(false);
+    }
+    copy(ui.draw(), 4, 0, part.height);
+    CHECK(compareWithReference(all, "ui_buttons") == "");
 }

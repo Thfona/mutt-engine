@@ -106,6 +106,18 @@ TEST_CASE("duplicate names and unregistered types are reported") {
     CHECK(result.error().message().find("Physics.use uses a type that is not registered") != std::string::npos);
 }
 
+TEST_CASE("an unregistered type inside a list is reported") {
+    class Holder : public Reflected {
+    public:
+        void use(std::vector<NotRegistered>) {}
+    };
+    TypeRegistry registry;
+    registry.service<Holder>("Holder").method("use", &Holder::use, {"values"}, "Takes a list.");
+    const auto result = registry.finish();
+    REQUIRE_FALSE(result.ok());
+    CHECK(result.error().message().find("Holder.use uses a type that is not registered") != std::string::npos);
+}
+
 TEST_CASE("properties carry what the editor shows") {
     TypeRegistry registry;
     class Body : public Reflected {

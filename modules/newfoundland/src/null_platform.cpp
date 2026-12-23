@@ -44,6 +44,16 @@ std::string NullPlatform::windowTitle(WindowId window) const {
     return it != titles_.end() ? it->second : std::string();
 }
 
+std::string NullPlatform::keyLabel(Key key) const {
+    const auto it = keyLabels_.find(key);
+    return it != keyLabels_.end() ? it->second : std::string();
+}
+
+std::string NullPlatform::buttonLabel(GamepadButton button) const {
+    const auto it = buttonLabels_.find(button);
+    return it != buttonLabels_.end() ? it->second : std::string();
+}
+
 Result<void> NullPlatform::setClipboardText(const std::string& text) {
     clipboard_ = text;
     return {};

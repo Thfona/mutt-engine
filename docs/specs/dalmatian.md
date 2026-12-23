@@ -63,7 +63,7 @@ Items are sorted by:
 
 The third rule keeps the result stable, so overlapping sprites never flicker.
 
-After sorting, neighbours that share a texture, filter, blend mode, and shader become one draw call. Items are never moved to improve batching, so the visible order cannot change. Each sprite is one instance in a GPU buffer, and one shader draws them all.
+After sorting, neighbours that share a texture, filter, blend mode, and shader become one draw call. Items are never moved to improve batching, so the visible order cannot change. Each sprite is one instance in a GPU buffer, and one shader draws them all. A second one, from M2, draws only the shape of an image in one colour. The UI lays it over buttons to highlight them.
 
 Objects outside the camera's view are skipped.
 

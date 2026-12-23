@@ -46,6 +46,7 @@ The complete M0 API is in [lua-api.md](lua-api.md). The rules behind it are:
 
 - Properties are read and written as fields, and methods are called with a colon. Services such as `Physics` use a dot.
 - Everything specific to a feature comes from Collie's registry. Husky itself provides only the values `Vec2`, `Rect`, and `Color`, what depends on Lua functions or tables, such as scripts and events, and what every object and component has, such as `getComponent`, `enabled`, and `isValid`. `mutt/husky/reference.h` lists these with their descriptions.
+- From M2, a method in C++ can take a function and the script that it belongs to, such as `Input.listen(self, options, handler)`. The module calls it with that script as the first argument, like an event handler. An error in it is reported like any other. A script instance is accepted wherever a method takes a component.
 - An unknown property or method is an error, so a typing mistake does not go unnoticed.
 
 **Values.** `Vec2`, `Rect`, and `Color` cannot be modified in place. `self.transform.position.x = 5` would otherwise change a temporary copy and silently do nothing. Instead it raises an error suggesting `self.transform.position = Vec2(5, y)`.

@@ -22,7 +22,9 @@ PauseMenu        Canvas (modal), runWhilePaused
          └─ Label   UIRect, UIText
 ```
 
-Every element needs a `UIRect`, which is added automatically through [component requirements](corgi.md#71-m1-component-requirements).
+Every element needs a `UIRect`, which is added automatically through [component requirements](corgi.md#71-m1-component-requirements). Elements inside an object without one are not shown, and a warning names that object.
+
+The object of the canvas is an element as well. It covers the whole canvas, so a `UIImage` on it can darken the world. A canvas inside another one is independent of it.
 
 ## 2. Canvas
 
@@ -30,7 +32,7 @@ Every element needs a `UIRect`, which is added automatically through [component 
 |---|---|---|
 | `referenceSize` | `[1280, 720]` | Size the layout is designed for, in UI units |
 | `order` | `0` | Higher canvases are drawn on top and receive input first |
-| `modal` | `false` | While active, blocks all input to gameplay and to canvases below |
+| `modal` | `false` | While active, blocks all input to gameplay and to canvases below. During a pause, only if it is marked `runWhilePaused` (§5.4) |
 | `firstFocus` | None | Element that receives focus when the canvas becomes active |
 
 The canvas is scaled so that the whole reference size fits the game area, and is extended along the longer side:
@@ -63,13 +65,13 @@ A canvas always covers the screen, is drawn after the world, and ignores the cam
 | `margins` | `[0, 0, 0, 0]` | Left, top, right, and bottom gaps when stretching |
 | `blocksPointer` | `false` | Stops clicks from reaching anything behind, even without a button |
 
-**Offsets point inwards (DEC-051).** An element anchored to the top right with offset `[20, 10]` is 20 units from the right edge and 10 from the top. Designers never need negative numbers to stay on screen. For centred elements, positive offsets move right and up, like the world.
+**Offsets point inwards (DEC-051).** An element anchored to the top right with offset `[20, 10]` is 20 units from the right edge and 10 from the top. Designers never need negative numbers to stay on screen. For centred elements, positive offsets move right and up, like the world. Offsets are ignored in a direction that stretches.
 
 Papillon sets the object's position from this layout, so changing `transform.position` has no effect. `rotation` and `scale` still work, around the element's centre, and suit animation. They do not affect other elements.
 
 ### 3.2 UIStack
 
-Arranges its direct children in a row or column. Children keep their `size`, and their anchors in the stack's direction are ignored.
+Arranges its direct children in a row or column. Children keep their `size`, and their `offset` and their anchor in the stack's direction are ignored. Across it, `align` applies to all of them, except that a child with `stretch` there fills the stack within its own margins.
 
 | Property | Default | Meaning |
 |---|---|---|
@@ -78,7 +80,7 @@ Arranges its direct children in a row or column. Children keep their `size`, and
 | `padding` | `[0, 0, 0, 0]` | Left, top, right, bottom |
 | `align` | `center` | `start`, `center`, `end`, or `stretch`, across the stack's direction |
 | `distribute` | `start` | `start`, `center`, `end`, or `space`, along the stack's direction |
-| `fit` | `false` | Resize the stack to its contents |
+| `fit` | `false` | Resize the stack to its contents, except in a direction in which it stretches itself |
 
 Inactive children take no space. Layout is recalculated only for canvases where something changed.
 
@@ -90,7 +92,7 @@ Inactive children take no space. Layout is recalculated only for canvases where 
 |---|---|---|
 | `sprite` | None | Without one, a plain rectangle is drawn |
 | `tint` | `#FFFFFFFF` | |
-| `border` | `[0, 0, 0, 0]` | Left, top, right, and bottom edges in pixels that do not stretch, for panels and buttons |
+| `border` | `[0, 0, 0, 0]` | Left, top, right, and bottom edges in pixels of the image that do not stretch, for panels and buttons. One pixel covers one UI unit there |
 | `keepAspect` | `false` | Fit inside the rectangle without distortion |
 | `fill` | `1` | 0 to 1. Draws only part of the image, for health bars |
 | `fillDirection` | `right` | `right`, `left`, `up`, or `down` |
@@ -119,9 +121,11 @@ A button changes the `UIImage` on the same object.
 | `interactable` | `true` |
 | `hoverTint`, `pressedTint`, `disabledTint`, `focusTint` | Slightly lighter, darker, faded, and lighter |
 | `hoverSprite`, `pressedSprite`, `disabledSprite`, `focusSprite` | None: the normal sprite is kept |
-| `up`, `down`, `left`, `right` | None. Names the next element for gamepad movement |
+| `up`, `down`, `left`, `right` | None. The object that a gamepad goes to next in this direction |
 
-A click counts when the button is pressed and released over the same element. The object then receives `Clicked { button }`.
+A tint is laid over the visible part of the image, as strongly as its opacity. Multiplying, as `UIImage.tint` does, could not make a white image change. A button that is already white cannot get lighter, so it needs another `hoverTint` and `focusTint`.
+
+A click counts when the button is pressed and released over the same element. With a keyboard or gamepad, it counts as soon as `uiAccept` is pressed. The object then receives `Clicked { button }`.
 
 ```lua
 function PauseMenu:OnCreate()
@@ -134,7 +138,9 @@ function PauseMenu:onResume()
 end
 ```
 
-`Hovered` and `Focused` events are also sent, for sounds.
+`Hovered` and `Focused` events are also sent, for sounds. Moving the pointer onto a button gives it the focus, so it sends both. A menu that plays a sound for every player only needs `Focused`.
+
+Events are sent in step 1 of the frame, once the input of the frame is complete. What a handler causes in turn, such as `Focused` after `UI.focus`, is sent in the next frame.
 
 ## 5. Input
 
@@ -142,10 +148,11 @@ end
 
 In step 1, Papillon runs between two parts of Vizsla: after devices are read, and before actions are updated. It finds the topmost interactive element under the pointer, using the layout that was last drawn, and tells Vizsla which inputs to keep from gameplay. Canvases are checked from the highest `order` down, and elements from front to back.
 
-- Buttons are interactive. Images and text are not, unless `blocksPointer` is set on their `UIRect`.
+- Buttons are interactive. Images and text are not, so what is behind them can be clicked, unless `blocksPointer` is set on their `UIRect`. A disabled button also blocks the pointer.
 - Only the topmost element receives the click.
 - While the pointer is over an interactive element, mouse buttons and the wheel do not reach gameplay.
 - Moving the pointer moves the focus, so only one element is ever highlighted.
+- In a menu, the focus stays when the pointer leaves. If nothing was in focus before the pointer came to a canvas that is not modal, it ends instead. Otherwise, brushing over a button of a display would take the arrow keys away from the game.
 
 ### 5.2 Gamepad and keyboard
 
@@ -157,13 +164,13 @@ A built-in [input context](vizsla.md#43-m2-contexts) named `ui` has these action
 | `uiAccept` | `key:Enter`, `key:Space`, `pad:South` |
 | `uiCancel` | `key:Escape`, `pad:East` |
 
-- The context is active while any element has focus.
-- A direction moves focus to the nearest interactive element that way, measured from the edges and favouring elements in line with the current one. A name in `up`, `down`, `left`, or `right` takes priority. Focus never leaves a modal canvas.
+- The context is active while any element has focus, or a modal canvas is active. In a modal canvas without focus, the first direction goes to its first button.
+- A direction moves focus to the nearest interactive element that way, measured from the edges and favouring elements in line with the current one. An object in `up`, `down`, `left`, or `right` takes priority, unless it cannot be used now. Focus never leaves a modal canvas.
 - Holding a direction repeats after 0.4 seconds, then every 0.1 seconds.
-- `uiCancel` sends `Cancelled` to the canvas.
-- If the focused element is disabled or destroyed, focus moves to the nearest one left.
+- `uiCancel` sends `Cancelled { canvas }` to the canvas with the focus, or to the modal one.
+- If the focused element is disabled or destroyed, focus moves to the nearest one left. When a canvas closes, focus returns to the element that had it in the one below.
 
-Lua can use `UI.focus(object)`, `UI.focused()`, and `UI.clearFocus()`.
+Lua can use `UI.focus(object)`, `UI.focused()`, and `UI.clearFocus()`. The object must have a `UIButton` and be inside a canvas.
 
 ### 5.3 Keeping input separate
 

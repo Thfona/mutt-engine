@@ -79,7 +79,7 @@ If the `time` section has `"pauseWhenUnfocused": true`, a game pause starts when
 
 Held input is released in every case. If the system suspends the computer, the time spent asleep is ignored by the 0.25 second limit in §2.
 
-In Shepherd, moving between the Game view and other panels does not count as losing focus.
+In Shepherd, moving between the Game view and other panels does not count as losing focus for `FocusChanged` and the pause.
 
 ### 5.2 M2: No allocations in a steady frame
 
