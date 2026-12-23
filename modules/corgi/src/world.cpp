@@ -6,6 +6,7 @@
 #include <tuple>
 
 #include "mutt/beagle/log.h"
+#include "mutt/beagle/profiler.h"
 #include "mutt/beagle/statistics.h"
 #include "mutt/corgi/scene_service.h"
 #include "prefab_file.h"
@@ -31,6 +32,8 @@ namespace {
     "corgi/phase/Input",         "corgi/phase/Start",  "corgi/phase/FixedUpdate", "corgi/phase/Physics",
     "corgi/phase/PhysicsEvents", "corgi/phase/Update", "corgi/phase/Animation",   "corgi/phase/Camera",
     "corgi/phase/Structure",     "corgi/phase/Render"};
+[[maybe_unused]] constexpr std::string_view phaseNames[phaseCount] = {
+    "Input", "Start", "Fixed update", "Physics", "Physics events", "Update", "Animation", "Camera", "Structure", "Render"};
 
 }  // namespace
 
@@ -587,6 +590,7 @@ void World::setSuspended(bool suspended) {
 void World::runPhase(Phase phase, const FrameTime& time) {
     MUTT_ASSERT_MAIN_THREAD();
     MUTT_STAT_TIME(phaseTimers[static_cast<std::size_t>(phase)]);
+    MUTT_PROFILE_SCOPE_AS(Phase, phaseNames[static_cast<std::size_t>(phase)]);
     phase_ = phase;
     time_ = time;
     if (observer_) {
@@ -607,6 +611,8 @@ void World::runPhase(Phase phase, const FrameTime& time) {
     }
     for (const auto& system : systems_[static_cast<std::size_t>(phase)]) {
         if (!isEditMode() || system->runsInEditMode()) {
+            [[maybe_unused]] const System& running = *system;
+            MUTT_PROFILE_SCOPE_AS(System, beagle::plainTypeName(typeid(running)));
             system->run(*this, time);
         }
     }

@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "mutt/beagle/log.h"
+#include "mutt/beagle/profiler.h"
 
 namespace mutt::husky {
 namespace {
@@ -141,6 +142,7 @@ void Tasks::resume(const std::shared_ptr<Task>& task, Push&& arguments) {
     }
     int results = 0;
     const int status = [&] {
+        MUTT_PROFILE_SCOPE_AS(Script, task->origin + ": task");
         const Runtime::CallScope scope(runtime_);
         const auto before = std::exchange(running_, task);
         const int code = lua_resume(thread, runtime_.currentState(), count, &results);

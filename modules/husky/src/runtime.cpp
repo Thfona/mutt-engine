@@ -4,6 +4,7 @@
 #include <format>
 
 #include "mutt/beagle/log.h"
+#include "mutt/beagle/profiler.h"
 #include "mutt/beagle/statistics.h"
 #include "mutt/husky/script_service.h"
 #include "tasks.h"
@@ -276,6 +277,8 @@ std::unique_ptr<Script::Instance> Runtime::instantiate(const Script& script) {
 
 void Runtime::call(const Script::Instance& instance, Callback callback, std::optional<float> argument) {
     const LuaRef& function = instance.type->functions[static_cast<std::size_t>(callback)];
+    MUTT_PROFILE_SCOPE_AS(Script, std::format("{}: {}", instance.type->path,
+                                              callbackNames[static_cast<std::size_t>(callback)]));
     run([&](lua_State* L) {
         function.push(L);
         instance.table.push(L);
