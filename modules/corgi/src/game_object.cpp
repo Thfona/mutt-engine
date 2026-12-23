@@ -91,6 +91,7 @@ Result<void> GameObject::setParent(GameObject* parent, Keep keep, int index) {
     if (!changed) {
         return {};
     }
+    ++world_->structureRevision_;
     // The flag may already be set, which would leave children with an old matrix.
     transform_.dirty_ = false;
     transform_.markDirty();

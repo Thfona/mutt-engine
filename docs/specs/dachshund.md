@@ -63,7 +63,7 @@ Outlines cover the whole tilemap, not single chunks, because a chunk border woul
 - Chains have no interior. A body placed inside solid ground is not pushed out.
 - Polygon tiles, such as slopes, are separate shapes in M0. Joins between a slope and flat ground can therefore still catch. They are merged from M2 (§5.4).
 
-Boxer offers a `ChainCollider` interface for this, so Dachshund never uses Box2D directly.
+`Tilemap` derives from Boxer's `Collider` class, which accepts outlines as plain points, so Dachshund never uses Box2D directly.
 
 ## 5. Later milestones
 

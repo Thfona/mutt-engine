@@ -29,16 +29,18 @@ Four rules apply from M0, because the effects planned for M3 depend on them:
 
 SDL_GPU runs on Direct3D 12 or Vulkan on Windows, and Vulkan on Linux. A command-line option can force a backend. If none works, the program reports it and exits.
 
+The program creates the `GpuDevice` and passes it to the engine, because it owns the window. Drawing is collected in passes of plain data, each with a target, a view, instances, and draw calls. Modules that draw something in the world add a `RenderSource`, which fills the render list each frame. Modules that draw on top of it, such as the UI, add a system in the Render phase after Dalmatian's, and before the frame is finished at order 1000.
+
 ## 2. Textures and sprites
 
 A `Texture` is loaded from a PNG using SDL (DEC-026). The default filter is `nearest`, which suits pixel art.
 
-A `Sprite` is a texture and a pixel region. Components refer to sprites rather than whole textures, so images can move into shared textures in M1 without changing any component. An image used directly acts as a sprite covering the whole texture.
+A sprite is an image and a pixel region. Components refer to these rather than to a texture on the GPU, so images can move into shared textures in M1 without changing any component. In M0, `sprite` refers to an image file, which acts as a sprite covering the whole image.
 
 | `SpriteRenderer` property | Default |
 |---|---|
 | `sprite` | None: draws nothing |
-| `region` | The whole sprite |
+| `region` | The whole sprite. Otherwise a `Rect` in image pixels, measured from the top left with Y down |
 | `tint` | `#FFFFFFFF` |
 | `flipX`, `flipY` | `false` |
 | `pivot` | `[0.5, 0.5]`: the centre. `[0, 0]` is the bottom left |
@@ -46,6 +48,10 @@ A `Sprite` is a texture and a pixel region. Components refer to sprites rather t
 | `order` | `0` |
 
 Size in world units is the region's size in pixels divided by `pixelsPerUnit`.
+
+Samples stay half a pixel inside the region, so neighbouring parts of an image never show at its edges.
+
+The `rendering` section of the project file has `pixelsPerUnit`, 32 by default, and `layers`, `["default"]` by default. A sprite with a layer that is not in the list is reported once and drawn in `default`, or in the first layer if there is none of that name.
 
 ## 3. Drawing order and batching
 

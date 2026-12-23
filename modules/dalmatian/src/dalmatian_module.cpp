@@ -1,0 +1,126 @@
+#include "mutt/dalmatian/dalmatian_module.h"
+
+#include <algorithm>
+#include <format>
+
+#include "mutt/collie/serialize.h"
+#include "mutt/dalmatian/camera.h"
+#include "mutt/dalmatian/screen_service.h"
+
+namespace mutt::dalmatian {
+namespace {
+
+using collie::Attr;
+using corgi::Phase;
+
+class CameraSystem final : public corgi::System {
+public:
+    Phase phase() const override { return Phase::Camera; }
+    void run(corgi::World& world, const corgi::FrameTime& time) override {
+        world.each<Camera>([&](Camera& camera) { camera.updateFollow(time.alpha); });
+    }
+};
+
+class RenderSystem final : public corgi::System {
+public:
+    Phase phase() const override { return Phase::Render; }
+    void run(corgi::World& world, const corgi::FrameTime& time) override {
+        world.service<RenderingService>()->drawToWindow(time.alpha);
+    }
+};
+
+// Others can draw on top of the world before this.
+class FinishSystem final : public corgi::System {
+public:
+    Phase phase() const override { return Phase::Render; }
+    int order() const override { return 1000; }
+    void run(corgi::World& world, const corgi::FrameTime&) override { world.service<RenderingService>()->finish(); }
+};
+
+}  // namespace
+
+void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
+    registry_ = &registry;
+    registry.struct_<RenderingSettings>("RenderingSettings")
+        .description("The \"rendering\" section of the project file.")
+        .property("pixelsPerUnit", &RenderingSettings::pixelsPerUnit, Attr::min(0.01), Attr::max(100000),
+                  Attr::tooltip("Pixels of an image that cover one world unit"))
+        .property("layers", &RenderingSettings::layers, Attr::tooltip("Names of the layers, from back to front"));
+
+    registry.enum_<Filter>("TextureFilter")
+        .description("How an image is enlarged and reduced.")
+        .value("nearest", Filter::Nearest)
+        .value("linear", Filter::Linear);
+    registry.enum_<Wrap>("TextureWrap")
+        .description("What is drawn outside an image.")
+        .value("clamp", Wrap::Clamp)
+        .value("repeat", Wrap::Repeat);
+    registry.struct_<TextureSettings>("TextureSettings")
+        .description("Import settings of an image.")
+        .property("filter", &TextureSettings::filter, Attr::tooltip("nearest keeps the pixels of pixel art sharp"))
+        .property("wrap", &TextureSettings::wrap);
+
+    registry.component<SpriteRenderer>("SpriteRenderer")
+        .description("Draws an image.")
+        .property("sprite", &SpriteRenderer::sprite, &SpriteRenderer::setSprite, Attr::tooltip("The image to draw"))
+        .property("region", &SpriteRenderer::region, &SpriteRenderer::setRegion,
+                  Attr::tooltip("Part of the image, in pixels from its top left. The whole image if empty"))
+        .property("tint", &SpriteRenderer::tint, &SpriteRenderer::setTint,
+                  Attr::tooltip("The image is multiplied by this colour"))
+        .property("flipX", &SpriteRenderer::flipX, &SpriteRenderer::setFlipX, Attr::tooltip("Mirrors left and right"))
+        .property("flipY", &SpriteRenderer::flipY, &SpriteRenderer::setFlipY, Attr::tooltip("Mirrors top and bottom"))
+        .property("pivot", &SpriteRenderer::pivot, &SpriteRenderer::setPivot,
+                  Attr::tooltip("The point at the position of the object. [0, 0] is the bottom left"))
+        .property("layer", &SpriteRenderer::layer, &SpriteRenderer::setLayer, Attr::tooltip("A render layer"))
+        .property("order", &SpriteRenderer::order, &SpriteRenderer::setOrder,
+                  Attr::tooltip("Higher values are drawn on top within a layer"));
+
+    registry.component<Camera>("Camera")
+        .description("Shows a part of the world.")
+        .property("height", &Camera::height, &Camera::setHeight, Attr::min(0.001), Attr::max(1e6),
+                  Attr::tooltip("World units visible vertically"))
+        .property("background", &Camera::background, &Camera::setBackground)
+        .property("priority", &Camera::priority, &Camera::setPriority,
+                  Attr::tooltip("The active camera with the highest value is used"))
+        .property("follow", &Camera::follow, &Camera::setFollow, Attr::tooltip("GameObject to follow"))
+        .property("followOffset", &Camera::followOffset, &Camera::setFollowOffset);
+
+    registry.service<ScreenService>("Screen")
+        .description("The camera in use and the window. Positions are pixels from the top left, with Y down.")
+        .method("camera", &ScreenService::camera, {}, "The camera in use, or nil.")
+        .method("size", &ScreenService::size, {}, "The size of the window in pixels.")
+        .method("toWorld", &ScreenService::toWorld, {"point"},
+                "The world position of a screen position, as seen in the last frame.")
+        .method("fromWorld", &ScreenService::fromWorld, {"point"},
+                "The screen position of a world position, as seen in the last frame.");
+}
+
+void DalmatianModule::registerLoaders(labrador::AssetManager& assets) {
+    assets.addLoader<Texture>("texture", {".png"}, std::make_unique<TextureLoader>(gpu_, *registry_));
+}
+
+Result<void> DalmatianModule::configure(const collie::Value& section) {
+    MUTT_TRY_ASSIGN(settings_, collie::readStruct<RenderingSettings>(*registry_, section, "rendering"));
+    const auto& layers = settings_.layers;
+    if (layers.empty()) {
+        return Error(ErrorCode::InvalidData, "rendering.layers must have at least one name");
+    }
+    for (auto it = layers.begin(); it != layers.end(); ++it) {
+        if (it->empty() || std::find(layers.begin(), it, *it) != it) {
+            return Error(ErrorCode::InvalidData,
+                         std::format("rendering.layers contains an empty or repeated name: \"{}\"", *it));
+        }
+    }
+    MUTT_TRY_ASSIGN(renderer_, Renderer2D::create(gpu_));
+    return {};
+}
+
+void DalmatianModule::addSystems(corgi::World& world) {
+    auto& rendering = world.addService<RenderingService>(world, *renderer_, settings_);
+    world.addService<ScreenService>(world, rendering);
+    world.addSystem<CameraSystem>();
+    world.addSystem<RenderSystem>();
+    world.addSystem<FinishSystem>();
+}
+
+}  // namespace mutt::dalmatian

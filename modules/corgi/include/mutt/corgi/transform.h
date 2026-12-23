@@ -25,6 +25,7 @@ public:
     void setRotation(float degrees);
     void setScale(Vec2 scale);
 
+    Affine2 localMatrix() const;
     // Always up to date, even right after a change. Rotation and scale are approximate if the matrix is skewed.
     const Affine2& worldMatrix() const;
     Vec2 worldPosition() const { return worldMatrix().translation; }
@@ -62,7 +63,6 @@ protected:
 private:
     friend class GameObject;
     void markDirty();
-    Affine2 localMatrix() const;
     const Transform* parentTransform() const;
 
     Vec2 position_;

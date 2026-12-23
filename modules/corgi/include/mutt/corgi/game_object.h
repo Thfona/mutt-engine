@@ -54,8 +54,11 @@ public:
     // The first match in the order in which components were added. Base types match as well. nullptr if there is none.
     template <class T>
     T* getComponent() const {
-        for (Component* component : allComponents()) {
-            if (T* match = dynamic_cast<T*>(component); match && !component->isDestroyed()) {
+        if (T* match = dynamic_cast<T*>(static_cast<Component*>(&transform()))) {
+            return match;
+        }
+        for (const auto& component : components_) {
+            if (T* match = dynamic_cast<T*>(component.get()); match && !component->isDestroyed()) {
                 return match;
             }
         }

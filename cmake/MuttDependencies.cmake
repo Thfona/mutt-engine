@@ -20,6 +20,31 @@ set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(nlohmann_json URL "${MUTT_JSON_URL}" URL_HASH "${MUTT_JSON_HASH}" DOWNLOAD_EXTRACT_TIMESTAMP OFF SYSTEM)
 FetchContent_MakeAvailable(nlohmann_json)
 
+# --- Box2D ---
+FetchContent_Declare(box2d URL "${MUTT_BOX2D_URL}" URL_HASH "${MUTT_BOX2D_HASH}" DOWNLOAD_EXTRACT_TIMESTAMP OFF SYSTEM)
+FetchContent_MakeAvailable(box2d)
+if(MSVC AND CMAKE_C_COMPILER_VERSION VERSION_LESS 19.39)
+  set_property(SOURCE "${box2d_SOURCE_DIR}/src/dynamic_tree.c" TARGET_DIRECTORY box2d APPEND
+    PROPERTY COMPILE_OPTIONS "/FI${CMAKE_CURRENT_LIST_DIR}/box2d_msvc_compat.h")
+endif()
+
+# --- Lua ---
+# It has no CMake project. It is compiled as C++, so that its errors are exceptions (DEC-034).
+FetchContent_Declare(lua URL "${MUTT_LUA_URL}" URL_HASH "${MUTT_LUA_HASH}" DOWNLOAD_EXTRACT_TIMESTAMP OFF)
+FetchContent_MakeAvailable(lua)
+file(GLOB MUTT_LUA_SOURCES CONFIGURE_DEPENDS "${lua_SOURCE_DIR}/src/*.c")
+# The command-line programs, and the libraries that scripts cannot use.
+list(FILTER MUTT_LUA_SOURCES EXCLUDE REGEX "/(lua|luac|linit|liolib|ldblib|loadlib)\\.c$")
+set_source_files_properties(${MUTT_LUA_SOURCES} PROPERTIES LANGUAGE CXX)
+add_library(mutt_lua STATIC ${MUTT_LUA_SOURCES})
+target_include_directories(mutt_lua SYSTEM PUBLIC "${lua_SOURCE_DIR}/src")
+target_compile_features(mutt_lua PRIVATE cxx_std_20)
+if(MSVC)
+  target_compile_options(mutt_lua PRIVATE /w /EHsc)
+else()
+  target_compile_options(mutt_lua PRIVATE -w)
+endif()
+
 # --- Catch2 ---
 if(MUTT_BUILD_TESTS)
   set(CATCH_INSTALL_DOCS OFF CACHE BOOL "" FORCE)

@@ -48,6 +48,7 @@ Actions are defined in the `input` section of the project file.
 - An analog trigger bound to a button presses it above 0.5.
 - The stick dead zone is circular. Values outside it are rescaled to start from zero, so there is no jump at the edge.
 - An unknown binding name is an error that names the action.
+- A binding must suit the type of its action. A button takes keys, buttons, and triggers. An axis also takes stick axes, and pairs of `negative` and `positive`, which are keys, buttons, or triggers. A vector takes whole sticks.
 
 ## 3. Reading actions
 
@@ -70,7 +71,9 @@ local x = Input.axis("move")
 - In `OnUpdate`, it covers changes since the previous frame.
 - In `OnFixedUpdate`, it covers changes since the previous fixed step. When a frame runs several steps, only the first sees the press.
 
-A press and release within one frame still counts as a press. An unknown action name raises an error in Lua.
+Handlers of physics events count as part of their fixed step. While the game is paused there are no fixed steps, so presses during a pause are never seen by them.
+
+A press and release within one frame still counts as a press. An unknown action name raises an error in Lua, and so does a function that does not suit the type of the action.
 
 ## 4. Later milestones
 
