@@ -1,0 +1,60 @@
+#pragma once
+
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "mutt/corgi/game_object.h"
+#include "mutt/labrador/asset_manager.h"
+
+namespace mutt::corgi {
+
+// Owns a tree of objects. See docs/specs/corgi.md §1.
+class Scene final {
+public:
+    ~Scene();
+    Scene(const Scene&) = delete;
+    Scene& operator=(const Scene&) = delete;
+
+    World& world() const { return world_; }
+    // Empty for a scene that was not loaded from a file.
+    const std::string& path() const { return path_; }
+
+    // The handle works immediately. During play, OnCreate runs in step 6 of the frame.
+    GameObject* createObject(std::string name = "GameObject", GameObject* parent = nullptr);
+
+    std::span<const std::unique_ptr<GameObject>> roots() const { return roots_; }
+    // The first object with this name, in tree order.
+    GameObject* find(std::string_view name) const;
+    std::vector<GameObject*> findAll(std::string_view name) const;
+    std::size_t objectCount() const;
+
+private:
+    friend class GameObject;
+    friend class World;
+    friend struct SceneReader;
+
+    Scene(World& world, std::string path) : world_(world), path_(std::move(path)) {}
+
+    World& world_;
+    std::string path_;
+    std::vector<std::unique_ptr<GameObject>> roots_;
+    // A scene that is being loaded is not live yet: its objects are not known to systems.
+    bool live_ = false;
+};
+
+// The content of a .scene file, checked for its format and version only.
+struct SceneAsset {
+    static constexpr const char* assetTypeName = "Scene";
+    using Decoded = collie::Object;
+    collie::Object file;
+};
+
+inline constexpr int sceneVersion = 1;
+
+// See docs/specs/corgi.md §6. The text is the same every time for the same scene.
+Result<std::string> writeScene(const Scene& scene);
+
+}  // namespace mutt::corgi

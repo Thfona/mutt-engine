@@ -75,7 +75,7 @@ struct Property {
     bool readOnly = false;
     bool transient = false;
     std::vector<std::string> renamedFrom;
-    Var defaultValue;
+    Var defaultValue;  // empty for a read-only property
 
     // The object is a pointer as returned by TypeInfo::pointer.
     std::function<Var(const void*)> get;
@@ -105,7 +105,7 @@ struct Method {
     std::function<void(Method&, const TypeRegistry&)> describe;
 };
 
-enum class TypeKind { Component, Struct, Enum, Event, Service };
+enum class TypeKind { Component, Struct, Enum, Event, Service, Object };
 
 struct TypeInfo {
     std::string name;
@@ -195,6 +195,14 @@ struct TypeTraits<std::string> {
         const std::string* value = var.get<std::string>();
         return value ? Result<std::string>(*value) : wrongType("text", var);
     }
+};
+
+// Accepts anything, for functions that interpret the value themselves.
+template <>
+struct TypeTraits<Var> {
+    static PropertyType describe(const TypeRegistry&) { return {.kind = Kind::Any}; }
+    static Var toVar(const TypeRegistry&, const Var& value) { return value; }
+    static Result<Var> fromVar(const TypeRegistry&, const Var& var) { return var; }
 };
 
 template <class T, Kind K>
@@ -433,6 +441,13 @@ public:
         return {*this, add(std::move(name), TypeKind::Service, typeid(T))};
     }
 
+    // GameObject, which scripts use but which is neither a component nor a service.
+    template <class T>
+        requires std::is_base_of_v<Reflected, T>
+    TypeBuilder<T> object(std::string name) {
+        return {*this, add(std::move(name), TypeKind::Object, typeid(T))};
+    }
+
     // Ends registration. Reports duplicate names and types that are used but not registered. The registry is
     // read-only afterwards.
     Result<void> finish();
@@ -511,7 +526,8 @@ struct TypeTraits<T> {
 };
 
 template <class T>
-    requires(std::is_class_v<T> && std::is_default_constructible_v<T> && !std::is_base_of_v<Reflected, T>)
+    requires(std::is_class_v<T> && std::is_default_constructible_v<T> && !std::is_base_of_v<Reflected, T> &&
+             !std::is_same_v<T, Var>)
 struct TypeTraits<T> {
     static PropertyType describe(const TypeRegistry& registry) {
         return {.kind = Kind::Struct, .type = registry.find<T>()};

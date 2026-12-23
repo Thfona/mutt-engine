@@ -1,0 +1,98 @@
+#pragma once
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "mutt/basenji/handle.h"
+#include "mutt/collie/registry.h"
+
+namespace mutt::labrador {
+
+// The place where one loaded asset lives. References share it.
+class AssetSlot final : public collie::AssetBase {
+public:
+    const Id128& id() const override { return id_; }
+    const std::string& path() const override { return path_; }
+    // The type name from the loader, such as "Texture".
+    const std::string& typeName() const { return typeName_; }
+    // False if loading failed. A placeholder may still be available.
+    bool isLoaded() const { return loaded_; }
+
+private:
+    friend class AssetManager;
+    friend class LoadContext;
+    template <class T>
+    friend class AssetRef;
+
+    Id128 id_;
+    std::string path_;
+    std::string typeName_;
+    bool loaded_ = false;
+    bool loading_ = false;
+    std::shared_ptr<void> object_;
+    std::vector<std::shared_ptr<AssetSlot>> dependencies_;
+};
+
+// Not counted. AssetManager::get returns nullptr for it once the asset is unloaded.
+template <class T>
+struct AssetHandle {
+    Handle<AssetSlot> slot;
+    friend bool operator==(AssetHandle, AssetHandle) = default;
+};
+
+// Keeps an asset loaded for as long as the reference exists. An asset type T has:
+//   static constexpr const char* assetTypeName = "Texture";
+//   using Decoded = ...;   // plain data made by its loader
+template <class T>
+class AssetRef {
+public:
+    AssetRef() = default;
+    explicit AssetRef(std::shared_ptr<AssetSlot> slot) : slot_(std::move(slot)) {}
+
+    // nullptr if the reference is empty, or if the asset did not load and its type has no placeholder.
+    const T* get() const { return slot_ ? static_cast<const T*>(slot_->object_.get()) : nullptr; }
+    // Loaders and tools may change an asset. Everything else treats it as read-only.
+    T* getMutable() const { return slot_ ? static_cast<T*>(slot_->object_.get()) : nullptr; }
+    const T* operator->() const { return get(); }
+    const T& operator*() const { return *get(); }
+    explicit operator bool() const { return get() != nullptr; }
+
+    const std::shared_ptr<AssetSlot>& slot() const { return slot_; }
+    // Empty text for an empty reference.
+    std::string path() const { return slot_ ? slot_->path() : std::string(); }
+
+    friend bool operator==(const AssetRef&, const AssetRef&) = default;
+
+private:
+    std::shared_ptr<AssetSlot> slot_;
+};
+
+}  // namespace mutt::labrador
+
+namespace mutt::collie {
+
+template <class T>
+struct TypeTraits<labrador::AssetRef<T>> {
+    static PropertyType describe(const TypeRegistry&) { return {.kind = Kind::Asset, .assetType = T::assetTypeName}; }
+    static Var toVar(const TypeRegistry&, const labrador::AssetRef<T>& value) {
+        return value.slot() ? Var(AssetPointer(value.slot())) : Var();
+    }
+    static Result<labrador::AssetRef<T>> fromVar(const TypeRegistry&, const Var& var) {
+        if (var.isNull()) {
+            return labrador::AssetRef<T>();
+        }
+        const AssetPointer* pointer = var.get<AssetPointer>();
+        auto slot = pointer ? std::dynamic_pointer_cast<labrador::AssetSlot>(*pointer) : nullptr;
+        if (!slot) {
+            return wrongType(std::string("an asset of type ") + T::assetTypeName, var);
+        }
+        if (slot->typeName() != T::assetTypeName) {
+            return Error(ErrorCode::InvalidArgument, slot->path() + " is an asset of type " + slot->typeName() +
+                                                         ", but the type " + T::assetTypeName + " is needed");
+        }
+        return labrador::AssetRef<T>(std::move(slot));
+    }
+};
+
+}  // namespace mutt::collie

@@ -1,0 +1,56 @@
+#pragma once
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "mutt/collie/registry.h"
+#include "mutt/corgi/module.h"
+#include "mutt/corgi/world.h"
+#include "mutt/engine/project.h"
+#include "mutt/greyhound/game_loop.h"
+#include "mutt/labrador/asset_manager.h"
+#include "mutt/newfoundland/platform.h"
+
+namespace mutt {
+
+struct EngineOptions {
+    Project project;
+    // user://. By default, the player's data folder for this project.
+    std::string userFolder;
+    // Development builds read the asset folder, and release builds read the saved index.
+    labrador::IndexSource indexSource = MUTT_DEV ? labrador::IndexSource::Scan : labrador::IndexSource::Saved;
+    // The modules of a game with C++ code. They start after the engine's own.
+    std::vector<std::unique_ptr<corgi::Module>> modules;
+};
+
+// Owns the modules and starts them in order. See docs/specs/mutt.md §2.
+class Engine {
+public:
+    static Result<std::unique_ptr<Engine>> create(newfoundland::Platform& platform, EngineOptions options);
+    // Every world must have been destroyed.
+    ~Engine();
+    Engine(const Engine&) = delete;
+    Engine& operator=(const Engine&) = delete;
+
+    std::unique_ptr<corgi::World> createWorld(corgi::WorldMode mode = corgi::WorldMode::Play);
+
+    const Project& project() const { return project_; }
+    const collie::TypeRegistry& registry() const { return registry_; }
+    labrador::AssetManager& assets() { return *assets_; }
+    greyhound::GameLoop& loop() { return loop_; }
+
+private:
+    explicit Engine(newfoundland::Platform& platform) : platform_(platform), loop_(platform) {}
+    Result<void> start(EngineOptions options);
+
+    newfoundland::Platform& platform_;
+    greyhound::GameLoop loop_;
+    Project project_;
+    collie::TypeRegistry registry_;
+    // Assets are freed before the modules that made them.
+    std::vector<std::unique_ptr<corgi::Module>> modules_;
+    std::unique_ptr<labrador::AssetManager> assets_;
+};
+
+}  // namespace mutt

@@ -13,11 +13,12 @@ Greyhound runs the laps. It owns the game loop, time, and pausing. Whippet, Shep
 ```cpp
 class GameLoop {
 public:
+    explicit GameLoop(Platform&);
     FrameResult runFrame(World&, double elapsedSeconds);
 };
 ```
 
-The caller supplies the elapsed time, so tests can run exact frames without a real clock. `runFrame` executes the seven steps in [mutt.md §3](mutt.md#3-frame-order). Greyhound knows the phases only. Each module adds its own systems to them, so the loop does not depend on physics or rendering.
+The caller supplies the elapsed time, so tests can run exact frames without a real clock. `runFrame` executes the seven steps in [mutt.md §3](mutt.md#3-frame-order). Greyhound pumps the platform events first, and knows only the phases otherwise. Each module adds its own systems to them, so the loop does not depend on physics or rendering.
 
 `FrameResult` says whether the game asked to stop, either through the `Game.quit()` service or because the window was closed. The caller decides what to do: Whippet exits, and Shepherd stops play mode.
 
@@ -38,6 +39,8 @@ alpha = accumulator / fixedDelta
 | `fixedRate` | 60 steps per second |
 | `maxFixedSteps` | 8 per frame |
 | `timeScale` | 1. Set from Lua, from 0 upwards |
+
+The comparison allows for a rounding error of a billionth of a second, so a frame that lasts exactly one step always runs one.
 
 After a long stall, the game slows down briefly instead of trying to catch up, which could stall it again. Dropped time is counted in the statistics.
 

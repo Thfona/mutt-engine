@@ -1,0 +1,8 @@
+# The library that both programs use. It links the runtime modules together (docs/specs/mutt.md §1).
+add_library(mutt_engine STATIC src/engine.cpp src/project.cpp)
+add_library(mutt::engine ALIAS mutt_engine)
+target_include_directories(mutt_engine PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
+target_link_libraries(mutt_engine
+  PUBLIC mutt_newfoundland mutt_collie mutt_labrador mutt_corgi mutt_greyhound
+  PRIVATE $<BUILD_INTERFACE:mutt_compiler>)
+set_target_properties(mutt_engine PROPERTIES FOLDER modules)

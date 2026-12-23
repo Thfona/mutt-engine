@@ -72,7 +72,7 @@ modules/<breed>/
   include/mutt/<breed>/     public headers
   src/                      private code
   tests/                    this module's tests
-shaders/                    engine HLSL sources
+engine/                     the mutt_engine library: project files and module startup
 samples/                    sample games
 docs/specs/
 ```
@@ -355,7 +355,7 @@ CI machines have no GPU, so image tests use a software renderer:
 | Windows | WARP, which is part of Windows | Direct3D 12 |
 | Linux | Lavapipe, from Mesa | Vulkan |
 
-SDL_GPU 3.4.22 uses the first adapter Windows reports and does not exclude software ones, so WARP should be selected on a machine without a GPU. Stage 1 must confirm this on the real CI machine. If it fails, use a Windows build of Lavapipe with `--gpu vulkan`.
+SDL_GPU 3.4.22 uses the first adapter Windows reports and does not exclude software ones, so WARP is selected on a machine without a GPU. CI confirms this in every run: it prints the adapter, which is "Microsoft Basic Render Driver" on Windows, and checks a pixel that it drew.
 
 Performance benchmarks run by hand on the reference machine because shared CI timing is unreliable.
 
