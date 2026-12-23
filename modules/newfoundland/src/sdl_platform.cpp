@@ -1,0 +1,271 @@
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <unordered_map>
+
+#include "interop/sdl_interop.h"
+#include "mutt/beagle/log.h"
+#include "mutt/newfoundland/platform.h"
+
+namespace mutt::newfoundland {
+namespace {
+
+Key toKey(SDL_Scancode code) {
+    if (code >= SDL_SCANCODE_A && code <= SDL_SCANCODE_Z) {
+        return static_cast<Key>(static_cast<int>(Key::A) + (code - SDL_SCANCODE_A));
+    }
+    if (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_9) {
+        return static_cast<Key>(static_cast<int>(Key::Digit1) + (code - SDL_SCANCODE_1));
+    }
+    if (code >= SDL_SCANCODE_F1 && code <= SDL_SCANCODE_F12) {
+        return static_cast<Key>(static_cast<int>(Key::F1) + (code - SDL_SCANCODE_F1));
+    }
+    switch (code) {
+        case SDL_SCANCODE_0: return Key::Digit0;
+        case SDL_SCANCODE_SPACE: return Key::Space;
+        case SDL_SCANCODE_RETURN: return Key::Enter;
+        case SDL_SCANCODE_ESCAPE: return Key::Escape;
+        case SDL_SCANCODE_TAB: return Key::Tab;
+        case SDL_SCANCODE_BACKSPACE: return Key::Backspace;
+        case SDL_SCANCODE_DELETE: return Key::Delete;
+        case SDL_SCANCODE_LEFT: return Key::Left;
+        case SDL_SCANCODE_RIGHT: return Key::Right;
+        case SDL_SCANCODE_UP: return Key::Up;
+        case SDL_SCANCODE_DOWN: return Key::Down;
+        case SDL_SCANCODE_LSHIFT: return Key::LeftShift;
+        case SDL_SCANCODE_RSHIFT: return Key::RightShift;
+        case SDL_SCANCODE_LCTRL: return Key::LeftCtrl;
+        case SDL_SCANCODE_RCTRL: return Key::RightCtrl;
+        case SDL_SCANCODE_LALT: return Key::LeftAlt;
+        case SDL_SCANCODE_RALT: return Key::RightAlt;
+        case SDL_SCANCODE_COMMA: return Key::Comma;
+        case SDL_SCANCODE_PERIOD: return Key::Period;
+        case SDL_SCANCODE_SLASH: return Key::Slash;
+        case SDL_SCANCODE_SEMICOLON: return Key::Semicolon;
+        case SDL_SCANCODE_APOSTROPHE: return Key::Apostrophe;
+        case SDL_SCANCODE_LEFTBRACKET: return Key::LeftBracket;
+        case SDL_SCANCODE_RIGHTBRACKET: return Key::RightBracket;
+        case SDL_SCANCODE_BACKSLASH: return Key::Backslash;
+        case SDL_SCANCODE_MINUS: return Key::Minus;
+        case SDL_SCANCODE_EQUALS: return Key::Equals;
+        case SDL_SCANCODE_GRAVE: return Key::Grave;
+        default: return Key::Unknown;
+    }
+}
+
+std::optional<GamepadButton> toButton(Uint8 button) {
+    switch (button) {
+        case SDL_GAMEPAD_BUTTON_SOUTH: return GamepadButton::South;
+        case SDL_GAMEPAD_BUTTON_EAST: return GamepadButton::East;
+        case SDL_GAMEPAD_BUTTON_WEST: return GamepadButton::West;
+        case SDL_GAMEPAD_BUTTON_NORTH: return GamepadButton::North;
+        case SDL_GAMEPAD_BUTTON_START: return GamepadButton::Start;
+        case SDL_GAMEPAD_BUTTON_BACK: return GamepadButton::Back;
+        case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return GamepadButton::LeftShoulder;
+        case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return GamepadButton::RightShoulder;
+        case SDL_GAMEPAD_BUTTON_LEFT_STICK: return GamepadButton::LeftStickPress;
+        case SDL_GAMEPAD_BUTTON_RIGHT_STICK: return GamepadButton::RightStickPress;
+        case SDL_GAMEPAD_BUTTON_DPAD_UP: return GamepadButton::DPadUp;
+        case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return GamepadButton::DPadDown;
+        case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return GamepadButton::DPadLeft;
+        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return GamepadButton::DPadRight;
+        default: return std::nullopt;
+    }
+}
+
+std::optional<GamepadAxis> toAxis(Uint8 axis) {
+    switch (axis) {
+        case SDL_GAMEPAD_AXIS_LEFTX: return GamepadAxis::LeftStickX;
+        case SDL_GAMEPAD_AXIS_LEFTY: return GamepadAxis::LeftStickY;
+        case SDL_GAMEPAD_AXIS_RIGHTX: return GamepadAxis::RightStickX;
+        case SDL_GAMEPAD_AXIS_RIGHTY: return GamepadAxis::RightStickY;
+        case SDL_GAMEPAD_AXIS_LEFT_TRIGGER: return GamepadAxis::LeftTrigger;
+        case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER: return GamepadAxis::RightTrigger;
+        default: return std::nullopt;
+    }
+}
+
+class SdlPlatform final : public Platform {
+public:
+    ~SdlPlatform() override {
+        for (SDL_Gamepad* gamepad : gamepads_) {
+            SDL_CloseGamepad(gamepad);
+        }
+        for (const auto& [id, window] : windows_) {
+            SDL_DestroyWindow(window);
+        }
+        SDL_Quit();
+    }
+
+    Result<void> start() {
+        if (!SDL_Init(SDL_INIT_VIDEO)) {
+            return Error(ErrorCode::Unavailable, std::string("no usable display: ") + SDL_GetError());
+        }
+        // A game is still playable without gamepad support.
+        if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
+            MUTT_LOG_WARN("newfoundland", "gamepads are not available: {}", SDL_GetError());
+            return {};
+        }
+        int count = 0;
+        if (SDL_JoystickID* ids = SDL_GetGamepads(&count)) {
+            for (int i = 0; i < count; ++i) {
+                if (SDL_Gamepad* gamepad = SDL_OpenGamepad(ids[i])) {
+                    gamepads_.push_back(gamepad);
+                    MUTT_LOG_INFO("newfoundland", "using gamepad {}", SDL_GetGamepadName(gamepad));
+                }
+            }
+            SDL_free(ids);
+        }
+        return {};
+    }
+
+    Result<WindowId> createWindow(const WindowDesc& desc) override {
+        MUTT_ASSERT_MAIN_THREAD();
+        SDL_WindowFlags flags = SDL_WINDOW_HIGH_PIXEL_DENSITY;
+        if (desc.resizable) {
+            flags |= SDL_WINDOW_RESIZABLE;
+        }
+        if (desc.fullscreen) {
+            flags |= SDL_WINDOW_FULLSCREEN;
+        }
+        SDL_Window* window = SDL_CreateWindow(desc.title.c_str(), desc.width, desc.height, flags);
+        if (!window) {
+            return Error(ErrorCode::Unavailable, std::string("could not create a window: ") + SDL_GetError());
+        }
+        const auto id = static_cast<WindowId>(SDL_GetWindowID(window));
+        windows_[id] = window;
+        return id;
+    }
+
+    void destroyWindow(WindowId window) override {
+        if (SDL_Window* found = find(window)) {
+            SDL_DestroyWindow(found);
+            windows_.erase(window);
+        }
+    }
+
+    PixelSize windowSize(WindowId window) const override {
+        PixelSize size;
+        if (SDL_Window* found = find(window)) {
+            SDL_GetWindowSizeInPixels(found, &size.width, &size.height);
+        }
+        return size;
+    }
+
+    std::span<const PlatformEvent> pumpEvents() override {
+        MUTT_ASSERT_MAIN_THREAD();
+        events_.clear();
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            translate(event);
+        }
+        return events_;
+    }
+
+    std::span<const PlatformEvent> events() const override { return events_; }
+    std::uint64_t ticksNs() const override { return SDL_GetTicksNS(); }
+    FileSystem& files() override { return files_; }
+
+    void showError(std::string_view title, std::string_view text) override {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, std::string(title).c_str(), std::string(text).c_str(), nullptr);
+    }
+
+    SDL_Window* find(WindowId window) const {
+        const auto it = windows_.find(window);
+        return it != windows_.end() ? it->second : nullptr;
+    }
+
+private:
+    // SDL reports the pointer in window units, but the engine uses pixels.
+    float density(SDL_WindowID window) const {
+        SDL_Window* found = find(static_cast<WindowId>(window));
+        const float value = found ? SDL_GetWindowPixelDensity(found) : 1.0f;
+        return value > 0.0f ? value : 1.0f;
+    }
+
+    void translate(const SDL_Event& event) {
+        switch (event.type) {
+            case SDL_EVENT_QUIT:
+            case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+                events_.push_back(QuitEvent{});
+                break;
+            case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+                events_.push_back(WindowResizedEvent{static_cast<WindowId>(event.window.windowID),
+                                                     {event.window.data1, event.window.data2}});
+                break;
+            case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            case SDL_EVENT_WINDOW_FOCUS_LOST:
+                events_.push_back(WindowFocusEvent{event.type == SDL_EVENT_WINDOW_FOCUS_GAINED});
+                break;
+            case SDL_EVENT_KEY_DOWN:
+            case SDL_EVENT_KEY_UP:
+                if (const Key key = toKey(event.key.scancode); key != Key::Unknown) {
+                    events_.push_back(KeyEvent{key, event.key.down, event.key.repeat});
+                }
+                break;
+            case SDL_EVENT_MOUSE_MOTION: {
+                const float scale = density(event.motion.windowID);
+                events_.push_back(MouseMoveEvent{Vec2{event.motion.x, event.motion.y} * scale,
+                                                 Vec2{event.motion.xrel, event.motion.yrel} * scale});
+                break;
+            }
+            case SDL_EVENT_MOUSE_BUTTON_DOWN:
+            case SDL_EVENT_MOUSE_BUTTON_UP:
+                switch (event.button.button) {
+                    case SDL_BUTTON_LEFT:
+                        events_.push_back(MouseButtonEvent{MouseButton::Left, event.button.down});
+                        break;
+                    case SDL_BUTTON_MIDDLE:
+                        events_.push_back(MouseButtonEvent{MouseButton::Middle, event.button.down});
+                        break;
+                    case SDL_BUTTON_RIGHT:
+                        events_.push_back(MouseButtonEvent{MouseButton::Right, event.button.down});
+                        break;
+                    default: break;
+                }
+                break;
+            case SDL_EVENT_MOUSE_WHEEL: {
+                const float sign = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f;
+                events_.push_back(MouseWheelEvent{Vec2{event.wheel.x, event.wheel.y} * sign});
+                break;
+            }
+            case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+            case SDL_EVENT_GAMEPAD_BUTTON_UP:
+                if (const auto button = toButton(event.gbutton.button)) {
+                    events_.push_back(GamepadButtonEvent{event.gbutton.which, *button, event.gbutton.down});
+                }
+                break;
+            case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+                if (const auto axis = toAxis(event.gaxis.axis)) {
+                    float value = std::max(static_cast<float>(event.gaxis.value) / 32767.0f, -1.0f);
+                    // SDL has Y pointing down on sticks, and the engine has it pointing up.
+                    if (*axis == GamepadAxis::LeftStickY || *axis == GamepadAxis::RightStickY) {
+                        value = -value;
+                    }
+                    events_.push_back(GamepadAxisEvent{event.gaxis.which, *axis, value});
+                }
+                break;
+            default: break;
+        }
+    }
+
+    FileSystem files_;
+    std::unordered_map<WindowId, SDL_Window*> windows_;
+    std::vector<SDL_Gamepad*> gamepads_;
+    std::vector<PlatformEvent> events_;
+};
+
+}  // namespace
+
+Result<std::unique_ptr<Platform>> createSdlPlatform() {
+    auto platform = std::make_unique<SdlPlatform>();
+    MUTT_TRY(platform->start());
+    return std::unique_ptr<Platform>(std::move(platform));
+}
+
+SDL_Window* interop::sdlWindow(Platform& platform, WindowId window) {
+    auto* sdl = dynamic_cast<SdlPlatform*>(&platform);
+    return sdl ? sdl->find(window) : nullptr;
+}
+
+}  // namespace mutt::newfoundland

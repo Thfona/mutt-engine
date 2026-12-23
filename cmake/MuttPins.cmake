@@ -3,6 +3,9 @@
 set(MUTT_SDL3_URL "https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz")
 set(MUTT_SDL3_HASH "SHA256=60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427")
 
+set(MUTT_JSON_URL "https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz")
+set(MUTT_JSON_HASH "SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa")
+
 set(MUTT_CATCH2_URL "https://github.com/catchorg/Catch2/archive/refs/tags/v3.16.1.tar.gz")
 set(MUTT_CATCH2_HASH "SHA256=d16bd1b8b2364918bd472cb216394acb93bde6784890df0d91bccfb3f28d777d")
 

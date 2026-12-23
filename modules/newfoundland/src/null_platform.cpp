@@ -1,0 +1,45 @@
+#include <utility>
+
+#include "mutt/newfoundland/platform.h"
+
+namespace mutt::newfoundland {
+
+Result<WindowId> NullPlatform::createWindow(const WindowDesc& desc) {
+    const auto id = static_cast<WindowId>(nextWindow_++);
+    windows_[id] = {desc.width, desc.height};
+    return id;
+}
+
+void NullPlatform::destroyWindow(WindowId window) {
+    windows_.erase(window);
+}
+
+PixelSize NullPlatform::windowSize(WindowId window) const {
+    const auto it = windows_.find(window);
+    return it != windows_.end() ? it->second : PixelSize{};
+}
+
+std::span<const PlatformEvent> NullPlatform::pumpEvents() {
+    current_.clear();
+    std::swap(current_, queued_);
+    for (const PlatformEvent& event : current_) {
+        if (const auto* resized = std::get_if<WindowResizedEvent>(&event)) {
+            windows_[resized->window] = resized->size;
+        }
+    }
+    return current_;
+}
+
+void NullPlatform::showError(std::string_view title, std::string_view text) {
+    shownErrors_.push_back(std::string(title) + ": " + std::string(text));
+}
+
+void NullPlatform::push(PlatformEvent event) {
+    queued_.push_back(std::move(event));
+}
+
+std::unique_ptr<NullPlatform> createNullPlatform() {
+    return std::make_unique<NullPlatform>();
+}
+
+}  // namespace mutt::newfoundland

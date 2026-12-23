@@ -1,0 +1,141 @@
+#include "mutt/newfoundland/file_system.h"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+
+#include "mutt/basenji/id.h"
+
+namespace mutt::newfoundland {
+namespace {
+
+Error sdlError(ErrorCode code, const std::string& what) {
+    return Error(code, what + ": " + SDL_GetError());
+}
+
+std::string withoutTrailingSlash(std::string path) {
+    std::ranges::replace(path, '\\', '/');
+    while (path.size() > 1 && path.back() == '/') {
+        path.pop_back();
+    }
+    return path;
+}
+
+}  // namespace
+
+std::string joinPath(std::string_view folder, std::string_view name) {
+    while (!folder.empty() && folder.back() == '/') {
+        folder.remove_suffix(1);
+    }
+    while (!name.empty() && name.front() == '/') {
+        name.remove_prefix(1);
+    }
+    std::string path(folder);
+    path += '/';
+    path += name;
+    return path;
+}
+
+Result<std::vector<std::byte>> FileSystem::read(const std::string& path) const {
+    if (!isFile(path)) {
+        return Error(ErrorCode::NotFound, "file not found");
+    }
+    std::size_t size = 0;
+    void* data = SDL_LoadFile(path.c_str(), &size);
+    if (!data) {
+        return sdlError(ErrorCode::Io, "could not read the file");
+    }
+    const auto* bytes = static_cast<const std::byte*>(data);
+    std::vector<std::byte> result(bytes, bytes + size);
+    SDL_free(data);
+    return result;
+}
+
+Result<std::string> FileSystem::readText(const std::string& path) const {
+    MUTT_TRY_ASSIGN(const std::vector<std::byte> bytes, read(path));
+    return std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+}
+
+Result<void> FileSystem::writeAtomic(const std::string& path, std::span<const std::byte> bytes) const {
+    const std::string temporary = path + "." + Id64::random().toString() + ".tmp";
+    SDL_IOStream* stream = SDL_IOFromFile(temporary.c_str(), "wb");
+    if (!stream) {
+        return sdlError(ErrorCode::Io, "could not write " + path);
+    }
+    const bool written = SDL_WriteIO(stream, bytes.data(), bytes.size()) == bytes.size() && SDL_FlushIO(stream);
+    std::string reason = written ? "" : SDL_GetError();
+    const bool closed = SDL_CloseIO(stream);
+    if (written && !closed) {
+        reason = SDL_GetError();
+    }
+    if (written && closed) {
+        if (SDL_RenamePath(temporary.c_str(), path.c_str())) {
+            return {};
+        }
+        reason = SDL_GetError();
+    }
+    SDL_RemovePath(temporary.c_str());
+    return Error(ErrorCode::Io, "could not write " + path + ": " + reason);
+}
+
+Result<void> FileSystem::writeAtomic(const std::string& path, std::string_view text) const {
+    return writeAtomic(path, std::as_bytes(std::span(text.data(), text.size())));
+}
+
+bool FileSystem::isFile(const std::string& path) const {
+    SDL_PathInfo info;
+    return SDL_GetPathInfo(path.c_str(), &info) && info.type == SDL_PATHTYPE_FILE;
+}
+
+bool FileSystem::isFolder(const std::string& path) const {
+    SDL_PathInfo info;
+    return SDL_GetPathInfo(path.c_str(), &info) && info.type == SDL_PATHTYPE_DIRECTORY;
+}
+
+Result<std::vector<FolderEntry>> FileSystem::list(const std::string& folder) const {
+    std::vector<FolderEntry> entries;
+    const auto callback = [](void* user, const char* parent, const char* name) -> SDL_EnumerationResult {
+        SDL_PathInfo info;
+        if (SDL_GetPathInfo((std::string(parent) + name).c_str(), &info)) {
+            static_cast<std::vector<FolderEntry>*>(user)->push_back(
+                {name, info.type == SDL_PATHTYPE_DIRECTORY, info.size, info.modify_time});
+        }
+        return SDL_ENUM_CONTINUE;
+    };
+    if (!SDL_EnumerateDirectory(folder.c_str(), callback, &entries)) {
+        return sdlError(ErrorCode::NotFound, "could not list the folder " + folder);
+    }
+    std::ranges::sort(entries, {}, &FolderEntry::name);
+    return entries;
+}
+
+Result<void> FileSystem::createFolder(const std::string& path) const {
+    if (!SDL_CreateDirectory(path.c_str())) {
+        return sdlError(ErrorCode::Io, "could not create the folder " + path);
+    }
+    return {};
+}
+
+Result<void> FileSystem::remove(const std::string& path) const {
+    if (!SDL_RemovePath(path.c_str())) {
+        return sdlError(ErrorCode::Io, "could not remove " + path);
+    }
+    return {};
+}
+
+Result<std::string> FileSystem::userDataFolder(const std::string& game) const {
+    char* folder = SDL_GetPrefPath(nullptr, game.c_str());
+    if (!folder) {
+        return sdlError(ErrorCode::Io, "could not find the folder for user data");
+    }
+    std::string path = withoutTrailingSlash(folder);
+    SDL_free(folder);
+    return path;
+}
+
+std::string FileSystem::programFolder() const {
+    const char* folder = SDL_GetBasePath();
+    return folder ? withoutTrailingSlash(folder) : ".";
+}
+
+}  // namespace mutt::newfoundland

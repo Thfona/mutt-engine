@@ -1,0 +1,130 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <variant>
+#include <vector>
+
+#include "mutt/basenji/math.h"
+#include "mutt/basenji/result.h"
+#include "mutt/newfoundland/file_system.h"
+#include "mutt/newfoundland/keys.h"
+
+// The engine's only route to the operating system. See docs/specs/newfoundland.md.
+
+namespace mutt::newfoundland {
+
+// 0 means no window.
+enum class WindowId : std::uint32_t { None = 0 };
+using GamepadId = std::uint32_t;
+
+struct WindowDesc {
+    std::string title = "Mutt";
+    int width = 1280;  // window units, which the system scales on high-density screens
+    int height = 720;
+    bool resizable = true;
+    bool fullscreen = false;
+};
+
+struct PixelSize {
+    int width = 0;
+    int height = 0;
+    friend bool operator==(PixelSize, PixelSize) = default;
+};
+
+// The user asked to close the window or the program.
+struct QuitEvent {};
+struct WindowResizedEvent {
+    WindowId window;
+    PixelSize size;
+};
+struct WindowFocusEvent {
+    bool focused;
+};
+struct KeyEvent {
+    Key key;
+    bool down;
+    bool repeat = false;
+};
+// Positions are in pixels from the top left of the window, with Y down.
+struct MouseMoveEvent {
+    Vec2 position;
+    Vec2 delta;
+};
+struct MouseButtonEvent {
+    MouseButton button;
+    bool down;
+};
+struct MouseWheelEvent {
+    // Positive is to the right, and away from the player.
+    Vec2 amount;
+};
+struct GamepadButtonEvent {
+    GamepadId gamepad;
+    GamepadButton button;
+    bool down;
+};
+struct GamepadAxisEvent {
+    GamepadId gamepad;
+    GamepadAxis axis;
+    float value;
+};
+
+using PlatformEvent = std::variant<QuitEvent, WindowResizedEvent, WindowFocusEvent, KeyEvent, MouseMoveEvent,
+                                   MouseButtonEvent, MouseWheelEvent, GamepadButtonEvent, GamepadAxisEvent>;
+
+class Platform {
+public:
+    virtual ~Platform() = default;
+
+    virtual Result<WindowId> createWindow(const WindowDesc& desc) = 0;
+    virtual void destroyWindow(WindowId window) = 0;
+    virtual PixelSize windowSize(WindowId window) const = 0;
+
+    // Collects new events. The result is valid until the next call.
+    virtual std::span<const PlatformEvent> pumpEvents() = 0;
+    // The events collected by the last call to pumpEvents.
+    virtual std::span<const PlatformEvent> events() const = 0;
+
+    // Nanoseconds since an unspecified start. Never goes backwards.
+    virtual std::uint64_t ticksNs() const = 0;
+    virtual FileSystem& files() = 0;
+    // Shows a message box and waits for it to close.
+    virtual void showError(std::string_view title, std::string_view text) = 0;
+};
+
+// Needs no window, GPU, or display. Tests push events into it and control its clock. Files are real.
+class NullPlatform final : public Platform {
+public:
+    Result<WindowId> createWindow(const WindowDesc& desc) override;
+    void destroyWindow(WindowId window) override;
+    PixelSize windowSize(WindowId window) const override;
+    std::span<const PlatformEvent> pumpEvents() override;
+    std::span<const PlatformEvent> events() const override { return current_; }
+    std::uint64_t ticksNs() const override { return ticks_; }
+    FileSystem& files() override { return files_; }
+    void showError(std::string_view title, std::string_view text) override;
+
+    // The event is returned by the next call to pumpEvents.
+    void push(PlatformEvent event);
+    void advance(std::uint64_t nanoseconds) { ticks_ += nanoseconds; }
+    const std::vector<std::string>& shownErrors() const { return shownErrors_; }
+
+private:
+    FileSystem files_;
+    std::unordered_map<WindowId, PixelSize> windows_;
+    std::uint32_t nextWindow_ = 1;
+    std::vector<PlatformEvent> queued_;
+    std::vector<PlatformEvent> current_;
+    std::uint64_t ticks_ = 0;
+    std::vector<std::string> shownErrors_;
+};
+
+Result<std::unique_ptr<Platform>> createSdlPlatform();
+std::unique_ptr<NullPlatform> createNullPlatform();
+
+}  // namespace mutt::newfoundland
