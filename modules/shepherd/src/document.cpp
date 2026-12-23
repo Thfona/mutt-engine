@@ -260,7 +260,8 @@ Result<void> Document::applyFiles(const Command& command, bool forward) {
     }
     if (newSettings) {
         if (const auto settings =
-                dalmatian::readRenderingSettings(engine_.registry(), engine_.project().section("rendering"))) {
+                dalmatian::readRenderingSettings(engine_.registry(), engine_.project().section("rendering"),
+                                                 &engine_.assets())) {
             world().service<dalmatian::RenderingService>()->setSettings(*settings);
         }
     }

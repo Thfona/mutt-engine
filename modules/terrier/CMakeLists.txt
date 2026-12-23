@@ -32,7 +32,8 @@ mutt_add_tests(terrier
 target_compile_definitions(mutt_image_tests PRIVATE
   MUTT_SAMPLES_FOLDER="${PROJECT_SOURCE_DIR}/samples"
   MUTT_REFERENCE_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/images/references"
-  MUTT_OUTPUT_FOLDER="${CMAKE_BINARY_DIR}/test-output")
+  MUTT_OUTPUT_FOLDER="${CMAKE_BINARY_DIR}/test-output"
+  ${MUTT_TEST_FONT_DEFINITIONS})
 add_custom_target(mutt_update_images
   COMMAND "${CMAKE_COMMAND}" -E env MUTT_UPDATE_IMAGES=1 $<TARGET_FILE:mutt_image_tests>
   USES_TERMINAL)

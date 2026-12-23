@@ -11,6 +11,7 @@
 #include "mutt/beagle/log.h"
 #include "mutt/corgi/game_object.h"
 #include "mutt/dalmatian/camera.h"
+#include "mutt/dalmatian/text_renderer.h"
 
 namespace mutt::dalmatian {
 namespace {
@@ -34,6 +35,35 @@ public:
                      Material::of(*texture),
                      makeSprite(matrix, local, sprite.usedRegion(), *texture, sprite.tint(), sprite.flipX(),
                                 sprite.flipY()));
+        });
+    }
+
+private:
+    const RenderingService& service_;
+};
+
+class TextSource final : public RenderSource {
+public:
+    explicit TextSource(const RenderingService& service) : service_(service) {}
+
+    void collect(corgi::World& world, const CollectContext& context, RenderList& list) override {
+        world.each<TextRenderer>([&](TextRenderer& text) {
+            if (text.text().empty()) {
+                return;
+            }
+            const Affine2 matrix = text.transform().renderMatrix(context.alpha);
+            const Rect local = text.localBounds(service_.fonts());
+            if (!context.visible.overlaps(matrix.transformBounds(local))) {
+                return;
+            }
+            const SortKey key{service_.layerIndex(text.layerName(), text), text.order(), text.creationIndex()};
+            if (context.unitPixels > 0.0f) {
+                text.draw(service_.fonts(), key, matrix, context.unitPixels, list);
+            } else {
+                // The box is easier to click than single letters.
+                list.add(key, {}, {matrix.xAxis * local.width, matrix.yAxis * local.height,
+                                   matrix.transformPoint(local.min())});
+            }
         });
     }
 
@@ -65,9 +95,11 @@ bool touches(const SpriteInstance& sprite, const Rect& area) {
 
 }  // namespace
 
-RenderingService::RenderingService(corgi::World& world, Renderer2D& renderer, const RenderingSettings& settings)
-    : world_(world), renderer_(renderer), settings_(settings) {
+RenderingService::RenderingService(corgi::World& world, Renderer2D& renderer, TextFonts& fonts,
+                                   const RenderingSettings& settings)
+    : world_(world), renderer_(renderer), fonts_(fonts), settings_(settings) {
     addSource(std::make_unique<SpriteSource>(*this));
+    addSource(std::make_unique<TextSource>(*this));
 }
 
 RenderingService::~RenderingService() {
@@ -76,16 +108,21 @@ RenderingService::~RenderingService() {
     }
 }
 
-Result<RenderingSettings> readRenderingSettings(const collie::TypeRegistry& registry, const collie::Value& section) {
+Result<RenderingSettings> readRenderingSettings(const collie::TypeRegistry& registry, const collie::Value& section,
+                                                labrador::AssetManager* assets) {
     const collie::Object* object = section.asObject();
     collie::Object data = object ? *object : collie::Object();
     auto aliases = collie::takeAliases(data);
     if (!aliases) {
         return std::move(aliases).error().withContext("rendering");
     }
+    std::optional<labrador::SettingsReader> references;
+    if (assets) {
+        references.emplace(*assets, "the project settings");
+    }
     MUTT_TRY_ASSIGN(RenderingSettings settings,
                     collie::readStruct<RenderingSettings>(registry, object ? collie::Value(std::move(data)) : section,
-                                                          "rendering"));
+                                                          "rendering", references ? &*references : nullptr));
     settings.aliases = std::move(aliases).value();
     const auto& layers = settings.layers;
     if (layers.empty()) {
@@ -215,9 +252,36 @@ std::vector<Handle<corgi::GameObject>> RenderingService::drawnIn(const Rect& are
 
 Result<void> RenderingService::draw(const View& view, const RenderTarget& target, std::optional<Color> background,
                                     float alpha) {
-    collect({view.bounds(target.size), alpha});
+    fonts_.closeUnused();
+    collect({view.bounds(target.size), alpha, static_cast<float>(target.size.height) / view.height});
     MUTT_TRY(renderer_.draw(list_, view, target, background));
-    return renderer_.drawLines(world_.debugDraw().lines(), view, target);
+    MUTT_TRY(renderer_.drawLines(world_.debugDraw().lines(), view, target));
+    return drawLabels(view, target);
+}
+
+Result<void> RenderingService::drawLabels(const View& view, const RenderTarget& target) {
+    constexpr float linePixels = 16.0f;
+    const auto labels = world_.debugDraw().labels();
+    std::erase_if(labels_, [&](const auto& entry) {
+        return std::ranges::none_of(labels, [&](const auto& label) { return label.text == entry.first; });
+    });
+    if (labels.empty()) {
+        return {};
+    }
+    list_.clear();
+    const float unit = view.height * linePixels / static_cast<float>(target.size.height);
+    std::uint64_t number = 0;
+    for (const beagle::DebugDraw::Label& label : labels) {
+        TextBlock& block = labels_[label.text];
+        block.setText(label.text);
+        block.add(fonts_,
+                  {.key = {.creation = number++},
+                   .matrix = Affine2::fromTransform(label.position, toRadians(view.rotation), {unit, unit}),
+                   .color = label.color,
+                   .linePixels = linePixels},
+                  list_);
+    }
+    return renderer_.draw(list_, view, target, std::nullopt);
 }
 
 ScreenLayout RenderingService::layoutFor(PixelSize window) const {

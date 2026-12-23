@@ -1,6 +1,5 @@
 #include <chrono>
 
-#include "mutt/labrador/font.h"
 #include "project_fixture.h"
 
 using namespace mutt;
@@ -117,14 +116,28 @@ TEST_CASE("two loaders for one extension are an error") {
     CHECK_FALSE(assets->checkLoaders().ok());
 }
 
+namespace {
+
+struct Number {
+    static constexpr const char* assetTypeName = "Number";
+    using Decoded = int;
+};
+class NumberLoader final : public AssetLoader<Number> {
+public:
+    Result<int> decode(std::span<const std::byte>, const collie::Value&) override { return 1; }
+    Result<std::unique_ptr<Number>> finalize(int, LoadContext&) override { return std::make_unique<Number>(); }
+};
+
+}  // namespace
+
 TEST_CASE("an asset of another type is refused") {
     Project project;
     project.write("a.txt", "a");
     const auto assets = project.manager();
-    registerLoaders(*assets);
+    assets->addLoader<Number>("number", {".number"}, std::make_unique<NumberLoader>());
     REQUIRE(assets->openIndex(IndexSource::Scan).ok());
-    CHECK_FALSE(assets->load<Font>("res://a.txt"));
-    CHECK(project.log->contains("it is an asset of type Text, but the type Font is needed"));
+    CHECK_FALSE(assets->load<Number>("res://a.txt"));
+    CHECK(project.log->contains("it is an asset of type Text, but the type Number is needed"));
 }
 
 TEST_CASE("files built into the engine can be loaded, and games can write only to user://") {
@@ -139,22 +152,6 @@ TEST_CASE("files built into the engine can be loaded, and games can write only t
     CHECK_FALSE(assets->writeUserFile("res://a.txt", "x").ok());
     REQUIRE(assets->writeUserFile("user://logs/a.txt", "x").ok());
     CHECK(assets->readText("user://logs/a.txt").value() == "x");
-}
-
-TEST_CASE("a font is checked when it is loaded") {
-    Project project;
-    // A header with one empty table.
-    std::string font("\x00\x01\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00", 12);
-    font += std::string("headxxxx\x00\x00\x00\x1C\x00\x00\x00\x00", 16);
-    project.write("good.ttf", font);
-    project.write("short.ttf", font.substr(0, 20));
-    project.write("text.ttf", "this is not a font at all");
-    const auto assets = project.manager();
-    registerLoaders(*assets);
-    REQUIRE(assets->openIndex(IndexSource::Scan).ok());
-    CHECK(assets->load<Font>("res://good.ttf"));
-    CHECK_FALSE(assets->load<Font>("res://short.ttf"));
-    CHECK_FALSE(assets->load<Font>("res://text.ttf"));
 }
 
 // --- Changes on disk ---

@@ -8,11 +8,12 @@
 
 namespace mutt::dalmatian {
 
-// Adds sprites, cameras, textures, and the Screen service.
+// Adds sprites, text, cameras, textures, fonts, and the Screen service.
 class DalmatianModule final : public corgi::Module {
 public:
     // The device must outlive the module and every asset.
-    explicit DalmatianModule(GpuDevice& gpu) : gpu_(gpu) {}
+    explicit DalmatianModule(GpuDevice& gpu);
+    ~DalmatianModule() override;
 
     std::string_view name() const override { return "dalmatian"; }
     std::string_view projectSection() const override { return "rendering"; }
@@ -20,7 +21,7 @@ public:
     void registerLoaders(labrador::AssetManager& assets) override;
     Result<void> configure(const collie::Value& section) override;
     void addSystems(corgi::World& world) override;
-    void shutdown() override { renderer_.reset(); }
+    void shutdown() override;
 
 private:
     GpuDevice& gpu_;
@@ -29,6 +30,9 @@ private:
     std::weak_ptr<TexturePacker> packer_;
     RenderingSettings settings_;
     std::unique_ptr<Renderer2D> renderer_;
+    labrador::AssetManager* assets_ = nullptr;
+    std::shared_ptr<FontLibrary> fontLibrary_;
+    std::unique_ptr<TextFonts> fonts_;
 };
 
 }  // namespace mutt::dalmatian

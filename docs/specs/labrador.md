@@ -103,7 +103,7 @@ void DalmatianModule::registerLoaders(labrador::AssetManager& assets) {
 | Scene | Corgi | M0 |
 | Tileset | Dachshund | M0 |
 | Animation clip | Poodle | M0 |
-| Font | Labrador checks the header and keeps the bytes (DEC-028). Dalmatian takes over in M2 | M0 |
+| Font | Dalmatian. In M0 and M1, Labrador only checked the header and kept the bytes (DEC-028) | M0 |
 | Audio | Basset | M2 |
 | Prefab | Corgi | M2 |
 
@@ -152,6 +152,7 @@ self.loading = Assets.loadAsync({ "res://boss.png", "res://boss.ogg" })
 - Progress counts bytes, including assets found along the way. It never goes backwards.
 - The returned object keeps its assets loaded for as long as the script holds it.
 - Asking normally for an asset that is still loading waits for it to finish. It is not loaded twice.
+- Import settings can refer to assets, such as the fallbacks of a font. They count as assets that it needs.
 - `loading:cancel()` stops assets that have not finished, unless another load wants them. A failed asset does not stop the others.
 - A script that drops the returned object does not stop the load. The assets are then kept until the next scene change.
 - If a file changes while it is loading, it is read again.

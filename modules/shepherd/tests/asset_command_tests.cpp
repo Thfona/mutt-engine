@@ -1,4 +1,5 @@
 #include "mutt/shepherd/asset_commands.h"
+#include "mutt/shepherd/project_settings.h"
 
 #include <filesystem>
 
@@ -221,6 +222,31 @@ TEST_CASE("references that lead nowhere are listed with the files that contain t
     CHECK(findMissing(project.document) == std::vector<MissingAsset>{{"res://square.png", mainScene},
                                                                      {"res://gone.png", "res://tiles.tileset"}});
     CHECK(findUses(project.document, Paths{"res://square.png"}) == Paths{mainScene});
+}
+
+TEST_CASE("fonts that the project file and other fonts name are found, and followed when they move") {
+    EditedProject project;
+    const std::string font = project.files().readText(MUTT_ENGINE_FONT).value();
+    project.write("title.ttf", font);
+    project.write("other.ttf", font);
+    project.document.engine().assets().refresh();
+    const std::string id = project.assetId("res://other.ttf").toString();
+    const collie::Value settings =
+        collie::parse(R"({"fallbacks": [{"$asset": ")" + id + R"(", "path": "res://other.ttf"}]})").value();
+    REQUIRE(changeSettings(project.document, "res://title.ttf", *settings.asObject()).ok());
+    const collie::Value rendering = collie::parse(R"({"defaultFont": {"path": "res://title.ttf"}})").value();
+    REQUIRE(changeSection(project.document, "Change Rendering", "rendering", *rendering.asObject()).ok());
+
+    CHECK(findUses(project.document, Paths{"res://title.ttf"}) == Paths{"res://project.mutt"});
+    CHECK(findUses(project.document, Paths{"res://other.ttf"}) == Paths{"res://title.ttf"});
+    CHECK(findMissing(project.document).empty());
+
+    REQUIRE(renameAsset(project.document, "res://title.ttf", "headline").ok());
+    CHECK(findMissing(project.document).empty());
+    CHECK(project.read("project.mutt").find("res://headline.ttf") != std::string::npos);
+
+    REQUIRE(deleteAssets(project.document, Paths{"res://other.ttf"}).ok());
+    CHECK(findMissing(project.document) == std::vector<MissingAsset>{{"res://other.ttf", "res://headline.ttf"}});
 }
 
 TEST_CASE("assets are placed in the scene as the objects that show them") {

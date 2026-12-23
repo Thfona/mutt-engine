@@ -6,7 +6,7 @@
 #include "mutt/boxer/physics_service.h"
 #include "mutt/corgi/game_object.h"
 #include "mutt/dachshund/tilemap.h"
-#include "mutt/labrador/font.h"
+#include "mutt/dalmatian/font.h"
 #include "mutt/terrier/headless_engine.h"
 
 using namespace mutt;
@@ -80,9 +80,9 @@ TEST_CASE("the player of the sample starts over after a fall") {
 
 TEST_CASE("the assets of the sample load") {
     HeadlessEngine engine(platformer());
-    const auto font = engine.engine().assets().load<labrador::Font>("res://fonts/Silkscreen-Regular.ttf");
+    const auto font = engine.engine().assets().load<dalmatian::Font>("res://fonts/Silkscreen-Regular.ttf");
     REQUIRE(font);
-    CHECK(font->bytes.size() == 32220);
+    CHECK(font->bytes()->size() == 32220);
     engine.loadScene("res://scenes/home.scene");
     engine.run(10);
     CHECK(engine.log().errorCount() == 0);

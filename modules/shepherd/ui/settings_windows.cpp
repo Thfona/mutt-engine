@@ -469,7 +469,7 @@ void ProjectSettingsWindow::draw(Session& session) {
             break;
         case 4:
             section(session, "Resolution", "rendering", [&](Object& data) {
-                const std::string_view hidden[] = {"pixelsPerUnit", "layers"};
+                const std::string_view hidden[] = {"pixelsPerUnit", "layers", "defaultFont", "fallbackFonts"};
                 return controls_.drawData(session, *registry.findByName("RenderingSettings"), data, hidden);
             });
             break;

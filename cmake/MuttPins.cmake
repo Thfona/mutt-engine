@@ -19,6 +19,21 @@ set(MUTT_CATCH2_HASH "SHA256=d16bd1b8b2364918bd472cb216394acb93bde6784890df0d91b
 set(MUTT_SHADERCROSS_REPOSITORY "https://github.com/libsdl-org/SDL_shadercross.git")
 set(MUTT_SHADERCROSS_COMMIT "45ffcfb83004651755c816c196666d0d7456ee63")
 
+# FreeType and HarfBuzz are parts of SDL_ttf. Its archive does not contain them, so they are pinned to the commits that
+# the submodules of this release record.
+set(MUTT_SDL3_TTF_URL "https://github.com/libsdl-org/SDL_ttf/releases/download/release-3.2.2/SDL3_ttf-3.2.2.tar.gz")
+set(MUTT_SDL3_TTF_HASH "SHA256=63547d58d0185c833213885b635a2c0548201cc8f301e6587c0be1a67e1e045d")
+set(MUTT_FREETYPE_URL "https://github.com/libsdl-org/freetype/archive/9973564cfa63763a3e4ac67c09147899539b1e07.tar.gz")
+set(MUTT_FREETYPE_HASH "SHA256=026a05a49d114a1235d2926f4c03a9330e4b1a6efe7c217ec9607904c32907d4")
+set(MUTT_HARFBUZZ_URL "https://github.com/libsdl-org/harfbuzz/archive/564bf9818a18709776856533829c0c04950773d6.tar.gz")
+set(MUTT_HARFBUZZ_HASH "SHA256=a448dd6c22d8e1e1cf39438c662251c1f97f810b8780eed4a6d6ada948c99ddc")
+
 # For the editor only.
 set(MUTT_IMGUI_URL "https://github.com/ocornut/imgui/archive/refs/tags/v1.93.1-docking.tar.gz")
 set(MUTT_IMGUI_HASH "SHA256=055a0b9023905e7ad9c0852706a7b19ca4cc8a34e56f4b25732edb9d8efda961")
+
+# Fonts for tests only.
+set(MUTT_NOTO_SANS_URL "https://raw.githubusercontent.com/notofonts/notofonts.github.io/fbe71b8489db71939ab646f91dd3fb6e8d9cdc82/fonts/NotoSans/hinted/ttf/NotoSans-Regular.ttf")
+set(MUTT_NOTO_SANS_HASH "SHA256=478c558ea716033cd60c03438f628dfa75694dcf6b5f6d505a2f05fd2b4f3823")
+set(MUTT_NOTO_SANS_JP_URL "https://raw.githubusercontent.com/notofonts/noto-cjk/523d033d6cb47f4a80c58a35753646f5c3608a78/Sans/SubsetOTF/JP/NotoSansJP-Regular.otf")
+set(MUTT_NOTO_SANS_JP_HASH "SHA256=dff723ba59d57d136764a04b9b2d03205544f7cd785a711442d6d2d085ac5073")

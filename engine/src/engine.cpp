@@ -11,7 +11,6 @@
 #include "mutt/dalmatian/dalmatian_module.h"
 #include "mutt/greyhound/greyhound_module.h"
 #include "mutt/husky/husky_module.h"
-#include "mutt/labrador/font.h"
 #include "mutt/poodle/poodle_module.h"
 #include "mutt/engine/window_settings.h"
 #include "mutt/vizsla/vizsla_module.h"
@@ -58,17 +57,18 @@ Result<void> Engine::start(EngineOptions options) {
     jobs_ = std::make_unique<JobSystem>(options.workers);
     assets_ = std::make_unique<labrador::AssetManager>(
         platform_.files(), labrador::AssetFolders{project_.folder, std::move(options.userFolder)}, jobs_.get());
-    labrador::registerLoaders(*assets_);
     for (const auto& module : modules_) {
         module->registerLoaders(*assets_);
     }
     MUTT_TRY(assets_->checkLoaders());
 
+    // The settings of modules can refer to assets.
+    MUTT_TRY(assets_->openIndex(options.indexSource));
     MUTT_TRY(configure(project_));
     for (const std::string& name : missingModules()) {
         MUTT_LOG_WARN("engine", "the project needs the module \"{}\", which is not part of this program", name);
     }
-    return assets_->openIndex(options.indexSource);
+    return {};
 }
 
 Result<void> Engine::configure(const Project& project) {

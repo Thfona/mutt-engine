@@ -5,7 +5,7 @@
 | Target | `mutt_dalmatian` |
 | First needed | M0 |
 | Depends on | Basenji, Beagle, Newfoundland, Collie, Labrador, Corgi |
-| Third-party | SDL3 for SDL_GPU and PNG loading, SDL_ttf from M2 (private) |
+| Third-party | SDL3 for SDL_GPU and PNG loading, SDL_ttf from M2, with FreeType and HarfBuzz (all private) |
 
 Dalmatian draws sprites, and everything else that ends up on screen.
 
@@ -13,7 +13,7 @@ Dalmatian draws sprites, and everything else that ends up on screen.
 
 | Part | Job |
 |---|---|
-| Components | `SpriteRenderer` and `Camera`, set up by the game |
+| Components | `SpriteRenderer`, `TextRenderer`, and `Camera`, set up by the game |
 | Render list | Everything visible this frame, as plain data |
 | `Renderer2D` | Sorts and batches the list |
 | `GpuDevice` | Engine-owned interface over SDL_GPU |
@@ -169,23 +169,28 @@ The other functions help to select objects. `drawnIn` tests the drawn rectangles
 | `wrapWidth` | `0` | World units. 0 means no wrapping |
 | `pivot`, `layer`, `order` | As for sprites | |
 
-SDL_ttf shapes the text and keeps glyphs in its own textures (DEC-029). Text is drawn in the same order as sprites, but as draw calls of its own.
+SDL_ttf shapes the text and draws the glyphs (DEC-029). Dalmatian puts them into textures of its own and adds them to the render list as sprites. Text is therefore drawn in the same order as sprites, but as draw calls of its own, and tests can check it with the null device. SDL_ttf's own textures would need a pipeline beside the engine's.
+
+The box of a text is as wide as `wrapWidth`, or its longest line without one, and as high as its lines. Lines are aligned inside this box, and `pivot` is a point of it. In the editor, a click anywhere in the box selects the text.
 
 | Font import setting | Default | Meaning |
 |---|---|---|
 | `fallbacks` | None | Fonts to try, in order, for characters this font lacks |
-| `pixelSize` | `0` | 0 draws sharp text at any scale. Any other value always draws at that size and scales it, which pixel fonts need |
+| `pixelSize` | `0` | 0 draws sharp text at any scale. Any other font size always draws at that size and scales it, which pixel fonts need |
 | `filter` | `linear` | `nearest` suits pixel fonts |
 
-- `rendering.defaultFont` and `rendering.fallbackFonts` in the project file apply to every font, after its own fallbacks. The engine includes a small Latin font as a last resort.
-- A character that no font has is drawn as a box, and logged once.
-- SDL_ttf needs fallback fonts to be open at the same size as the main one. Dalmatian opens each font once per size in use, and closes sizes that have not been used for 10 seconds.
-- Glyphs are drawn at the size they have on screen, rounded up to one of a fixed set of sizes. Zooming therefore does not create new glyphs every frame.
-- Line breaks are chosen at one reference size and then kept, with hinting off. Text wraps the same way in every window size.
+- `rendering.defaultFont` and `rendering.fallbackFonts` in the project file apply to every font, after its own fallbacks. The engine includes Anta, a small Latin font, as a last resort. It is the font of the editor too.
+- A character that no font has is drawn as the box that the main font has for this, and logged once.
+- Only the font's own `fallbacks` are used, and not those of its fallbacks. Two fonts cannot name each other, because assets cannot depend on each other in a circle.
+- SDL_ttf needs fallback fonts to be open at the same size as the main one. Dalmatian opens each font with its fallbacks once per size in use, and closes sizes that have not been used for 10 seconds.
+- Glyphs are drawn at the size they have on screen, rounded up to one of a fixed set of sizes: every pixel up to 32, then every 4 up to 64, 8 up to 128, 16 up to 256, and 32 up to 512, which is the largest. Zooming therefore does not create new glyphs every frame.
+- Line breaks are chosen at one reference size and then kept. Hinting is off at every size, so widths stay in proportion.
+- Lines are broken at spaces. A part without spaces that is too long, such as a sentence in Japanese, is broken at the last character that fits. Text wraps the same way in every window size.
 - Text is laid out again only when its content, font, or width changes.
+- Different fonts in one line share a baseline.
 - Text that runs right to left is displayed correctly within a line, but the interface is not mirrored.
 
-[Debug drawing](beagle.md#2-debug-drawing) gains text labels, using the engine's font.
+[Debug drawing](beagle.md#2-debug-drawing) gains text labels, using the engine's font at 16 pixels per line. Unlike `TextRenderer`, they keep this size at every zoom.
 
 ### 7.4 M2: Camera controls
 

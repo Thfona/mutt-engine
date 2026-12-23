@@ -1,5 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 
 #include "image_compare.h"
 
@@ -106,4 +108,44 @@ TEST_CASE("a rotated and scaled child follows its parent") {
     const std::string child = sprite(2, "[1.5, 0]", arrow, R"(, "rotation": 45, "scale": [0.5, 1])");
     CHECK(checkScene("hierarchy", sprite(1, "[-1, -1]", arrow, R"(, "rotation": 30, "scale": [2, 2])") + "," +
                                       child.substr(0, child.size() - 1) + R"(, "parent": "0000000000000001"})") == "");
+}
+
+TEST_CASE("text in several alphabets, sizes, and alignments looks right") {
+    basenji::setMainThread();
+    const auto read = [](const char* path) {
+        std::ifstream file(path, std::ios::binary);
+        REQUIRE(file);
+        return std::string(std::istreambuf_iterator<char>(file), {});
+    };
+    const auto text = [](int id, const std::string& position, const std::string& properties) {
+        const std::string number = "000000000000000" + std::to_string(id);
+        return R"({"id": ")" + number + R"(", "name": "Text", "transform": {"position": )" + position +
+               R"(}, "components": [{"id": "1)" + number.substr(1) + R"(", "type": "TextRenderer", "properties": )" +
+               properties + "}]}";
+    };
+    const auto gpu = createOffscreenGpuDevice();
+    REQUIRE(gpu.ok());
+    HeadlessOptions options;
+    options.gpu = gpu->get();
+    options.files = {
+        {"project.mutt", R"({"format": "mutt.project", "version": 1, "name": "Images", "sections": {"rendering": {
+            "defaultFont": {"path": "res://latin.ttf"}, "fallbackFonts": [{"path": "res://japanese.otf"}]}}})"},
+        {"latin.ttf", read(MUTT_NOTO_SANS)},
+        {"japanese.otf", read(MUTT_NOTO_SANS_JP)},
+        {"test.scene", R"({"format": "mutt.scene", "version": 1, "objects": [
+            {"id": "00000000000000ff", "name": "Camera", "components": [{"id": "00000000000000fe", "type": "Camera",
+             "properties": {"height": 8, "background": "#303040FF"}}]},)" +
+            text(1, "[0, 3]", R"({"text": "Mutt \u041c\u0430\u0442\u0442 \u72ac"})") + "," +
+            text(2, "[-3.8, 1]", R"({"text": "Left and\nwrapped to a narrow width", "size": 0.6, "align": "left",
+                 "wrapWidth": 3.5, "pivot": [0, 0.5], "color": "#FFD040FF"})") + "," +
+            text(3, "[3.8, 1]", R"({"text": "Right and\nwrapped to a narrow width", "size": 0.6, "align": "right",
+                 "wrapWidth": 3.5, "pivot": [1, 0.5], "color": "#40D0FFFF"})") + "," +
+            text(4, "[0, -1.7]", R"({"text": "small text stays readable", "size": 0.4})") + "," +
+            text(5, "[0, -3]", R"({"text": "\u65e5\u672c\u8a9e", "size": 1.8, "color": "#FFFFFF80"})") + "]}"}};
+    HeadlessEngine engine(std::move(options));
+    engine.loadScene("res://test.scene");
+    engine.run(1);
+    CHECK(engine.log().errorCount() == 0);
+    CHECK(engine.log().warningCount() == 0);
+    CHECK(compareWithReference(drawImage(engine, **gpu, {512, 512}), "text") == "");
 }

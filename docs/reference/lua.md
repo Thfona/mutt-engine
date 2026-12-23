@@ -319,6 +319,22 @@ Draws an image.
 | `layer` | string | A render layer |
 | `order` | integer | Higher values are drawn on top within a layer |
 
+### TextRenderer
+
+Draws text in the world.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `text` | string | The text to draw |
+| `font` | Font path | The default font of the project if empty |
+| `size` | number | Height of a line in world units. From 0.001 to 1e+06 |
+| `color` | Color |  |
+| `align` | TextAlign | The side on which lines are even |
+| `wrapWidth` | number | Lines are broken to fit this width in world units. 0 does not break them. At least 0 |
+| `pivot` | Vec2 | The point at the position of the object. [0, 0] is the bottom left |
+| `layer` | string | A render layer |
+| `order` | integer | Higher values are drawn on top within a layer |
+
 ### Tilemap
 
 A grid of tiles that is drawn, and solid where its tileset says so.
@@ -600,3 +616,4 @@ Text with one of these values.
 | Type | Values |
 |---|---|
 | BodyType | `"dynamic"`, `"kinematic"`, `"static"` |
+| TextAlign | `"left"`, `"center"`, `"right"` |

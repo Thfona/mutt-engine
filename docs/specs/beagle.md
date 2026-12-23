@@ -33,7 +33,7 @@ MUTT_LOG_WARN("labrador", "missing texture {}", path);
 
 `DebugDraw` collects lines, circles, and polygons in world coordinates for one frame. Any module can add shapes, and Dalmatian draws them last. Each shape belongs to a channel, such as `physics`, that can be switched on and off while the game runs. In release builds the calls do nothing.
 
-Text labels are not available until M2, when text rendering arrives.
+From M2, `text` adds a label. Labels have one size on the screen, whatever the camera shows, and [Dalmatian](dalmatian.md#73-m2-text) draws them above the shapes.
 
 ## 3. Later milestones
 

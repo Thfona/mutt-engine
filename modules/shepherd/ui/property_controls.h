@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -31,6 +32,24 @@ public:
                   std::span<const std::string_view> hidden = {});
 
 private:
+    // Keeps what it has loaded, so that a missing file is reported once and not in every frame.
+    class References final : public collie::ReferenceReader {
+    public:
+        void begin(labrador::AssetManager& assets);
+        Result<collie::Var> object(const collie::FileReference& reference) override;
+        Result<collie::Var> component(const collie::FileReference& reference) override;
+        Result<collie::Var> asset(const collie::AssetReference& reference, const std::string& assetType) override;
+
+    private:
+        struct Known {
+            collie::AssetPointer asset;
+            int frame = 0;  // that it was last used in
+        };
+        labrador::AssetManager* assets_ = nullptr;
+        std::map<std::string, Known> known_;
+        int frame_ = 0;
+    };
+
     Edit numberControl(const char* id, const collie::Property& property, bool whole, const Values& values);
     Edit partsControl(const collie::Property& property, const Values& values);
     Edit structControl(Session& session, const collie::PropertyType& type, const Values& values);
@@ -42,6 +61,7 @@ private:
     const TextureLookup* textures_ = nullptr;
     ImGuiID listId_ = 0;  // the list that is being shown
     std::string search_;
+    References references_;
 };
 
 }  // namespace mutt::shepherd::ui

@@ -300,3 +300,27 @@ TEST_CASE("the resolution of the game is set on its page, and shows what a camer
     const collie::Value before = ui.section("rendering");
     CHECK_FALSE((before.asObject() && before.asObject()->contains("resolution")));
 }
+
+TEST_CASE("the default font of the game and the fallbacks of a font are chosen from lists") {
+    AssetsUi ui;
+    const std::string font = ui.files().readText(MUTT_ENGINE_FONT).value();
+    ui.write("title.ttf", font);
+    ui.write("other.ttf", font);
+    ui.openSettings("Rendering");
+    ui.click("##asset", "Page");
+    ui.click("res://title.ttf");
+    ui.frames(3);
+    const collie::Value rendering = ui.section("rendering");
+    REQUIRE(rendering.asObject()->find("defaultFont"));
+    CHECK(collie::readAssetReference(*rendering.asObject()->find("defaultFont"))->path == "res://title.ttf");
+    ui.key(ImGuiKey_Escape);
+
+    ui.click("other.ttf", "Files");
+    ui.click("Add", "Inspector");
+    ui.frames(2);
+    ui.click("##asset", "Inspector");
+    ui.click("res://title.ttf");
+    ui.frames(3);
+    CHECK(ui.read("other.ttf.meta").find("res://title.ttf") != std::string::npos);
+    CHECK(ui.editor().notices().list().empty());
+}

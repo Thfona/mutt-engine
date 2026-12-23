@@ -1,3 +1,4 @@
+#include "mutt/dalmatian/text_renderer.h"
 #include "rendering_fixture.h"
 
 using namespace mutt;
@@ -253,4 +254,64 @@ TEST_CASE("in integer mode, every pixel of an image covers the same number of sc
     if (left > 0) {
         CHECK(same(scene.at(pixels, left - 1, top), {255, 0, 0, 255}));
     }
+}
+
+// --- Text ---
+
+TEST_CASE("text is sharp and on the right side at several sizes") {
+    const PixelSize size{320, 160};
+    for (const float height : {0.5f, 1.0f, 2.0f}) {
+        CAPTURE(height);
+        // Columns that contain something, for the first line and the second.
+        std::vector<std::pair<int, int>> ends;
+        for (const TextAlign align : {TextAlign::Left, TextAlign::Right}) {
+            Scene scene;
+            auto* text = scene.object("Text").addComponent<TextRenderer>();
+            text->setText("I\nHHH");
+            text->setSize(height);
+            text->setAlign(align);
+            const auto pixels = scene.draw(size);
+            int solid = 0;
+            for (const bool isUpper : {true, false}) {
+                std::pair<int, int> end{size.width, -1};
+                for (int y = isUpper ? 0 : size.height / 2; y < (isUpper ? size.height / 2 : size.height); ++y) {
+                    for (int x = 0; x < size.width; ++x) {
+                        const Pixel pixel = scene.at(pixels, x, y);
+                        solid += pixel.r > 250;
+                        if (pixel.r > 128) {
+                            end = {std::min(end.first, x), std::max(end.second, x)};
+                        }
+                    }
+                }
+                ends.push_back(end);
+            }
+            // Strokes are not blurred away, even in the smallest size.
+            CHECK(solid > 0);
+        }
+        const auto tolerance = static_cast<int>(height * 4.0f) + 2;
+        CHECK(std::abs(ends[0].first - ends[1].first) <= tolerance);
+        CHECK(std::abs(ends[2].second - ends[3].second) <= tolerance);
+        CHECK(ends[2].first > ends[0].first + tolerance);
+        // Centred as a whole.
+        CHECK(std::abs(ends[1].first + ends[1].second - size.width) <= tolerance);
+    }
+}
+
+TEST_CASE("text takes its colour, and is seen through where it is transparent") {
+    Scene scene;
+    auto* text = scene.object("Text").addComponent<TextRenderer>();
+    text->setText("HHHH");
+    text->setSize(4);
+    text->setColor({1, 0, 0, 0.5f});
+    const auto pixels = scene.draw({320, 160}, TextureFormat::Rgba8, {0, 0, 1, 1});
+    int inside = 0;
+    int outside = 0;
+    for (int y = 0; y < 160; ++y) {
+        for (int x = 0; x < 320; ++x) {
+            inside += same(scene.at(pixels, x, y), {128, 0, 127, 255}, 2);
+            outside += same(scene.at(pixels, x, y), {0, 0, 255, 255});
+        }
+    }
+    CHECK(inside > 500);
+    CHECK(outside > 5000);
 }

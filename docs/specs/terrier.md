@@ -65,7 +65,7 @@ From M1, Shepherd's own tests build a `HeadlessEditor` on top of this. It opens 
 
 `sprites_10k`, `gameplay_1k`, and `tilemap_1m` also fail if a frame after the warm-up [allocates memory](greyhound.md#52-m2-no-allocations-in-a-steady-frame).
 
-Text tests need fonts with Cyrillic and Japanese characters. They use Noto Sans and Noto Sans JP, both under the SIL Open Font License. CMake downloads them by hash for tests only, because the Japanese font alone is about 10 MB.
+Text tests need fonts with Cyrillic and Japanese characters. They use Noto Sans and Noto Sans JP, both under the SIL Open Font License. CMake downloads them by hash for tests only, because the Japanese font alone is about 4.5 MB.
 
 ## 5. Required integration tests
 

@@ -47,6 +47,12 @@ void DebugDraw::polygon(std::string_view channel, std::span<const Vec2> points, 
     }
 }
 
+void DebugDraw::text(std::string_view channel, Vec2 position, std::string_view text, Color color) {
+    if (isEnabled(channel)) {
+        labels_.push_back({position, std::string(text), color});
+    }
+}
+
 #else
 
 void DebugDraw::setEnabled(std::string_view, bool) {}
@@ -54,6 +60,7 @@ bool DebugDraw::isEnabled(std::string_view) const { return false; }
 void DebugDraw::line(std::string_view, Vec2, Vec2, Color) {}
 void DebugDraw::circle(std::string_view, Vec2, float, Color) {}
 void DebugDraw::polygon(std::string_view, std::span<const Vec2>, Color) {}
+void DebugDraw::text(std::string_view, Vec2, std::string_view, Color) {}
 
 #endif
 

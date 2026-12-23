@@ -9,7 +9,7 @@
 #include "mutt/basenji/math.h"
 #include "mutt/basenji/string_id.h"
 
-// Collects outlines in world coordinates for one frame. See docs/specs/beagle.md §2.
+// Collects outlines and labels in world coordinates for one frame. See docs/specs/beagle.md §2.
 
 namespace mutt::beagle {
 
@@ -18,6 +18,11 @@ public:
     struct Line {
         Vec2 from;
         Vec2 to;
+        Color color;
+    };
+    struct Label {
+        Vec2 position;
+        std::string text;
         Color color;
     };
 
@@ -29,14 +34,21 @@ public:
     void circle(std::string_view channel, Vec2 center, float radius, Color color);
     // Closed: the last point is joined to the first.
     void polygon(std::string_view channel, std::span<const Vec2> points, Color color);
+    // Text of one size on the screen, whatever the camera shows. The position is its bottom left.
+    void text(std::string_view channel, Vec2 position, std::string_view text, Color color);
 
-    // Everything is stored as lines, so that a renderer needs only one kind of shape.
+    // Every shape is stored as lines, so that a renderer needs only one kind of shape.
     std::span<const Line> lines() const { return lines_; }
-    void clear() { lines_.clear(); }
+    std::span<const Label> labels() const { return labels_; }
+    void clear() {
+        lines_.clear();
+        labels_.clear();
+    }
 
 private:
     std::unordered_map<StringId, bool> channels_;
     std::vector<Line> lines_;
+    std::vector<Label> labels_;
 };
 
 }  // namespace mutt::beagle
