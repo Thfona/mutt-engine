@@ -23,7 +23,7 @@ Poodle strikes the poses: it plays frame-based sprite animations.
 }
 ```
 
-Durations are in seconds and must be greater than zero. A clip needs at least one frame.
+A `region` is in pixels from the top left, as in a `SpriteRenderer`. Durations are in seconds and must be greater than zero. A clip needs at least one frame.
 
 ## 2. Playing clips
 
@@ -38,12 +38,12 @@ The `Animator` component controls the `SpriteRenderer` on the same object. Witho
 
 | Lua | Effect |
 |---|---|
-| `animator:play(clip)` | Starts a clip. Playing the current clip again does not restart it |
+| `animator:play(clip)` | Starts a clip. Playing the current clip again does not restart it, even if it has ended. It continues a clip that was stopped |
 | `animator:restart()` | Returns to the first frame |
 | `animator:stop()` | Stops on the current frame |
 | `animator:isPlaying()` | False once a clip without looping has ended |
 
-Animation advances in step 5, after `OnUpdate`, so a clip started in a script appears in the same frame. It uses game time and stops when the game is paused, unless the object is marked `runWhilePaused`.
+Animation advances in step 5, after `OnUpdate`, so a clip started in a script appears in the same frame, and its first frame gets its full time from then on. It uses game time and stops when the game is paused, unless the object is marked `runWhilePaused`.
 
 Time carries over between frames. After a slow frame, the clip moves to where it should be, skipping frames if needed, so its speed does not depend on frame rate.
 

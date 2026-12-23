@@ -10,6 +10,7 @@
 #include "mutt/greyhound/greyhound_module.h"
 #include "mutt/husky/husky_module.h"
 #include "mutt/labrador/font.h"
+#include "mutt/poodle/poodle_module.h"
 #include "mutt/vizsla/vizsla_module.h"
 
 namespace mutt {
@@ -35,6 +36,7 @@ Result<void> Engine::start(EngineOptions options) {
     modules_.push_back(std::make_unique<dalmatian::DalmatianModule>(*options.gpu));
     modules_.push_back(std::make_unique<boxer::BoxerModule>());
     modules_.push_back(std::make_unique<dachshund::DachshundModule>());
+    modules_.push_back(std::make_unique<poodle::PoodleModule>());
     modules_.push_back(std::make_unique<vizsla::VizslaModule>(platform_));
     modules_.push_back(std::make_unique<husky::HuskyModule>());
     for (auto& module : options.modules) {
