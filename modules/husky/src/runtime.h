@@ -136,13 +136,19 @@ struct Field {
     void (*set)(Runtime&, lua_State*, collie::Reflected&, int value) = nullptr;
 };
 
+class Tasks;
+
 class Runtime {
 public:
     explicit Runtime(corgi::World& world);
+    ~Runtime();
 
     corgi::World& world() const { return world_; }
     const std::shared_ptr<LuaState>& state() const { return state_; }
     LuaRef keep(lua_State* L) const { return LuaRef(state_, L); }
+    Tasks& tasks() { return *tasks_; }
+    // The coroutine that runs now, or the main one.
+    lua_State* currentState() const { return current_; }
 
     // Calls a function that uses Lua, and returns the message and stack trace if it fails. Every way into Lua from C++
     // goes through this.
@@ -268,8 +274,12 @@ public:
     }
     static Runtime& of(lua_State* L) { return **static_cast<Runtime**>(lua_getextraspace(L)); }
 
+    // An error of a script.
+    void report(const std::string& error) const;
+
 private:
     friend class ScriptService;
+    friend class Tasks;
 
     struct File {
         enum class State { New, Loading, Done, Failed } state = State::New;
@@ -310,7 +320,6 @@ private:
         return 0;
     }
     static int addTrace(lua_State* L);
-    void report(const std::string& error) const;
 
     void openLibraries(lua_State* L);   // sandbox.cpp
     void addValueTypes(lua_State* L);   // values.cpp
@@ -371,6 +380,7 @@ private:
     LuaRef objectMetatable_;
     std::unordered_map<const collie::TypeInfo*, LuaRef> componentMetatables_;
     LuaRef instanceMembers_;
+    std::unique_ptr<Tasks> tasks_;
 };
 
 // --- Values (values.cpp) ----------------------------------------------------------------------------------------
@@ -401,6 +411,19 @@ int propertyObject(Runtime&, lua_State* L);
 int propertyComponent(Runtime& runtime, lua_State* L);
 int propertyAsset(Runtime& runtime, lua_State* L);
 int propertyArray(Runtime&, lua_State* L);
+// Coroutines and timers (tasks.cpp). Listed in the reference.
+int startTask(Runtime& runtime, lua_State* L);
+int startAfter(Runtime& runtime, lua_State* L);
+int startEvery(Runtime& runtime, lua_State* L);
+int cancelTask(Runtime& runtime, lua_State* L);
+int isTaskRunning(Runtime& runtime, lua_State* L);
+int waitForSeconds(Runtime& runtime, lua_State* L);
+int waitForUnscaledSeconds(Runtime& runtime, lua_State* L);
+int waitForFrame(Runtime& runtime, lua_State* L);
+int waitForFixedStep(Runtime& runtime, lua_State* L);
+int waitForEvent(Runtime& runtime, lua_State* L);
+int waitForCondition(Runtime& runtime, lua_State* L);
+void addTaskType(lua_State* L);
 // Adds the functions that are listed in the reference to the table on top of the stack.
 void addBuiltInFunctions(lua_State* L, std::string_view owner);
 

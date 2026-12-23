@@ -360,6 +360,20 @@ const BuiltIn builtIns[] = {
     {{"Script", "subscribe", "self:subscribe(event, handler)", "Calls handler(self, event) for events of the script's own object. Returns the subscription."}, bound<subscribeScript>},
     {{"Script", "destroy", "self:destroy()", "Removes this script from its object in step 6 of the frame."}, bound<destroyScript>},
 
+    {{"Script", "start", "self:start(function)", "Runs function(self) as a task until its first wait. Returns the task."}, bound<startTask>},
+    {{"Script", "after", "self:after(seconds, function)", "Calls function(self) once, after a time of the game. It can wait like a task. Returns the task."}, bound<startAfter>},
+    {{"Script", "every", "self:every(seconds, function)", "Calls function(self) again and again. Calls that a slow frame missed are made up. Returns the task."}, bound<startEvery>},
+
+    {{"Task", "cancel", "task:cancel()", "Ends the task. A task that cancels itself goes on until its next wait."}, bound<cancelTask>},
+    {{"Task", "isRunning", "task:isRunning()", "False once the task has ended."}, bound<isTaskRunning>},
+
+    {{"Wait", "seconds", "Wait.seconds(seconds)", "Waits for a time of the game."}, bound<waitForSeconds>},
+    {{"Wait", "unscaledSeconds", "Wait.unscaledSeconds(seconds)", "Waits for real time, which ignores Time.timeScale and pauses."}, bound<waitForUnscaledSeconds>},
+    {{"Wait", "frame", "Wait.frame()", "Waits until the next frame."}, bound<waitForFrame>},
+    {{"Wait", "fixedStep", "Wait.fixedStep()", "Waits until the next fixed step."}, bound<waitForFixedStep>},
+    {{"Wait", "event", "Wait.event(object, event)", "Waits for an event of an object, or of World, and returns it."}, bound<waitForEvent>},
+    {{"Wait", "condition", "Wait.condition(function)", "Waits until the function returns true. It is called once per frame."}, bound<waitForCondition>},
+
     {{"Subscription", "cancel", "subscription:cancel()", "Ends the subscription early."}, bound<cancelSubscription>},
 
     {{"World", "emit", "World.emit(event, data)", "Sends an event on the world channel."}, bound<emitWorld>},
@@ -400,7 +414,7 @@ void addBuiltInFunctions(lua_State* L, std::string_view owner) {
 }
 
 bool isReservedName(std::string_view name) {
-    constexpr std::string_view others[] = {"executionOrder", "properties", "requires", "start", "after", "every"};
+    constexpr std::string_view others[] = {"executionOrder", "properties", "requires"};
     return std::ranges::find(others, name) != std::end(others) ||
            std::ranges::find(callbackNames, name) != callbackNames.end() ||
            std::ranges::any_of(builtIns, [&](const BuiltIn& builtIn) {
@@ -871,7 +885,9 @@ void Runtime::addBindings(lua_State* L) {
     lua_setfield(L, -2, "__metatable");
     lua_pop(L, 1);
 
-    for (const char* name : {"World", "Log", "Property"}) {
+    addTaskType(L);
+
+    for (const char* name : {"World", "Log", "Property", "Wait"}) {
         lua_newtable(L);
         addBuiltInFunctions(L, name);
         makeReadOnly(L, name);
