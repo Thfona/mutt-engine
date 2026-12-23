@@ -113,7 +113,7 @@ If `configure` fails, startup stops with that error. A module with a section mis
 
 Built-in modules that need a device receive it through their constructor. For example, `Engine` creates Vizsla with the `Platform` and Dalmatian with the `Platform` and a `GpuDevice`. No module looks these up globally.
 
-A game with C++ code links its modules at build time and passes them to `Engine`. A game that uses only Lua runs on the prebuilt Whippet program. A sample external module is built in CI to prove that no engine change is needed.
+A game with C++ code links its modules at build time and passes them to `Engine`. A game that uses only Lua runs on the prebuilt Whippet program. Its `main` calls `runGame` from `mutt_whippet`, which gives it every option of Whippet. The sample `samples/cpp_module` is built and run in CI to prove that no engine change is needed.
 
 ### 2.1 Worlds
 

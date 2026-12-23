@@ -1,0 +1,6 @@
+{
+  "format": "mutt.project",
+  "version": 1,
+  "name": "Mutt C++ Module Sample",
+  "startScene": "res://main.scene"
+}

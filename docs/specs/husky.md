@@ -52,7 +52,7 @@ The complete M0 API is in [lua-api.md](lua-api.md). The rules behind it are:
 
 **Handles.** GameObjects and components in Lua are handles, checked on every use. Using one after its object is destroyed raises a Lua error. `obj:isValid()` tests without raising. Two handles to the same object are the same value, so they compare equal and work as table keys.
 
-**Reference.** The build generates the scripting reference from Collie's registry, so it lists every bound function. A test fails if a bound function has no description or no test.
+**Reference.** [docs/reference/lua.md](../reference/lua.md) is generated from Collie's registry and Husky's own list, so it contains every bound function. The target `mutt_update_reference` writes it, and a test fails if it is out of date. Another test fails if a bound function has no description, or if no test calls it from Lua.
 
 ## 3. Errors
 

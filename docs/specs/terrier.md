@@ -35,6 +35,8 @@ It uses the null platform and null GPU device, supplied time, and an in-memory l
 
 The project is either an existing folder or a temporary one made from files that the test supplies. A failed assertion throws an exception, which fails the test.
 
+A test can also run a copy of a project such as a sample, with `copyOf`.
+
 `CallbackRecorder` records lifecycle callbacks and frame phases for the ordering tests.
 
 ## 3. Image tests
