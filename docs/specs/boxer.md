@@ -43,7 +43,7 @@ Methods: `applyForce`, `applyImpulse`, `applyTorque`, and `applyAngularImpulse`.
 | `CapsuleCollider` | `size`, vertical or horizontal |
 | `PolygonCollider` | 3 to 8 points forming a convex shape |
 
-All colliders have `offset`, `layer`, and `isTrigger`. Friction is fixed at 0.6 and restitution at 0 in M0. Both become editable in M1.
+All colliders have `offset`, `layer`, and `isTrigger`. In M1, they also have [`friction` and `restitution`](#71-m1-materials).
 
 - A collider belongs to the nearest active `Rigidbody` or `CharacterController` on its object or an ancestor. With none, it is static. An object with both a controller and a `Rigidbody` is moved by its controller, and a warning is logged.
 - `mass` is spread over the solid colliders of the body, so their shapes decide where its centre is.
@@ -178,7 +178,7 @@ Every collider and `Tilemap` gains two properties:
 | `friction` | 0.6 | 0 and above | 0 is ice |
 | `restitution` | 0 | 0 to 1 | 0 does not bounce, and 1 keeps all speed |
 
-The defaults are Box2D's own, and M0 uses the same values, so existing scenes behave as before. When two colliders touch, Box2D's default rules combine their values. Changes apply from the next fixed step.
+The defaults are Box2D's own, and M0 uses the same values, so existing scenes behave as before. When two colliders touch, Box2D's default rules combine their values. Changes apply from the next fixed step, also to colliders that already touch, and wake sleeping bodies.
 
 Character controllers ignore both, because their movement is set directly. Shared material assets are not planned, since copying a component does the same job.
 

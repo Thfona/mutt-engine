@@ -225,6 +225,8 @@ Base of everything that is solid or a trigger.
 | Field | Type | Meaning |
 |---|---|---|
 | `layer` | string | A collision layer of the project |
+| `friction` | number | How much it slows down what slides on it. 0 is ice. From 0 to 1e+06 |
+| `restitution` | number | How strongly it bounces. 0 does not bounce, and 1 keeps all speed. From 0 to 1 |
 
 ### PolygonCollider
 

@@ -6,6 +6,7 @@
 #include <cmath>
 #include <format>
 #include <limits>
+#include <utility>
 
 #include "mutt/basenji/assert.h"
 #include "mutt/beagle/log.h"
@@ -14,7 +15,8 @@ namespace mutt::boxer::detail {
 namespace {
 
 constexpr int subSteps = 4;
-constexpr float friction = 0.6f;
+// Of a character, which only matters to what touches it.
+constexpr float characterFriction = 0.6f;
 // Differences below this come from rounding.
 constexpr float matrixTolerance = 1e-4f;
 // The smallest shape that Box2D can handle well.
@@ -356,7 +358,8 @@ void Simulation::destroyPart(Shapes::Part& part) {
 
 void Simulation::createParts(Shapes& shapes, std::vector<ColliderShape> wanted) {
     b2ShapeDef definition = b2DefaultShapeDef();
-    definition.material.friction = friction;
+    definition.material.friction = shapes.friction;
+    definition.material.restitution = shapes.restitution;
     definition.density = shapes.trigger ? 0.0f : 1.0f;
     definition.isSensor = shapes.trigger;
     definition.enableSensorEvents = true;
@@ -484,12 +487,23 @@ void Simulation::refreshShapes(Shapes& shapes) {
         shapes.trigger = trigger;
         shapes.built = true;
     }
+    const float friction = collider ? collider->friction() : characterFriction;
+    const float restitution = collider ? collider->restitution() : 0.0f;
+    const bool newMaterial = friction != shapes.friction || restitution != shapes.restitution;
+    shapes.friction = friction;
+    shapes.restitution = restitution;
     // Shapes that stay the same are kept, together with their contacts.
     std::vector<Shapes::Part> kept;
     for (Shapes::Part& part : shapes.parts) {
         const auto it = keep ? std::ranges::find(wanted, part.shape) : wanted.end();
         if (it != wanted.end()) {
             wanted.erase(it);
+            if (newMaterial) {
+                for (const b2ShapeId id : part.ids) {
+                    b2Shape_SetFriction(id, friction);
+                    b2Shape_SetRestitution(id, restitution);
+                }
+            }
             kept.push_back(std::move(part));
         } else {
             destroyPart(part);
@@ -498,6 +512,14 @@ void Simulation::refreshShapes(Shapes& shapes) {
     shapes.parts = std::move(kept);
     createParts(shapes, std::move(wanted));
     body.massChanged = true;
+    if (newMaterial) {
+        materialsChanged_ = true;
+        // What rests on it may start to slide.
+        b2Body_WakeTouching(body.id);
+        if (body.type == BodyType::Dynamic) {
+            b2Body_SetAwake(body.id, true);
+        }
+    }
 }
 
 void Simulation::updateMass(Body& body) {
@@ -542,7 +564,15 @@ void Simulation::step(float seconds) {
             waiting.clear();
         }
     }
+    // Box2D does not look at bodies that touch and barely move again, so it would miss their new materials.
+    const float recycleDistance = b2World_GetContactRecycleDistance(box_);
+    if (materialsChanged_) {
+        b2World_SetContactRecycleDistance(box_, 0.0f);
+    }
     b2World_Step(box_, seconds, subSteps);
+    if (std::exchange(materialsChanged_, false)) {
+        b2World_SetContactRecycleDistance(box_, recycleDistance);
+    }
     writePoses();
     collectEvents();
 }
