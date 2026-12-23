@@ -2,6 +2,7 @@
 
 #include <map>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "mutt/basenji/math.h"
@@ -16,6 +17,10 @@ struct Tile {
     Collision collision = Collision::None;
     // Convex, in pixels from the bottom left of the tile, with Y up.
     std::vector<Vec2> polygon{};
+    // Blocks only what lands on its top. The collision above does not matter then.
+    bool oneWay = false;
+    // Numbers, text, and booleans for scripts.
+    std::map<std::string, collie::Value> properties{};
 };
 
 // An image that is cut into tiles, numbered from 0, left to right and top to bottom. See docs/specs/dachshund.md §1.
@@ -39,6 +44,8 @@ public:
     std::optional<int> tileCount() const { return count_; }
     int columns() const { return columns_; }
     const Tile& tile(int number) const;
+    // Only tiles that differ from the default.
+    const std::map<int, Tile>& tiles() const { return data_.tiles; }
     // The area of a tile in the image, in pixels from the top left. Empty size for a tile outside the image.
     Rect region(int number) const;
 

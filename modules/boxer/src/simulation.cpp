@@ -6,6 +6,7 @@
 #include <cmath>
 #include <format>
 #include <limits>
+#include <optional>
 #include <utility>
 
 #include "mutt/basenji/assert.h"
@@ -62,6 +63,11 @@ bool touches(const Contacts& contacts, Handle<Component> other) {
     return std::ranges::any_of(contacts, [&](const auto& contact) { return contact.other == other; });
 }
 
+// The same pair in any order.
+std::pair<std::uint64_t, std::uint64_t> pairOf(b2ShapeId a, b2ShapeId b) {
+    return std::minmax({b2StoreShapeId(a), b2StoreShapeId(b)});
+}
+
 Handle<GameObject> parentOf(const GameObject& object) {
     return object.parent() ? object.parent()->handle() : Handle<GameObject>{};
 }
@@ -72,6 +78,16 @@ Simulation::Simulation(corgi::World& world, const PhysicsSettings& settings) : w
     b2WorldDef definition = b2DefaultWorldDef();
     definition.gravity = toBox(settings.gravity);
     box_ = b2CreateWorld(&definition);
+    // The world has one worker, so these run on the main thread.
+    b2World_SetPreSolveCallback(
+        box_,
+        [](b2ShapeId a, b2ShapeId b, b2Manifold* manifold, void* self) {
+            static_cast<Simulation*>(self)->preSolve(a, b, *manifold);
+        },
+        [](b2ShapeId a, b2ShapeId b, b2Pos, b2Vec2 normal, void* self) {
+            return static_cast<const Simulation*>(self)->preContinuous(a, b, fromBox(normal));
+        },
+        this);
 
     const std::size_t count = settings.layers.size();
     const std::uint64_t all = (std::uint64_t{1} << count) - 1;
@@ -166,10 +182,7 @@ void Simulation::refresh() {
             slot->key = component.handle();
         }
         if (slot->body != &body) {
-            for (Shapes::Part& part : slot->parts) {
-                destroyPart(part);
-            }
-            slot->parts.clear();
+            destroyParts(*slot);
             slot->body = &body;
         }
         slot->object = component.gameObject().handle();
@@ -211,9 +224,7 @@ void Simulation::refresh() {
         if (shapes.seen) {
             return false;
         }
-        for (Shapes::Part& part : shapes.parts) {
-            destroyPart(part);
-        }
+        destroyParts(shapes);
         return true;
     });
     std::erase_if(bodies_, [&](auto& entry) {
@@ -314,6 +325,9 @@ void Simulation::refreshBody(Body& body, float seconds) {
             b2Body_WakeTouching(body.id);
             transform.resetFixedPose();
         }
+        if (jumped && body.owner == Body::Owner::Character) {
+            characters_[body.key].ground = b2_nullBodyId;
+        }
         if (!moved || jumped) {
             b2Body_SetLinearVelocity(body.id, toBox(velocity));
             b2Body_SetAngularVelocity(body.id, angular);
@@ -357,7 +371,16 @@ void Simulation::destroyPart(Shapes::Part& part) {
     part.ids.clear();
 }
 
-void Simulation::createParts(Shapes& shapes, std::vector<ColliderShape> wanted) {
+void Simulation::destroyParts(Shapes& shapes) {
+    for (auto& [id, group] : shapes.groups) {
+        for (Shapes::Part& part : group.parts) {
+            destroyPart(part);
+        }
+    }
+    shapes.groups.clear();
+}
+
+void Simulation::createParts(Shapes& shapes, std::vector<Shapes::Part>& parts, std::vector<ColliderShape> wanted) {
     b2ShapeDef definition = b2DefaultShapeDef();
     definition.material.friction = shapes.friction;
     definition.material.restitution = shapes.restitution;
@@ -369,9 +392,8 @@ void Simulation::createParts(Shapes& shapes, std::vector<ColliderShape> wanted) 
     definition.updateBodyMass = false;
     definition.filter.categoryBits = shapes.layer;
     definition.filter.maskBits = shapes.mask | queryBit;
-    if (!shapes.trigger && shapes.body->owner != Body::Owner::Character) {
-        definition.filter.maskBits |= characterBit;
-    }
+    const b2Filter filter = definition.filter;
+    const bool blocksCharacters = !shapes.trigger && shapes.body->owner != Body::Owner::Character;
 
     const Affine2& matrix = shapes.matrix;
     const float largest = std::max(length(matrix.xAxis), length(matrix.yAxis));
@@ -380,6 +402,12 @@ void Simulation::createParts(Shapes& shapes, std::vector<ColliderShape> wanted) 
                        shapes.component->gameObject().name());
     };
     for (ColliderShape& shape : wanted) {
+        const bool oneWay = shape.oneWay && !shapes.trigger;
+        definition.enablePreSolveEvents = oneWay;
+        definition.filter = filter;
+        if (blocksCharacters) {
+            definition.filter.maskBits |= oneWay ? oneWayBit : characterBit;
+        }
         Shapes::Part part;
         std::vector<b2Vec2> points;
         for (const Vec2 point : shape.points) {
@@ -426,8 +454,14 @@ void Simulation::createParts(Shapes& shapes, std::vector<ColliderShape> wanted) 
                 add(b2CreatePolygonShape(shapes.body->id, &definition, &polygon));
                 break;
             }
-            case ColliderShape::Kind::Chain: {
-                if (!finite || points.size() < 3) {
+            case ColliderShape::Kind::Chain:
+            case ColliderShape::Kind::OpenChain: {
+                const bool closed = shape.kind == ColliderShape::Kind::Chain;
+                bool usable = finite && points.size() >= (closed ? std::size_t{3} : std::size_t{4});
+                for (std::size_t i = closed ? 0 : 1; usable && i < points.size(); ++i) {
+                    usable = b2Distance(points[i], points[i == 0 ? points.size() - 1 : i - 1]) > B2_LINEAR_SLOP;
+                }
+                if (!usable) {
                     complain();
                     break;
                 }
@@ -437,7 +471,13 @@ void Simulation::createParts(Shapes& shapes, std::vector<ColliderShape> wanted) 
                 b2ChainDef chain = b2DefaultChainDef();
                 chain.points = points.data();
                 chain.pointCount = static_cast<int>(points.size());
-                chain.isLoop = true;
+                chain.isLoop = closed;
+                if (!closed) {
+                    ++chain.points;
+                    chain.pointCount -= 2;
+                    chain.ghost1 = points.front();
+                    chain.ghost2 = points.back();
+                }
                 chain.filter = definition.filter;
                 chain.enableSensorEvents = true;
                 chain.materials = &definition.material;
@@ -452,7 +492,7 @@ void Simulation::createParts(Shapes& shapes, std::vector<ColliderShape> wanted) 
             byShape_[b2StoreShapeId(id)] = &shapes;
         }
         part.shape = std::move(shape);
-        shapes.parts.push_back(std::move(part));
+        parts.push_back(std::move(part));
     }
 }
 
@@ -477,9 +517,6 @@ void Simulation::refreshShapes(Shapes& shapes) {
     const auto [layer, mask] =
         layerBits(collider ? collider->layer() : controller->layer(), shapes.component->gameObject());
     const bool trigger = collider && collider->isTrigger();
-    std::vector<ColliderShape> wanted =
-        collider ? collider->shapes() : std::vector<ColliderShape>{controller->shape()};
-
     const bool keep = shapes.built && sameMatrix && layer == shapes.layer && mask == shapes.mask && trigger == shapes.trigger;
     if (!keep) {
         shapes.matrix = matrix;
@@ -493,26 +530,50 @@ void Simulation::refreshShapes(Shapes& shapes) {
     const bool newMaterial = friction != shapes.friction || restitution != shapes.restitution;
     shapes.friction = friction;
     shapes.restitution = restitution;
-    // Shapes that stay the same are kept, together with their contacts.
-    std::vector<Shapes::Part> kept;
-    for (Shapes::Part& part : shapes.parts) {
-        const auto it = keep ? std::ranges::find(wanted, part.shape) : wanted.end();
-        if (it != wanted.end()) {
-            wanted.erase(it);
-            if (newMaterial) {
+    if (!keep) {
+        destroyParts(shapes);
+    }
+    const std::vector<ShapeGroup> groups =
+        collider ? collider->shapeGroups() : std::vector<ShapeGroup>{{0, controller->revision_}};
+    std::erase_if(shapes.groups, [&](auto& entry) {
+        if (std::ranges::binary_search(groups, entry.first, {}, &ShapeGroup::id)) {
+            return false;
+        }
+        for (Shapes::Part& part : entry.second.parts) {
+            destroyPart(part);
+        }
+        return true;
+    });
+    for (const ShapeGroup& wantedGroup : groups) {
+        const auto [entry, isNew] = shapes.groups.try_emplace(wantedGroup.id);
+        Shapes::Group& group = entry->second;
+        if (isNew || group.version != wantedGroup.version) {
+            group.version = wantedGroup.version;
+            std::vector<ColliderShape> wanted =
+                collider ? collider->shapesIn(wantedGroup.id) : std::vector<ColliderShape>{controller->shape()};
+            // Shapes that stay the same are kept, together with their contacts.
+            std::vector<Shapes::Part> kept;
+            for (Shapes::Part& part : group.parts) {
+                if (const auto it = std::ranges::find(wanted, part.shape); it != wanted.end()) {
+                    wanted.erase(it);
+                    kept.push_back(std::move(part));
+                } else {
+                    destroyPart(part);
+                }
+            }
+            group.parts = std::move(kept);
+            createParts(shapes, group.parts, std::move(wanted));
+        }
+        if (newMaterial) {
+            for (const Shapes::Part& part : group.parts) {
                 for (const b2ShapeId id : part.ids) {
                     b2Shape_SetFriction(id, friction);
                     b2Shape_SetRestitution(id, restitution);
                 }
             }
-            kept.push_back(std::move(part));
-        } else {
-            destroyPart(part);
         }
     }
-    shapes.parts = std::move(kept);
-    createParts(shapes, std::move(wanted));
-    body.massChanged = true;
+    body.massChanged = body.massChanged || body.type != BodyType::Static;
     if (newMaterial) {
         materialsChanged_ = true;
         // What rests on it may start to slide.
@@ -571,11 +632,22 @@ void Simulation::step(float seconds) {
     if (materialsChanged_) {
         b2World_SetContactRecycleDistance(box_, 0.0f);
     }
+    for (auto& [key, character] : characters_) {
+        if (B2_IS_NON_NULL(character.ground) && !b2Body_IsValid(character.ground)) {
+            character.ground = b2_nullBodyId;
+        }
+        if (B2_IS_NON_NULL(character.ground)) {
+            character.groundPose = b2Body_GetTransform(character.ground);
+        }
+    }
+    stepSeconds_ = seconds;
+    passing_.clear();
     b2World_Step(box_, seconds, subSteps);
     if (std::exchange(materialsChanged_, false)) {
         b2World_SetContactRecycleDistance(box_, recycleDistance);
     }
     MUTT_STAT_LEVEL("boxer/activeBodies", b2World_GetAwakeBodyCount(box_));
+    carryCharacters();
     writePoses();
     collectEvents();
 }
@@ -713,6 +785,7 @@ void Simulation::removeTouch(const ColliderPair& pair) {
 void Simulation::forgetShape(b2ShapeId shape) {
     const std::uint64_t id = b2StoreShapeId(shape);
     byShape_.erase(id);
+    std::erase_if(landed_, [&](const ShapePair& pair) { return pair.first == id || pair.second == id; });
     std::erase_if(shapeTouches_, [&](const auto& entry) {
         if (entry.first.first != id && entry.first.second != id) {
             return false;
@@ -724,10 +797,8 @@ void Simulation::forgetShape(b2ShapeId shape) {
 
 void Simulation::collectEvents() {
     const auto remove = [&](b2ShapeId a, b2ShapeId b) {
-        std::pair shapes{b2StoreShapeId(a), b2StoreShapeId(b)};
-        if (shapes.second < shapes.first) {
-            std::swap(shapes.first, shapes.second);
-        }
+        const ShapePair shapes = pairOf(a, b);
+        landed_.erase(shapes);
         if (const auto it = shapeTouches_.find(shapes); it != shapeTouches_.end()) {
             removeTouch(it->second);
             shapeTouches_.erase(it);
@@ -878,21 +949,29 @@ constexpr float noticeDistance = 0.01f;
 // shapes that form one flat surface.
 constexpr float restingGap = 0.0025f;
 
+// How far a character may be inside a one-way platform and still stand on it.
+constexpr float oneWayTolerance = 0.01f;
+// The top of a one-way platform faces its up direction at least this much.
+constexpr float oneWayFacing = 0.7f;
+
 std::vector<Surface> findSurfaces(b2WorldId world, b2Pos origin, b2Capsule capsule, b2QueryFilter filter) {
     std::vector<Surface> surfaces;
     capsule.radius += noticeDistance;
     b2World_CollideMover(
         world, origin, &capsule, filter,
         [](b2ShapeId shape, const b2PlaneResult* result, void* context) {
-            // The normal is not usable if the middle of the capsule is inside a shape.
-            if (b2IsNormalized(result->plane.normal)) {
-                static_cast<std::vector<Surface>*>(context)->push_back(
-                    {shape, {result->plane.normal, result->plane.offset - noticeDistance}, fromBox(result->point)});
-            }
+            static_cast<std::vector<Surface>*>(context)->push_back(
+                {shape, {result->plane.normal, result->plane.offset - noticeDistance}, fromBox(result->point)});
             return true;
         },
         &surfaces);
+    return surfaces;
+}
 
+// The normal is not usable if the middle of the capsule is inside a shape.
+bool hasNormal(const Surface& surface) { return b2IsNormalized(surface.plane.normal); }
+
+void removeFalseSurfaces(std::vector<Surface>& surfaces) {
     // Outlines only block from outside.
     std::erase_if(surfaces, [](const Surface& surface) {
         if (b2Shape_GetType(surface.shape) != b2_chainSegmentShape) {
@@ -915,99 +994,391 @@ std::vector<Surface> findSurfaces(b2WorldId world, b2Pos origin, b2Capsule capsu
                    std::abs(dot(normal, corner.point - surface.point)) < noticeDistance * 0.5f;
         });
     });
-    return surfaces;
 }
+
+bool contains(const std::vector<b2ShapeId>& shapes, b2ShapeId shape) {
+    return std::ranges::any_of(shapes, [&](b2ShapeId other) { return B2_ID_EQUALS(other, shape); });
+}
+
+// Along the ground to the right.
+Vec2 alongGround(Vec2 normal) { return {normal.y, -normal.x}; }
 
 }  // namespace
 
-MoveResult Simulation::move(CharacterController& controller, Vec2 velocity, float seconds) {
-    Transform& transform = controller.transform();
-    const Vec2 scale = transform.worldScale();
-    const float largest = std::max(std::abs(scale.x), std::abs(scale.y));
-    const ColliderShape shape = controller.shape();
-    const auto scaled = [&](Vec2 point) {
-        return toBox(Vec2{point.x * std::abs(scale.x), point.y * std::abs(scale.y)});
+// Moves the capsule of a character between solid shapes.
+class Simulation::Mover {
+public:
+    Mover(Simulation& simulation, CharacterController& controller)
+        : simulation_(simulation), position(controller.transform().worldPosition()) {
+        const Vec2 scale = controller.transform().worldScale();
+        const ColliderShape shape = controller.shape();
+        const auto scaled = [&](Vec2 point) {
+            return toBox(Vec2{point.x * std::abs(scale.x), point.y * std::abs(scale.y)});
+        };
+        capsule_ = {scaled(shape.points[0]), scaled(shape.points[1]),
+                    shape.radius * std::max(std::abs(scale.x), std::abs(scale.y))};
+        const auto known = simulation.shapes_.find(controller.handle());
+        const bool built = known != simulation.shapes_.end() && known->second->built;
+        mask_ = built ? known->second->mask : simulation.layerBits(controller.layer(), controller.gameObject()).second;
+        hasGround_ = controller.hasGround();
+        groundLimit_ = std::cos(toRadians(controller.maxGroundAngle())) - 1e-4f;
+    }
+
+    bool isValid() const { return capsule_.radius > smallest && b2IsValidVec2(capsule_.center1); }
+    bool isGround(Vec2 normal) const { return hasGround_ && normal.y >= groundLimit_; }
+
+    // Finds the one-way platforms that the character is inside of, and so passes through. Those that it dropped through
+    // stay in the list for as long as it is close to them.
+    void begin(std::vector<b2ShapeId>& dropped) {
+        ignored_.clear();
+        raised_.clear();
+        if (!hasGround_) {
+            return;
+        }
+        std::vector<b2ShapeId> stillDropped;
+        for (const Surface& surface : findSurfaces(simulation_.box_, origin(), capsule_, oneWayFilter())) {
+            if (contains(dropped, surface.shape)) {
+                stillDropped.push_back(surface.shape);
+                ignored_.push_back(surface.shape);
+                continue;
+            }
+            // A platform that rises may have moved into the character in the last step.
+            const Vec2 normal = fromBox(surface.plane.normal);
+            const float rise = hasNormal(surface)
+                                   ? std::max(dot(velocityOf(surface), normal), 0.0f) * simulation_.stepSeconds_
+                                   : 0.0f;
+            if (!hasNormal(surface) || surface.plane.offset > oneWayTolerance + rise) {
+                ignored_.push_back(surface.shape);
+            } else {
+                raised_.push_back(surface.shape);
+            }
+        }
+        dropped = std::move(stillDropped);
+    }
+
+    // Moves as far as possible. A character that walks does not climb surfaces that are too steep.
+    void slide(Vec2 delta, bool walks) {
+        const Vec2 target = position + delta;
+        constexpr int maximumRounds = 5;
+        for (int round = 0; round < maximumRounds; ++round) {
+            find(walks);
+            const b2PlaneSolverResult solved =
+                b2SolvePlanes(toBox(target - position), planes.data(), static_cast<int>(planes.size()));
+            const float fraction = std::min(
+                b2World_CastMover(simulation_.box_, origin(), &capsule_, solved.delta, {characterBit, mask_}),
+                castOneWay(solved.delta).fraction);
+            const Vec2 moved = fromBox(solved.delta) * fraction;
+            position += moved;
+            if (lengthSquared(moved) < 1e-6f) {
+                break;
+            }
+        }
+    }
+
+    // Moves down onto the ground if it is close enough. Otherwise nothing changes.
+    bool snap(float distance) {
+        if (distance <= 0.0f) {
+            return false;
+        }
+        const b2Vec2 down{0.0f, -distance};
+        Hit hit = castOneWay(down);
+        const b2ShapeProxy proxy = this->proxy();
+        b2World_CastShape(simulation_.box_, origin(), &proxy, down, {characterBit, mask_}, nearest, &hit);
+        if (hit.fraction >= 1.0f || !isGround(hit.normal)) {
+            return false;
+        }
+        const Vec2 before = position;
+        position.y -= distance * hit.fraction;
+        slide({}, true);
+        if (std::ranges::any_of(surfaces, [&](const Surface& s) { return isGround(fromBox(s.plane.normal)); })) {
+            return true;
+        }
+        position = before;
+        find(true);
+        return false;
+    }
+
+    Vec2 velocityOf(const Surface& surface) const {
+        return fromBox(b2Body_GetWorldPointVelocity(b2Shape_GetBody(surface.shape),
+                                                    b2ToPos(toBox(position + surface.point))));
+    }
+    // The middle of the lower round end. While it moves along with a body that turns, the capsule keeps touching the
+    // same point of it.
+    Vec2 foot() const { return position + fromBox(capsule_.center1); }
+    static bool isOneWay(b2ShapeId shape) { return b2Shape_ArePreSolveEventsEnabled(shape); }
+
+private:
+    struct Hit {
+        const Mover* oneWay = nullptr;
+        float fraction = 1.0f;
+        Vec2 normal{};
     };
-    const b2Capsule capsule{scaled(shape.points[0]), scaled(shape.points[1]), shape.radius * largest};
-    const auto known = shapes_.find(controller.handle());
-    const bool built = known != shapes_.end() && known->second->built;
-    const std::uint64_t mask =
-        built ? known->second->mask : layerBits(controller.layer(), controller.gameObject()).second;
-    Body* body = built ? known->second->body : nullptr;
-    const b2QueryFilter filter{characterBit, mask};
+
+    Simulation& simulation_;
+    b2Capsule capsule_{};
+    std::uint64_t mask_ = 0;
+    bool hasGround_ = true;
+    float groundLimit_ = 0.0f;
+    std::vector<b2ShapeId> ignored_;
+    std::vector<b2ShapeId> raised_;  // the character may be inside of these, because they moved
+
+public:
+    Vec2 position;
+    // Around the position, after a move.
+    std::vector<Surface> surfaces;
+    std::vector<b2CollisionPlane> planes;
+
+private:
+    b2Pos origin() const { return b2ToPos(toBox(position)); }
+    b2QueryFilter oneWayFilter() const { return {oneWayBit, mask_}; }
+    b2ShapeProxy proxy() const {
+        const b2Vec2 centers[] = {capsule_.center1, capsule_.center2};
+        return b2MakeProxy(centers, 2, capsule_.radius);
+    }
+    bool blocks(b2ShapeId oneWay, Vec2 normal) const {
+        return !contains(ignored_, oneWay) && dot(normal, simulation_.upOf(oneWay)) >= oneWayFacing;
+    }
+
+    void find(bool walks) {
+        surfaces = findSurfaces(simulation_.box_, origin(), capsule_, {characterBit, mask_});
+        if (hasGround_) {
+            for (const Surface& surface : findSurfaces(simulation_.box_, origin(), capsule_, oneWayFilter())) {
+                // The cast stops the character at a platform that blocks, so this one was entered from another side.
+                if (!hasNormal(surface) ||
+                    (surface.plane.offset > oneWayTolerance && !contains(raised_, surface.shape))) {
+                    ignored_.push_back(surface.shape);
+                } else if (blocks(surface.shape, fromBox(surface.plane.normal))) {
+                    surfaces.push_back(surface);
+                }
+            }
+        }
+        std::erase_if(surfaces, [](const Surface& surface) { return !hasNormal(surface); });
+        removeFalseSurfaces(surfaces);
+        // Between a platform and a ceiling there may be no room. The solver satisfies the last planes best, so the
+        // character then stays inside of what moves.
+        std::ranges::stable_sort(surfaces, {}, [&](const Surface& surface) {
+            const bool canMove = b2Body_GetType(b2Shape_GetBody(surface.shape)) != b2_staticBody;
+            return !canMove ? 2 : dot(velocityOf(surface), fromBox(surface.plane.normal)) > 1e-3f ? 0 : 1;
+        });
+        planes.clear();
+        for (const Surface& surface : surfaces) {
+            // The solver leaves a slop inside the surface, which is added here to end up outside.
+            b2Plane plane{surface.plane.normal, surface.plane.offset + B2_LINEAR_SLOP + restingGap};
+            if (walks && plane.normal.y > 0.0f && !isGround(fromBox(plane.normal))) {
+                plane.offset /= std::max(std::abs(plane.normal.x), 0.1f);
+                plane.normal = {plane.normal.x < 0.0f ? -1.0f : 1.0f, 0.0f};
+            }
+            planes.push_back({plane, FLT_MAX, 0.0f, true});
+        }
+    }
+
+    static float nearest(b2ShapeId shape, b2Pos, b2Vec2 normal, float fraction, void* context) {
+        Hit& hit = *static_cast<Hit*>(context);
+        // What the capsule already touches is handled by the planes.
+        if (hit.oneWay && (fraction == 0.0f || !hit.oneWay->blocks(shape, fromBox(normal)))) {
+            return -1.0f;
+        }
+        if (fraction < hit.fraction) {
+            hit.fraction = fraction;
+            hit.normal = fromBox(normal);
+        }
+        return hit.fraction;
+    }
+    // Unlike the usual cast for characters, this one reports every shape, so that some can be skipped.
+    Hit castOneWay(b2Vec2 delta) const {
+        Hit hit{.oneWay = this};
+        if (hasGround_) {
+            const b2ShapeProxy proxy = this->proxy();
+            b2World_CastShape(simulation_.box_, origin(), &proxy, delta, oneWayFilter(), nearest, &hit);
+        }
+        hit.oneWay = nullptr;
+        return hit;
+    }
+};
+
+MoveResult Simulation::move(CharacterController& controller, Vec2 velocity, float seconds) {
     MoveResult result;
     result.velocity = velocity;
-    if (capsule.radius <= smallest || !b2IsValidVec2(capsule.center1) || !std::isfinite(velocity.x) ||
-        !std::isfinite(velocity.y)) {
+    Mover mover(*this, controller);
+    if (!mover.isValid() || !std::isfinite(velocity.x) || !std::isfinite(velocity.y)) {
         MUTT_LOG_ERROR("boxer", "\"{}\" cannot move, because its size or velocity is not valid",
                        controller.gameObject().name());
         return result;
     }
 
+    Transform& transform = controller.transform();
     const Transform::Pose startPose = transform.worldPose();
-    const Vec2 start = startPose.position;
-    const Vec2 target = start + velocity * seconds;
-    Vec2 position = start;
-    std::vector<Surface> surfaces;
-    std::vector<b2CollisionPlane> planes;
-    constexpr int maximumRounds = 5;
-    for (int round = 0; round < maximumRounds; ++round) {
-        const b2Pos origin = b2ToPos(toBox(position));
-        surfaces = findSurfaces(box_, origin, capsule, filter);
-        planes.clear();
-        for (const Surface& surface : surfaces) {
-            // The solver leaves a slop inside the surface, which is added here to end up outside.
-            planes.push_back({{surface.plane.normal, surface.plane.offset + B2_LINEAR_SLOP + restingGap}, FLT_MAX, 0.0f,
-                              true});
-        }
-        const b2PlaneSolverResult solved = b2SolvePlanes(toBox(target - position), planes.data(),
-                                                         static_cast<int>(planes.size()));
-        const float fraction = b2World_CastMover(box_, origin, &capsule, solved.delta, filter);
-        const Vec2 delta = fromBox(solved.delta) * fraction;
-        position += delta;
-        if (lengthSquared(delta) < 1e-6f) {
-            break;
-        }
+    const auto known = bodies_.find(controller.handle());
+    Body* body = known != bodies_.end() && B2_IS_NON_NULL(known->second->id) ? known->second.get() : nullptr;
+    const bool teleported = body && startPose != body->expected;
+    // Walking follows the ground at the same speed in every direction, and gravity does nothing.
+    const MoveResult& last = controller.lastResult();
+    const bool walks = controller.hasGround() && last.grounded && !teleported && velocity.y <= 1e-3f;
+    const Vec2 motion = walks ? alongGround(last.groundNormal) * velocity.x : velocity;
+    if (walks) {
+        velocity.y = 0.0f;
     }
-    result.velocity = fromBox(
-        b2ClipVector(toBox(velocity), planes.data(), static_cast<int>(planes.size())));
 
-    const float groundLimit = std::cos(toRadians(controller.maxGroundAngle())) - 1e-4f;
-    for (std::size_t i = 0; i < surfaces.size(); ++i) {
-        const Vec2 normal = fromBox(surfaces[i].plane.normal);
+    Character& character = characters_[controller.handle()];
+    mover.begin(character.dropped);
+    mover.slide(motion * seconds, walks);
+
+    const auto isTouched = [&](std::size_t i, Vec2 direction) {
         // Moving away from a surface that is still close does not count.
-        if (planes[i].push <= 0.0f && dot(velocity, normal) > 1e-3f) {
+        return mover.planes[i].push > 0.0f || dot(direction, fromBox(mover.surfaces[i].plane.normal)) <= 1e-3f;
+    };
+    const auto findGround = [&](Vec2 direction) {
+        std::optional<std::size_t> ground;
+        for (std::size_t i = 0; i < mover.surfaces.size(); ++i) {
+            const Vec2 normal = fromBox(mover.surfaces[i].plane.normal);
+            if (mover.isGround(normal) && isTouched(i, direction) &&
+                (!ground || normal.y > mover.surfaces[*ground].plane.normal.y)) {
+                ground = i;
+            }
+        }
+        return ground;
+    };
+    std::optional<std::size_t> ground = findGround(motion);
+    Vec2 direction = motion;
+    if (!ground && walks && mover.snap(controller.snapDistance())) {
+        direction = {};
+        ground = findGround(direction);
+    }
+
+    character.oneWayGround.clear();
+    character.ground = b2_nullBodyId;
+    std::vector<b2CollisionPlane> walls;
+    for (std::size_t i = 0; i < mover.surfaces.size(); ++i) {
+        const Vec2 normal = fromBox(mover.surfaces[i].plane.normal);
+        const bool isGround = mover.isGround(normal);
+        if (!isGround) {
+            walls.push_back(mover.planes[i]);
+        }
+        if (!isTouched(i, direction)) {
             continue;
         }
-        if (normal.y >= groundLimit) {
-            if (!result.grounded || normal.y > result.groundNormal.y) {
-                result.groundNormal = normal;
+        if (isGround) {
+            if (Mover::isOneWay(mover.surfaces[i].shape)) {
+                character.oneWayGround.push_back(mover.surfaces[i].shape);
             }
-            result.grounded = true;
-        } else if (normal.y < -0.01f) {
+        } else if (controller.hasGround() && normal.y < -0.01f) {
             result.hitCeiling = true;
         } else {
             result.hitWall = true;
         }
     }
+    if (ground) {
+        const Surface& surface = mover.surfaces[*ground];
+        result.grounded = true;
+        result.groundNormal = fromBox(surface.plane.normal);
+        result.groundVelocity = mover.velocityOf(surface);
+        character.ground = b2Shape_GetBody(surface.shape);
+        character.foot = mover.foot();
+        // What is left is the speed along the ground, so that a slope does not turn it into a jump.
+        const Vec2 along = alongGround(result.groundNormal);
+        const b2Vec2 left = b2ClipVector(toBox(along * velocity.x), walls.data(), static_cast<int>(walls.size()));
+        result.velocity = {dot(fromBox(left), along), 0.0f};
+    } else {
+        result.velocity = fromBox(
+            b2ClipVector(toBox(velocity), mover.planes.data(), static_cast<int>(mover.planes.size())));
+    }
 
-    if (position != start) {
-        transform.setWorldPose({position, transform.worldRotation()});
+    if (mover.position != startPose.position) {
+        transform.setWorldPose({mover.position, transform.worldRotation()});
     }
     if (body) {
-        body->jumped = body->jumped || startPose != body->expected;
+        body->jumped = body->jumped || teleported;
         body->expected = transform.worldPose();
     }
-    Character& character = characters_[controller.handle()];
     character.moved = true;
-    for (const Surface& surface : surfaces) {
+    for (const Surface& surface : mover.surfaces) {
         if (const Shapes* other = shapesOf(surface.shape);
             other && !touches(character.contacts, other->key)) {
             character.contacts.push_back(
-                {other->key, other->object, position + surface.point, fromBox(surface.plane.normal)});
+                {other->key, other->object, mover.position + surface.point, fromBox(surface.plane.normal)});
         }
     }
     return result;
+}
+
+void Simulation::dropThrough(const CharacterController& controller) {
+    if (const auto it = characters_.find(controller.handle()); it != characters_.end()) {
+        it->second.dropped = it->second.oneWayGround;
+    }
+}
+
+// Characters on a body move with it. This happens after the step, so the order of scripts does not matter.
+void Simulation::carryCharacters() {
+    for (auto& [key, character] : characters_) {
+        const auto body = bodies_.find(key);
+        if (B2_IS_NULL(character.ground) || body == bodies_.end()) {
+            continue;
+        }
+        const b2WorldTransform pose = b2Body_GetTransform(character.ground);
+        const b2Pos point = b2ToPos(toBox(character.foot));
+        const Vec2 now = fromBox(b2ToVec2(b2TransformWorldPoint(pose, b2InvTransformWorldPoint(character.groundPose, point))));
+        const Vec2 delta = now - fromBox(b2ToVec2(b2TransformWorldPoint(
+                                     character.groundPose, b2InvTransformWorldPoint(character.groundPose, point))));
+        if (delta == Vec2{}) {
+            continue;
+        }
+        auto& controller = static_cast<CharacterController&>(*body->second->component);
+        Mover mover(*this, controller);
+        if (!mover.isValid() || !controller.hasGround()) {
+            continue;
+        }
+        mover.begin(character.dropped);
+        mover.slide(delta, false);
+        character.foot = mover.foot();
+        Transform& transform = controller.transform();
+        transform.setWorldPose({mover.position, transform.worldRotation()});
+        body->second->expected = transform.worldPose();
+    }
+}
+
+// --- One-way shapes ----------------------------------------------------------------------------------------------
+
+Vec2 Simulation::upOf(b2ShapeId shape) const {
+    const Shapes* shapes = shapesOf(shape);
+    return shapes ? normalized(fromBox(b2Body_GetWorldVector(b2Shape_GetBody(shape), toBox(shapes->matrix.yAxis)))) : Vec2{};
+}
+
+void Simulation::preSolve(b2ShapeId a, b2ShapeId b, b2Manifold& manifold) {
+    const ShapePair pair = pairOf(a, b);
+    // Box2D asks again in every step, and once a body has landed it stays until it leaves.
+    const auto isBlocked = [&](b2ShapeId platform, b2ShapeId other, Vec2 normal) {
+        if (dot(normal, upOf(platform)) < oneWayFacing) {
+            return false;
+        }
+        if (landed_.contains(pair)) {
+            return true;
+        }
+        float separation = 0.0f;
+        for (int i = 0; i < manifold.pointCount; ++i) {
+            separation = std::min(separation, manifold.points[i].separation);
+        }
+        // From above, it cannot be deeper inside than it moved in one step.
+        const b2BodyId platformBody = b2Shape_GetBody(platform);
+        const b2BodyId otherBody = b2Shape_GetBody(other);
+        // At this time, points are still relative to the origin of the first body.
+        const b2Pos point = b2OffsetPos(b2Body_GetPosition(b2Shape_GetBody(a)), manifold.points[0].anchorA);
+        const Vec2 approach = fromBox(b2Body_GetWorldPointVelocity(platformBody, point)) -
+                              fromBox(b2Body_GetWorldPointVelocity(otherBody, point));
+        return -separation <= oneWayTolerance + std::max(dot(approach, normal), 0.0f) * stepSeconds_;
+    };
+    const Vec2 normal = fromBox(manifold.normal);  // from a to b
+    if ((!Mover::isOneWay(a) || isBlocked(a, b, normal)) && (!Mover::isOneWay(b) || isBlocked(b, a, -normal))) {
+        landed_.insert(pair);
+        return;
+    }
+    landed_.erase(pair);
+    passing_.insert(pair);
+    manifold.pointCount = 0;
+}
+
+bool Simulation::preContinuous(b2ShapeId a, b2ShapeId b, Vec2 normal) const {
+    return !passing_.contains(pairOf(a, b)) && (!Mover::isOneWay(a) || dot(normal, upOf(a)) >= oneWayFacing) &&
+           (!Mover::isOneWay(b) || dot(-normal, upOf(b)) >= oneWayFacing);
 }
 
 // --- Queries -----------------------------------------------------------------------------------------------------

@@ -17,8 +17,6 @@
 
 namespace mutt::dachshund {
 
-class Outlines;
-
 // The column increases to the right and the row increases up.
 struct Cell {
     std::int32_t x = 0;
@@ -49,6 +47,9 @@ struct CellTile {
     int tile = -1;
     friend bool operator==(const CellTile&, const CellTile&) = default;
 };
+
+// The tiles of a chunk as text that groups repeated ones, such as "31x3 -1 992x7", in rows from the bottom up.
+std::string writeTiles(std::span<const std::int32_t> tiles);
 
 // A grid of tiles that is drawn and solid. Cell (0, 0) has its bottom left corner at the position of the object.
 // See docs/specs/dachshund.md §2.
@@ -86,10 +87,16 @@ public:
     // Around everything that is not empty.
     std::optional<CellArea> usedArea() const;
     std::tuple<int, int> worldToCell(Vec2 position) const;
+    // A value that the tileset gives to the tile in a cell. Null if there is none.
+    collie::Var getTileProperty(int x, int y, const std::string& name) const;
+    // The cells whose tile has this value, in rows from the bottom up.
+    std::vector<Cell> findTiles(const std::string& name, const collie::Var& value) const;
 
     // The size of a cell in world units, without the scale of the object.
     Vec2 usedCellSize() const;
     std::vector<boxer::ColliderShape> shapes() const override;
+    std::vector<boxer::ShapeGroup> shapeGroups() const override;
+    std::vector<boxer::ColliderShape> shapesIn(std::uint64_t group) const override;
 
     // Adds the chunks inside the visible area of the world.
     void draw(const Affine2& matrix, const Rect& visible, int layer, dalmatian::RenderList& list) const;
@@ -118,7 +125,6 @@ private:
     int tileAt(Cell cell) const;
     Result<void> checkTile(int tile) const;
     void replace(Cell cell, int tile);
-    Tile::Collision collisionOf(int tile) const;
     void rebuildSprites(Cell position, const Chunk& chunk, const Affine2& matrix, Vec2 cellSize) const;
     void forgetSprites();
 
@@ -129,8 +135,10 @@ private:
     int order_ = 0;
     float opacity_ = 1.0f;
     std::map<Cell, Chunk> chunks_;
-    // Brought up to date when the simulation asks for the shapes.
-    std::unique_ptr<Outlines> outlines_;
+    // What is solid. Brought up to date when the simulation asks for the shapes.
+    struct Solid;
+    const Solid& solid() const;
+    std::unique_ptr<Solid> solid_;
 };
 
 }  // namespace mutt::dachshund

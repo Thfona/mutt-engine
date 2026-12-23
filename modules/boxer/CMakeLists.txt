@@ -15,4 +15,5 @@ mutt_add_tests(boxer
     tests/body_tests.cpp
     tests/character_tests.cpp
     tests/event_tests.cpp
+    tests/platform_tests.cpp
     tests/query_tests.cpp)

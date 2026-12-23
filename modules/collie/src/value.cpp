@@ -68,6 +68,14 @@ Object makeFile(std::string_view format, int version) {
     return file;
 }
 
+std::optional<int> versionOf(std::string_view text) {
+    const auto value = parse(text);
+    const Object* file = value ? value->asObject() : nullptr;
+    const Value* version = file ? file->find("version") : nullptr;
+    const std::int64_t* number = version ? version->asInt() : nullptr;
+    return number ? std::optional(static_cast<int>(*number)) : std::nullopt;
+}
+
 Result<Object> parseFile(std::string_view text, std::string_view format, int currentVersion,
                          const Migrations* migrations, int* savedVersion) {
     MUTT_TRY_ASSIGN(Value value, parse(text));

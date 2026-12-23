@@ -34,7 +34,10 @@ constexpr ToolInfo tools[] = {
 // The solid area of a tile in an area of the window.
 void drawCollision(ImDrawList& list, const Tileset& tileset, int tile, const ImRect& area) {
     const Tile& data = tileset.tile(tile);
-    if (data.collision == Tile::Collision::Full) {
+    if (data.oneWay) {
+        list.AddRectFilled(area.Min, {area.Max.x, area.Min.y + area.GetHeight() * 0.25f}, solidColor);
+        list.AddLine(area.Min, area.GetTR(), solidLine, 1.5f);
+    } else if (data.collision == Tile::Collision::Full) {
         list.AddRectFilled(area.Min, area.Max, solidColor);
     } else if (data.collision == Tile::Collision::Polygon) {
         const auto [width, height] = tileset.tileSize();
@@ -327,20 +330,28 @@ void TilesPanel::drawTile(Session& session, const TextureLookup& textures) {
     ImGui::Text("Tile %d", tile_);
     ImGui::SameLine();
     const Tile::Collision shown = drawing_ ? Tile::Collision::Polygon : data.collision;
-    if (ImGui::RadioButton("Empty", shown == Tile::Collision::None)) {
+    const bool oneWay = data.oneWay && !drawing_;
+    if (ImGui::RadioButton("Empty", shown == Tile::Collision::None && !oneWay)) {
         drawing_ = false;
         setCollision(session, {tile_}, {});
     }
     ImGui::SameLine();
-    if (ImGui::RadioButton("Solid", shown == Tile::Collision::Full)) {
+    if (ImGui::RadioButton("Solid", shown == Tile::Collision::Full && !oneWay)) {
         drawing_ = false;
         setCollision(session, {tile_}, {.collision = Tile::Collision::Full});
     }
     ImGui::SameLine();
-    if (ImGui::RadioButton("Shape", shown == Tile::Collision::Polygon) && shown != Tile::Collision::Polygon) {
+    const bool isShape = shown == Tile::Collision::Polygon && !oneWay;
+    if (ImGui::RadioButton("Shape", isShape) && !isShape) {
         drawing_ = true;
         points_.clear();
     }
+    ImGui::SameLine();
+    if (ImGui::RadioButton("One-way", oneWay)) {
+        drawing_ = false;
+        setCollision(session, {tile_}, {.oneWay = true});
+    }
+    ImGui::SetItemTooltip("Blocks only what lands on its top");
     if (!drawing_ && !corner_) {
         points_ = data.collision == Tile::Collision::Polygon ? data.polygon : std::vector<Vec2>{};
     }
@@ -353,7 +364,6 @@ void TilesPanel::drawTile(Session& session, const TextureLookup& textures) {
     const ImRect area(low, {low.x + tileWidth * scale, low.y + tileHeight * scale});
     ImGui::InvisibleButton("Shape of the tile", area.GetSize(),
                            ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
-    const bool isShape = shown == Tile::Collision::Polygon;
     const auto toGuiPoint = [&](Vec2 point) {
         return ImVec2{area.Min.x + point.x * scale, area.Max.y - point.y * scale};
     };
@@ -452,14 +462,15 @@ void TilesPanel::tilesetPage(Session& session, const TextureLookup& textures) {
         }
     });
     const auto isPolygon = [&](int number) {
-        return tileset->tile(number).collision == Tile::Collision::Polygon;
+        const Tile& data = tileset->tile(number);
+        return data.collision == Tile::Collision::Polygon && !data.oneWay;
     };
     if (tile >= 0 && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !session.isBusy()) {
         tile_ = tile;
         drawing_ = false;
         // A shape took work, so a click only selects it.
         if (!isPolygon(tile)) {
-            markSolid_ = tileset->tile(tile).collision == Tile::Collision::None;
+            markSolid_ = tileset->tile(tile).collision == Tile::Collision::None && !tileset->tile(tile).oneWay;
             marked_ = {tile};
         }
     }
@@ -474,6 +485,71 @@ void TilesPanel::tilesetPage(Session& session, const TextureLookup& textures) {
         }
     }
     drawTile(session, textures);
+    tileProperties(session);
+}
+
+void TilesPanel::tileProperties(Session& session) {
+    ImGui::SeparatorText("Properties");
+    ImGui::SetItemTooltip("Values that scripts can read");
+    const auto change = [&](const std::string& name, std::optional<collie::Value> value) {
+        loadedVersion_ = 0;  // back to what the file has, if the value is refused
+        session.later([&session, path = tileset_, tile = tile_, name, value = std::move(value)] {
+            session.notices().check(setTileProperty(session.document(), path, tile, name, value));
+        });
+    };
+    ImGui::PushItemWidth(ImGui::GetFontSize() * 7.0f);
+    if (const auto found = data_.tiles.find(tile_); found != data_.tiles.end()) {
+        for (auto& [name, value] : found->second.properties) {
+            ImGui::PushID(name.c_str());
+            bool done = false;
+            if (const bool* on = value.asBool()) {
+                bool changed = *on;
+                done = ImGui::Checkbox(name.c_str(), &changed);
+                value = changed;
+            } else if (const std::string* text = value.asString()) {
+                std::string changed = *text;
+                textField(name.c_str(), changed);
+                done = ImGui::IsItemDeactivatedAfterEdit();
+                value = std::move(changed);
+            } else {
+                double changed = value.number();
+                if (ImGui::InputDouble(name.c_str(), &changed, 0.0, 0.0, "%.10g")) {
+                    // Whole numbers are saved without a decimal point.
+                    const bool whole = changed == std::floor(changed) && std::abs(changed) < 1e15;
+                    value = whole ? collie::Value(static_cast<std::int64_t>(changed)) : collie::Value(changed);
+                }
+                done = ImGui::IsItemDeactivatedAfterEdit();
+            }
+            if (done) {
+                change(name, value);
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Remove")) {
+                change(name, std::nullopt);
+            }
+            ImGui::PopID();
+        }
+    }
+    textField("##property", property_, false, "Name");
+    ImGui::SameLine();
+    constexpr const char* kinds[] = {"Number", "Text", "True or false"};
+    if (beginCombo("##kind", kinds[propertyKind_])) {
+        for (int i = 0; i < 3; ++i) {
+            if (ImGui::Selectable(kinds[i], propertyKind_ == i)) {
+                propertyKind_ = i;
+            }
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::PopItemWidth();
+    ImGui::SameLine();
+    const auto tile = data_.tiles.find(tile_);
+    ImGui::BeginDisabled(property_.empty() || (tile != data_.tiles.end() && tile->second.properties.contains(property_)));
+    if (ImGui::Button("Add property")) {
+        const collie::Value defaults[] = {collie::Value(0), collie::Value(""), collie::Value(false)};
+        change(std::exchange(property_, {}), defaults[propertyKind_]);
+    }
+    ImGui::EndDisabled();
 }
 
 void TilesPanel::draw(Session& session, const TextureLookup& textures, bool useKeys) {

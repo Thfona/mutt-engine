@@ -192,6 +192,7 @@ It is also a Collider, and has everything listed there.
 | Field | Type | Meaning |
 |---|---|---|
 | `size` | Vec2 | Width and height |
+| `oneWay` | boolean | Blocks only what lands on its top. A trigger never blocks |
 | `offset` | Vec2 | Centre of the shape, relative to the object |
 | `isTrigger` | boolean | Detects others without stopping them |
 
@@ -229,11 +230,14 @@ Moves a character that is stopped by colliders but not pushed by physics.
 | `offset` | Vec2 | Centre of the capsule, relative to the object |
 | `layer` | string | A collision layer of the project |
 | `maxGroundAngle` | number | The steepest surface to stand on, in degrees. From 0 to 89 |
+| `snapDistance` | number | How far down the character follows the ground, such as onto a slope. From 0 to 10 |
+| `hasGround` | boolean | Turn this off in games seen from above. Every surface is then a wall |
 | `grounded` | boolean | The result of the last move. Read-only |
 
 | Function | Returns | Meaning |
 |---|---|---|
 | `component:move(velocity: Vec2, dt: number)` | MoveResult | Moves by velocity * dt as far as possible. Call it in OnFixedUpdate. |
+| `component:dropThrough()` | nothing | Falls through the one-way platforms that the character stands on. |
 
 ### CircleCollider
 
@@ -266,6 +270,7 @@ It is also a Collider, and has everything listed there.
 | Field | Type | Meaning |
 |---|---|---|
 | `points` | list of Vec2 | 3 to 8 points that form a convex shape |
+| `oneWay` | boolean | Blocks only what lands on its top. A trigger never blocks |
 | `offset` | Vec2 | Centre of the shape, relative to the object |
 | `isTrigger` | boolean | Detects others without stopping them |
 
@@ -324,6 +329,8 @@ It is also a Collider, and has everything listed there.
 | `component:getTile(x: integer, y: integer)` | integer | The number of the tile in a cell, or -1 if it is empty. |
 | `component:setTile(x: integer, y: integer, tile: integer)` | nothing | Changes a cell. -1 empties it. Collision changes before the next physics step. |
 | `component:worldToCell(position: Vec2)` | integer, integer | The column and the row of the cell at a world position. |
+| `component:getTileProperty(x: integer, y: integer, name: string)` | any | A value that the tileset gives to the tile in a cell, or nil. |
+| `component:findTiles(name: string, value: any)` | list of Cell | Every cell whose tile has this value, in rows from the bottom up. |
 
 ### Transform
 
@@ -525,6 +532,16 @@ What happened when a character moved.
 | `hitWall` | boolean |  |
 | `hitCeiling` | boolean |  |
 | `groundNormal` | Vec2 | Zero if the character is in the air |
+| `groundVelocity` | Vec2 | Of the surface under the character. Zero if it does not move |
+
+### Cell
+
+The place of a tile.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `x` | integer | The column, which increases to the right |
+| `y` | integer | The row, which increases up |
 
 ### QueryOptions
 

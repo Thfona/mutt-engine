@@ -122,7 +122,7 @@ Both use the same structure. Overrides and nesting are part of version 1, althou
 ```json
 {
   "format": "mutt.scene",
-  "version": 1,
+  "version": 2,
   "objects": [
     {
       "id": "9f2c41d07ab3e815",

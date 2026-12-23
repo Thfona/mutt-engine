@@ -29,4 +29,10 @@ MoveResult CharacterController::move(Vec2 velocity, float seconds) {
     return result_;
 }
 
+void CharacterController::dropThrough() {
+    if (const PhysicsService* physics = world().service<PhysicsService>()) {
+        physics->simulation().dropThrough(*this);
+    }
+}
+
 }  // namespace mutt::boxer

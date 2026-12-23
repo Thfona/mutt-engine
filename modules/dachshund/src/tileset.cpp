@@ -30,6 +30,27 @@ Result<Tile> readTile(const collie::Value& value, dalmatian::PixelSize size) {
     }
     Tile tile;
     for (const auto& [name, item] : *object) {
+        if (name == "oneWay") {
+            const bool* oneWay = item.asBool();
+            if (!oneWay) {
+                return invalid("oneWay must be true or false");
+            }
+            tile.oneWay = *oneWay;
+            continue;
+        }
+        if (name == "properties") {
+            const collie::Object* properties = item.asObject();
+            if (!properties) {
+                return invalid("properties must be an object");
+            }
+            for (const auto& [key, property] : *properties) {
+                if (!property.isNumber() && !property.asString() && !property.asBool()) {
+                    return invalid(std::format("the property \"{}\" must be a number, text, true, or false", key));
+                }
+                tile.properties.emplace(key, property);
+            }
+            continue;
+        }
         if (name != "collision") {
             return invalid(std::format("unknown entry \"{}\"", name));
         }

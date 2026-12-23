@@ -188,7 +188,9 @@ Character controllers ignore both, because their movement is set directly. Share
 
 1. **Keeping speed.** If the character was grounded and is not moving upwards, its sideways movement is turned to follow the ground. Walking speed is then the same uphill, downhill, and on the flat.
 2. **Standing still.** On walkable ground, downward velocity is removed before moving. Gravity therefore never makes a character creep down a gentle slope.
-3. **Snapping.** If the character was grounded and has just left the ground without moving upwards, `b2World_CastShape` looks down by `snapDistance`. If it finds walkable ground, the character is placed on it and stays `grounded`.
+3. **Snapping.** If the character was grounded and has just left the ground without moving upwards, `b2World_CastShape` looks down by `snapDistance`. If the first thing it finds is walkable ground, the character is placed on it and stays `grounded`.
+
+While the character is grounded, the `velocity` that `move` returns has no vertical part, and `x` is the speed along the ground. A script that keeps this velocity therefore does not turn walking uphill into a jump. Surfaces that are too steep act like vertical walls for a character that walks, so it does not climb them for a moment before it slides down.
 
 A jump has upward velocity, so it is never cancelled by snapping. On ground steeper than `maxGroundAngle`, none of this applies: the character is not grounded, and gravity slides it down.
 
@@ -198,7 +200,7 @@ Slope tiles join their neighbours without catching, as described in [dachshund.m
 
 ### 7.3 M2: One-way platforms
 
-`BoxCollider` and `PolygonCollider` gain `oneWay`, `false` by default. Such a collider blocks only what lands on it from above, meaning from the direction its own up axis points. Everything else passes through.
+`BoxCollider` and `PolygonCollider` gain `oneWay`, `false` by default. Such a collider blocks only what lands on it from above, meaning from the direction its own up axis points, with a tolerance of 45 degrees. Everything else passes through.
 
 **Characters.** Box2D's movement cast cannot skip single shapes, so one-way colliders are kept out of the normal queries and checked separately (DEC-062). Bit 62 is reserved for this, next to bit 63:
 
@@ -207,25 +209,27 @@ Slope tiles join their neighbours without catching, as described in [dachshund.m
 | One-way collider | Its layer | Layers it interacts with, plus bit 62, without bit 63 |
 | One-way query | Bit 62 only | Layers the character interacts with |
 
-When the character is not moving away from the platform's top, `move` adds these steps:
+`move` adds these steps:
 
-1. `b2World_CastShape` looks along the movement using the one-way query. Unlike the movement cast, it reports every shape it hits.
-2. A hit counts only if the surface faces the platform's up direction, and the bottom of the capsule was above that surface when `move` began.
-3. The nearest valid hit limits the movement, and its surface joins the others in `b2SolvePlanes`.
+1. Before moving, it collects the one-way shapes that the capsule is inside of. They are ignored until the next `move`, because the character is passing through them.
+2. In each round, the surfaces of the other one-way shapes join those of solid ones in `b2SolvePlanes` if they face the platform's up direction.
+3. `b2World_CastShape` looks along the movement using the one-way query. Unlike the movement cast, it reports every shape it hits, so those that do not block can be skipped. The nearest valid hit limits the movement.
+
+A character is not inside of a platform if it is deeper by no more than the platform itself moved in the last step. A platform that rises quickly would otherwise pass through a character that is about to land on it.
 
 `controller:dropThrough()` ignores the one-way platforms the character is standing on until it no longer overlaps them.
 
-**Rigid bodies.** One-way colliders turn on Box2D's pre-solve callback. It removes a contact, by setting its point count to zero, unless the surface faces up and the body is not already deep inside. In M2, Box2D still uses one worker, so the callback runs on the main thread.
+**Rigid bodies.** One-way colliders turn on Box2D's pre-solve callback. It removes a contact, by setting its point count to zero, unless the surface faces up and the body is no deeper inside than it moved in the last step. A body that has landed stays until the contact ends, because Box2D pushes it out over several steps. A second callback does the same for bodies so fast that Box2D predicts their impact. In M2, Box2D still uses one worker, so the callbacks run on the main thread.
 
-A one-way collider cannot be a trigger. Raycasts and overlap queries see it like any other collider.
+A one-way collider that is also a trigger is only a trigger, and blocks nothing. Raycasts and overlap queries see one-way colliders like any others.
 
-**Prototype this first.** The approach follows from reading Box2D's source, but it has not been tried. Characters on fast platforms and on platforms next to walls are the cases most likely to need changes.
+The prototype confirmed the approach. It added the allowance for platforms that move, and the memory of bodies that have landed.
 
 ### 7.4 M2: Moving platforms
 
 A character standing on a body moves with it (PHY-022). `move` remembers which body the character stands on. After each physics step, before the new poses are stored:
 
-1. Boxer compares that body's pose before and after the step, and works out how far the point under the character moved. This includes rotation, although the character itself stays upright.
+1. Boxer compares that body's pose before and after the step, and works out how far the middle of the capsule's lower end moved with it. This includes rotation, although the character itself stays upright. Using the middle, and not the point where they touch, keeps the character at the same place of a platform that turns.
 2. The character is moved by that distance with the same algorithm as `move`, so a wall or ceiling still stops it.
 
 Doing this after the step has two benefits. The order in which the platform's script and the character's script run does not matter, and both are blended the same way when drawn, so the character does not jitter.
@@ -240,9 +244,7 @@ Doing this after the step has two benefits. The order in which the platform's sc
   end
   ```
 
-- A character pressed between a platform and a ceiling stays where it is and overlaps the platform, until there is room to push it out.
-
-**Prototype this together with one-way platforms.** The two meet when a one-way platform rises: the platform moves into the character before the character is carried up. This must not count as passing through from below.
+- A character pressed between a platform and a ceiling stays where it is and overlaps the platform, until there is room to push it out. If it gets more than halfway through the platform, it comes out on the other side.
 
 ## 8. Tests
 

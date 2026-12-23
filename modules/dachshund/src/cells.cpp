@@ -4,9 +4,18 @@
 #include <cstdlib>
 #include <unordered_set>
 
-#include "outlines.h"
-
 namespace mutt::dachshund {
+namespace {
+
+struct CellHash {
+    std::size_t operator()(Cell cell) const {
+        const std::uint64_t bits =
+            (std::uint64_t{static_cast<std::uint32_t>(cell.x)} << 32) | static_cast<std::uint32_t>(cell.y);
+        return static_cast<std::size_t>((bits * 0x9E3779B97F4A7C15u) >> 16);
+    }
+};
+
+}  // namespace
 
 std::vector<Cell> cellsInLine(Cell from, Cell to) {
     const std::int64_t width = std::abs(std::int64_t{to.x} - from.x);

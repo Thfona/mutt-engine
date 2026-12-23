@@ -66,3 +66,14 @@ TEST_CASE("a version without a migration is refused, and so is one from the futu
     REQUIRE_FALSE(future.ok());
     CHECK(future.error().code() == ErrorCode::UnsupportedVersion);
 }
+
+TEST_CASE("several modules can convert their own data for the same version") {
+    Migrations migrations = steps();
+    migrations.add("test", 1, [](Value& file) -> Result<void> {
+        file.asObject()->set("other", file.asObject()->contains("name"));
+        return {};
+    });
+    const auto file = parseFile(R"({"format": "test", "version": 1, "title": "a"})", "test", 3, &migrations);
+    REQUIRE(file.ok());
+    CHECK(*file->find("other")->asBool());
+}

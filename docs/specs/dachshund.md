@@ -58,12 +58,12 @@ If every solid tile had its own box, characters would catch on the edges between
 2. Join edges that continue in a straight line.
 3. Send each closed outline to Boxer as a Box2D chain. Chains are built to give smooth collision across their joints.
 
-Outlines cover the whole tilemap, not single chunks, because a chunk border would create a new seam. Changing a tile rebuilds only its connected group, before the next physics step.
+Outlines continue across the borders of chunks, because a border would otherwise create a new seam. Changing a tile updates them before the next physics step, as described in §5.5.
 
 - Box2D chains are one-sided, with the solid side set by point order. Outer outlines run counterclockwise, and outlines around holes run clockwise.
-- Where solid tiles touch only at a corner, the outline is split there, because a chain must not touch or cross itself.
+- Where solid tiles touch only at a corner, the outline stays at the same tile, so it never crosses itself. A chain looks at each edge and its two neighbours only, so touching itself does no harm.
 - Chains have no interior. A body placed inside solid ground is not pushed out.
-- Polygon tiles, such as slopes, are separate shapes in M0. Joins between a slope and flat ground can therefore still catch. They are merged from M2 (§5.4).
+- Polygon tiles, such as slopes, were separate shapes in M0 and M1. They are merged from M2 (§5.4).
 
 `Tilemap` derives from Boxer's `Collider` class, which accepts outlines as plain points, so Dachshund never uses Box2D directly.
 
@@ -91,23 +91,23 @@ A tile can have named values, which are numbers, text, or `true` and `false`:
 "tiles": { "12": { "properties": { "damage": 5, "surface": "lava" } } }
 ```
 
-Lua reads them with `tilemap:getTileProperty(x, y, "damage")`, which returns `nil` if the tile has none, and `tilemap:findTiles("surface", "lava")`, which returns a table of cells. They are edited in the tileset panel.
+Lua reads them with `tilemap:getTileProperty(x, y, "damage")`, which returns `nil` if the tile has none, and `tilemap:findTiles("surface", "lava")`, which returns a table of cells with `x` and `y`, in rows from the bottom up. They are edited in the tileset panel.
 
 ### 5.4 M2: Slopes and one-way tiles
 
 **Slopes.** Polygon tiles now join the merged outlines, so characters cross from flat ground to a slope without catching. Where two solid tiles share part of a cell border, that part is removed from both. The remaining edges are joined into outlines as before.
 
-**One-way tiles.** A tile with `"oneWay": true` acts as a [one-way platform](boxer.md#73-m2-one-way-platforms). Each unbroken row of such tiles becomes one thin box along the top, so there are no seams within it. One-way tiles are never part of the solid outlines.
+**One-way tiles.** A tile with `"oneWay": true` acts as a [one-way platform](boxer.md#73-m2-one-way-platforms). Each unbroken row of such tiles becomes one thin box along the top, a quarter of a cell high, so there are no seams within it. One-way tiles are never part of the solid outlines, and their `collision` is ignored.
 
 ### 5.5 M2: Large maps
 
 A 1,000 × 1,000 map must meet the frame rate target. Drawing already skips chunks outside the view. Three things change:
 
 - **Files.** Each chunk is written as text that groups repeated tiles, such as `"0,0": "31x3 -1 992x7"`. This makes typical maps many times smaller while keeping changes easy to compare. It raises the scene and prefab formats to version 2, and older files are [migrated](collie.md#53-m2-migrations) (DEC-061).
-- **Changing tiles.** Only the outlines passing through a changed cell are rebuilt, not the whole connected group.
-- **Long outlines.** Outlines are split into open chains of at most 256 edges. Each chain is given the neighbouring points as Box2D ghost points, which keeps movement across the joins smooth.
+- **Changing tiles.** Outlines are kept for each chunk. A change rebuilds only those of its chunk, and of the next one if the cell is at a border.
+- **Long outlines.** Where an outline crosses the border of a chunk, it is split into open chains. Each chain is given the neighbouring points as Box2D ghost points, which keeps movement across the joins smooth. An outline inside one chunk stays a closed chain.
 
-When a scene loads in the background, outlines are calculated on a worker.
+The chunks are independent, so all of them are calculated on every worker at once when a map loads, while the main thread helps and waits. The benchmark [`tilemap_1m`](terrier.md#41-m2-more-benchmarks) prints how long that takes.
 
 ### 5.6 M3: Flipped tiles and several tilesets
 
@@ -147,7 +147,7 @@ When a scene loads in the background, outlines are calculated on a worker.
 - Solid tiles block the player, and others do not.
 - A character and a sliding box cross 100 adjacent tiles at constant speed with no unexpected contacts, including across chunk borders.
 - Outlines are correct for a single tile, an L shape, a ring with a hole, and tiles touching at a corner.
-- Changing a tile updates collision before the next step.
+- Changing a tile updates collision before the next step, and concerns only the chunks around it.
 - In M2: a script reads a tile's property. A character walks from flat tiles onto a slope and back without catching.
 - In M2: a 1,000 × 1,000 map meets the frame rate target while the camera moves, and changing one tile takes less than 1 ms.
 - In M2: a character crosses the join between two chains of a long outline without unexpected contacts.

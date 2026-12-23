@@ -1,5 +1,8 @@
 #include "mutt/dachshund/dachshund_module.h"
 
+#include <utility>
+#include <vector>
+
 #include "mutt/corgi/game_object.h"
 #include "mutt/corgi/world.h"
 #include "mutt/dachshund/tilemap.h"
@@ -34,9 +37,77 @@ public:
     }
 };
 
+// Version 1 of scenes and prefabs has a list of numbers for each chunk.
+void convertChunks(collie::Value& cells) {
+    collie::Object* chunks = cells.asObject();
+    if (!chunks) {
+        return;
+    }
+    for (auto& [name, value] : *chunks) {
+        const collie::Array* list = value.asArray();
+        if (!list) {
+            continue;
+        }
+        std::vector<std::int32_t> tiles;
+        for (const collie::Value& item : *list) {
+            const std::int64_t* tile = item.asInt();
+            if (!tile || !std::in_range<std::int32_t>(*tile)) {
+                break;
+            }
+            tiles.push_back(static_cast<std::int32_t>(*tile));
+        }
+        // Anything else is left as it is, and reported when the tilemap reads it.
+        if (tiles.size() == list->size()) {
+            value = writeTiles(tiles);
+        }
+    }
+}
+
+// Finds tilemaps wherever they are, also in what a prefab instance adds or changes.
+void convertTilemaps(collie::Value& value) {
+    if (collie::Array* list = value.asArray()) {
+        for (collie::Value& item : *list) {
+            convertTilemaps(item);
+        }
+        return;
+    }
+    collie::Object* object = value.asObject();
+    if (!object) {
+        return;
+    }
+    const auto is = [&](std::string_view key, std::string_view text) {
+        const collie::Value* found = object->find(key);
+        return found && found->asString() && *found->asString() == text;
+    };
+    if (is("type", "Tilemap")) {
+        collie::Value* properties = object->find("properties");
+        if (collie::Value* cells = properties && properties->asObject() ? properties->asObject()->find("cells") : nullptr) {
+            convertChunks(*cells);
+        }
+        return;
+    }
+    if (collie::Value* changed = object->find("value"); changed && object->contains("component") && is("property", "cells")) {
+        convertChunks(*changed);
+        return;
+    }
+    for (auto& [key, item] : *object) {
+        convertTilemaps(item);
+    }
+}
+
 }  // namespace
 
 void DachshundModule::registerTypes(collie::TypeRegistry& registry) {
+    for (const char* format : {"mutt.scene", "mutt.prefab"}) {
+        registry.migrations().add(format, 1, [](collie::Value& file) -> Result<void> {
+            convertTilemaps(file);
+            return {};
+        });
+    }
+    registry.struct_<Cell>("Cell")
+        .description("The place of a tile.")
+        .property("x", &Cell::x, Attr::tooltip("The column, which increases to the right"))
+        .property("y", &Cell::y, Attr::tooltip("The row, which increases up"));
     registry.component<Tilemap>("Tilemap")
         .category("Tiles")
         .base<boxer::Collider>()
@@ -53,7 +124,11 @@ void DachshundModule::registerTypes(collie::TypeRegistry& registry) {
         .method("setTile", &Tilemap::setTile, {"x", "y", "tile"},
                 "Changes a cell. -1 empties it. Collision changes before the next physics step.")
         .method("worldToCell", &Tilemap::worldToCell, {"position"},
-                "The column and the row of the cell at a world position.");
+                "The column and the row of the cell at a world position.")
+        .method("getTileProperty", &Tilemap::getTileProperty, {"x", "y", "name"},
+                "A value that the tileset gives to the tile in a cell, or nil.")
+        .method("findTiles", &Tilemap::findTiles, {"name", "value"},
+                "Every cell whose tile has this value, in rows from the bottom up.");
 }
 
 void DachshundModule::registerLoaders(labrador::AssetManager& assets) {

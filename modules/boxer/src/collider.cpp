@@ -44,7 +44,8 @@ std::vector<ColliderShape> BoxCollider::shapes() const {
     const Vec2 center = offset();
     return {{.kind = ColliderShape::Kind::Polygon,
              .points = {center + Vec2{-half.x, -half.y}, center + Vec2{half.x, -half.y}, center + Vec2{half.x, half.y},
-                        center + Vec2{-half.x, half.y}}}};
+                        center + Vec2{-half.x, half.y}},
+             .oneWay = oneWay_}};
 }
 
 std::vector<ColliderShape> CircleCollider::shapes() const {
@@ -72,7 +73,7 @@ Result<void> PolygonCollider::setPoints(std::vector<Vec2> points) {
 }
 
 std::vector<ColliderShape> PolygonCollider::shapes() const {
-    ColliderShape shape{.kind = ColliderShape::Kind::Polygon, .points = points_};
+    ColliderShape shape{.kind = ColliderShape::Kind::Polygon, .points = points_, .oneWay = oneWay_};
     for (Vec2& point : shape.points) {
         point += offset();
     }

@@ -13,6 +13,8 @@
 #include "mutt/boxer/collider.h"
 #include "mutt/boxer/rigidbody.h"
 #include "mutt/corgi/game_object.h"
+#include "mutt/dachshund/tilemap.h"
+#include "mutt/dalmatian/camera.h"
 #include "mutt/dalmatian/gpu_device.h"
 #include "mutt/dalmatian/image.h"
 #include "mutt/dalmatian/rendering_service.h"
@@ -22,7 +24,7 @@
 
 // Measures frames in a real window. Run it by hand in a release build. See docs/specs/terrier.md §4.
 //
-// usage: mutt_bench [sprites_10k | gameplay_1k | background_load] [--seconds <n>]
+// usage: mutt_bench [sprites_10k | gameplay_1k | tilemap_1m | background_load] [--seconds <n>]
 
 using namespace mutt;
 
@@ -53,10 +55,31 @@ protected:
         }
     }
 };
+// Flies over a tilemap in a large circle, and changes one tile in each fixed step.
+class Flight final : public corgi::Component {
+public:
+    void follow(dachshund::Tilemap& map) { map_ = &map; }
+
+protected:
+    corgi::Callbacks callbacks() const override { return corgi::Callbacks::Update | corgi::Callbacks::FixedUpdate; }
+    void OnUpdate(float delta) override {
+        angle_ += delta * 0.2f;
+        transform().setPosition({500.0f + 400.0f * std::cos(angle_), 500.0f + 400.0f * std::sin(angle_)});
+    }
+    void OnFixedUpdate(float) override {
+        const auto [x, y] = map_->worldToCell(transform().worldPosition());
+        orStop(map_->setTile(x, y, map_->getTile(x, y) == 1 ? -1 : 1));
+    }
+
+private:
+    dachshund::Tilemap* map_ = nullptr;
+    float angle_ = 0.0f;
+};
 struct BenchModule final : corgi::Module {
     std::string_view name() const override { return "bench"; }
     void registerTypes(collie::TypeRegistry& registry) override {
         registry.component<StayAwake>("StayAwake").description("Pushes slow bodies.");
+        registry.component<Flight>("Flight").description("Moves the camera.");
     }
 };
 
@@ -103,6 +126,47 @@ void createGameplay(corgi::World& world, labrador::AssetManager& assets) {
         }
         object.addComponent<StayAwake>();
     }
+}
+
+// Caves in 1,000 by 1,000 tiles, with slopes and platforms.
+void createTilemap(corgi::World& world, labrador::AssetManager& assets) {
+    using Clock = std::chrono::steady_clock;
+    constexpr int side = 1'000;
+    auto& map = *create(world, {0, 0}).addComponent<dachshund::Tilemap>();
+    map.setTileset(assets.load<dachshund::Tileset>("res://tiles.tileset"));
+    orStop(map.setCellSize(Vec2{1, 1}));
+    std::vector<dachshund::CellTile> tiles;
+    tiles.reserve(std::size_t{side} * side);
+    std::mt19937 random(1);
+    for (int y = 0; y < side; ++y) {
+        for (int x = 0; x < side; ++x) {
+            const float height = std::sin(static_cast<float>(x) * 0.13f) * 3.0f + std::sin(static_cast<float>(x) * 0.031f) * 5.0f;
+            const bool cave = std::fmod(static_cast<float>(y) + height + 100.0f, 20.0f) > 12.0f;
+            const unsigned chance = random() % 100;
+            const int tile = cave ? (chance < 2 ? 3 : -1) : (chance < 4 ? 2 : 1);
+            tiles.push_back({{x, y}, tile});
+        }
+    }
+    orStop(map.setTiles(tiles));
+    const auto milliseconds = [](auto&& function) {
+        const auto start = Clock::now();
+        function();
+        return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+    };
+    std::size_t groups = 0;
+    const double first = milliseconds([&] { groups = map.shapeGroups().size(); });
+    double slowest = 0.0;
+    for (int i = 0; i < 100; ++i) {
+        slowest = std::max(slowest, milliseconds([&] {
+            orStop(map.setTile(400 + i, 400, i % 2 == 0 ? 1 : -1));
+            static_cast<void>(map.shapeGroups());
+        }));
+    }
+    std::printf("%-15s outlines of %zu chunks in %.1f ms, after changing one tile in at most %.3f ms\n", "tilemap_1m", groups,
+                first, slowest);
+    corgi::GameObject* camera = world.scene().find("Camera");
+    MUTT_ASSERT(camera);
+    camera->addComponent<Flight>()->follow(map);
 }
 
 // Has a scene with 200 MB of images, as they are in memory. The files are too large for the repository.
@@ -166,7 +230,7 @@ struct Scene {
     const char* name;
     void (*create)(corgi::World&, labrador::AssetManager&);
 };
-constexpr Scene scenes[] = {{"sprites_10k", createSprites}, {"gameplay_1k", createGameplay}};
+constexpr Scene scenes[] = {{"sprites_10k", createSprites}, {"gameplay_1k", createGameplay}, {"tilemap_1m", createTilemap}};
 
 // Returns whether the scene stayed within its limit.
 bool measure(newfoundland::Platform& platform, dalmatian::GpuDevice& gpu, const Project& project, const Scene& scene,

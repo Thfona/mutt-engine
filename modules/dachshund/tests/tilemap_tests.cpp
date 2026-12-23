@@ -50,11 +50,7 @@ TEST_CASE("cells survive a round trip, and empty chunks are left out") {
     REQUIRE(saved);
     const collie::Object& object = *saved->asObject();
     REQUIRE(object.size() == 2);
-    const collie::Array& chunk = *object.find("0,0")->asArray();
-    CHECK(chunk.size() == 1024);
-    CHECK(chunk[0] == collie::Value(1));
-    CHECK(chunk[33] == collie::Value(2));  // rows from the bottom up
-    CHECK(chunk[1] == collie::Value(-1));
+    CHECK(*object.find("0,0")->asString() == "1 32x-1 2 990x-1");  // rows from the bottom up
     CHECK(object.contains("-1,1"));
 
     Tilemap& copy = tiles.map();
@@ -67,7 +63,11 @@ TEST_CASE("cells survive a round trip, and empty chunks are left out") {
 }
 
 TEST_CASE("cells with mistakes are refused and change nothing") {
-    const std::string text = GENERATE(R"([])", R"({"0": []})", R"({"0,0,0": []})", R"({"0,0": [1, 2]})", R"({"99999999999,0": []})");
+    const std::string text = GENERATE(R"([])", R"({"0": "1024x1"})", R"({"0,0,0": "1024x1"})", R"({"0,0": [1, 2]})",
+                                      R"({"99999999999,0": "1024x1"})", R"({"0,0": "1023x1"})", R"({"0,0": "1025x1"})",
+                                      R"({"0,0": "1000x1 24"})", R"({"0,0": "1024x-2"})", R"({"0,0": "0x1 1024x1"})",
+                                      R"({"0,0": "1024x1f"})", R"({"0,0": "-5x1 1024x1"})", R"({"0,0": "99999999999x1"})",
+                                      R"({"0,0": ""})", R"({"0,0": "1x"})");
     Tiles tiles;
     Tilemap& map = tiles.map();
     REQUIRE(map.setTile(3, 3, 1).ok());
@@ -169,4 +169,63 @@ TEST_CASE("a tilemap takes over a tileset and an image that were changed on disk
     tiles.run(Phase::Input);
     CHECK(map.tileset()->tileCount() == 16);
     CHECK(drawn() == Vec2{64, 0});
+}
+
+TEST_CASE("a scene from version 1 loads, and is saved as version 2 with the same tiles") {
+    Tiles tiles;
+    std::string list = "1, 3";
+    for (int i = 2; i < 1024; ++i) {
+        list += ", -1";
+    }
+    const std::string cells = R"({"0,0": [)" + list + "]}";
+    tiles.write("map.prefab", R"({"format": "mutt.prefab", "version": 1, "objects": [{"id": "0000000000000001",
+        "components": [{"id": "0000000000000002", "type": "Tilemap", "properties": {
+          "tileset": {"path": "res://plain.tileset"}, "cells": )" + cells + "}}]}]}");
+    const std::string text = R"({"format": "mutt.scene", "version": 1, "objects": [
+        {"id": "0000000000000003", "name": "Map", "components": [{"id": "0000000000000004", "type": "Tilemap",
+          "properties": {"cells": )" + cells + R"(}}]},
+        {"id": "0000000000000005", "name": "Instance", "prefab": {"asset": {"path": "res://map.prefab"}}},
+        {"id": "0000000000000006", "name": "Changed", "prefab": {"asset": {"path": "res://map.prefab"}, "overrides": [
+          {"target": [], "component": "0000000000000002", "property": "cells", "value": )" + cells + "}]}}]}";
+    corgi::World world(tiles.registry, *tiles.assets, corgi::WorldMode::Edit);
+    for (corgi::Module* item : std::vector<corgi::Module*>{&tiles.core, &tiles.rendering, &tiles.physics, &tiles.module}) {
+        item->addSystems(world);
+    }
+
+    const auto loaded = world.loadSceneText(text, "res://old.scene");
+
+    INFO((loaded.ok() ? "" : loaded.error().text()));
+    REQUIRE(loaded.ok());
+    for (const char* name : {"Map", "Instance", "Changed"}) {
+        INFO(name);
+        CHECK(world.scene().find(name)->getComponent<Tilemap>()->getTile(1, 0) == 3);
+    }
+    const auto saved = corgi::writeScene(world.scene());
+    REQUIRE(saved.ok());
+    CHECK(saved->find("\"version\": 2") != std::string::npos);
+    CHECK(saved->find("1 3 1022x-1") != std::string::npos);
+    REQUIRE(world.loadSceneText(*saved, "res://new.scene").ok());
+    CHECK(*corgi::writeScene(world.scene()) == *saved);
+}
+
+TEST_CASE("tiles have properties that scripts can read and search for") {
+    Tiles tiles;
+    tiles.write("lava.tileset", R"({"format": "mutt.tileset", "version": 1, "texture": {"path": "res://tiles.png"},
+        "tileSize": [16, 16], "tiles": {"1": {"properties": {"damage": 5, "surface": "lava", "deadly": true}},
+          "2": {"collision": "full", "properties": {"surface": "lava"}}, "3": {"properties": {"surface": "ice"}}}})");
+    Tilemap& map = tiles.map();
+    map.setTileset(tiles.tileset("lava.tileset"));
+    REQUIRE(map.setTile(40, 2, 1).ok());
+    REQUIRE(map.setTile(-3, 2, 2).ok());
+    REQUIRE(map.setTile(5, 0, 2).ok());
+    REQUIRE(map.setTile(6, 0, 3).ok());
+    CHECK(map.getTileProperty(40, 2, "damage") == collie::Var(5.0));
+    CHECK(map.getTileProperty(40, 2, "surface") == collie::Var(std::string("lava")));
+    CHECK(map.getTileProperty(40, 2, "deadly") == collie::Var(true));
+    CHECK(map.getTileProperty(40, 2, "other").isNull());
+    CHECK(map.getTileProperty(0, 0, "damage").isNull());
+    CHECK(map.findTiles("surface", std::string("lava")) == std::vector<Cell>{{5, 0}, {-3, 2}, {40, 2}});
+    CHECK(map.findTiles("damage", 5.0) == std::vector<Cell>{{40, 2}});
+    CHECK(map.findTiles("damage", std::int64_t{5}).size() == 1);
+    CHECK(map.findTiles("damage", 6.0).empty());
 }

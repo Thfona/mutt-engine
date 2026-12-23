@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "mutt/collie/value.h"
 
@@ -17,13 +18,13 @@ public:
     // It also runs on other threads, so it must not touch shared state.
     using Step = std::function<Result<void>(Value& file)>;
 
-    // Asserts that the step is new.
+    // Several modules can each convert their own data for the same version. Their steps run in the order they were added.
     void add(std::string format, int fromVersion, Step step);
     // Fails if a step is missing or fails. The value must be used only if this succeeds.
     Result<void> run(Value& file, std::string_view format, int fromVersion, int toVersion) const;
 
 private:
-    std::map<std::pair<std::string, int>, Step> steps_;
+    std::map<std::pair<std::string, int>, std::vector<Step>> steps_;
 };
 
 }  // namespace mutt::collie

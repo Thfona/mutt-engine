@@ -19,11 +19,21 @@ struct ColliderShape {
         Capsule,  // two points and a radius
         Polygon,  // 3 to 8 points, counterclockwise and convex
         Chain,    // a closed outline without an inside. Solid areas are on the left of its direction
+        OpenChain,  // a part of an outline. The first and last points are only the neighbours, which keeps joins smooth
     };
     Kind kind = Kind::Circle;
     std::vector<Vec2> points{};
     float radius = 0.0f;
+    // Blocks only what comes from above, in the direction of the object's own up axis.
+    bool oneWay = false;
     friend bool operator==(const ColliderShape&, const ColliderShape&) = default;
+};
+
+// A part of the shapes of a collider. The simulation asks again only for groups with a new version.
+struct ShapeGroup {
+    std::uint64_t id = 0;
+    std::uint32_t version = 0;
+    friend bool operator==(const ShapeGroup&, const ShapeGroup&) = default;
 };
 
 // Gives an object a solid or trigger area. It belongs to the nearest active Rigidbody or CharacterController on its
@@ -50,6 +60,9 @@ public:
     }
     virtual bool isTrigger() const { return false; }
     virtual std::vector<ColliderShape> shapes() const = 0;
+    // A collider with very many shapes divides them into groups, in ascending order of their IDs.
+    virtual std::vector<ShapeGroup> shapeGroups() const { return {{0, revision_}}; }
+    virtual std::vector<ColliderShape> shapesIn(std::uint64_t /*group*/) const { return shapes(); }
 
     // Increases with every change that the simulation must know about.
     std::uint32_t revision() const { return revision_; }
@@ -92,10 +105,17 @@ public:
         size_ = size;
         shapesChanged();
     }
+    // Blocks only what lands on it from above, in the direction of its own up axis. A trigger blocks nothing.
+    bool isOneWay() const { return oneWay_; }
+    void setOneWay(bool oneWay) {
+        oneWay_ = oneWay;
+        shapesChanged();
+    }
     std::vector<ColliderShape> shapes() const override;
 
 private:
     Vec2 size_{1.0f, 1.0f};
+    bool oneWay_ = false;
 };
 
 class CircleCollider final : public ShapeCollider {
@@ -131,9 +151,16 @@ public:
     const std::vector<Vec2>& points() const { return points_; }
     // Refuses anything but 3 to 8 points that form a convex shape.
     Result<void> setPoints(std::vector<Vec2> points);
+    // As in BoxCollider.
+    bool isOneWay() const { return oneWay_; }
+    void setOneWay(bool oneWay) {
+        oneWay_ = oneWay;
+        shapesChanged();
+    }
     std::vector<ColliderShape> shapes() const override;
 
 private:
+    bool oneWay_ = false;
     std::vector<Vec2> points_{{-0.5f, -0.5f}, {0.5f, -0.5f}, {0.0f, 0.5f}};
 };
 

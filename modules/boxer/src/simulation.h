@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -35,6 +36,7 @@ struct ComponentLess {
 
 // The filter bits that are not layers.
 inline constexpr std::uint64_t characterBit = std::uint64_t{1} << 63;  // character movement
+inline constexpr std::uint64_t oneWayBit = std::uint64_t{1} << 62;     // characters that look for one-way colliders
 inline constexpr std::uint64_t queryBit = std::uint64_t{1} << 61;      // queries by gameplay code
 
 // One Box2D body: a Rigidbody, the hidden body of a character, or a collider without either.
@@ -70,10 +72,14 @@ struct Shapes {
         std::vector<b2ShapeId> ids;
         b2ChainId chain = b2_nullChainId;
     };
+    struct Group {
+        std::uint32_t version = 0;
+        std::vector<Part> parts;
+    };
     Handle<Component> key;
     Handle<GameObject> object;
     Body* body = nullptr;
-    std::vector<Part> parts;
+    std::map<std::uint64_t, Group> groups;
     std::uint32_t revision = 0;
     std::uint64_t layer = 1;
     std::uint64_t mask = 0;
@@ -113,6 +119,7 @@ public:
 
     // --- Characters ---
     MoveResult move(CharacterController& controller, Vec2 velocity, float seconds);
+    void dropThrough(const CharacterController& controller);
 
     // --- Queries ---
     struct Filter {
@@ -154,17 +161,32 @@ private:
         std::vector<CharacterContact> contacts;  // of the moves since the last step
         std::vector<ColliderPair> touching;
         bool moved = false;
+        // What the character stands on, and the middle of its lower round end.
+        b2BodyId ground = b2_nullBodyId;
+        Vec2 foot;
+        b2WorldTransform groundPose{};  // before the step
+        std::vector<b2ShapeId> oneWayGround;
+        std::vector<b2ShapeId> dropped;  // one-way shapes to fall through
     };
+    class Mover;
+    using ShapePair = std::pair<std::uint64_t, std::uint64_t>;
 
     // Makes the bodies and shapes match the active components.
     void refresh();
     void refreshBody(Body& body, float seconds);
     void refreshShapes(Shapes& shapes);
-    void createParts(Shapes& shapes, std::vector<ColliderShape> wanted);
+    void createParts(Shapes& shapes, std::vector<Shapes::Part>& parts, std::vector<ColliderShape> wanted);
+    void destroyParts(Shapes& shapes);
     void destroyPart(Shapes::Part& part);
     void updateMass(Body& body);
     std::pair<std::uint64_t, std::uint64_t> layerBits(const std::string& layer, const GameObject& object);
     void writePoses();
+    void carryCharacters();
+    // Whether a body may touch a one-way shape.
+    void preSolve(b2ShapeId a, b2ShapeId b, b2Manifold& manifold);
+    bool preContinuous(b2ShapeId a, b2ShapeId b, Vec2 normal) const;
+    // The side of a one-way shape that blocks.
+    Vec2 upOf(b2ShapeId shape) const;
     void collectEvents();
     void addTouch(b2ShapeId a, b2ShapeId b, bool trigger, Vec2 point, Vec2 normal);
     void removeTouch(const ColliderPair& pair);
@@ -188,8 +210,12 @@ private:
     std::unordered_map<std::uint64_t, Shapes*> byShape_;
 
     std::map<ColliderPair, Touch, PairLess> touches_;
-    std::map<std::pair<std::uint64_t, std::uint64_t>, ColliderPair> shapeTouches_;
+    std::map<ShapePair, ColliderPair> shapeTouches_;
     std::vector<ColliderPair> changes_;
+    // Bodies on one-way shapes, and those that pass through one in this step.
+    std::set<ShapePair> landed_;
+    std::set<ShapePair> passing_;
+    float stepSeconds_ = 0.0f;
 };
 
 }  // namespace mutt::boxer::detail
