@@ -46,6 +46,19 @@ If a step fails, Whippet logs the reason, shows a message box unless headless, a
 
 `samples/platformer` is the M0 exit test: a hand-written scene with a tilemap level, an animated player using the character controller, coins, a goal that loads a second scene, a following camera, and keyboard and gamepad control.
 
+### 3.1 Sample assets
+
+| Asset | Source |
+|---|---|
+| Player, tiles, coin, goal | Simple original pixel art, drawn by the script `samples/platformer/tools/make_art.py` |
+| Font | Silkscreen Regular from the [Google Fonts repository](https://github.com/google/fonts/tree/main/ofl/silkscreen), under the SIL Open Font License 1.1 |
+
+- Tiles are 32 × 32 pixels, which is one world unit at the default `pixelsPerUnit`. The player has idle, run, and jump animations.
+- The PNG files are committed along with the script, so building or running the sample does not need Python. The script always produces the same images.
+- The font's licence is committed next to it as `OFL.txt`. The repository's own licence does not cover the font.
+- The font is loaded but not drawn in M0 (DEC-028).
+- No other third-party assets are used. The art is a placeholder and can be replaced without code changes, as long as the file names and frame sizes stay the same.
+
 ## 4. Tests
 
 - Whippet builds and runs with Shepherd excluded.
