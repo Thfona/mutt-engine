@@ -165,4 +165,12 @@ Result<WindowId> GamePlatform::createWindow(const WindowDesc&) {
     return Error(ErrorCode::Unavailable, "a game in the editor has no window of its own");
 }
 
+Result<void> GamePlatform::openExternally(const std::string&) {
+    return Error(ErrorCode::Unavailable, "a game cannot open other programs");
+}
+
+Result<void> GamePlatform::runCommand(const std::vector<std::string>&) {
+    return Error(ErrorCode::Unavailable, "a game cannot start other programs");
+}
+
 }  // namespace mutt::shepherd

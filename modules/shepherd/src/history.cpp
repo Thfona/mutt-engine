@@ -37,7 +37,37 @@ std::size_t Command::size() const {
         size += sizeof(ObjectPatch) + (patch.before ? sizeOf(patch.before->data) : 0) +
                 (patch.after ? sizeOf(patch.after->data) : 0);
     }
+    for (const FileMove& move : moves) {
+        size += sizeof(FileMove) + move.from.size() + move.to.size();
+    }
+    for (const TextPatch& text : texts) {
+        size += sizeof(TextPatch) + text.path.size() + text.before.size() + text.after.size();
+    }
     return size;
+}
+
+std::uint64_t History::current() const {
+    for (std::size_t i = position_; i > 0; --i) {
+        if (entries_[i - 1].changesScene) {
+            return entries_[i - 1].serial;
+        }
+    }
+    return base_;
+}
+
+void History::drop(std::size_t index) {
+    bytes_ -= entries_[index].size;
+    entries_.erase(entries_.begin() + static_cast<std::ptrdiff_t>(index));
+}
+
+void History::dropUndo() {
+    MUTT_ASSERT_MSG(position_ > 0, "there is nothing to undo");
+    drop(--position_);
+}
+
+void History::dropRedo() {
+    MUTT_ASSERT_MSG(position_ < entries_.size(), "there is nothing to redo");
+    drop(position_);
 }
 
 void History::add(Command command) {
@@ -46,11 +76,12 @@ void History::add(Command command) {
         entries_.pop_back();
     }
     const std::size_t size = command.size();
-    entries_.push_back({std::move(command), size, ++lastSerial_});
+    const bool changesScene = command.changesScene();
+    entries_.push_back({std::move(command), size, ++lastSerial_, changesScene});
     bytes_ += size;
     ++position_;
     while (entries_.size() > 1 && (entries_.size() > limits_.commands || bytes_ > limits_.bytes)) {
-        base_ = entries_.front().serial;
+        base_ = entries_.front().changesScene ? entries_.front().serial : base_;
         bytes_ -= entries_.front().size;
         entries_.pop_front();
         --position_;

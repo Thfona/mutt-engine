@@ -76,6 +76,9 @@ Simulation::Simulation(corgi::World& world, const PhysicsSettings& settings) : w
     for (std::size_t i = 0; i < count; ++i) {
         layers_[settings.layers[i]] = static_cast<int>(i);
     }
+    for (const auto& [old, current] : settings.aliases) {
+        layers_[old] = layers_.at(current);
+    }
     for (const auto& pair : settings.ignore) {
         const auto a = static_cast<std::size_t>(layers_.at(pair[0]));
         const auto b = static_cast<std::size_t>(layers_.at(pair[1]));

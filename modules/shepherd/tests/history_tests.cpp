@@ -66,6 +66,26 @@ TEST_CASE("the change mark follows the saved position") {
     }
 }
 
+TEST_CASE("a command that only changes files does not mark the scene as changed") {
+    History history;
+    const Command files{.name = "Move", .moves = {{"a", "b"}}};
+    history.add(files);
+    CHECK_FALSE(history.isChanged());
+    history.add(command("a"));
+    history.markSaved();
+    history.add(files);
+    CHECK_FALSE(history.isChanged());
+    history.stepBack();
+    CHECK_FALSE(history.isChanged());
+    history.dropRedo();
+    CHECK(history.nextRedo() == nullptr);
+    history.stepBack();
+    CHECK(history.isChanged());
+    history.stepForward();
+    history.dropUndo();
+    CHECK(history.isChanged());
+}
+
 TEST_CASE("the history forgets its oldest commands") {
     SECTION("beyond a number of commands") {
         History history({.commands = 3});

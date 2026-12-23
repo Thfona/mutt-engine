@@ -64,6 +64,13 @@ public:
     Result<void> createFolder(const std::string& path) const;
     // Removes a file or an empty folder. A missing path is not an error.
     Result<void> remove(const std::string& path) const;
+    // Removes a folder with everything in it, or a file. Links are removed, and not what they point to.
+    Result<void> removeAll(const std::string& path) const;
+    // Moves or renames a file or a folder within a disk. AlreadyExists if there is something at the target, and NotFound
+    // if there is nothing to move.
+    Result<void> move(const std::string& from, const std::string& to) const;
+    // Copies a file, or a folder with everything in it. The target must not exist.
+    Result<void> copy(const std::string& from, const std::string& to) const;
 
     // The platform's folder for a game's saves and logs, without a trailing slash. Created if missing.
     Result<std::string> userDataFolder(const std::string& game) const;

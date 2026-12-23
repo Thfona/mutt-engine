@@ -20,20 +20,7 @@ constexpr const char* locked = "Project in use";
 constexpr const char* changedOnDisk = "Scene changed on disk";
 constexpr const char* openSceneTitle = "Open scene";
 constexpr const char* saveSceneTitle = "Save scene as";
-
-bool beginDialog(const char* name) {
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {0.5f, 0.5f});
-    return ImGui::BeginPopupModal(name, nullptr, ImGuiWindowFlags_AlwaysAutoResize);
-}
-
-void dialogText(const std::string& text) {
-    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28.0f);
-    ImGui::TextUnformatted(text.c_str());
-    ImGui::PopTextWrapPos();
-    ImGui::Spacing();
-}
-
-bool escape() { return ImGui::IsKeyPressed(ImGuiKey_Escape, false); }
+constexpr const char* findAssetTitle = "Find asset";
 
 }  // namespace
 
@@ -48,11 +35,12 @@ Editor::Editor(newfoundland::Platform& platform, newfoundland::WindowId window, 
       game_(gpu) {
     beagle::logger().addSink(log_);
     recent_.load(platform_.files(), options_.userFolder);
+    preferences_ = loadPreferences(platform_.files(), options_.userFolder);
     ImGui::GetIO().IniFilename = nullptr;
     if (const auto layout = platform_.files().readText(joinPath(options_.userFolder, layoutFile))) {
         ImGui::LoadIniSettingsFromMemory(layout->c_str(), layout->size());
         // A layout from an older version has no place for panels that are new.
-        for (const char* panel : {"Hierarchy", "Scene", "Game", "Inspector", "Log"}) {
+        for (const char* panel : {"Hierarchy", "Scene", "Game", "Inspector", "Log", "Assets"}) {
             resetLayout_ = resetLayout_ || layout->find(std::format("[Window][{}]", panel)) == std::string::npos;
         }
     }
@@ -86,6 +74,8 @@ void Editor::closeProject() {
         session_->finishChange();
         session_->drag.reset();
         notices_.check(session_->saveState());
+        assetsPanel_ = {};  // it holds images of the project
+        projectSettings_ = {};
         session_.reset();
     }
     lock_.reset();
@@ -108,6 +98,7 @@ void Editor::openProject(const std::string& folder, bool evenIfLocked) {
         return;
     }
     session_ = std::move(opened).value();
+    session_->setScriptTimeLimit(preferences_.scriptTimeLimit);
     hierarchy_ = {};
     inspector_ = {};
     recent_.add({session_->engine().project().name, folder});
@@ -126,6 +117,21 @@ void Editor::openScene(const std::string& path) {
     session_->finishChange();
     if (notices_.check(session_->document().open(path))) {
         session_->selection.clear();
+    }
+}
+
+void Editor::openAsset(const Session::OpenRequest& request) {
+    const std::string type = session_->engine().assets().typeOf(request.path);
+    const std::string file =
+        joinPath(session_->engine().project().folder, request.path.substr(std::string_view("res://").size()));
+    if (type == "Scene") {
+        if (request.path != session_->document().path()) {
+            whenSaved([this, path = request.path] { openScene(path); });
+        }
+    } else if (type == "Script" && !preferences_.scriptCommand.empty()) {
+        notices_.check(platform_.runCommand(commandFor(preferences_.scriptCommand, file, request.line)));
+    } else if ((type == "Script" && request.line == 0) || type == "Texture" || type == "Font") {
+        notices_.check(platform_.openExternally(file));
     }
 }
 
@@ -287,20 +293,30 @@ void Editor::handleEvents() {
             }
         } else if (const auto* chosen = std::get_if<newfoundland::FolderChosenEvent>(&event)) {
             start_.folderChosen(*chosen);
+        } else if (const auto* dropped = std::get_if<newfoundland::FilesDroppedEvent>(&event); dropped && session_) {
+            session_->later([this, paths = dropped->paths] {
+                assetsPanel_.import(*session_, paths);
+                ImGui::SetWindowFocus("Assets");
+            });
         }
     }
     // Looking at the file is cheap, but there is no need to do it in every frame.
     constexpr std::uint64_t second = 1'000'000'000;
     const std::uint64_t now = platform_.ticksNs();
-    if (session_ && !session_->isBusy() && !openDialog_ && !ImGui::IsPopupOpen(changedOnDisk) &&
-        now - lastDiskCheck_ >= second) {
-        lastDiskCheck_ = now;
-        if (const auto scripts = session_->engine().assets().reloadChanged("Script"); !scripts.empty()) {
-            session_->reloadScripts(scripts);
+    if (session_ && !openDialog_ && !ImGui::IsPopupOpen(changedOnDisk) &&
+        !session_->isBusy()) {
+        const bool due = now - lastDiskCheck_ >= second;
+        // The folder is read in the background. That takes less than a second, unless the project is huge.
+        if (const auto changes = session_->engine().assets().finishUpdate(due)) {
+            session_->filesChanged(*changes);
         }
-        // While a game runs, the scene cannot be exchanged. The question comes when it has stopped.
-        if (!session_->game() && session_->document().isChangedOnDisk()) {
-            openDialog_ = changedOnDisk;
+        if (due) {
+            lastDiskCheck_ = now;
+            session_->engine().assets().startUpdate();
+            // While a game runs, the scene cannot be exchanged. The question comes when it has stopped.
+            if (!session_->game() && session_->document().isChangedOnDisk()) {
+                openDialog_ = changedOnDisk;
+            }
         }
     }
 }
@@ -333,6 +349,15 @@ void Editor::update() {
         scene_.draw(*session_, options_.textures);
         game_.draw(*session_, options_.textures);
         logPanel_.draw(*session_, *log_);
+        assetsPanel_.draw(*session_, options_.textures);
+        projectSettings_.draw(*session_);
+        if (preferencesWindow_.draw(preferences_)) {
+            notices_.check(savePreferences(platform_.files(), options_.userFolder, preferences_));
+            session_->setScriptTimeLimit(preferences_.scriptTimeLimit);
+        }
+        if (const auto request = std::exchange(session_->opening, std::nullopt)) {
+            openAsset(*request);
+        }
         shortcuts();
         session_->endFrame();
         if (saveIn_ > 0 && --saveIn_ == 0) {
@@ -370,6 +395,7 @@ void Editor::defaultLayout(ImGuiID dockspace) {
     ImGui::DockBuilderDockWindow("Hierarchy", left);
     ImGui::DockBuilderDockWindow("Scene", center);
     ImGui::DockBuilderDockWindow("Game", center);
+    ImGui::DockBuilderDockWindow("Assets", bottom);
     ImGui::DockBuilderDockWindow("Log", bottom);
     ImGui::DockBuilderDockWindow("Inspector", right);
     ImGui::DockBuilderFinish(dockspace);
@@ -435,14 +461,17 @@ void Editor::menuBar() {
     if (ImGui::BeginMenu("Edit")) {
         const std::string undo = history.nextUndo() ? "Undo " + history.nextUndo()->name : "Undo";
         const std::string redo = history.nextRedo() ? "Redo " + history.nextRedo()->name : "Redo";
-        if (ImGui::MenuItem((undo + "###undo").c_str(), "Ctrl+Z", false, history.nextUndo() && !playing)) {
+        if (ImGui::MenuItem((undo + "###undo").c_str(), "Ctrl+Z", false,
+                            history.nextUndo() && (!playing || !history.nextUndo()->changesScene()))) {
             session.later([&session] { session.undo(); });
         }
-        if (ImGui::MenuItem((redo + "###redo").c_str(), "Ctrl+Y", false, history.nextRedo() && !playing)) {
+        if (ImGui::MenuItem((redo + "###redo").c_str(), "Ctrl+Y", false,
+                            history.nextRedo() && (!playing || !history.nextRedo()->changesScene()))) {
             session.later([&session] { session.redo(); });
         }
         ImGui::Separator();
         const bool any = !session.selection.existing(session.objects()).empty();
+        const bool files = !session.selectedAssets.empty();
         if (ImGui::MenuItem("Cut", "Ctrl+X", false, any && !playing)) {
             session.later([&session] { session.cutSelection(); });
         }
@@ -455,8 +484,8 @@ void Editor::menuBar() {
         if (ImGui::MenuItem("Duplicate", "Ctrl+D", false, any && !playing)) {
             session.later([&session] { session.duplicateSelection(); });
         }
-        if (ImGui::MenuItem("Delete", "Delete", false, any && !playing)) {
-            session.later([&session] { session.deleteSelection(); });
+        if (ImGui::MenuItem("Delete", "Delete", false, files || (any && !playing))) {
+            deleteSelected();
         }
         ImGui::Separator();
         if (ImGui::MenuItem("Select all", "Ctrl+A")) {
@@ -464,6 +493,18 @@ void Editor::menuBar() {
         }
         if (ImGui::MenuItem("Show selection", "F", false, any)) {
             session.frameSelection = true;
+        }
+        if (ImGui::MenuItem("Find asset...", "Ctrl+P")) {
+            openDialog_ = findAssetTitle;
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Project settings...")) {
+            projectSettings_.open = true;
+            ImGui::SetWindowFocus("Project settings");
+        }
+        if (ImGui::MenuItem("Preferences...")) {
+            preferencesWindow_.open = true;
+            ImGui::SetWindowFocus("Preferences");
         }
         ImGui::EndMenu();
     }
@@ -535,8 +576,12 @@ void Editor::shortcuts() {
         session.later([&session] { session.duplicateSelection(); });
     } else if (pressed(ImGuiMod_Ctrl | ImGuiKey_A)) {
         session.selectAll();
+    } else if (pressed(ImGuiMod_Ctrl | ImGuiKey_P)) {
+        openDialog_ = findAssetTitle;
     } else if (pressed(ImGuiKey_Delete)) {
-        session.later([&session] { session.deleteSelection(); });
+        deleteSelected();
+    } else if (pressed(ImGuiKey_F2) && !session.selectedAssets.empty()) {
+        assetsPanel_.askToRename(session);
     } else if (pressed(ImGuiKey_F2) && !session.game()) {
         const std::vector<Id64> selected = session.selection.existing(session.document());
         session.renaming = selected.empty() ? Id64{} : selected.back();
@@ -552,6 +597,14 @@ void Editor::shortcuts() {
                 session.tool = tool;
             }
         }
+    }
+}
+
+void Editor::deleteSelected() {
+    if (!session_->selectedAssets.empty()) {
+        assetsPanel_.askToDelete(*session_);
+    } else {
+        session_->later([this] { session_->deleteSelection(); });
     }
 }
 
@@ -581,6 +634,7 @@ void Editor::dialogs() {
         unsavedDialog();
         changedOnDiskDialog();
         openSceneDialog();
+        findAssetDialog();
         saveSceneDialog();
     }
 }
@@ -666,6 +720,60 @@ void Editor::openSceneDialog() {
     }
     ImGui::EndChild();
     if (dialogButton("Cancel") || escape() || std::exchange(openedScene_, false)) {
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
+void Editor::findAssetDialog() {
+    if (!beginDialog(findAssetTitle)) {
+        return;
+    }
+    if (ImGui::IsWindowAppearing()) {
+        search_.clear();
+        found_ = 0;
+        ImGui::SetKeyboardFocusHere();
+    }
+    const float width = ImGui::GetFontSize() * 28.0f;
+    ImGui::SetNextItemWidth(width);
+    if (ImGui::InputTextWithHint("##search", "Name of a file", &search_)) {
+        found_ = 0;
+    }
+    std::vector<const std::string*> matches;
+    for (const auto& [path, entry] : session_->engine().assets().index().entries()) {
+        if (matchesSearch(path, search_)) {
+            matches.push_back(&path);
+        }
+    }
+    const int count = static_cast<int>(matches.size());
+    const int before = found_;
+    found_ += (ImGui::IsKeyPressed(ImGuiKey_DownArrow) ? 1 : 0) - (ImGui::IsKeyPressed(ImGuiKey_UpArrow) ? 1 : 0);
+    found_ = std::clamp(found_, 0, std::max(count - 1, 0));
+    const std::string* chosen =
+        ImGui::IsKeyPressed(ImGuiKey_Enter, false) && count > 0 ? matches[static_cast<std::size_t>(found_)] : nullptr;
+    ImGui::BeginChild("Files", {width, ImGui::GetFontSize() * 16.0f}, ImGuiChildFlags_Borders);
+    ImGuiListClipper clipper;
+    clipper.Begin(count);
+    if (count > 0) {
+        clipper.IncludeItemByIndex(found_);
+    }
+    while (clipper.Step()) {
+        for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) {
+            const std::string& path = *matches[static_cast<std::size_t>(i)];
+            if (ImGui::Selectable(path.c_str(), i == found_, ImGuiSelectableFlags_NoAutoClosePopups)) {
+                chosen = &path;
+            }
+            if (i == found_ && found_ != before) {
+                ImGui::SetScrollHereY();
+            }
+        }
+    }
+    ImGui::EndChild();
+    if (chosen) {
+        session_->revealing = *chosen;
+        ImGui::SetWindowFocus("Assets");
+    }
+    if (dialogButton("Cancel") || escape() || chosen) {
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();

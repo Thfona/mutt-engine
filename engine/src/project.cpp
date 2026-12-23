@@ -6,7 +6,6 @@
 #include "mutt/labrador/virtual_path.h"
 
 namespace mutt {
-namespace {
 
 Result<Project> parseProject(const std::string& text) {
     MUTT_TRY_ASSIGN(const collie::Object file, collie::parseFile(text, "mutt.project", projectVersion));
@@ -40,8 +39,6 @@ Result<Project> parseProject(const std::string& text) {
     }
     return project;
 }
-
-}  // namespace
 
 collie::Value Project::section(std::string_view key) const {
     const collie::Value* found = sections.find(key);

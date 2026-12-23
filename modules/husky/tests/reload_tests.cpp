@@ -170,12 +170,12 @@ TEST_CASE("in the editor, only the properties of a changed script change") {
 TEST_CASE("only finished changes to files are found") {
     Reloading scene(Files{{"c.lua", counter("old")}});
     scene.script(scene.object("A"), "res://c.lua");
-    CHECK(scene.assets->reloadChanged("Script").empty());
+    CHECK(scene.assets->update().loaded.empty());
     REQUIRE(scene.files.writeAtomic((scene.root / "c.lua").generic_string(), counter("a longer version")).ok());
 
-    CHECK(scene.assets->reloadChanged("Script").empty());
-    CHECK(scene.assets->reloadChanged("Script") == Lines{"res://c.lua"});
-    CHECK(scene.assets->reloadChanged("Script").empty());
+    CHECK(scene.assets->update().loaded.empty());
+    CHECK(scene.assets->update().loaded == Lines{"res://c.lua"});
+    CHECK(scene.assets->update().loaded.empty());
 }
 
 #if MUTT_DEV

@@ -1,3 +1,5 @@
+#include <chrono>
+
 #include "mutt/labrador/font.h"
 #include "project_fixture.h"
 
@@ -153,4 +155,241 @@ TEST_CASE("a font is checked when it is loaded") {
     CHECK(assets->load<Font>("res://good.ttf"));
     CHECK_FALSE(assets->load<Font>("res://short.ttf"));
     CHECK_FALSE(assets->load<Font>("res://text.ttf"));
+}
+
+// --- Changes on disk ---
+
+using Paths = std::vector<std::string>;
+
+TEST_CASE("a changed file is loaded once it stays the same between two checks") {
+    Project project;
+    project.write("a.txt", "one");
+    project.write("other.txt", "other");
+    const auto assets = project.open();
+    const auto text = assets->load<Text>("res://a.txt");
+    const std::uint32_t version = text.version();
+    CHECK(assets->update().empty());
+
+    project.write("a.txt", "one and a half");
+    CHECK(assets->update().empty());
+    project.write("a.txt", "the second version");
+    CHECK(assets->update().empty());
+    CHECK(text->text == "one");
+    CHECK(assets->update().loaded == Paths{"res://a.txt"});
+    CHECK(text->text == "the second version");
+    CHECK(text.version() != version);
+    CHECK(assets->update().empty());
+}
+
+TEST_CASE("a folder can be read on another thread, and what is read before a refresh is not used") {
+    Project project;
+    project.write("a.txt", "one");
+    const auto assets = project.open();
+    const auto text = assets->load<Text>("res://a.txt");
+    CHECK_FALSE(assets->finishUpdate(true));
+    project.write("a.txt", "the second version");
+    for (int i = 0; i < 2; ++i) {
+        CHECK(text->text == "one");
+        assets->startUpdate();
+        assets->startUpdate();
+        REQUIRE(assets->finishUpdate(true));
+    }
+    CHECK(text->text == "the second version");
+
+    assets->startUpdate();
+    std::filesystem::remove(project.file("a.txt"));
+    assets->refresh();
+    CHECK(assets->finishUpdate(true)->empty());
+    CHECK_FALSE(text);
+}
+
+TEST_CASE("the old version of an asset stays if the new one does not load") {
+    Project project;
+    project.write("a.txt", "good");
+    const auto assets = project.open();
+    const auto text = assets->load<Text>("res://a.txt");
+
+    project.write("a.txt", "broken");
+    CHECK(assets->refresh().loaded.empty());
+    CHECK(text->text == "good");
+    CHECK(text.slot()->isLoaded());
+    CHECK(project.log->contains("could not load the new version of res://a.txt: the text is broken. The old one is"));
+
+    project.write("a.txt", "good again");
+    CHECK(assets->refresh().loaded == Paths{"res://a.txt"});
+    CHECK(text->text == "good again");
+}
+
+TEST_CASE("a new file gets a .meta file and joins the index") {
+    Project project;
+    const auto assets = project.manager();
+    project.write("first.txt", "first");
+    REQUIRE(assets->openIndex(IndexSource::Scan).ok());
+    project.write("later.txt", "later");
+    CHECK(assets->update().empty());
+    CHECK_FALSE(project.files.isFile(project.file("later.txt.meta")));
+    CHECK(assets->update().added == Paths{"res://later.txt"});
+    CHECK(project.files.isFile(project.file("later.txt.meta")));
+    CHECK(assets->load<Text>("res://later.txt")->text == "later");
+    CHECK(assets->update().empty());
+    CHECK(assets->update().empty());
+    // A game that is started now knows it too.
+    CHECK(project.open(IndexSource::Saved)->index().find("res://later.txt"));
+}
+
+TEST_CASE("references follow a file that is moved together with its .meta file") {
+    Project project;
+    project.write("old.txt", "content");
+    project.write("parent.txt", "include res://old.txt");
+    const auto assets = project.open();
+    const auto text = assets->load<Text>("res://old.txt");
+    std::filesystem::create_directories(project.file("sub"));
+    std::filesystem::rename(project.file("old.txt"), project.file("sub/new.txt"));
+    std::filesystem::rename(project.file("old.txt.meta"), project.file("sub/new.txt.meta"));
+
+    CHECK(assets->update().empty());
+    const FileChanges changes = assets->update();
+    REQUIRE(changes.moved.size() == 1);
+    CHECK(changes.moved.front() == std::pair<std::string, std::string>("res://old.txt", "res://sub/new.txt"));
+    CHECK(changes.removed.empty());
+    CHECK(changes.added.empty());
+    CHECK(text.path() == "res://sub/new.txt");
+    CHECK(text->text == "content");
+    CHECK(assets->load<Text>("res://sub/new.txt").slot() == text.slot());
+
+    project.write("sub/new.txt", "newer content");
+    assets->refresh();
+    CHECK(text->text == "newer content");
+}
+
+TEST_CASE("no .meta file is made for a file that is already gone") {
+    Project project;
+    const auto assets = project.manager();
+    REQUIRE(project.files.createFolder(project.folder()).ok());
+    REQUIRE(assets->openIndex(IndexSource::Scan).ok());
+    project.write("short.txt", "short");
+    assets->update();
+    std::filesystem::remove(project.file("short.txt"));
+    assets->update();
+    assets->update();
+    CHECK_FALSE(project.files.isFile(project.file("short.txt.meta")));
+    CHECK(assets->update().empty());
+}
+
+TEST_CASE("two files that swap names keep their references") {
+    Project project;
+    project.write("a.txt", "A");
+    project.write("b.txt", "B");
+    const auto assets = project.open();
+    // Files that are made together can have the same time. The .meta files then look the same from outside.
+    const auto time = std::filesystem::last_write_time(project.file("a.txt"));
+    std::filesystem::last_write_time(project.file("b.txt"), time + std::chrono::seconds(1));
+    for (const char* meta : {"a.txt.meta", "b.txt.meta"}) {
+        std::filesystem::last_write_time(project.file(meta), time);
+    }
+    assets->refresh();
+    const auto a = assets->load<Text>("res://a.txt");
+    const auto b = assets->load<Text>("res://b.txt");
+    for (const char* extension : {".txt", ".txt.meta"}) {
+        const auto file = [&](const char* name) { return project.file(name + std::string(extension)); };
+        std::filesystem::rename(file("a"), file("c"));
+        std::filesystem::rename(file("b"), file("a"));
+        std::filesystem::rename(file("c"), file("b"));
+    }
+    CHECK(assets->refresh().moved.size() == 2);
+    CHECK(a.path() == "res://b.txt");
+    CHECK(a->text == "A");
+    CHECK(b.path() == "res://a.txt");
+    CHECK(assets->load<Text>("res://a.txt")->text == "B");
+}
+
+TEST_CASE("a reference to a deleted file is empty until the file returns") {
+    Project project;
+    project.write("a.txt", "a");
+    const auto assets = project.open();
+    const auto text = assets->load<Text>("res://a.txt");
+    std::filesystem::remove(project.file("a.txt"));
+
+    CHECK(assets->update().empty());
+    CHECK(assets->update().removed == Paths{"res://a.txt"});
+    CHECK_FALSE(text);
+    CHECK(text.path() == "res://a.txt");
+    CHECK(project.log->contains("res://a.txt.meta belongs to a file that is gone. It is kept"));
+    CHECK(project.files.isFile(project.file("a.txt.meta")));
+
+    project.write("a.txt", "back");
+    CHECK(assets->update().empty());
+    CHECK(assets->update().loaded == Paths{"res://a.txt"});
+    CHECK(text->text == "back");
+}
+
+TEST_CASE("a reference that was made before its file existed finds it later") {
+    Project project;
+    project.write("parent.txt", "include res://later.txt");
+    const auto assets = project.open();
+    const auto parent = assets->load<Text>("res://parent.txt");
+    const auto early = assets->load<Text>("res://later.txt");
+    CHECK_FALSE(early);
+    project.write("later.txt", "here now");
+    CHECK(assets->refresh().loaded == Paths{"res://later.txt", "res://parent.txt"});
+    CHECK(early->text == "here now");
+    CHECK(parent->includes.at(0)->text == "here now");
+    CHECK(early.slot()->id());
+}
+
+TEST_CASE("an asset is loaded again when one that it depends on changes") {
+    Project project;
+    project.write("a.txt", "include res://b.txt");
+    project.write("b.txt", "include res://c.txt");
+    project.write("c.txt", "c");
+    const auto assets = project.open();
+    const auto a = assets->load<Text>("res://a.txt");
+    const int decodes = project.loader->decodes;
+    project.write("c.txt", "changed");
+    CHECK(assets->refresh().loaded == Paths{"res://a.txt", "res://b.txt", "res://c.txt"});
+    CHECK(project.loader->decodes == decodes + 3);
+    CHECK(a->includes.at(0)->includes.at(0)->text == "changed");
+}
+
+TEST_CASE("changed settings are saved beside the asset and applied at once") {
+    Project project;
+    project.write("a.txt", "a");
+    const auto assets = project.open();
+    const auto text = assets->load<Text>("res://a.txt");
+    const Id128 id = text.slot()->id();
+    collie::Object settings;
+    settings.set("suffix", "!");
+    REQUIRE(assets->writeSettings("res://a.txt", settings).ok());
+    CHECK(text->text == "a!");
+    CHECK(assets->update().empty());
+    CHECK_FALSE(assets->writeSettings("res://missing.txt", settings).ok());
+
+    const auto later = project.open();
+    CHECK(later->load<Text>("res://a.txt")->text == "a!");
+    CHECK(later->index().find(id)->path == "res://a.txt");
+}
+
+TEST_CASE("a problem with a file is logged once, not in every check") {
+    Project project;
+    project.write("a.txt", "a");
+    project.write("a.txt.meta", "{ nonsense");
+    const auto assets = project.open();
+    CHECK(project.log->errorCount() == 1);
+    for (int i = 0; i < 3; ++i) {
+        project.write("b.txt", std::string(static_cast<std::size_t>(i + 1), 'b'));
+        assets->refresh();
+    }
+    CHECK(project.log->errorCount() == 1);
+}
+
+TEST_CASE("files are not watched with a saved index") {
+    Project project;
+    project.write("a.txt", "a");
+    project.open();
+    const auto assets = project.open(IndexSource::Saved);
+    const auto text = assets->load<Text>("res://a.txt");
+    project.write("a.txt", "changed");
+    assets->update();
+    CHECK(assets->update().empty());
+    CHECK(text->text == "a");
 }

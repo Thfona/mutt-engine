@@ -48,6 +48,7 @@ private:
     // A script has already decided whether the animation plays.
     bool controlled_ = false;
     bool changed_ = false;
+    std::uint32_t shownVersion_ = 0;  // of the clip
 };
 
 }  // namespace mutt::poodle

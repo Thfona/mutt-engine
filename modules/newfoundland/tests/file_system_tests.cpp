@@ -107,3 +107,41 @@ TEST_CASE_METHOD(FolderFixture, "only one holder can lock a file at a time") {
     first->reset();
     CHECK(files.lock(path("a.lock")).ok());
 }
+
+TEST_CASE_METHOD(FolderFixture, "moving a file or folder never replaces another one") {
+    REQUIRE(files.createFolder(path("a/deep")).ok());
+    REQUIRE(files.writeAtomic(path("a/deep/x.txt"), std::string_view("x")).ok());
+    REQUIRE(files.writeAtomic(path("y.txt"), std::string_view("y")).ok());
+
+    REQUIRE(files.move(path("a"), path("b")).ok());
+    CHECK(files.readText(path("b/deep/x.txt")).value() == "x");
+    CHECK_FALSE(files.isFolder(path("a")));
+
+    const auto taken = files.move(path("b/deep/x.txt"), path("y.txt"));
+    REQUIRE_FALSE(taken.ok());
+    CHECK(taken.error().code() == ErrorCode::AlreadyExists);
+    CHECK(files.readText(path("y.txt")).value() == "y");
+    CHECK(files.move(path("missing"), path("z")).error().code() == ErrorCode::NotFound);
+}
+
+TEST_CASE_METHOD(FolderFixture, "a file can be renamed to other upper and lower case letters") {
+    REQUIRE(files.writeAtomic(path("hero.png"), std::string_view("x")).ok());
+    REQUIRE(files.move(path("hero.png"), path("Hero.png")).ok());
+    const auto entries = files.list(root.generic_string()).value();
+    REQUIRE(entries.size() == 1);
+    CHECK(entries[0].name == "Hero.png");
+}
+
+TEST_CASE_METHOD(FolderFixture, "a folder is copied and removed with everything in it") {
+    REQUIRE(files.createFolder(path("a/deep")).ok());
+    REQUIRE(files.writeAtomic(path("a/deep/x.txt"), std::string_view("x")).ok());
+    REQUIRE(files.copy(path("a"), path("b")).ok());
+    CHECK(files.readText(path("b/deep/x.txt")).value() == "x");
+    CHECK(files.copy(path("a"), path("b")).error().code() == ErrorCode::AlreadyExists);
+    CHECK_FALSE(files.copy(path("a"), path("a/inside")).ok());
+
+    REQUIRE(files.removeAll(path("a")).ok());
+    CHECK_FALSE(files.isFolder(path("a")));
+    CHECK(files.isFile(path("b/deep/x.txt")));
+    CHECK(files.removeAll(path("a")).ok());
+}

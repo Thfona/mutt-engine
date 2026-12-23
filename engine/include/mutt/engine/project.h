@@ -24,6 +24,8 @@ struct Project {
     collie::Value section(std::string_view key) const;
 };
 
+// Reads the content of a project file. The folder stays empty.
+Result<Project> parseProject(const std::string& text);
 Result<Project> loadProject(const newfoundland::FileSystem& files, const std::string& folder);
 
 }  // namespace mutt

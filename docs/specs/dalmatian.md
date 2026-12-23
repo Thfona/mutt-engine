@@ -40,7 +40,7 @@ A sprite is an image and a pixel region. Components refer to these rather than t
 | `SpriteRenderer` property | Default |
 |---|---|
 | `sprite` | None: draws nothing |
-| `region` | The whole sprite. Otherwise a `Rect` in image pixels, measured from the top left with Y down |
+| `region` | The whole sprite. Otherwise a `Rect` in image pixels, measured from the top left with Y down. Parts outside the image are not drawn, unless its `wrap` setting is `repeat` |
 | `tint` | `#FFFFFFFF` |
 | `flipX`, `flipY` | `false` |
 | `pivot` | `[0.5, 0.5]`: the centre. `[0, 0]` is the bottom left |
@@ -136,7 +136,9 @@ An image is packed if all of these are true:
 
 Images with different `filter` settings use separate pages. Each image has a 2-pixel border that repeats its edge, so neighbours never show through.
 
-When an image is unloaded, its space is free again once the whole page is empty. Pages that are less than half full are repacked after a scene change. A reloaded image of the same size is replaced in place, and otherwise gets a new space.
+When an image is unloaded, its space is free again once the whole page is empty. After a scene change, pages that are less than half full are combined if that saves a page. A reloaded image of the same size is replaced in place, and otherwise gets a new space.
+
+An image can therefore move to another place between frames. Code that keeps sprites it has made compares `Texture::place()` before it draws them again.
 
 ### 7.2 M1: Drawing for the editor
 

@@ -9,6 +9,7 @@
 #include "mutt/basenji/handle.h"
 #include "mutt/basenji/math.h"
 #include "mutt/basenji/result.h"
+#include "mutt/collie/aliases.h"
 #include "mutt/collie/registry.h"
 #include "mutt/corgi/world.h"
 
@@ -25,8 +26,11 @@ struct PhysicsSettings {
     Vec2 gravity{0.0f, -10.0f};
     std::vector<std::string> layers{"default"};
     // Pairs of layers that do not interact.
-    std::vector<std::vector<std::string>> ignore;
+    std::vector<std::vector<std::string>> ignore{};
+    // Old names of layers.
+    collie::Aliases aliases{};
 };
+Result<PhysicsSettings> readPhysicsSettings(const collie::TypeRegistry& registry, const collie::Value& section);
 
 // --- Events ---
 // selfCollider and otherCollider are a collider or a CharacterController. Normals point away from the other collider.

@@ -10,14 +10,14 @@
 #include "mutt/dalmatian/view.h"
 #include "mutt/shepherd/inspection.h"
 #include "mutt/shepherd/log_view.h"
+#include "mutt/shepherd/preferences.h"
 #include "imgui_internal.h"
 #include "mutt/shepherd/scene_queries.h"
+#include "property_controls.h"
 #include "session.h"
+#include "mutt/vizsla/actions.h"
 
 namespace mutt::shepherd::ui {
-
-// Finds what Dear ImGui needs to show a texture of the engine.
-using TextureLookup = std::function<ImTextureID(dalmatian::TextureId)>;
 
 // See docs/specs/shepherd.md §4.3.
 class HierarchyPanel {
@@ -45,32 +45,115 @@ private:
     bool scroll_ = false;
 };
 
+// See docs/specs/shepherd.md §4.5.
+class AssetsPanel {
+public:
+    void draw(Session& session, const TextureLookup& textures);
+    // Copies files of other programs into the folder that is shown.
+    void import(Session& session, const std::vector<std::string>& files);
+    // Both open a dialog for the selected files.
+    void askToRename(Session& session);
+    void askToDelete(Session& session);
+
+private:
+    enum class Task { Folder, Scene, Script, Tileset, Clip, Rename };
+
+    void ask(Session& session, Task task);
+    Result<std::string> finishTask(Session& session);
+    void show(Session& session, const std::string& path);
+    void open(Session& session, const std::string& path);
+    void select(Session& session, const std::string& path, const std::vector<std::string>& shown);
+    void moveTo(Session& session, const std::string& folder);
+    void acceptMove(Session& session, const std::string& folder);
+    void createMenu(Session& session);
+    void fileMenu(Session& session, const std::string& path);
+    void folderRow(Session& session, const std::string& folder);
+    void files(Session& session, const TextureLookup& textures);
+    void file(Session& session, const TextureLookup& textures, const std::string& path,
+              const std::vector<std::string>& shown, ImVec2 cell, float side);
+    void picture(Session& session, const TextureLookup& textures, const std::string& path, ImVec2 low, float side);
+    void nameDialog(Session& session);
+    void deleteDialog(Session& session);
+    void usesDialog(Session& session);
+    void userList(Session& session);
+
+    std::string folder_ = "res://";
+    std::string lastFolder_;
+    std::string search_;
+    std::string anchor_;
+    std::string pressed_;
+    std::string scrollTo_;
+    std::map<std::string, labrador::AssetRef<dalmatian::Texture>> previews_;
+    std::unordered_set<std::string> seen_;  // pictures of this frame
+    int loading_ = 0;                       // pictures that this frame may still load
+
+    const char* opening_ = nullptr;
+    Task task_ = Task::Folder;
+    std::string name_;
+    std::string image_;
+    std::string imageSearch_;
+    int size_[2] = {32, 32};
+    std::string problem_;
+    std::vector<std::string> users_;
+    bool leaveUsers_ = false;
+};
+
+// See docs/specs/shepherd.md §2.2.
+class ProjectSettingsWindow {
+public:
+    void draw(Session& session);
+    bool open = false;
+
+private:
+    struct Recording {
+        std::string action;
+        std::size_t binding = 0;  // a new one if there is none with this number
+        std::string half;         // "negative" or "positive" for a pair
+        vizsla::ActionType type = vizsla::ActionType::Button;
+    };
+
+    // Lets a function change the data of a section, which returns whether it did.
+    void section(Session& session, const std::string& title, const std::string& name,
+                 const std::function<bool(collie::Object&)>& edit);
+    // A name that others refer to, so it only changes when the user leaves the field.
+    bool nameField(const char* id, const std::string& name, std::string& changed);
+    void projectPage(Session& session);
+    bool layers(Session& session, collie::Object& data, bool ordered, std::size_t most);
+    bool interactions(collie::Object& data);
+    bool inputPage(Session& session, collie::Object& data);
+    bool action(const std::string& name, collie::Object& data);
+    bool inputChoice(const char* id, std::string& input, vizsla::ActionType type);
+
+    PropertyControls controls_;
+    int page_ = 0;
+    ImGuiID renaming_ = 0;
+    std::string newName_;
+    std::string search_;
+    std::optional<Recording> recording_;
+    bool openRecording_ = false;
+};
+
+// See docs/specs/shepherd.md §4.5.
+class PreferencesWindow {
+public:
+    // Returns whether the preferences have to be saved.
+    bool draw(Preferences& preferences);
+    bool open = false;
+};
+
 // See docs/specs/shepherd.md §4.4.
 class InspectorPanel {
 public:
     void draw(Session& session, const TextureLookup& textures);
 
 private:
-    using Values = std::vector<collie::Var>;
-    using Edit = std::optional<Change>;
-
     void drawObjects(Session& session, const std::vector<Id64>& objects);
     void drawComponent(Session& session, const ComponentGroup& group);
     void drawProperty(Session& session, const ComponentGroup& group, const collie::Property& property);
     void drawAddComponent(Session& session, const std::vector<Id64>& objects);
-    // Controls for a value, which return how to change it on every object.
-    Edit control(Session& session, const collie::Property& property, const collie::PropertyType& type,
-                 const Values& values);
-    Edit numberControl(const char* id, const collie::Property& property, bool whole, const Values& values);
-    Edit partsControl(const collie::Property& property, const Values& values);
-    Edit structControl(Session& session, const collie::PropertyType& type, const Values& values);
-    Edit arrayControl(Session& session, const collie::Property& property, const collie::PropertyType& type,
-                      const Values& values);
-    Edit assetControl(Session& session, const collie::PropertyType& type, const Values& values);
-    Edit referenceControl(Session& session, const collie::PropertyType& type, const Values& values);
+    void drawAssets(Session& session, const TextureLookup& textures);
 
-    const TextureLookup* textures_ = nullptr;
-    ImGuiID listId_ = 0;  // the list that is being shown
+    PropertyControls controls_;
     std::string search_;
 };
 

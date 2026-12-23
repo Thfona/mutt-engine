@@ -26,6 +26,7 @@ private:
     friend class RenderingService;
     std::string name_ = "default";
     mutable int index_ = -1;
+    mutable int settingsVersion_ = 0;  // that the index belongs to
 };
 
 // Draws an image, or a part of it, at the position of its object. See docs/specs/dalmatian.md §2.

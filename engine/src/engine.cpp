@@ -63,17 +63,32 @@ Result<void> Engine::start(EngineOptions options) {
     }
     MUTT_TRY(assets_->checkLoaders());
 
-    for (const auto& module : modules_) {
-        const std::string_view name = module->projectSection();
-        auto result = module->configure(name.empty() ? collie::Value(collie::Object()) : project_.section(name));
-        if (!result) {
-            return std::move(result).error().withContext("could not start the module " + std::string(module->name()));
-        }
-    }
+    MUTT_TRY(configure(project_));
     for (const std::string& name : missingModules()) {
         MUTT_LOG_WARN("engine", "the project needs the module \"{}\", which is not part of this program", name);
     }
     return assets_->openIndex(options.indexSource);
+}
+
+Result<void> Engine::configure(const Project& project) {
+    for (const auto& module : modules_) {
+        const std::string_view name = module->projectSection();
+        auto result = module->configure(name.empty() ? collie::Value(collie::Object()) : project.section(name));
+        if (!result) {
+            return std::move(result).error().withContext("could not start the module " + std::string(module->name()));
+        }
+    }
+    return {};
+}
+
+Result<void> Engine::setProject(Project project) {
+    if (auto result = configure(project); !result) {
+        const auto restored = configure(project_);
+        MUTT_ASSERT_MSG(restored.ok(), "settings that worked before are refused");
+        return result;
+    }
+    project_ = std::move(project);
+    return {};
 }
 
 Engine::~Engine() {

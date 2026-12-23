@@ -74,6 +74,8 @@ bool matchesSearch(std::string_view name, std::string_view search);
 
 // The entries of a list that a property names with Attr::choices, such as "renderLayers". Empty if it is unknown.
 std::vector<std::string> namedChoices(Engine& engine, std::string_view list);
+// The entry that a value means, which has another name if a layer was renamed.
+std::string currentChoice(Engine& engine, std::string_view list, const std::string& value);
 
 struct ReferenceChoice {
     std::string label;

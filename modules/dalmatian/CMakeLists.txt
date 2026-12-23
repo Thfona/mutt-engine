@@ -11,6 +11,7 @@ mutt_add_module(dalmatian
     src/sdl_gpu_device.cpp
     src/sprite_renderer.cpp
     src/texture.cpp
+    src/texture_packer.cpp
   DEPENDS basenji beagle newfoundland collie labrador corgi
   PRIVATE_LIBRARIES SDL3::SDL3 mutt_newfoundland_interop)
 
@@ -29,6 +30,7 @@ mutt_add_tests(dalmatian
   SOURCES
     tests/camera_tests.cpp
     tests/rendering_tests.cpp
+    tests/texture_packer_tests.cpp
     tests/texture_tests.cpp)
 
 # Needs a GPU, or a software one.

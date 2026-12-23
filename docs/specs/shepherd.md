@@ -60,14 +60,15 @@ One window has a page for each section of `project.mutt`:
 
 | Page | Special controls |
 |---|---|
+| Project | Name and first scene |
 | Window, Time | Ordinary property controls |
 | Rendering | Drawing layers, reordered by dragging |
 | Physics | Gravity, collision layers, and a grid showing which layers interact |
 | Input | Actions and bindings. **Press a key** records the next key, mouse button, or gamepad input |
 
-Changes are undoable and apply the next time the game is played.
+Changes are saved at once, undoable, and apply the next time the game is played. Settings that a module refuses change nothing, and the reason is shown.
 
-**Renaming a layer** would break every scene that uses the old name. The project file therefore keeps the old name as an alias, which is still accepted when loading. A scene switches to the new name when next saved (DEC-048).
+**Renaming a layer** would break every scene that uses the old name. The project file therefore keeps the old name as an alias, which is still accepted when loading. A scene switches to the new name when next saved (DEC-048). A layer gets its new name when the user leaves the text field, not while typing.
 
 ### 2.3 Projects with C++ modules
 
@@ -102,8 +103,8 @@ Every change goes through a command. A command contains one or more patches, eac
 |---|---|
 | Object | File ID, parent, position among siblings, and the object's serialized data. Either side may be empty, for creation and deletion |
 | Tiles | The changed cells only, with old and new tile numbers |
-| Asset settings | The `.meta`, `.tileset`, `.anim`, or `project.mutt` data |
-| File | A move, rename, creation, or deletion in the project folder |
+| Asset settings | The text of a `.meta`, `.tileset`, `.anim`, or `project.mutt` file |
+| File | A move or rename in the project folder. Creating and importing move something out of the trash folder, and deleting moves it there |
 
 ```cpp
 CommandScope edit(document, "Move Player");
@@ -127,7 +128,9 @@ There is one history for the project, holding up to 500 commands or 256 MB, whic
 
 The scene is marked as changed whenever its position in the history differs from the last save. Undoing back to that point clears the mark.
 
-Asset settings are saved to disk as soon as a command is made, and undo writes them back. Scenes are saved only when asked.
+Asset settings and files are changed on disk as soon as a command is made, and undo changes them back. Scenes are saved only when asked, so a command that only touches files does not mark the scene as changed. It can also be undone while a game runs.
+
+A command that changes files is all or nothing. If another program has moved or changed one of its files since, undo reports this, changes nothing, and forgets the command. Undo therefore never loses the work of another program. Undoing the creation of a file moves it to the trash with everything that was written into it.
 
 ## 4. Panels
 
@@ -221,14 +224,18 @@ Custom controls for special types are described in §9.3.
 Shows the project folder as a tree and a grid with previews.
 
 - Create folders, scenes, scripts, tilesets, and animation clips. New scripts start from a template with `OnStart` and `OnUpdate`.
-- Import by dropping files from outside, or by copying them into the folder with any program.
-- Move and rename, which always takes the `.meta` file along, so references keep working.
+- Import by dropping files from outside, or by copying them into the folder with any program. A dropped file goes into the folder that is shown. It gets a number if its name is taken, and files that no loader knows are left out and named.
+- Move and rename, which always takes the `.meta` file along, so references keep working. The first scene of the project and files that name an asset only by its path are updated. Paths in the code of scripts are not changed, and those scripts are listed.
+- Names that Windows or Linux does not allow are refused.
 - Selecting an asset shows its import settings in the Inspector.
-- **Find uses** lists the scenes and assets that refer to an asset.
+- **Find uses** lists the scenes, assets, and scripts that refer to an asset. Scripts count if they contain its path.
+- Dragging an image, clip, or tileset into the Scene view creates an object that shows it. Assets can also be dropped on properties of the Inspector.
 
-**Deleting** first shows what uses the asset. The file moves to `.mutt-cache/trash`, so deletion can be undone, and is removed for good after 30 days (DEC-044).
+**Deleting** first shows what uses the asset. The file moves to `.mutt-cache/trash`, so deletion can be undone, and is removed for good after 30 days, when the project is opened (DEC-044). The open scene cannot be deleted.
 
-Double-clicking a scene opens it, and tilesets and clips open in their panels. Scripts open in the system's default program for `.lua` files. A preference can set a command instead, such as `code -g {file}:{line}` (DEC-039). Clicking a script error in the Log panel opens that line if a command is set.
+Double-clicking a scene opens it, and tilesets and clips open in their panels. Scripts open in the system's default program for `.lua` files. A preference can set a command instead, such as `code -g {file}:{line}` (DEC-039). Clicking a script error in the Log panel opens that line if a command is set. Images and fonts open in their default programs.
+
+**Preferences** apply to all projects and are kept in the user's data folder: the command for scripts, and the time after which a script is stopped ([husky.md §6.3](husky.md#63-m1-endless-loop-protection)). 0 turns the limit off.
 
 ### 4.6 Tiles
 
@@ -400,6 +407,7 @@ Most tests use the `mutt_shepherd` library without a window.
 - Duplicated groups refer to their own copies.
 - Deleting an object that others refer to, then undoing, restores the references.
 - Moving an asset keeps references working. Deleting and undoing restores the file and its `.meta`.
+- A command whose files another program has changed cannot be undone, and changes nothing. A move that fails halfway is taken back.
 - Opening and saving a project with a missing C++ module changes nothing in the file.
 - In M2: a prefab is created, edited, applied, and reverted, with undo at every step. Overrides on other instances are kept.
 - In M2: killing the editor and opening the project again offers the changes from the last recovery copy. Discarding them changes nothing.

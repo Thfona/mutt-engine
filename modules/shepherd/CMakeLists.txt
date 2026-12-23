@@ -1,6 +1,7 @@
 # All editing logic, without a user interface, so that tests can make real edits. See docs/specs/shepherd.md §1.
 mutt_add_module(shepherd
   SOURCES
+    src/asset_commands.cpp
     src/command.cpp
     src/document.cpp
     src/game_platform.cpp
@@ -9,7 +10,9 @@ mutt_add_module(shepherd
     src/log_view.cpp
     src/object_commands.cpp
     src/play_session.cpp
+    src/preferences.cpp
     src/project_files.cpp
+    src/project_settings.cpp
     src/scene_objects.cpp
     src/scene_queries.cpp
     src/selection.cpp
@@ -47,15 +50,18 @@ add_custom_target(mutt_shepherd_resources DEPENDS "${MUTT_INTERFACE_FONT_HEADER}
 
 # The panels. They only show state and send commands.
 set(MUTT_SHEPHERD_UI_SOURCES
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/assets_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/editor.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/game_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/gui.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/hierarchy_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/inspector_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/log_panel.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/property_controls.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/scene_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/sdl_gui.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/session.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/settings_windows.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/start_screen.cpp")
 
 mutt_add_imgui(mutt_imgui)
@@ -78,13 +84,16 @@ target_link_libraries(shepherd PRIVATE mutt_shepherd_ui mutt_compiler)
 if(MUTT_BUILD_TESTS)
   mutt_add_tests(shepherd
     SOURCES
+      tests/asset_command_tests.cpp
       tests/document_tests.cpp
       tests/history_tests.cpp
       tests/play_tests.cpp
       tests/log_view_tests.cpp
       tests/inspection_tests.cpp
       tests/object_command_tests.cpp
+      tests/preferences_tests.cpp
       tests/project_file_tests.cpp
+      tests/project_settings_tests.cpp
       tests/scene_query_tests.cpp
       tests/transform_tool_tests.cpp
       tests/undo_tests.cpp
@@ -98,6 +107,7 @@ if(MUTT_BUILD_TESTS)
   mutt_add_tests(shepherd TARGET mutt_shepherd_ui_tests
     SOURCES
       tests/ui_driver.cpp
+      tests/ui_asset_tests.cpp
       tests/ui_tests.cpp
       ${MUTT_SHEPHERD_UI_SOURCES}
     LIBRARIES mutt_terrier mutt_imgui_testing mutt_newfoundland_interop mutt_dalmatian_interop)

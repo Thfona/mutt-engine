@@ -43,6 +43,8 @@ void read(const Object& object, std::string_view key, float& target, bool positi
 
 std::string statePath(const std::string& projectFolder) { return joinPath(projectFolder, ".mutt-cache/editor.json"); }
 
+}  // namespace
+
 Object sceneWithCamera() {
     Object component;
     component.set("id", Id64::random().toString());
@@ -56,8 +58,6 @@ Object sceneWithCamera() {
     scene.set("objects", Array{std::move(camera)});
     return scene;
 }
-
-}  // namespace
 
 Result<void> createProject(const FileSystem& files, const std::string& folder, const std::string& name) {
     if (name.find_first_not_of(' ') == std::string::npos) {

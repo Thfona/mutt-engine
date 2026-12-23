@@ -103,6 +103,14 @@ struct Tiles {
         return *map;
     }
 
+    // The top left of what a sprite shows, in pixels of the image, which is a part of a shared texture.
+    static Vec2 pixelOf(const Tilemap& map, const dalmatian::SpriteInstance& sprite) {
+        const dalmatian::TexturePlace& place = map.tileset()->texture()->place();
+        return Vec2{sprite.left * static_cast<float>(place.textureSize.width),
+                    sprite.top * static_cast<float>(place.textureSize.height)} -
+               Vec2{static_cast<float>(place.x), static_cast<float>(place.y)};
+    }
+
     void run(Phase phase) {
         corgi::FrameTime time;
         time.fixedDelta = 1.0f / 60.0f;

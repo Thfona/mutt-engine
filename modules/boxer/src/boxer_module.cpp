@@ -165,9 +165,18 @@ void BoxerModule::registerTypes(collie::TypeRegistry& registry) {
     registerEvent<TriggerEnd>(registry, "TriggerEnd", "A collider leaves a trigger.");
 }
 
-Result<void> BoxerModule::configure(const collie::Value& section) {
-    MUTT_TRY_ASSIGN(settings_, collie::readStruct<PhysicsSettings>(*registry_, section, "physics"));
-    const auto& layers = settings_.layers;
+Result<PhysicsSettings> readPhysicsSettings(const collie::TypeRegistry& registry, const collie::Value& section) {
+    const collie::Object* object = section.asObject();
+    collie::Object data = object ? *object : collie::Object();
+    auto aliases = collie::takeAliases(data);
+    if (!aliases) {
+        return std::move(aliases).error().withContext("physics");
+    }
+    MUTT_TRY_ASSIGN(PhysicsSettings settings,
+                    collie::readStruct<PhysicsSettings>(registry, object ? collie::Value(std::move(data)) : section,
+                                                        "physics"));
+    settings.aliases = std::move(aliases).value();
+    const auto& layers = settings.layers;
     if (layers.empty() || layers.size() > 32) {
         return Error(ErrorCode::InvalidData, "physics.layers must have 1 to 32 names");
     }
@@ -176,17 +185,26 @@ Result<void> BoxerModule::configure(const collie::Value& section) {
             return Error(ErrorCode::InvalidData, std::format("physics.layers contains an empty or repeated name: \"{}\"", *it));
         }
     }
-    for (const auto& pair : settings_.ignore) {
+    if (auto checked = collie::checkAliases(settings.aliases, layers); !checked) {
+        return std::move(checked).error().withContext("physics");
+    }
+    for (auto& pair : settings.ignore) {
         if (pair.size() != 2) {
             return Error(ErrorCode::InvalidData, "each entry of physics.ignore must have two layer names");
         }
-        for (const std::string& layer : pair) {
+        for (std::string& layer : pair) {
+            layer = std::string(collie::currentName(settings.aliases, layer));
             if (std::ranges::find(layers, layer) == layers.end()) {
                 return Error(ErrorCode::InvalidData,
                              std::format("physics.ignore uses the layer \"{}\", which is not in physics.layers", layer));
             }
         }
     }
+    return settings;
+}
+
+Result<void> BoxerModule::configure(const collie::Value& section) {
+    MUTT_TRY_ASSIGN(settings_, readPhysicsSettings(*registry_, section));
     return {};
 }
 

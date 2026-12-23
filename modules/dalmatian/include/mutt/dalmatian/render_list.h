@@ -46,7 +46,7 @@ struct Material {
     ProgramId program = ProgramId::None;
     friend bool operator==(const Material&, const Material&) = default;
 
-    static Material of(const Texture& texture) { return {texture.id(), texture.filter(), texture.wrap()}; }
+    static Material of(const Texture& texture) { return {texture.place().texture, texture.filter(), texture.wrap()}; }
 };
 
 // A run of sprites that share one place in the drawing order.
@@ -77,8 +77,9 @@ private:
     std::vector<SpriteInstance> instances_;
 };
 
-// Makes an instance from a local rectangle in world units and a region of the texture in pixels, with Y down.
-SpriteInstance makeSprite(const Affine2& world, const Rect& local, const Rect& region, PixelSize texture, Color tint,
+// Makes an instance from a local rectangle in world units and a region of the image in pixels, with Y down. Unless the
+// image repeats, the parts of a region outside it are left out. It must not be kept when the place of the texture changes.
+SpriteInstance makeSprite(const Affine2& world, Rect local, Rect region, const Texture& texture, Color tint,
                           bool flipX = false, bool flipY = false);
 
 }  // namespace mutt::dalmatian

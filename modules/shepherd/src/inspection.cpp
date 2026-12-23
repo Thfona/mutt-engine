@@ -286,16 +286,25 @@ bool matchesSearch(std::string_view name, std::string_view search) {
 
 std::vector<std::string> namedChoices(Engine& engine, std::string_view list) {
     if (list == "renderLayers") {
-        const auto settings = collie::readStruct<dalmatian::RenderingSettings>(
-            engine.registry(), engine.project().section("rendering"), "rendering");
+        const auto settings =
+            dalmatian::readRenderingSettings(engine.registry(), engine.project().section("rendering"));
         return settings ? settings->layers : std::vector<std::string>();
     }
     if (list == "collisionLayers") {
-        const auto settings = collie::readStruct<boxer::PhysicsSettings>(engine.registry(),
-                                                                         engine.project().section("physics"), "physics");
+        const auto settings = boxer::readPhysicsSettings(engine.registry(), engine.project().section("physics"));
         return settings ? settings->layers : std::vector<std::string>();
     }
     return {};
+}
+
+std::string currentChoice(Engine& engine, std::string_view list, const std::string& value) {
+    if (list != "renderLayers" && list != "collisionLayers") {
+        return value;
+    }
+    const auto section = engine.project().section(list == "renderLayers" ? "rendering" : "physics");
+    collie::Object data = section.asObject() ? *section.asObject() : collie::Object();
+    const auto aliases = collie::takeAliases(data);
+    return aliases ? collie::currentName(*aliases, value) : value;
 }
 
 std::vector<ReferenceChoice> referenceChoices(const SceneObjects& scene, const collie::PropertyType& type) {

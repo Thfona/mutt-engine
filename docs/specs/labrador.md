@@ -123,19 +123,19 @@ Atomic writing itself is available from M0 through Newfoundland. NFR-007 require
 | `wrap` | `clamp` | `clamp` or `repeat` |
 | `pack` | `true` | Allow [texture packing](dalmatian.md#71-m1-texture-packing) |
 
-**Cache.** A loader can offer a slower `import` step that turns a source file into a form that loads faster. Results are stored in `.mutt-cache/imported`, keyed by the source file's hash, its settings, and the loader's version. The cache can be deleted at any time. No M1 asset needs this step, but audio and custom shaders will.
+**Cache.** A loader can offer a slower `import` step that turns a source file into a form that loads faster. Results are stored in `.mutt-cache/imported`, keyed by the source file's hash, its settings, and the loader's version. The cache can be deleted at any time. No M1 asset needs this step, so it is built with the first one that does, which is audio or custom shaders.
 
-**Detecting changes.** SDL has no way to watch folders, so Shepherd compares file sizes and modification times once a second, and at once when its window gains focus (DEC-043). A file is processed when it has not changed between two checks, so half-written files are not read.
+**Detecting changes.** SDL has no way to watch folders, so Shepherd compares file sizes and modification times once a second, and at once when its window gains focus (DEC-043). A file is processed when it has not changed between two checks, so half-written files are not read. When a file has changed, its `.meta` file is read again as well, because `.meta` files that were made together can have the same size and time. The folder is read on another thread, because listing thousands of files takes longer than a frame. Everything else happens on the main thread, between frames.
 
 | Change on disk | Response |
 |---|---|
 | Source or `.meta` file changed | Reload the asset |
-| New file | Create its `.meta` file and add it to the index |
+| New file | Create its `.meta` file and add it to the index. References to it that were made earlier find it |
 | File and `.meta` moved together | Update the path. References keep working |
 | File removed | References show the placeholder, and a warning lists what used it |
 | `.meta` without its source file | Warning. It is kept, in case the file returns |
 
-**Replacing a loaded asset.** Existing references see the new version from the start of the next frame. Anything built from the old one, such as tile outlines, is told to rebuild. If the new version fails to load, the old one stays, and the error is logged.
+**Replacing a loaded asset.** Existing references see the new version from the start of the next frame. Assets that depend on it are loaded again too. Each version has a number, and anything built from an older one, such as tile outlines, is built again. If the new version fails to load, the old one stays, and the error is logged.
 
 **Checking a project.** When a project opens, every reference in its scenes and assets is checked. Missing assets are logged with the file that refers to them.
 

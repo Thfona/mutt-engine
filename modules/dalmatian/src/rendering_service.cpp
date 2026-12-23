@@ -30,7 +30,7 @@ public:
             }
             list.add({service_.layerIndex(sprite.layerName(), sprite), sprite.order(), sprite.creationIndex()},
                      Material::of(*texture),
-                     makeSprite(matrix, local, sprite.usedRegion(), texture->size(), sprite.tint(), sprite.flipX(),
+                     makeSprite(matrix, local, sprite.usedRegion(), *texture, sprite.tint(), sprite.flipX(),
                                 sprite.flipY()));
         });
     }
@@ -68,10 +68,42 @@ RenderingService::RenderingService(corgi::World& world, Renderer2D& renderer, co
     addSource(std::make_unique<SpriteSource>(*this));
 }
 
+Result<RenderingSettings> readRenderingSettings(const collie::TypeRegistry& registry, const collie::Value& section) {
+    const collie::Object* object = section.asObject();
+    collie::Object data = object ? *object : collie::Object();
+    auto aliases = collie::takeAliases(data);
+    if (!aliases) {
+        return std::move(aliases).error().withContext("rendering");
+    }
+    MUTT_TRY_ASSIGN(RenderingSettings settings,
+                    collie::readStruct<RenderingSettings>(registry, object ? collie::Value(std::move(data)) : section,
+                                                          "rendering"));
+    settings.aliases = std::move(aliases).value();
+    const auto& layers = settings.layers;
+    if (layers.empty()) {
+        return Error(ErrorCode::InvalidData, "rendering.layers must have at least one name");
+    }
+    for (auto it = layers.begin(); it != layers.end(); ++it) {
+        if (it->empty() || std::find(layers.begin(), it, *it) != it) {
+            return Error(ErrorCode::InvalidData,
+                         std::format("rendering.layers contains an empty or repeated name: \"{}\"", *it));
+        }
+    }
+    if (auto checked = collie::checkAliases(settings.aliases, layers); !checked) {
+        return std::move(checked).error().withContext("rendering");
+    }
+    return settings;
+}
+
+void RenderingService::setSettings(const RenderingSettings& settings) {
+    settings_ = settings;
+    ++settingsVersion_;
+}
+
 int RenderingService::layerIndex(const LayerName& layer, const corgi::Component& user) const {
-    if (layer.index_ < 0) {
+    if (layer.index_ < 0 || layer.settingsVersion_ != settingsVersion_) {
         const auto& layers = settings_.layers;
-        auto it = std::ranges::find(layers, layer.name());
+        auto it = std::ranges::find(layers, collie::currentName(settings_.aliases, layer.name()));
         if (it == layers.end()) {
             MUTT_LOG_ERROR("dalmatian", "\"{}\" uses the render layer \"{}\", which is not in the project file",
                            user.gameObject().name(), layer.name());
@@ -79,6 +111,7 @@ int RenderingService::layerIndex(const LayerName& layer, const corgi::Component&
             it = it == layers.end() ? layers.begin() : it;
         }
         layer.index_ = static_cast<int>(it - layers.begin());
+        layer.settingsVersion_ = settingsVersion_;
     }
     return layer.index_;
 }

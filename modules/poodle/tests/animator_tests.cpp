@@ -147,3 +147,14 @@ TEST_CASE("an animator brings its sprite and keeps it") {
     CHECK(shown(*animator) == 0);
     CHECK_FALSE(animator->gameObject().getComponent<dalmatian::SpriteRenderer>()->destroy().ok());
 }
+
+TEST_CASE("an animation shows the new frames after its clip was changed on disk, even if it has stopped") {
+    Animation scene;
+    Animator& animator = scene.animator(scene.clip("walk.anim", {"0.1", "0.1", "0.1"}, false));
+    scene.begin();
+    scene.frame(1.0f);
+    CHECK(shown(animator) == 2);
+    scene.clip("walk.anim", {"0.1", "0.1"}, false);
+    scene.frame(0.1f);
+    CHECK(shown(animator) == 1);
+}

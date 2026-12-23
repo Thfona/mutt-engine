@@ -39,6 +39,8 @@ public:
     std::unique_ptr<corgi::World> createWorld(corgi::WorldMode mode = corgi::WorldMode::Play);
 
     const Project& project() const { return project_; }
+    // Takes over new settings, for the editor. Worlds that exist keep the old ones. After an error, nothing has changed.
+    Result<void> setProject(Project project);
     // The modules that the project lists and this program was built without. Their components are kept, but do nothing.
     std::vector<std::string> missingModules() const;
     const collie::TypeRegistry& registry() const { return registry_; }
@@ -48,6 +50,7 @@ public:
 private:
     explicit Engine(newfoundland::Platform& platform) : platform_(platform), loop_(platform) {}
     Result<void> start(EngineOptions options);
+    Result<void> configure(const Project& project);
 
     newfoundland::Platform& platform_;
     greyhound::GameLoop loop_;

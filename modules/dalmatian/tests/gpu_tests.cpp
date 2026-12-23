@@ -120,6 +120,43 @@ TEST_CASE("a region never shows its neighbours, at any scale and position") {
     CHECK(same(scene.at(pixels, 32, 32), {0, 255, 0, 255}));
 }
 
+TEST_CASE("images look the same whether they share a texture or not") {
+    const std::string filter = GENERATE("nearest", "linear");
+    CAPTURE(filter);
+    const auto picture = [&](const std::string& pack) {
+        Scene scene;
+        for (int i = 0; i < 24; ++i) {
+            // Transparent on one side, so that a neighbour would show.
+            Image image = solid(9 + i % 7, 20 - i % 5, Color{static_cast<float>(i) / 24.0f, 0.5f, 1, 1});
+            for (int y = 0; y < image.size.height; ++y) {
+                setPixel(image, 0, y, {1, 1, 0, 0.25f});
+                setPixel(image, y % image.size.width, y, {0, 0, 0, 0});
+            }
+            char id[33];
+            std::snprintf(id, sizeof(id), "%032x", i + 1);
+            const auto texture = scene.texture(
+                "image" + std::to_string(i) + ".png", image,
+                R"({"format": "mutt.meta", "version": 1, "id": ")" + std::string(id) +
+                    R"(", "importer": "texture", "settings": {"filter": ")" + filter + R"(", "pack": )" + pack + "}}");
+            // At odd places and angles, because a pixel exactly between two of the image can show either of them.
+            SpriteRenderer& sprite = scene.sprite(
+                texture, {static_cast<float>(i % 6) * 0.6137f - 1.5071f, static_cast<float>(i / 6) * 0.7319f - 1.1093f});
+            sprite.transform().setRotation(static_cast<float>(i) * 15.37f + 3.1f);
+            sprite.transform().setScale({1.0f + static_cast<float>(i) * 0.1f, 2.2f - static_cast<float>(i) * 0.05f});
+            sprite.setFlipX(i % 2 == 0);
+        }
+        return scene.draw({160, 120});
+    };
+    const auto shared = picture("true");
+    const auto alone = picture("false");
+    int different = 0;
+    for (std::size_t i = 0; i < shared.size(); ++i) {
+        different += std::abs(std::to_integer<int>(shared[i]) - std::to_integer<int>(alone[i])) > 2 ? 1 : 0;
+    }
+    // The same limit as for reference images: 0.1% of the pixels.
+    CHECK(different <= 160 * 120 * 4 / 1000);
+}
+
 TEST_CASE("the same scene is correct in targets with different sizes and pixel formats") {
     Scene scene;
     const auto image = scene.texture("orange.png", solid(32, 32, Color{1, 0.5f, 0, 1}));

@@ -111,7 +111,7 @@ public:
 | A world is created | `addSystems` on every module |
 | Exit | Worlds are destroyed, then `shutdown` runs in reverse order |
 
-If `configure` fails, startup stops with that error. A module with a section missing from the project file receives an empty object and uses its defaults.
+If `configure` fails, startup stops with that error. The editor calls it again when the project settings change. The new settings are for worlds that are created later, and an error leaves the old ones in place. A module with a section missing from the project file receives an empty object and uses its defaults.
 
 Built-in modules that need a device receive it through their constructor. For example, `Engine` creates Vizsla with the `Platform` and Dalmatian with the `Platform` and a `GpuDevice`. No module looks these up globally.
 

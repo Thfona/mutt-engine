@@ -1,6 +1,7 @@
 #include "mutt/labrador/asset_manager.h"
 
 #include <algorithm>
+#include <chrono>
 #include <format>
 
 #include "mutt/beagle/log.h"
@@ -73,16 +74,31 @@ Result<void> AssetManager::openIndex(IndexSource source) {
         MUTT_TRY_ASSIGN(index_, AssetIndex::load(files_, folders_.project));
         return {};
     }
-    MUTT_TRY_ASSIGN(index_, AssetIndex::scan(files_, folders_.project,
-                                             [this](std::string_view extension) { return importerFor(extension); }));
+    MUTT_TRY_ASSIGN(ProjectListing listing, ProjectListing::read(files_, folders_.project));
+    scanned_ = true;
+    seen_ = listing;
+    apply(std::move(listing));
     return index_.save(files_, folders_.project);
+}
+
+std::string AssetManager::typeOf(std::string_view path) const {
+    const AssetEntry* entry = index_.find(path);
+    const ErasedLoader* loader = entry ? findLoader(entry->importer) : nullptr;
+    return loader ? loader->typeName : std::string();
+}
+
+std::string AssetManager::settingsTypeOf(std::string_view path) const {
+    const AssetEntry* entry = index_.find(path);
+    const ErasedLoader* loader = entry ? findLoader(entry->importer) : nullptr;
+    return loader ? loader->settingsType : std::string();
 }
 
 void AssetManager::addBuiltIn(std::string name, std::span<const std::byte> bytes) {
     builtIn_.insert_or_assign("engine://" + name, bytes);
 }
 
-Result<AssetEntry> AssetManager::resolve(const collie::AssetReference& reference, std::string_view typeName) const {
+Result<AssetEntry> AssetManager::resolve(const collie::AssetReference& reference, std::string_view typeName,
+                                         bool quiet) const {
     const AssetEntry* entry = reference.id ? index_.find(reference.id) : nullptr;
     if (!entry && reference.path.empty()) {
         return Error(ErrorCode::NotFound, std::format("no asset has the ID {}", reference.id.toString()));
@@ -96,7 +112,7 @@ Result<AssetEntry> AssetManager::resolve(const collie::AssetReference& reference
             return AssetEntry{{}, reference.path, importerFor(extensionOf(reference.path)), {}};
         }
         entry = index_.find(reference.path);
-        if (entry && reference.id) {
+        if (entry && reference.id && !quiet) {
             MUTT_LOG_WARN("labrador", "no asset has the ID {}, so {} is used by its path", reference.id.toString(),
                           reference.path);
         }
@@ -126,23 +142,21 @@ std::shared_ptr<AssetSlot> AssetManager::loadUntyped(const collie::AssetReferenc
         MUTT_LOG_ERROR("labrador", "could not load {}: {}{}", path, error.text(),
                        requester.empty() ? "" : std::format(" (requested by {})", requester));
     };
-    const auto usePlaceholder = [&](AssetSlot& slot) {
-        for (const ErasedLoader& loader : loaders_) {
-            if (loader.typeName == typeName) {
-                slot.object_ = loader.placeholder();
-            }
-        }
-    };
-
     auto entry = resolve(reference, typeName);
     if (!entry) {
+        report(reference.path.empty() ? "an asset" : reference.path, entry.error());
+        for (const auto& slot : allSlots()) {
+            if (!slot->found_ && slot->id_ == reference.id && slot->path_ == reference.path &&
+                slot->typeName_ == typeName) {
+                return slot;
+            }
+        }
         auto slot = std::make_shared<AssetSlot>();
         slot->id_ = reference.id;
         slot->path_ = reference.path;
         slot->typeName_ = typeName;
-        report(reference.path.empty() ? "an asset" : reference.path, entry.error());
         usePlaceholder(*slot);
-        // It is not shared, so that a later request finds the file if it has appeared.
+        slots_.insert(slot);
         return slot;
     }
 
@@ -159,9 +173,8 @@ std::shared_ptr<AssetSlot> AssetManager::loadUntyped(const collie::AssetReferenc
     slot->id_ = entry->id;
     slot->path_ = entry->path;
     slot->typeName_ = typeName;
+    slot->found_ = true;
     byPath_.emplace(entry->path, slots_.insert(slot));
-    const auto stamp = stampOf(entry->path);
-    watches_[entry->path] = {stamp, stamp};
     slot->loading_ = true;
     auto result = loadInto(*slot, *entry);
     slot->loading_ = false;
@@ -176,19 +189,83 @@ std::shared_ptr<AssetSlot> AssetManager::loadUntyped(const collie::AssetReferenc
 
 Result<void> AssetManager::loadInto(AssetSlot& slot, const AssetEntry& entry) {
     const ErasedLoader* loader = findLoader(entry.importer);
-    if (!loader) {
+    if (!loader || loader->typeName != slot.typeName_) {
         return Error(ErrorCode::Unsupported, "no loader reads this kind of file");
     }
     MUTT_TRY_ASSIGN(const std::vector<std::byte> bytes, readFile(entry.path));
     MUTT_TRY_ASSIGN(const Finish finish, loader->decode(bytes, entry.settings));
     LoadContext context(*this, slot);
     MUTT_TRY_ASSIGN(slot.object_, finish(context));
+    ++slot.version_;
     return {};
 }
 
-std::optional<FileStamp> AssetManager::stampOf(const std::string& path) const {
-    const auto parsed = parseVirtualPath(path);
-    return parsed && parsed->root == Root::Res ? files_.stamp(joinPath(folders_.project, parsed->relative)) : std::nullopt;
+void AssetManager::usePlaceholder(AssetSlot& slot) const {
+    const auto loader = std::ranges::find(loaders_, slot.typeName_, &ErasedLoader::typeName);
+    slot.object_ = loader != loaders_.end() ? loader->placeholder() : nullptr;
+    ++slot.version_;
+}
+
+std::vector<std::shared_ptr<AssetSlot>> AssetManager::allSlots() const {
+    std::vector<std::shared_ptr<AssetSlot>> all;
+    slots_.forEach([&](Handle<AssetSlot>, const std::shared_ptr<AssetSlot>& slot) { all.push_back(slot); });
+    return all;
+}
+
+// --- Changes on disk ---
+
+Result<void> AssetManager::reloadOne(AssetSlot& slot) {
+    MUTT_TRY_ASSIGN(const AssetEntry entry, resolve({{}, slot.path_}, slot.typeName_));
+    auto dependencies = std::exchange(slot.dependencies_, {});
+    slot.loading_ = true;
+    auto result = loadInto(slot, entry);
+    slot.loading_ = false;
+    if (!result) {
+        slot.dependencies_ = std::move(dependencies);
+        return result;
+    }
+    slot.loaded_ = true;
+    return {};
+}
+
+std::vector<std::string> AssetManager::reloadAll(std::unordered_set<AssetSlot*> wanted) {
+    const auto slots = allSlots();
+    const auto needs = [&](const AssetSlot& slot) {
+        return std::ranges::any_of(slot.dependencies_, [&](const auto& other) { return wanted.contains(other.get()); });
+    };
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (const auto& slot : slots) {
+            if (slot->found_ && !wanted.contains(slot.get()) && needs(*slot)) {
+                grew = wanted.insert(slot.get()).second;
+            }
+        }
+    }
+    std::vector<std::string> loaded;
+    const auto load = [&](const auto& self, const std::shared_ptr<AssetSlot>& slot) -> void {
+        if (!wanted.erase(slot.get())) {
+            return;  // not wanted, or done
+        }
+        // A copy, because loading replaces the list.
+        for (const auto dependencies = slot->dependencies_; const auto& dependency : dependencies) {
+            self(self, dependency);
+        }
+        if (!slot->found_) {
+            return;  // only here for what depends on it
+        }
+        if (const auto result = reloadOne(*slot); result) {
+            loaded.push_back(slot->path_);
+        } else {
+            MUTT_LOG_ERROR("labrador", "could not load the new version of {}: {}.{}", slot->path_,
+                           result.error().text(), slot->loaded_ ? " The old one is still used" : "");
+        }
+    };
+    for (const auto& slot : slots) {
+        load(load, slot);
+    }
+    std::ranges::sort(loaded);
+    loaded.erase(std::ranges::unique(loaded).begin(), loaded.end());
+    return loaded;
 }
 
 Result<void> AssetManager::reload(const std::string& path) {
@@ -197,55 +274,197 @@ Result<void> AssetManager::reload(const std::string& path) {
     if (it == byPath_.end()) {
         return {};
     }
-    // The stamp is taken first, so that a change during the load is found by the next check.
-    const auto stamp = stampOf(path);
-    watches_[path] = {stamp, stamp};
     const std::shared_ptr<AssetSlot> slot = *slots_.get(it->second);
-    MUTT_TRY_ASSIGN(const AssetEntry entry, resolve({{}, path}, slot->typeName_));
-    auto dependencies = std::exchange(slot->dependencies_, {});
-    slot->loading_ = true;
-    auto result = loadInto(*slot, entry);
-    slot->loading_ = false;
-    if (!result) {
-        slot->dependencies_ = std::move(dependencies);
-        return result;
+    MUTT_TRY(reloadOne(*slot));
+    std::unordered_set<AssetSlot*> dependents;
+    for (const auto& other : allSlots()) {
+        if (other != slot && other->path_ == path && other->found_) {
+            other->object_ = slot->object_;
+            ++other->version_;
+        }
+        if (std::ranges::find(other->dependencies_, slot) != other->dependencies_.end()) {
+            dependents.insert(other.get());
+        }
     }
-    slot->loaded_ = true;
+    reloadAll(std::move(dependents));
     return {};
 }
 
-std::vector<std::string> AssetManager::reloadChanged(std::string_view typeName) {
-    std::vector<std::string> ready;
-    slots_.forEach([&](Handle<AssetSlot>, const std::shared_ptr<AssetSlot>& slot) {
-        if (slot->typeName() != typeName) {
+FileChanges AssetManager::update() {
+    MUTT_ASSERT_MAIN_THREAD();
+    return scanned_ ? compare(ProjectListing::read(files_, folders_.project)) : FileChanges();
+}
+
+void AssetManager::startUpdate() {
+    MUTT_ASSERT_MAIN_THREAD();
+    if (scanned_ && !reading_.valid()) {
+        readingIsOld_ = false;
+        reading_ = std::async(std::launch::async, [&files = files_, folder = folders_.project] {
+            return ProjectListing::read(files, folder);
+        });
+    }
+}
+
+std::optional<FileChanges> AssetManager::finishUpdate(bool wait) {
+    MUTT_ASSERT_MAIN_THREAD();
+    if (!reading_.valid() || (!wait && reading_.wait_for(std::chrono::seconds(0)) != std::future_status::ready)) {
+        return std::nullopt;
+    }
+    auto read = reading_.get();
+    return readingIsOld_ ? FileChanges() : compare(std::move(read));
+}
+
+FileChanges AssetManager::compare(Result<ProjectListing> read) {
+    if (!read) {
+        beagle::logger().writeRepeating("labrador.update", beagle::Severity::Error, "labrador", read.error().text());
+        return {};
+    }
+    ProjectListing now = std::move(read).value();
+    ProjectListing next = listing_;
+    next.folders = now.folders;
+    for (const auto& [path, stamp] : now.files) {
+        const auto before = seen_.files.find(path);
+        if (before != seen_.files.end() && before->second == stamp) {
+            next.files.insert_or_assign(path, stamp);
+        }
+    }
+    std::erase_if(next.files, [&](const auto& file) {
+        const std::string& path = file.first;
+        // A file that is missing for a moment is often being replaced.
+        const bool gone = !now.files.contains(path) && !seen_.files.contains(path);
+        // A new file waits for its .meta file, or it would get another one.
+        const bool waits = !listing_.files.contains(path) && now.files.contains(path + ".meta") &&
+                           !next.files.contains(path + ".meta");
+        return gone || waits;
+    });
+    seen_ = std::move(now);
+    return next == listing_ ? FileChanges() : takeOver(std::move(next));
+}
+
+FileChanges AssetManager::refresh() {
+    MUTT_ASSERT_MAIN_THREAD();
+    auto listing = ProjectListing::read(files_, folders_.project);
+    if (!scanned_ || !listing) {
+        MUTT_LOG_ERROR("labrador", "the project folder could not be read: {}",
+                       listing ? "it uses a saved index" : listing.error().text());
+        return {};
+    }
+    seen_ = *listing;
+    return takeOver(std::move(listing).value());
+}
+
+Result<FileChanges> AssetManager::writeSettings(const std::string& path, collie::Object settings) {
+    const AssetEntry* entry = index_.find(path);
+    if (!entry || !entry->id) {
+        return Error(ErrorCode::NotFound, "there is no asset " + path + " that can have settings");
+    }
+    MUTT_TRY_ASSIGN(const VirtualPath parsed, parseVirtualPath(path));
+    AssetEntry changed = *entry;
+    changed.settings = std::move(settings);
+    MUTT_TRY(files_.writeAtomic(joinPath(folders_.project, parsed.relative) + ".meta", metaText(changed)));
+    return refresh();
+}
+
+FileChanges AssetManager::apply(ProjectListing listing) {
+    readingIsOld_ = true;
+    const ProjectListing found = listing;
+    AssetIndex next = AssetIndex::build(
+        files_, folders_.project, listing, [this](std::string_view extension) { return importerFor(extension); },
+        &index_);
+    // The .meta files that were just made are no news to the next check.
+    for (const auto& file : listing.files) {
+        if (!found.files.contains(file.first)) {
+            seen_.files.insert(file);
+        }
+    }
+    const AssetIndex before = std::exchange(index_, std::move(next));
+    const ProjectListing filesBefore = std::exchange(listing_, std::move(listing));
+    const auto stamp = [](const ProjectListing& files, std::string_view path) {
+        const auto found = files.files.find(path.substr(std::string_view("res://").size()));
+        return found != files.files.end() ? std::optional(found->second) : std::nullopt;
+    };
+    const auto isSame = [&](const AssetEntry& old, const AssetEntry& entry) {
+        return old.importer == entry.importer && old.settings == entry.settings &&
+               stamp(filesBefore, old.path) == stamp(listing_, entry.path);
+    };
+
+    FileChanges changes;
+    std::unordered_map<std::string, std::string> moved;
+    for (const auto& [path, old] : before.entries()) {
+        const AssetEntry* entry = old.id ? index_.find(old.id) : nullptr;
+        if (entry && entry->path != path) {
+            changes.moved.emplace_back(path, entry->path);
+            moved.emplace(path, entry->path);
+        } else if (!index_.find(path)) {
+            changes.removed.push_back(path);
+        }
+    }
+    for (const auto& [path, entry] : index_.entries()) {
+        const bool cameFromElsewhere = entry.id && before.find(entry.id);
+        if (!before.find(path) && !cameFromElsewhere) {
+            changes.added.push_back(path);
+        }
+    }
+
+    std::unordered_set<AssetSlot*> outdated;
+    byPath_.clear();
+    slots_.forEach([&](Handle<AssetSlot> handle, const std::shared_ptr<AssetSlot>& slot) {
+        if (slot->path_.starts_with("engine://") && slot->found_) {
+            byPath_.emplace(slot->path_, handle);
             return;
         }
-        Watch& watch = watches_[slot->path()];
-        const auto now = stampOf(slot->path());
-        // A file that is missing for a moment is often being replaced.
-        if (now && now != watch.read && now == watch.seen) {
-            ready.push_back(slot->path());
+        if (!slot->found_) {
+            // A file for a reference that had none.
+            const auto entry = resolve({slot->id_, slot->path_}, slot->typeName_, true);
+            if (!entry) {
+                return;
+            }
+            slot->found_ = true;
+            slot->id_ = entry->id;
+            slot->path_ = entry->path;
+            outdated.insert(slot.get());
+            byPath_.emplace(slot->path_, handle);
+            return;
         }
-        watch.seen = now;
-    });
-    std::ranges::sort(ready);
-    std::erase_if(ready, [&](const std::string& path) {
-        const auto result = reload(path);
-        if (!result) {
-            MUTT_LOG_ERROR("labrador", "could not load the new version of {}: {}. The old one is still used", path,
-                           result.error().text());
+        const AssetEntry* old = before.find(slot->path_);
+        const auto target = moved.find(slot->path_);
+        const AssetEntry* entry = index_.find(target != moved.end() ? target->second : slot->path_);
+        if (!entry) {
+            slot->found_ = false;
+            slot->loaded_ = false;
+            slot->dependencies_.clear();
+            usePlaceholder(*slot);
+            outdated.insert(slot.get());
+            return;
         }
-        return !result;
+        slot->path_ = entry->path;
+        slot->id_ = entry->id;
+        if (!old || !isSame(*old, *entry)) {
+            outdated.insert(slot.get());
+        }
+        byPath_.emplace(slot->path_, handle);
     });
-    return ready;
+    changes.loaded = reloadAll(std::move(outdated));
+    return changes;
+}
+
+FileChanges AssetManager::takeOver(ProjectListing listing) {
+    FileChanges changes = apply(std::move(listing));
+    if (const auto saved = index_.save(files_, folders_.project); !saved) {
+        MUTT_LOG_ERROR("labrador", "{}", saved.error().text());
+    }
+    return changes;
 }
 
 Handle<AssetSlot> AssetManager::findHandle(const AssetSlot* slot) const {
     if (!slot) {
         return {};
     }
-    const auto it = byPath_.find(slot->path());
-    return it != byPath_.end() && slots_.get(it->second)->get() == slot ? it->second : Handle<AssetSlot>{};
+    Handle<AssetSlot> found;
+    slots_.forEach([&](Handle<AssetSlot> handle, const std::shared_ptr<AssetSlot>& other) {
+        found = other.get() == slot ? handle : found;
+    });
+    return found;
 }
 
 void AssetManager::collect() {
@@ -259,11 +478,16 @@ void AssetManager::collect() {
             }
         });
         for (const Handle<AssetSlot> handle : unused) {
-            byPath_.erase((*slots_.get(handle))->path());
-            watches_.erase((*slots_.get(handle))->path());
+            const auto it = byPath_.find((*slots_.get(handle))->path());
+            if (it != byPath_.end() && it->second == handle) {
+                byPath_.erase(it);
+            }
             slots_.erase(handle);
             changed = true;
         }
+    }
+    for (const ErasedLoader& loader : loaders_) {
+        loader.collected();
     }
 }
 

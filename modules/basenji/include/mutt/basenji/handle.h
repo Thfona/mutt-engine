@@ -82,6 +82,15 @@ public:
         }
     }
 
+    template <class Function>
+    void forEach(Function&& function) const {
+        for (std::size_t i = 0; i < slots_.size(); ++i) {
+            if (slots_[i].value) {
+                function(HandleType{static_cast<std::uint32_t>(i), slots_[i].generation}, *slots_[i].value);
+            }
+        }
+    }
+
 private:
     struct Slot {
         std::uint32_t generation = 1;

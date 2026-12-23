@@ -68,6 +68,10 @@ void Animator::advance(float seconds) {
         playing_ = false;
         return;
     }
+    if (shownVersion_ != clip_.version()) {
+        shownVersion_ = clip_.version();
+        changed_ = true;
+    }
     if (playing_ && !fresh_) {
         const double duration = clip->duration();
         time_ += static_cast<double>(seconds) * static_cast<double>(speed_);

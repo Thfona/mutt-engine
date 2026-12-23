@@ -620,6 +620,7 @@ TEST_CASE("clicking a message in the Log selects the object that it names") {
     const Id64 door = *createObject(ui.document(), "Door", {}, {});
     MUTT_LOG_WARN("script", "\"Door\" is locked");
     ui.frames(3);
+    ui.clickTab("Log");
     ui.fill("##search", "locked", "Log");
     ui.frames(2);
     const ImRect list = ui.areaOf("##search", "Log");

@@ -4,10 +4,13 @@
 #endif
 
 #include <algorithm>
+#include <format>
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <string_view>
 #include <unordered_map>
+#include <utility>
 
 #include "interop/sdl_interop.h"
 #include "mutt/basenji/assert.h"
@@ -140,6 +143,79 @@ void setIcon(SDL_Window* window, std::span<const std::byte> png) {
     SDL_DestroySurface(image);
 }
 
+// The file of a program that is given by its name only. SDL would find programs that end in .exe, but many others are
+// scripts, such as code.cmd.
+std::string findProgram(const std::string& name) {
+#ifdef _WIN32
+    if (name.find_first_of("/\\") != std::string::npos) {
+        return name;
+    }
+    const char* variable = SDL_getenv("PATH");
+    std::string_view folders = variable ? variable : "";
+    while (!folders.empty()) {
+        const std::string_view folder = folders.substr(0, folders.find(';'));
+        folders.remove_prefix(std::min(folder.size() + 1, folders.size()));
+        for (const char* extension : {"", ".exe", ".cmd", ".bat"}) {
+            const std::string path = joinPath(folder, name + extension);
+            const bool complete = *extension || name.find('.') != std::string::npos;
+            SDL_PathInfo info;
+            if (!folder.empty() && complete && SDL_GetPathInfo(path.c_str(), &info) && info.type == SDL_PATHTYPE_FILE) {
+                return path;
+            }
+        }
+    }
+#endif
+    return name;
+}
+
+// Windows runs these files with its shell.
+bool isShellScript([[maybe_unused]] const std::string& program) {
+#ifdef _WIN32
+    std::string end = program.substr(program.size() - std::min<std::size_t>(program.size(), 4));
+    std::ranges::transform(end, end.begin(), [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; });
+    return end == ".cmd" || end == ".bat";
+#else
+    return false;
+#endif
+}
+
+// The command line for such a script. SDL would escape the spaces in its path, and then not find it. A script usually
+// hands its arguments on to another program, and the shell reads them again without any protection. The name of a file
+// could then run a command, so special characters are refused.
+Result<std::string> shellCommandLine(const std::string& program, const std::vector<std::string>& arguments) {
+    std::string line = '"' + program + '"';
+    std::ranges::replace(line, '/', '\\');
+    for (std::size_t i = 1; i < arguments.size(); ++i) {
+        if (arguments[i].find_first_of("&|<>^%\"\r\n") != std::string::npos) {
+            return Error(ErrorCode::InvalidArgument,
+                         program + " is a script of the Windows shell, which could run a part of this as a command: " +
+                             arguments[i]);
+        }
+        // A backslash before a quotation mark would take away its meaning.
+        line += " \"" + arguments[i] + (arguments[i].ends_with('\\') ? "\\\"" : "\"");
+    }
+    return line;
+}
+
+// What SDL_OpenURL needs to open a file.
+std::string fileUrl(const std::string& path) {
+#ifdef _WIN32
+    // Windows opens paths as well, and would misread other than English letters in a URL.
+    std::string native = path;
+    std::ranges::replace(native, '/', '\\');
+    return native;
+#else
+    constexpr std::string_view safe =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~/";
+    std::string url = "file://";
+    for (const char c : path) {
+        url += safe.find(c) != std::string_view::npos ? std::string(1, c)
+                                                      : std::format("%{:02X}", static_cast<unsigned char>(c));
+    }
+    return url;
+#endif
+}
+
 class SdlPlatform final : public Platform {
 public:
     ~SdlPlatform() override {
@@ -253,6 +329,44 @@ public:
                                  folder.empty() ? nullptr : folder.c_str(), false);
     }
 
+    Result<void> openExternally(const std::string& path) override {
+        if (!SDL_OpenURL(fileUrl(path).c_str())) {
+            return Error(ErrorCode::Unavailable, "no program could open " + path + ": " + SDL_GetError());
+        }
+        return {};
+    }
+
+    Result<void> runCommand(const std::vector<std::string>& arguments) override {
+        if (arguments.empty()) {
+            return Error(ErrorCode::InvalidArgument, "the command is empty");
+        }
+        const std::string program = findProgram(arguments.front());
+        std::string line;
+        if (isShellScript(program)) {
+            MUTT_TRY_ASSIGN(line, shellCommandLine(program, arguments));
+        }
+        std::vector<const char*> pointers{program.c_str()};
+        for (std::size_t i = 1; i < arguments.size(); ++i) {
+            pointers.push_back(arguments[i].c_str());
+        }
+        pointers.push_back(nullptr);
+        const SDL_PropertiesID properties = SDL_CreateProperties();
+        SDL_SetPointerProperty(properties, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, pointers.data());
+        if (!line.empty()) {
+            SDL_SetStringProperty(properties, SDL_PROP_PROCESS_CREATE_CMDLINE_STRING, line.c_str());
+        }
+        // It goes on when this program ends.
+        SDL_SetBooleanProperty(properties, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);
+        SDL_Process* process = SDL_CreateProcessWithProperties(properties);
+        const std::string problem = process ? "" : SDL_GetError();
+        SDL_DestroyProperties(properties);
+        SDL_DestroyProcess(process);  // only what is known about it here
+        if (!process) {
+            return Error(ErrorCode::Unavailable, "could not start " + arguments.front() + ": " + problem);
+        }
+        return {};
+    }
+
     void setEventHook(std::function<void(const SDL_Event&)> hook) { hook_ = std::move(hook); }
 
     SDL_Window* find(WindowId window) const {
@@ -331,6 +445,21 @@ private:
                 events_.push_back(MouseWheelEvent{Vec2{event.wheel.x, event.wheel.y} * sign});
                 break;
             }
+            case SDL_EVENT_DROP_FILE:
+                if (event.drop.data) {
+                    dropped_.emplace_back(event.drop.data);
+#ifdef _WIN32
+                    std::ranges::replace(dropped_.back(), '\\', '/');
+#endif
+                }
+                break;
+            case SDL_EVENT_DROP_COMPLETE:
+                if (!dropped_.empty()) {
+                    events_.push_back(FilesDroppedEvent{std::exchange(dropped_, {}),
+                                                        Vec2{event.drop.x, event.drop.y} *
+                                                            density(event.drop.windowID)});
+                }
+                break;
             case SDL_EVENT_GAMEPAD_ADDED: openGamepad(event.gdevice.which); break;
             case SDL_EVENT_GAMEPAD_REMOVED:
                 if (const auto it = gamepads_.find(event.gdevice.which); it != gamepads_.end()) {
@@ -364,6 +493,7 @@ private:
     std::unordered_map<WindowId, SDL_Window*> windows_;
     std::unordered_map<SDL_JoystickID, SDL_Gamepad*> gamepads_;
     std::vector<PlatformEvent> events_;
+    std::vector<std::string> dropped_;  // files that arrive one by one
     std::function<void(const SDL_Event&)> hook_;
     std::shared_ptr<DialogAnswers> answers_ = std::make_shared<DialogAnswers>();
 };

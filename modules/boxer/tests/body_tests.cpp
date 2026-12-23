@@ -261,6 +261,17 @@ TEST_CASE("layers that ignore each other pass through") {
     CHECK(positionOf(crate).y == Approx(0.5f).margin(0.02));
 }
 
+TEST_CASE("the old name of a renamed layer still leads to it") {
+    Physics physics(
+        R"({"layers": ["default", "spirit"], "ignore": [["default", "ghost"]], "aliases": {"ghost": "spirit"}})");
+    physics.box("Ground", {0, -0.5f}, {20, 1});
+    Rigidbody& ghost = physics.body("Ghost", {-3, 1});
+    ghost.gameObject().getComponent<BoxCollider>()->setLayer("ghost");
+    physics.step(120);
+    CHECK(positionOf(ghost).y < -5.0f);
+    CHECK(physics.log->count(beagle::Severity::Error) == 0);
+}
+
 TEST_CASE("an unknown layer is reported once") {
     Physics physics;
     physics.box("Wall", {0, 0}, {1, 1}).getComponent<BoxCollider>()->setLayer("nope");
@@ -281,6 +292,7 @@ TEST_CASE("invalid physics settings are refused") {
     CHECK_FALSE(configure(R"({"layers": ["a", "a"]})"));
     CHECK_FALSE(configure(R"({"layers": ["a"], "ignore": [["a", "b"]]})"));
     CHECK_FALSE(configure(R"({"layers": ["a"], "ignore": [["a"]]})"));
+    CHECK_FALSE(configure(R"({"layers": ["a", "b"], "aliases": {"a": "b"}})"));
 }
 
 TEST_CASE("changing gravity wakes sleeping bodies") {

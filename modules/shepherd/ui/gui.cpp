@@ -1,6 +1,7 @@
 #include "gui.h"
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <filesystem>
 
@@ -106,6 +107,11 @@ void drawGlyph(ImDrawList& list, Glyph glyph, ImVec2 center, float radius, ImU32
             list.AddTriangleFilled(at(0.35f, 0.0f), at(0.85f, -0.4f), at(0.85f, 0.4f), color);
             break;
         case Glyph::Collider: list.AddRect(at(-0.6f, -0.6f), at(0.6f, 0.6f), color, 0.0f, line); break;
+        case Glyph::Folder:
+            list.AddRectFilled(at(-0.8f, -0.6f), at(-0.1f, 0.0f), color, radius * 0.12f);
+            list.AddRectFilled(at(-0.8f, -0.4f), at(0.8f, 0.6f), color, radius * 0.12f);
+            break;
+        case Glyph::File: list.AddRect(at(-0.6f, -0.8f), at(0.6f, 0.8f), color, radius * 0.12f, line); break;
         case Glyph::Script:
             for (const float y : {-0.5f, -0.17f, 0.17f, 0.5f}) {
                 list.AddLine(at(-0.55f, y), at(y == 0.17f ? 0.2f : 0.55f, y), color, line);
@@ -141,6 +147,67 @@ bool dialogButton(const char* label, bool enabled) {
     ImGui::EndDisabled();
     ImGui::SameLine();
     return pressed;
+}
+
+// The search box at the top of a list of choices.
+void searchBox(std::string& search) {
+    if (ImGui::IsWindowAppearing()) {
+        search.clear();
+        ImGui::SetKeyboardFocusHere();
+    }
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    ImGui::InputTextWithHint("##search", "Search", &search);
+}
+
+bool beginDialog(const char* name) {
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {0.5f, 0.5f});
+    return ImGui::BeginPopupModal(name, nullptr, ImGuiWindowFlags_AlwaysAutoResize);
+}
+
+void dialogText(const std::string& text) {
+    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28.0f);
+    ImGui::TextUnformatted(text.c_str());
+    ImGui::PopTextWrapPos();
+    ImGui::Spacing();
+}
+
+bool escape() { return ImGui::IsKeyPressed(ImGuiKey_Escape, false); }
+
+std::vector<std::string> draggedPaths(const ImGuiPayload* payload) {
+    std::vector<std::string> paths;
+    if (!payload || !payload->IsDataType(draggedAssets)) {
+        return paths;
+    }
+    std::string_view text(static_cast<const char*>(payload->Data), static_cast<std::size_t>(payload->DataSize));
+    for (auto end = text.find('\n'); end != std::string_view::npos; end = text.find('\n')) {
+        paths.emplace_back(text.substr(0, end));
+        text.remove_prefix(end + 1);
+    }
+    return paths;
+}
+
+void dragPaths(const std::vector<std::string>& paths) {
+    std::string text;
+    for (const std::string& path : paths) {
+        text += path + '\n';
+    }
+    ImGui::SetDragDropPayload(draggedAssets, text.data(), text.size());
+}
+
+void drawTexture(const TextureLookup& textures, const labrador::AssetRef<dalmatian::Texture>& texture, ImVec2 area) {
+    if (!texture || !textures) {
+        return;
+    }
+    const ImTextureID id = textures(texture->place().texture);
+    if (id == ImTextureID_Invalid) {
+        return;
+    }
+    const auto width = static_cast<float>(texture->size().width);
+    const auto height = static_cast<float>(texture->size().height);
+    const float scale = std::min(area.x / std::max(width, 1.0f), area.y / std::max(height, 1.0f));
+    const Rect part = texture->textureArea({0, 0, width, height});
+    ImGui::Image(ImTextureRef(id), {width * scale, height * scale}, {part.x, part.y},
+                 {part.x + part.width, part.y + part.height});
 }
 
 }  // namespace mutt::shepherd::ui

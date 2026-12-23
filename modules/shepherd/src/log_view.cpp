@@ -78,6 +78,24 @@ LogHistory::Counts LogHistory::counts() const {
     return counts_;
 }
 
+std::optional<AssetPlace> assetNamedIn(const labrador::AssetIndex& index, std::string_view text) {
+    for (auto start = text.find("res://"); start != std::string_view::npos; start = text.find("res://", start + 1)) {
+        // Names can contain spaces, so the longest that exists is meant.
+        const std::string_view rest = text.substr(start, text.find('\n', start) - start);
+        for (std::size_t length = rest.size(); length > 0; --length) {
+            if (!index.find(rest.substr(0, length))) {
+                continue;
+            }
+            AssetPlace place{std::string(rest.substr(0, length))};
+            if (const std::string_view after = rest.substr(length); after.starts_with(':')) {
+                std::from_chars(after.data() + 1, after.data() + after.size(), place.line);
+            }
+            return place;
+        }
+    }
+    return std::nullopt;
+}
+
 Id64 objectNamedIn(const SceneObjects& scene, std::string_view text) {
     // Any two quotes can be the pair around a name, because names may contain quotes as well.
     for (std::size_t start = text.find('"'); start != std::string_view::npos; start = text.find('"', start + 1)) {
