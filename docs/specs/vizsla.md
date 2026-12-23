@@ -10,7 +10,9 @@ Vizsla turns key presses, mouse movement, and gamepad input into named actions s
 
 ## 1. Devices
 
-Vizsla reads the platform events collected in step 1 and keeps the state of the keyboard, mouse, and gamepads. The mouse position is in screen pixels. `Camera.main:screenToWorld(Input.mousePosition())` converts it to world coordinates, so input does not depend on rendering.
+Vizsla reads the platform events collected in step 1 and keeps the state of the keyboard, mouse, and gamepads. The mouse position is in screen pixels. `Screen.toWorld(Input.mousePosition())` converts it to world coordinates. Dalmatian provides `Screen`, so input does not depend on rendering.
+
+In M0, all connected gamepads control the same actions. Assigning gamepads to separate players is not covered by the SRS.
 
 ## 2. Actions
 
@@ -34,6 +36,14 @@ Actions are defined in the `input` section of the project file.
 | `axis` | -1 to 1 | The value furthest from zero wins |
 | `vector` | `Vec2` with a length of at most 1 | The longest vector wins |
 
+| Prefix | Names |
+|---|---|
+| `key:` | `A` to `Z`, `0` to `9`, `F1` to `F12`, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, `Left`, `Right`, `Up`, `Down`, `LeftShift`, `RightShift`, `LeftCtrl`, `RightCtrl`, `LeftAlt`, `RightAlt`, and punctuation keys by their US name, such as `Comma` |
+| `mouse:` | `Left`, `Middle`, `Right` |
+| `pad:` buttons | `South`, `East`, `West`, `North`, `Start`, `Back`, `LeftShoulder`, `RightShoulder`, `LeftStickPress`, `RightStickPress`, `DPadUp`, `DPadDown`, `DPadLeft`, `DPadRight` |
+| `pad:` analog | `LeftTrigger`, `RightTrigger`, `LeftStickX`, `LeftStickY`, `RightStickX`, `RightStickY`, and the vectors `LeftStick`, `RightStick` |
+
+- Pushing a stick up gives a positive Y value, matching the world.
 - Bindings use physical key positions and gamepad button positions. `pad:South` is A on Xbox and Cross on PlayStation controllers.
 - An analog trigger bound to a button presses it above 0.5.
 - The stick dead zone is circular. Values outside it are rescaled to start from zero, so there is no jump at the edge.
@@ -51,6 +61,9 @@ local x = Input.axis("move")
 | `isDown(action)` | Held now |
 | `wasPressed(action)`, `wasReleased(action)` | Changed since the last check point |
 | `axis(action)`, `vector(action)` | Current value |
+| `mousePosition()` | Pointer position in screen pixels |
+| `mouseDelta()` | Pointer movement, using the same check points as `wasPressed` |
+| `mouseWheel()` | Wheel movement, positive away from the player, using the same check points |
 
 **Presses in fixed updates.** Frames and fixed steps do not line up. At 144 FPS many frames have no fixed step, and at 30 FPS each has two. A simple per-frame flag would lose some jumps and double others. So `wasPressed` depends on where it is called:
 

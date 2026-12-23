@@ -6,6 +6,7 @@ These specs describe how the engine will meet the requirements in the [SRS](../2
 |---|---|
 | [mutt.md](mutt.md) | Architecture: dependencies, frame order, threading, conventions, build |
 | The module specs below | What each module does and how it behaves |
+| [lua-api.md](lua-api.md) | Every function and property available to scripts in M0 |
 | [traceability.md](traceability.md) | Which module owns each requirement |
 
 ## The pack

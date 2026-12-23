@@ -19,6 +19,8 @@ public:
 
 The caller supplies the elapsed time, so tests can run exact frames without a real clock. `runFrame` executes the seven steps in [mutt.md §3](mutt.md#3-frame-order). Greyhound knows the phases only. Each module adds its own systems to them, so the loop does not depend on physics or rendering.
 
+`FrameResult` says whether the game asked to stop, either through the `Game.quit()` service or because the window was closed. The caller decides what to do: Whippet exits, and Shepherd stops play mode.
+
 ## 2. Time
 
 ```text
@@ -39,11 +41,11 @@ alpha = accumulator / fixedDelta
 
 After a long stall, the game slows down briefly instead of trying to catch up, which could stall it again. Dropped time is counted in the statistics.
 
-Lua reads `Time.delta`, `Time.fixedDelta`, `Time.elapsed`, and `Time.unscaledDelta`.
+Lua uses the `Time` service, listed in [lua-api.md §5](lua-api.md#5-services). `Time.delta` is always the frame's value, so `OnFixedUpdate` should use its `dt` argument.
 
 ## 3. Pausing
 
-There are two kinds of pause.
+There are two kinds of pause. Both take effect at the start of the next frame, so a frame is never half paused.
 
 | | Game pause | Editor suspend |
 |---|---|---|
@@ -53,7 +55,7 @@ There are two kinds of pause.
 | `OnUpdate` | Only objects marked `runWhilePaused` | Stopped |
 | Rendering | Continues | Continues |
 
-Marked objects receive real elapsed time, so a pause menu can animate. Children inherit the mark. Creation, destruction, and scene changes still work during a game pause.
+`runWhilePaused` is a GameObject setting, saved in the scene file. Marked objects receive real elapsed time, so a pause menu can animate. Descendants of a marked object are marked too. Creation, destruction, and scene changes still work during a game pause.
 
 Neither pause adds to the accumulator, so resuming causes no jump.
 

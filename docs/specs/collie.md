@@ -20,7 +20,7 @@ void registerTypes(collie::TypeRegistry& r) {
         .method("applyImpulse", &Rigidbody::applyImpulse, {"impulse"});
 
     r.service<PhysicsQueries>("Physics")
-        .method("raycast", &PhysicsQueries::raycast, {"from", "to", "layers"});
+        .method("raycast", &PhysicsQueries::raycast, {"from", "to", "options"});
 }
 ```
 
@@ -34,7 +34,9 @@ void registerTypes(collie::TypeRegistry& r) {
 
 Methods and services go beyond the SRS, which asks for properties only. They let modules reach Lua without Husky depending on them.
 
-Registration happens at startup, and the registry is read-only afterwards. A duplicate name is an error.
+Registration happens at startup, and the registry is read-only afterwards. Component and service names share one namespace, and a duplicate is an error.
+
+Parameters may be optional if they come last. A registered struct can be passed from Lua as a plain table, where missing fields take their defaults and unknown fields are an error.
 
 ### 1.1 Property types
 

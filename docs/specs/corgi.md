@@ -47,6 +47,8 @@ They are separate because one file can be loaded more than once, for example by 
 
 An object runs only if it and all its ancestors are active. A component runs only if its object does and the component is enabled. Inactive objects receive no updates and are not drawn or simulated.
 
+An object also has a `runWhilePaused` setting, off by default. It applies to the object and all its descendants, and is explained in [greyhound.md §3](greyhound.md#3-pausing).
+
 ## 2. Hierarchy and transforms
 
 `setParent` refuses an object's own descendant and returns an error. Destroying an object destroys its children. Children keep their order, which is saved.
@@ -78,7 +80,7 @@ The callbacks are those in OBJ-019. Corgi alone calls them.
 | Parent destroyed | Children are destroyed first |
 | Created and destroyed before step 6 | Removed with no callbacks, since OnCreate never ran |
 
-**Order.** Within a phase, components run by execution order, then by creation order. Execution order is an integer set when registering the type, 0 by default, and lower runs first.
+**Order.** Within a phase, components run by execution order, then by creation order. Execution order is an integer, 0 by default, and lower runs first. C++ components set it when registering the type. Scripts set it with `executionOrder` in the script file, as shown in [lua-api.md §1](lua-api.md#1-script-files).
 
 **Structural changes.** Creation and destruction are queued and applied in step 6. Changes made by callbacks during step 6 are applied in the same step, for up to 32 rounds. Anything left waits for the next frame and is logged as an error, which stops endless spawning from freezing the game.
 
@@ -90,7 +92,8 @@ An event is a registered struct. There is one channel per world and one per Game
 struct DoorOpened { Handle<GameObject> door; };
 
 world.events().subscribe<DoorOpened>(*this, &Hud::onDoorOpened);
-world.events().emit(DoorOpened{door});
+world.events().emit(DoorOpened{door});          // the world channel
+doorObject->events().emit(DoorOpened{door});    // that object's channel
 ```
 
 - Emitting outside a dispatch delivers immediately, before `emit` returns.
@@ -149,10 +152,11 @@ Both use the same structure. Overrides and nesting are part of version 1, althou
 |---|---|
 | `id` | File ID. Required |
 | `name`, `active`, `parent` | Optional. Defaults are `"GameObject"`, `true`, and none |
+| `runWhilePaused` | Optional, default `false` |
 | `components[].enabled` | Optional, default `true` |
 | `prefab` | Marks a prefab instance and replaces `components` |
 | `overrides[].target` | Path of file IDs from the instance to the object. More than one entry reaches into a nested prefab |
-| `overrides[].component` | File ID of the component. Omitted for the object's own transform, name, or active state |
+| `overrides[].component` | File ID of the component. Omitted for the object's own fields: transform, `name`, `active`, or `runWhilePaused` |
 | `added`, `removed` | Objects and components added to or removed from the instance. Reserved: they must be empty until defined in M2 |
 
 - Objects are listed in tree order, parents before children, so saved files are stable. When loading, any order is accepted.

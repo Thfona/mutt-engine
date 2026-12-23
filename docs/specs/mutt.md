@@ -92,19 +92,58 @@ class Module {
 public:
     virtual ~Module() = default;
     virtual std::string_view name() const = 0;
+    virtual std::string_view projectSection() const { return {}; }   // empty: no settings
     virtual void registerTypes(collie::TypeRegistry&) {}
-    virtual Result<void> configure(const collie::Value& projectSection) { return {}; }
+    virtual void registerLoaders(labrador::AssetManager&) {}
+    virtual Result<void> configure(const collie::Value& section) { return {}; }
     virtual void addSystems(World&) {}
+    virtual void shutdown() {}
 };
 ```
 
-`Engine`, in `mutt_engine`, starts modules in dependency order and shuts them down in reverse. At startup it calls `registerTypes` on every module, then `configure`. It calls `addSystems` for each new world.
+`Engine`, in `mutt_engine`, owns the modules and calls these functions:
+
+| When | Calls, in dependency order |
+|---|---|
+| Startup | `registerTypes` on every module, then `registerLoaders` on every module, then `configure` on every module |
+| A world is created | `addSystems` on every module |
+| Exit | Worlds are destroyed, then `shutdown` runs in reverse order |
+
+If `configure` fails, startup stops with that error. A module with a section missing from the project file receives an empty object and uses its defaults.
+
+Built-in modules that need a device receive it through their constructor. For example, `Engine` creates Vizsla with the `Platform` and Dalmatian with the `Platform` and a `GpuDevice`. No module looks these up globally.
 
 A game with C++ code links its modules at build time and passes them to `Engine`. A game that uses only Lua runs on the prebuilt Whippet program. A sample external module is built in CI to prove that no engine change is needed.
 
 ### 2.1 Worlds
 
 A `World` is one running instance of a game: its loaded scenes, physics simulation, and systems. The engine has no global "current scene". This lets the editor hold an edited world and a playing world together, and leaves room for several loaded scenes in M3.
+
+### 2.2 Systems and services
+
+A system is per-world code that runs in one phase of the frame. A service is a per-world object that scripts can call.
+
+```cpp
+enum class Phase { Input, Start, FixedUpdate, Physics, PhysicsEvents,
+                   Update, Animation, Camera, Structure, Render };
+
+class System {
+public:
+    virtual ~System() = default;
+    virtual Phase phase() const = 0;
+    virtual int order() const { return 0; }                 // lower runs first
+    virtual void run(World&, const FrameTime&) = 0;
+};
+
+void BoxerModule::addSystems(World& world) {
+    auto& physics = world.addService<PhysicsQueries>();     // registered with Collie
+    world.addSystem<PhysicsStep>(physics);
+}
+```
+
+Systems in the same phase with the same order run in the order they were added.
+
+The phases map to the steps in §3 in order. Step 3 covers `FixedUpdate`, `Physics`, and `PhysicsEvents`, and step 5 covers `Animation` and `Camera`. Every other step is one phase.
 
 ## 3. Frame order
 
@@ -175,6 +214,7 @@ A project is a folder containing `project.mutt`. Every engine JSON file starts w
   "name": "Good Boy",
   "startScene": "res://scenes/level1.scene",
   "sections": {
+    "window": { "title": "Good Boy", "width": 1280, "height": 720 },
     "time": { "fixedRate": 60, "maxFixedSteps": 8 },
     "rendering": { "pixelsPerUnit": 32, "layers": ["background", "default", "foreground"] },
     "physics": {
@@ -187,7 +227,29 @@ A project is a folder containing `project.mutt`. Every engine JSON file starts w
 }
 ```
 
-Each module reads its own section through `configure`. Unknown sections are kept when the file is saved, and unknown keys inside a section produce a warning.
+Each module reads the section named by `projectSection`. Unknown sections are kept when the file is saved, and unknown keys inside a section produce a warning.
+
+| Section | Read by | Specified in |
+|---|---|---|
+| `window` | Whippet, and Shepherd when playing | §6.1 |
+| `time` | Greyhound | [greyhound.md §2](greyhound.md#2-time) |
+| `rendering` | Dalmatian | [dalmatian.md §3](dalmatian.md#3-drawing-order-and-batching) |
+| `physics` | Boxer | [boxer.md §3](boxer.md#3-layers) |
+| `input` | Vizsla | [vizsla.md §2](vizsla.md#2-actions) |
+
+### 6.1 Window settings
+
+| Key | Default | Meaning |
+|---|---|---|
+| `title` | The project's `name` | Window title |
+| `width`, `height` | `1280`, `720` | Size in window units, which the system scales on high-density screens |
+| `resizable` | `true` | The player can resize the window |
+| `fullscreen` | `false` | Borderless fullscreen on the current display |
+| `vsync` | `true` | Wait for the display. If the system cannot turn it off, a warning is logged |
+
+Fitting the game to different window shapes is part of REN-031 in M2. Until then the camera shows more or less of the world horizontally.
+
+### 6.2 File types
 
 | Extension | Content | Specified in |
 |---|---|---|
@@ -199,7 +261,17 @@ Each module reads its own section through `configure`. Unknown sections are kept
 
 ## 7. Build
 
-CMake builds everything. Dependencies are fetched with `FetchContent`, pinned by exact version and SHA-256 hash, or by commit where no release exists. The versions below were the newest matching releases on December 22, 2026.
+CMake builds everything, using version 3.25 or later and Ninja. `CMakePresets.json` defines the presets `dev`, `release`, and `debug`:
+
+```text
+cmake --preset dev
+cmake --build --preset dev
+ctest --preset dev
+```
+
+On Windows, run these from a Visual Studio 2022 developer prompt for x64. It puts the compiler and Visual Studio's own CMake and Ninja on the `PATH`.
+
+Dependencies are fetched with `FetchContent`, pinned by exact version and SHA-256 hash, or by commit where no release exists. The versions below were the newest matching releases on December 22, 2026.
 
 | Dependency | Version | From | Fixed by SRS |
 |---|---|---|---|
@@ -208,23 +280,34 @@ CMake builds everything. Dependencies are fetched with `FetchContent`, pinned by
 | Lua | 5.4.9 | M0 | 5.4 series |
 | nlohmann/json | 3.12.0 | M0 | Library only |
 | Catch2 | 3.16.1 | M0 | Library only |
-| SDL_shadercross | Commit to be recorded at first integration | M0, build tool only | Library only (DEC-027) |
+| SDL_shadercross | Commit `45ffcfb83004651755c816c196666d0d7456ee63` | M0, build tool only | Library only (DEC-027) |
 | Dear ImGui | 1.93.1-docking | M1 | Library only |
 | SDL_mixer | 3.2.6 | M2 | Library only |
 | SDL_ttf | 3.2.2 | M2 | Library only (DEC-029) |
 
-### 7.1 Build types
+### 7.1 Shader compiler
+
+The SDL_shadercross commit also fixes the versions of everything it needs, through its submodules and its download script.
+
+| Platform | HLSL compiler (DXC) |
+|---|---|
+| Windows, Linux | Prebuilt v1.9.2602, fetched by SDL_shadercross's own script, which checks its SHA-256 hash |
+| macOS | Built from the submodule. This is slow, so CI caches the result by commit |
+
+SPIRV-Cross is built from its submodule on every platform. The tool is built once as a separate CMake project, and is not rebuilt when engine code changes. Setting `MUTT_SHADERCROSS` to an existing `shadercross` program skips building it.
+
+### 7.2 Build types
 
 | | Development | Release |
 |---|---|---|
 | Optimized | Yes, with debug symbols | Yes |
 | Assertions, debug drawing, statistics | On | Off |
 | Logging | All severities | Info and above |
-| Asset folder scanning and `.meta` creation | On | Off |
+| Scanning the asset folder at startup | On | Off: reads the saved index, see [labrador.md §2.1](labrador.md#21-asset-index) |
 
 An unoptimized `Debug` type is also available for stepping through code. `MUTT_BUILD_EDITOR=OFF` leaves out Shepherd, Bernard, and Dear ImGui.
 
-### 7.2 Continuous integration
+### 7.3 Continuous integration
 
 Every change runs the following:
 
@@ -237,7 +320,16 @@ Every change runs the following:
 | Thread and address sanitizers | No | Yes | No |
 | Public header check | No | Yes | No |
 
-CI machines have no GPU, so image tests need a software renderer. Linux uses Mesa's Lavapipe. The Windows equivalent must be chosen when CI is set up. Performance benchmarks run by hand on the reference machine because shared CI timing is unreliable.
+CI machines have no GPU, so image tests use a software renderer:
+
+| Platform | Renderer | Backend |
+|---|---|---|
+| Windows | WARP, which is part of Windows | Direct3D 12 |
+| Linux | Lavapipe, from Mesa | Vulkan |
+
+SDL_GPU 3.4.22 uses the first adapter Windows reports and does not exclude software ones, so WARP should be selected on a machine without a GPU. Stage 1 must confirm this on the real CI machine. If it fails, use a Windows build of Lavapipe with `--gpu vulkan`.
+
+Performance benchmarks run by hand on the reference machine because shared CI timing is unreliable.
 
 ## 8. M0 build order
 
@@ -245,7 +337,7 @@ Each stage leaves something that runs. Modules within a stage can be built in pa
 
 | Stage | Modules | Result |
 |---|---|---|
-| 1 | CMake, CI, Catch2, Basenji, Beagle | Tests run on every platform |
+| 1 | CMake, CI, Catch2, Basenji, Beagle, the shader compiler | Tests run on every platform; a test shader compiles to all three formats, and a small SDL program opens a GPU device in CI |
 | 2 | Newfoundland, Collie | A window opens; registered values survive a JSON round trip |
 | 3 | Labrador, then Corgi, then Greyhound, with Terrier's headless engine | A scene loads and runs its lifecycle without a window |
 | 4 | Dalmatian, Boxer, Vizsla, Husky | A scripted sprite moves, collides, and responds to input |
@@ -257,9 +349,9 @@ Two parts carry the most risk and deserve an early prototype: compiling HLSL for
 
 | Requirement | Where |
 |---|---|
-| SER-001 | §7.2, checked by the M0 sample |
+| SER-001 | §7.3, checked by the M0 sample |
 | SER-003 | §2: features are optional modules, checked by the M3 samples |
-| SER-007 | §7.2 |
+| SER-007 | §7.3 |
 | TEC-001 | §1 |
 | TEC-005 | §7 |
 | TEC-006 | §5.3 |
@@ -267,10 +359,10 @@ Two parts carry the most risk and deserve an early prototype: compiling HLSL for
 | ARC-001 | §1 |
 | ARC-003 | §1.1 |
 | ARC-004 | §1.3 |
-| BLD-001 | §7.1 |
-| BLD-002 | §7.1 |
-| BLD-006 | §7.2 |
-| TST-003 | §7.2 |
+| BLD-001 | §7.2 |
+| BLD-002 | §7.2 |
+| BLD-006 | §7.3 |
+| TST-003 | §7.3 |
 | NFR-001 | §1.2: each module has its own test target |
 | NFR-002 | §2 |
 | NFR-009 | User documentation is planned for M2. Husky generates the scripting reference |
