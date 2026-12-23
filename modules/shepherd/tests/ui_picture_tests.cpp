@@ -114,3 +114,30 @@ TEST_CASE("the Game view shows the running game through its own camera") {
     keep(ui.picture(), "playing-scene.png");
     CHECK(pixel(ui.picture(), ui.editor().scenePanel().toWindow({0.6f, 0.3f})) == std::array{255, 0, 0});
 }
+
+TEST_CASE("the Assets panel shows pictures of images, and the settings have their pages") {
+    UiDriver ui(true);
+    ui.start(ui.makeProject());
+    ui.frames(3);
+    const auto picture = ui.picture();
+    keep(picture, "editor_assets.png");
+    // The image is a white square.
+    const ImRect cell = ui.areaOf("square.png", "Files");
+    CHECK(pixel(picture, {cell.GetCenter().x, cell.Min.y + cell.GetWidth() * 0.45f}) == std::array{255, 255, 255});
+
+    ui.click("square.png", "Files");
+    ui.click("Edit", "MainMenuBar");
+    ui.click("Project settings...");
+    for (const char* page : {"Rendering", "Physics", "Input"}) {
+        ui.click(page, "Pages");
+        for (int i = 0; i < 2; ++i) {
+            ui.click(page == std::string("Input") ? "Add action" : "Add layer", "Page");
+            ui.frames(2);
+        }
+        if (page == std::string("Input")) {
+            ui.click("##open", "Page");
+        }
+        ui.frames(2);
+        keep(ui.picture(), std::string("editor_settings_") + page + ".png");
+    }
+}

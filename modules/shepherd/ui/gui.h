@@ -3,12 +3,15 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "imgui.h"
 #include "misc/cpp/imgui_stdlib.h"
 #include "mutt/basenji/id.h"
 #include "mutt/basenji/math.h"
 #include "mutt/dalmatian/gpu_device.h"
+#include "mutt/dalmatian/texture.h"
+#include "mutt/labrador/asset.h"
 
 // Small helpers around Dear ImGui that all panels share.
 
@@ -20,6 +23,15 @@ inline ImU32 toGui(Color color) { return color.toRgba8(); }
 
 // Names of data that is dragged from one panel to another.
 inline constexpr const char* draggedObjects = "MUTT_OBJECTS";  // an array of Id64
+inline constexpr const char* draggedAssets = "MUTT_ASSETS";    // paths, each with a line break after it
+// The paths of files that are being dragged. Empty if it is something else, or nullptr.
+std::vector<std::string> draggedPaths(const ImGuiPayload* payload);
+void dragPaths(const std::vector<std::string>& paths);
+
+// Finds what Dear ImGui needs to show a texture of the engine.
+using TextureLookup = std::function<ImTextureID(dalmatian::TextureId)>;
+// Shows an image as large as it fits, with its own shape. Nothing if it is not loaded.
+void drawTexture(const TextureLookup& textures, const labrador::AssetRef<dalmatian::Texture>& texture, ImVec2 area);
 
 struct Colors {
     static constexpr ImU32 selection = IM_COL32(255, 160, 40, 255);
@@ -42,7 +54,7 @@ void warningIcon(const std::string& tooltip);
 // A square button with an arrow that turns back.
 bool resetButton(const char* id);
 
-enum class Glyph { Empty, Camera, Collider, Script };
+enum class Glyph { Empty, Camera, Collider, Script, Folder, File };
 void drawGlyph(ImDrawList& list, Glyph glyph, ImVec2 center, float radius, ImU32 color);
 
 // A text field that reports every change, so that nothing is lost when the user clicks somewhere else.
@@ -50,6 +62,14 @@ bool textField(const char* label, std::string& text, bool multiline = false, con
 
 bool beginCombo(const char* label, const char* shown, ImGuiComboFlags flags = 0);
 
+// The search box at the top of a list of choices. It is emptied and gets the keyboard when the list opens.
+void searchBox(std::string& search);
+
+// A dialog in the middle of the window. Without a result, nothing has to be ended.
+bool beginDialog(const char* name);
+void dialogText(const std::string& text);
+// The user wants to leave without a change.
+bool escape();
 // Buttons at the end of a dialog.
 bool dialogButton(const char* label, bool enabled = true);
 

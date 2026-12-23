@@ -1,6 +1,7 @@
 #include "session.h"
 
 #include <algorithm>
+#include <chrono>
 #include <utility>
 
 #include "imgui_internal.h"
@@ -8,6 +9,7 @@
 #include "mutt/engine/engine.h"
 #include "mutt/engine/window_settings.h"
 #include "mutt/husky/script_service.h"
+#include "mutt/shepherd/asset_commands.h"
 #include "mutt/shepherd/object_commands.h"
 
 namespace mutt::shepherd::ui {
@@ -93,10 +95,18 @@ Result<std::unique_ptr<Session>> Session::open(newfoundland::Platform& platform,
     std::unique_ptr<Session> session(new Session(platform, notices));
     MUTT_TRY_ASSIGN(session->engine_, Engine::create(*session->gamePlatform_, std::move(options)));
     session->document_ = std::make_unique<Document>(*session->engine_);
-    session->state = loadProjectState(files, folder);
-    if (const auto window = readWindowSettings(session->engine_->project())) {
-        session->windowShape_ = {std::max(window->width, 1), std::max(window->height, 1)};
+    session->document_->onFilesChanged(
+        [raw = session.get()](const labrador::FileChanges& changes) {
+            raw->reloadScripts(changes);
+            raw->readWindowShape();
+        });
+    emptyTrash(files, folder, std::chrono::duration_cast<std::chrono::seconds>(
+                                  std::chrono::system_clock::now().time_since_epoch()).count());
+    for (const MissingAsset& missing : findMissing(*session->document_)) {
+        MUTT_LOG_WARN("shepherd", "{} is missing, and is used by {}", missing.path, missing.user);
     }
+    session->state = loadProjectState(files, folder);
+    session->readWindowShape();
 
     const std::string& start = session->engine_->project().startScene;
     const std::string scene = session->state.scene.empty() ? start : session->state.scene;
@@ -111,6 +121,12 @@ Result<std::unique_ptr<Session>> Session::open(newfoundland::Platform& platform,
     return session;
 }
 
+void Session::readWindowShape() {
+    if (const auto window = readWindowSettings(engine_->project())) {
+        windowShape_ = {std::max(window->width, 1), std::max(window->height, 1)};
+    }
+}
+
 Session::~Session() {
     drag.reset();
     scope_.reset();
@@ -119,7 +135,7 @@ Session::~Session() {
 
 void Session::change(const std::string& name, const std::function<void(CommandScope&)>& make) {
     const ImGuiID control = ImGui::GetActiveID();
-    if (drag || (scope_ && control != scopeControl_)) {
+    if (drag || draft_ || (scope_ && control != scopeControl_)) {
         return;
     }
     if (!scope_) {
@@ -140,6 +156,22 @@ void Session::endFrame() {
             finishChange();
         }
     }
+    if (draft_) {
+        if (draft_->control != 0 && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+            draft_.reset();
+            ImGui::ClearActiveID();
+        } else if (draft_->control == 0 || ImGui::GetActiveID() != draft_->control) {
+            finishChange();
+        }
+    }
+    if (!selection.existing(objects()).empty()) {
+        selectedAssets.clear();
+    }
+    std::erase_if(selectedAssets, [&](const std::string& path) {
+        const labrador::ProjectListing& listing = engine_->assets().listing();
+        const std::string inside = path.substr(std::string_view("res://").size());
+        return !listing.files.contains(inside) && !listing.folders.contains(inside);
+    });
     const auto actions = std::exchange(later_, {});
     for (const auto& action : actions) {
         if (!isBusy()) {
@@ -160,6 +192,7 @@ void Session::play(bool project) {
         return;
     }
     play_ = std::move(started).value();
+    applyTimeLimit(play_->world());
     textBeforePlaying_ = currentText(*document_);
     renaming = {};
 }
@@ -182,9 +215,21 @@ void Session::finishChange() {
         notices_.check(scope_->commit());
         scope_.reset();
     }
+    if (const auto draft = std::exchange(draft_, std::nullopt)) {
+        notices_.check(draft->save(draft->data));
+    }
 }
 
-void Session::reloadScripts(const std::vector<std::string>& paths) {
+void Session::reloadScripts(const labrador::FileChanges& changes) {
+    std::vector<std::string> paths;
+    for (const std::string& path : changes.loaded) {
+        if (engine_->assets().typeOf(path) == "Script") {
+            paths.push_back(path);
+        }
+    }
+    if (paths.empty()) {
+        return;
+    }
     document_->reloadScripts(paths);
     if (play_) {
         play_->world().service<husky::ScriptService>()->reload(paths);
@@ -194,15 +239,63 @@ void Session::reloadScripts(const std::vector<std::string>& paths) {
 }
 
 void Session::filesChanged(const labrador::FileChanges& changes) {
-    std::vector<std::string> scripts;
     for (const std::string& path : changes.loaded) {
         MUTT_LOG_INFO("shepherd", "{} has changed and was loaded again", path);
-        if (engine_->assets().typeOf(path) == "Script") {
-            scripts.push_back(path);
+    }
+    for (const std::string& path : changes.removed) {
+        std::string users;
+        for (const std::string& user : findUses(*document_, std::vector<std::string>{path})) {
+            users += (users.empty() ? "" : ", ") + (user.empty() ? std::string("the open scene") : user);
+        }
+        if (!users.empty()) {
+            MUTT_LOG_WARN("shepherd", "{} is gone, and is still used by {}", path, users);
         }
     }
-    if (!scripts.empty()) {
-        reloadScripts(scripts);
+    reloadScripts(changes);
+}
+
+void Session::changeData(const std::string& key, collie::Object data,
+                         std::function<Result<void>(collie::Object)> save) {
+    const ImGuiID control = ImGui::GetActiveID();
+    if (drag || scope_ || (draft_ && (draft_->key != key || draft_->control != control))) {
+        return;
+    }
+    draft_ = Draft{key, std::move(data), std::move(save), control};
+}
+
+const collie::Object* Session::changedData(const std::string& key) const {
+    return draft_ && draft_->key == key ? &draft_->data : nullptr;
+}
+
+void Session::selectAssets(std::vector<std::string> paths) {
+    selection.clear();
+    selectedAssets = std::move(paths);
+}
+
+void Session::afterMove(const Result<std::vector<std::string>>& scripts) {
+    if (!scripts) {
+        notices_.warn(scripts.error().text());
+        return;
+    }
+    if (!scripts->empty()) {
+        std::string names;
+        for (const std::string& path : *scripts) {
+            names += "\n" + path;
+        }
+        notices_.warn("The code of these scripts still has the old path:" + names);
+    }
+}
+
+void Session::applyTimeLimit(corgi::World& world) const {
+    world.service<husky::ScriptService>()->setTimeLimit(
+        std::chrono::milliseconds(static_cast<std::int64_t>(scriptTimeLimit_ * 1000.0f)));
+}
+
+void Session::setScriptTimeLimit(float seconds) {
+    scriptTimeLimit_ = seconds;
+    applyTimeLimit(document_->world());
+    if (play_) {
+        applyTimeLimit(play_->world());
     }
 }
 
@@ -276,13 +369,15 @@ void Session::selectAll() {
 }
 
 void Session::undo() {
-    if (canEdit()) {
+    const Command* next = document_->history().nextUndo();
+    if (canEdit() || (next && !next->changesScene() && !isBusy())) {
         notices_.check(document_->undo());
     }
 }
 
 void Session::redo() {
-    if (canEdit()) {
+    const Command* next = document_->history().nextRedo();
+    if (canEdit() || (next && !next->changesScene() && !isBusy())) {
         notices_.check(document_->redo());
     }
 }

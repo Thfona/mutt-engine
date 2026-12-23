@@ -5,6 +5,7 @@
 #include "headless_editor.h"
 #include "mutt/dalmatian/sprite_renderer.h"
 #include "mutt/dalmatian/texture.h"
+#include "mutt/shepherd/object_commands.h"
 
 using namespace mutt;
 using namespace mutt::shepherd;
@@ -205,6 +206,39 @@ TEST_CASE("uses are found by ID, by path, and in code") {
     edit.object(project.id("Hero")).destroy();
     REQUIRE(edit.commit().ok());
     CHECK(findUses(project.document, Paths{"res://square.png"}) == Paths{"res://tiles.tileset"});
+}
+
+TEST_CASE("references that lead nowhere are listed with the files that contain them") {
+    const std::map<std::string, std::string> files{
+        {"tiles.tileset", R"({"format": "mutt.tileset", "version": 1, "tileSize": [16, 16],
+                              "texture": {"path": "res://gone.png"}})"}};
+    EditedProject project(files);
+    project.saveSceneWithSprite();
+    CHECK(findMissing(project.document) == std::vector<MissingAsset>{{"res://gone.png", "res://tiles.tileset"}});
+    std::filesystem::remove(project.full("square.png"));
+    std::filesystem::remove(project.full("square.png.meta"));
+    project.document.engine().assets().refresh();
+    CHECK(findMissing(project.document) == std::vector<MissingAsset>{{"res://square.png", mainScene},
+                                                                     {"res://gone.png", "res://tiles.tileset"}});
+    CHECK(findUses(project.document, Paths{"res://square.png"}) == Paths{mainScene});
+}
+
+TEST_CASE("assets are placed in the scene as the objects that show them") {
+    EditedProject project;
+    REQUIRE(createTileset(project.document, "res://", "ground", "res://square.png", {16, 16}).ok());
+    REQUIRE(createClip(project.document, "res://", "walk", "res://square.png", {16, 16}).ok());
+    REQUIRE(createScript(project.document, "res://", "code").ok());
+    const auto placed = placeAssets(
+        project.document, Paths{"res://square.png", "res://walk.anim", "res://ground.tileset", "res://code.lua"}, {3, 4});
+    REQUIRE(placed.ok());
+    CHECK(placed->size() == 3);
+    CHECK(project.find("square").transform().position() == Vec2{3, 4});
+    CHECK(project.component("square", "SpriteRenderer"));
+    CHECK(project.component("walk", "Animator"));
+    CHECK(project.component("ground", "Tilemap"));
+    CHECK(project.text().find("res://walk.anim") != std::string::npos);
+    CHECK(project.document.history().commandCount() == 4);
+    CHECK(project.errors() == 0);
 }
 
 TEST_CASE("files from outside are copied under a free name, and unknown kinds are left out") {

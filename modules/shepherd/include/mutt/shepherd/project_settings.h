@@ -1,11 +1,16 @@
 #pragma once
 
 #include <functional>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "mutt/collie/value.h"
+#include "mutt/newfoundland/platform.h"
 #include "mutt/shepherd/document.h"
+#include "mutt/vizsla/actions.h"
 
 // Commands of the project settings, which change project.mutt. See docs/specs/shepherd.md §2.2.
 
@@ -26,5 +31,13 @@ Result<void> removeLayer(collie::Object& section, const std::string& name);
 // Whether two layers of the physics section interact.
 bool layersInteract(const collie::Object& physics, std::string_view a, std::string_view b);
 void setLayersInteract(collie::Object& physics, const std::string& a, const std::string& b, bool interact);
+
+// --- Input ---
+
+// Every input that can be bound to an action of a type, such as "key:Space". One half of a pair takes what a button
+// does.
+std::vector<std::string> inputNames(vizsla::ActionType type);
+// What the user pressed or moved, for an action of a type. Empty if the events have nothing that fits.
+std::optional<std::string> recordedInput(std::span<const newfoundland::PlatformEvent> events, vizsla::ActionType type);
 
 }  // namespace mutt::shepherd

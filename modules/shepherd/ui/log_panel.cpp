@@ -1,5 +1,6 @@
 #include <format>
 
+#include "mutt/engine/engine.h"
 #include "panels.h"
 
 namespace mutt::shepherd::ui {
@@ -78,8 +79,14 @@ void LogPanel::draw(Session& session, LogHistory& log) {
             ImGui::PopStyleColor();
             if (clicked) {
                 selected_ = entry.number;
+                const auto place = assetNamedIn(session.engine().assets().index(), entry.message.text);
                 if (const Id64 object = objectNamedIn(session.objects(), entry.message.text)) {
                     session.selection.set({object});
+                } else if (place) {
+                    session.revealing = place->path;
+                }
+                if (place && place->line > 0) {
+                    session.opening = Session::OpenRequest{place->path, place->line};
                 }
             }
             if (ImGui::BeginPopupContextItem()) {

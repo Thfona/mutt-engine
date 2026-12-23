@@ -297,6 +297,16 @@ std::vector<std::string> namedChoices(Engine& engine, std::string_view list) {
     return {};
 }
 
+std::string currentChoice(Engine& engine, std::string_view list, const std::string& value) {
+    if (list != "renderLayers" && list != "collisionLayers") {
+        return value;
+    }
+    const auto section = engine.project().section(list == "renderLayers" ? "rendering" : "physics");
+    collie::Object data = section.asObject() ? *section.asObject() : collie::Object();
+    const auto aliases = collie::takeAliases(data);
+    return aliases ? collie::currentName(*aliases, value) : value;
+}
+
 std::vector<ReferenceChoice> referenceChoices(const SceneObjects& scene, const collie::PropertyType& type) {
     std::vector<ReferenceChoice> choices;
     for (const auto& root : scene.scene().roots()) {

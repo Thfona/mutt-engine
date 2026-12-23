@@ -1,6 +1,7 @@
 #include "mutt/shepherd/project_settings.h"
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 
 namespace mutt::shepherd {
@@ -144,6 +145,74 @@ void setLayersInteract(Object& physics, const std::string& a, const std::string&
     }
     physics.set("ignore", std::move(pairs));
     eraseIfEmpty(physics, "ignore", [](const Value& value) { return value.asArray() && value.asArray()->empty(); });
+}
+
+namespace {
+
+using newfoundland::GamepadAxis;
+using vizsla::ActionType;
+
+bool isTrigger(GamepadAxis axis) { return axis == GamepadAxis::LeftTrigger || axis == GamepadAxis::RightTrigger; }
+
+}  // namespace
+
+std::vector<std::string> inputNames(ActionType type) {
+    std::vector<std::string> names;
+    if (type == ActionType::Vector) {
+        return {"pad:LeftStick", "pad:RightStick"};
+    }
+    const auto add = [&](std::string_view device, std::string_view name) {
+        names.push_back(std::string(device) + std::string(name));
+    };
+    for (int i = 1; i < static_cast<int>(newfoundland::Key::Count); ++i) {
+        add("key:", keyName(static_cast<newfoundland::Key>(i)));
+    }
+    for (int i = 0; i < static_cast<int>(newfoundland::MouseButton::Count); ++i) {
+        add("mouse:", mouseButtonName(static_cast<newfoundland::MouseButton>(i)));
+    }
+    for (int i = 0; i < static_cast<int>(newfoundland::GamepadButton::Count); ++i) {
+        add("pad:", gamepadButtonName(static_cast<newfoundland::GamepadButton>(i)));
+    }
+    for (int i = 0; i < static_cast<int>(GamepadAxis::Count); ++i) {
+        const auto axis = static_cast<GamepadAxis>(i);
+        if (type == ActionType::Axis || isTrigger(axis)) {
+            add("pad:", gamepadAxisName(axis));
+        }
+    }
+    return names;
+}
+
+std::optional<std::string> recordedInput(std::span<const newfoundland::PlatformEvent> events, ActionType type) {
+    for (const newfoundland::PlatformEvent& event : events) {
+        if (const auto* axis = std::get_if<newfoundland::GamepadAxisEvent>(&event)) {
+            // Sticks are never quite still.
+            if (std::abs(axis->value) < 0.5f) {
+                continue;
+            }
+            if (type == ActionType::Vector && !isTrigger(axis->axis)) {
+                const bool left = axis->axis == GamepadAxis::LeftStickX || axis->axis == GamepadAxis::LeftStickY;
+                return left ? "pad:LeftStick" : "pad:RightStick";
+            }
+            if (type == ActionType::Axis || (type == ActionType::Button && isTrigger(axis->axis))) {
+                return "pad:" + std::string(gamepadAxisName(axis->axis));
+            }
+        } else if (type == ActionType::Vector) {
+            continue;
+        } else if (const auto* key = std::get_if<newfoundland::KeyEvent>(&event)) {
+            if (key->down && !key->repeat && key->key != newfoundland::Key::Unknown) {
+                return "key:" + std::string(keyName(key->key));
+            }
+        } else if (const auto* mouse = std::get_if<newfoundland::MouseButtonEvent>(&event)) {
+            if (mouse->down) {
+                return "mouse:" + std::string(mouseButtonName(mouse->button));
+            }
+        } else if (const auto* button = std::get_if<newfoundland::GamepadButtonEvent>(&event)) {
+            if (button->down) {
+                return "pad:" + std::string(gamepadButtonName(button->button));
+            }
+        }
+    }
+    return std::nullopt;
 }
 
 }  // namespace mutt::shepherd

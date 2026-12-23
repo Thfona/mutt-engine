@@ -1,0 +1,510 @@
+#include <algorithm>
+#include <format>
+#include <utility>
+
+#include "mutt/engine/engine.h"
+#include "mutt/engine/window_settings.h"
+#include "mutt/labrador/asset_manager.h"
+#include "mutt/shepherd/project_settings.h"
+#include "panels.h"
+
+namespace mutt::shepherd::ui {
+namespace {
+
+using collie::Array;
+using collie::Object;
+using collie::Value;
+using vizsla::ActionType;
+
+constexpr const char* recordTitle = "Press a key";
+constexpr std::size_t mostCollisionLayers = 32;
+
+// The window section is read before the engine starts, so its description is not in the registry of the engine.
+const collie::TypeInfo* windowSettings() {
+    static const auto registry = [] {
+        auto created = std::make_unique<collie::TypeRegistry>();
+        registerWindowSettings(*created);
+        const auto finished = created->finish();
+        MUTT_ASSERT_MSG(finished.ok(), "the window settings are not described correctly");
+        return created;
+    }();
+    return registry->findByName("WindowSettings");
+}
+
+std::vector<std::string> layersOf(const Object& section) {
+    std::vector<std::string> names;
+    const Value* layers = section.find("layers");
+    if (const Array* list = layers ? layers->asArray() : nullptr) {
+        for (const Value& layer : *list) {
+            names.push_back(layer.asString() ? *layer.asString() : std::string());
+        }
+    }
+    return names.empty() ? std::vector<std::string>{"default"} : names;
+}
+
+std::string freeName(const std::vector<std::string>& taken, const std::string& stem) {
+    for (int number = 1;; ++number) {
+        std::string name = number == 1 ? stem : std::format("{} {}", stem, number);
+        if (std::ranges::find(taken, name) == taken.end()) {
+            return name;
+        }
+    }
+}
+
+ActionType typeOf(const Object& action) {
+    const Value* type = action.find("type");
+    const std::string* name = type ? type->asString() : nullptr;
+    return !name || *name == "button" ? ActionType::Button : *name == "axis" ? ActionType::Axis : ActionType::Vector;
+}
+
+Array& listIn(Object& object, std::string_view key) {
+    Value* list = object.find(key);
+    return *(list && list->asArray() ? list : &object.set(key, Array()))->asArray();
+}
+
+Object& objectIn(Object& object, std::string_view key) {
+    Value* inner = object.find(key);
+    return *(inner && inner->asObject() ? inner : &object.set(key, Object()))->asObject();
+}
+
+}  // namespace
+
+void ProjectSettingsWindow::section(Session& session, const std::string& title, const std::string& name,
+                                    const std::function<bool(Object&)>& edit) {
+    const std::string key = "project.mutt/" + name;
+    const Object* changed = session.changedData(key);
+    const Value stored = session.engine().project().section(name);
+    Object data = changed ? *changed : stored.asObject() ? *stored.asObject() : Object();
+    if (edit(data)) {
+        session.changeData(key, std::move(data), [&session, title, name](Object finished) {
+            return changeSection(session.document(), "Change " + title, name, std::move(finished));
+        });
+    }
+}
+
+bool ProjectSettingsWindow::nameField(const char* id, const std::string& name, std::string& changed) {
+    const ImGuiID control = ImGui::GetID(id);
+    std::string text = renaming_ == control ? newName_ : name;
+    if (ImGui::InputText(id, &text)) {
+        renaming_ = control;
+        newName_ = text;
+    }
+    if (!ImGui::IsItemDeactivated() || renaming_ != control) {
+        return false;
+    }
+    renaming_ = 0;
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || newName_ == name) {
+        return false;
+    }
+    changed = newName_;
+    return true;
+}
+
+void ProjectSettingsWindow::projectPage(Session& session) {
+    const std::string key = "project.mutt";
+    const Project& project = session.engine().project();
+    Object data;
+    if (const Object* changed = session.changedData(key)) {
+        data = *changed;
+    } else {
+        data.set("name", project.name);
+        data.set("startScene", project.startScene);
+    }
+    bool edited = false;
+    std::string name = *data.find("name")->asString();
+    ImGui::TextUnformatted("Name");
+    if (ImGui::InputText("##project name", &name)) {
+        data.set("name", name);
+        edited = true;
+    }
+    const std::string scene = *data.find("startScene")->asString();
+    ImGui::TextUnformatted("First scene");
+    if (beginCombo("##first scene", scene.empty() ? "None" : scene.c_str())) {
+        for (const labrador::AssetEntry* entry : session.engine().assets().entriesOfType("Scene")) {
+            if (ImGui::Selectable(entry->path.c_str(), entry->path == scene)) {
+                data.set("startScene", entry->path);
+                edited = true;
+            }
+        }
+        ImGui::EndCombo();
+    }
+    if (edited) {
+        session.changeData(key, std::move(data), [&session](const Object& finished) {
+            return changeProject(session.document(), "Change Project", [&](Object& file) {
+                for (const auto& [entry, value] : finished) {
+                    file.set(entry, value);
+                }
+            });
+        });
+    }
+}
+
+bool ProjectSettingsWindow::layers(Session& session, Object& data, bool ordered, std::size_t most) {
+    const std::vector<std::string> names = layersOf(data);
+    const float button = ImGui::GetFrameHeight();
+    const float gap = ImGui::GetStyle().ItemInnerSpacing.x;
+    bool edited = false;
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        ImGui::PushID(static_cast<int>(i));
+        if (ordered) {
+            ImGui::Button("=", {button, 0});
+            ImGui::SetItemTooltip("Drag to change the order");
+            if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoPreviewTooltip)) {
+                ImGui::SetDragDropPayload("LAYER", &i, sizeof(i));
+                ImGui::EndDragDropSource();
+            }
+            if (ImGui::BeginDragDropTarget()) {
+                if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("LAYER")) {
+                    const std::size_t from = *static_cast<const std::size_t*>(payload->Data);
+                    std::vector<std::string> moved = names;
+                    if (from < moved.size()) {
+                        std::string layer = std::move(moved[from]);
+                        moved.erase(moved.begin() + static_cast<std::ptrdiff_t>(from));
+                        moved.insert(moved.begin() + static_cast<std::ptrdiff_t>(i), std::move(layer));
+                        data.set("layers", Array(moved.begin(), moved.end()));
+                        edited = true;
+                    }
+                }
+                ImGui::EndDragDropTarget();
+            }
+            ImGui::SameLine(0.0f, gap);
+        }
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
+        if (std::string name; nameField("##layer", names[i], name)) {
+            edited = session.notices().check(renameLayer(data, names[i], name)) || edited;
+        }
+        ImGui::SameLine(0.0f, gap);
+        ImGui::BeginDisabled(names.size() == 1);
+        if (ImGui::Button("x", {button, 0})) {
+            edited = session.notices().check(removeLayer(data, names[i])) || edited;
+        }
+        ImGui::EndDisabled();
+        ImGui::SetItemTooltip("Remove. What is on this layer moves to the layer \"default\"");
+        ImGui::PopID();
+        if (edited) {
+            return true;  // the rest of the list is out of date
+        }
+    }
+    ImGui::BeginDisabled(names.size() >= most);
+    if (ImGui::Button("Add layer")) {
+        Array all(names.begin(), names.end());
+        all.emplace_back(freeName(names, "layer"));
+        data.set("layers", std::move(all));
+        edited = true;
+    }
+    ImGui::EndDisabled();
+    return edited;
+}
+
+bool ProjectSettingsWindow::interactions(Object& data) {
+    const std::vector<std::string> names = layersOf(data);
+    const int count = static_cast<int>(names.size());
+    bool edited = false;
+    ImGui::SeparatorText("Layers that interact");
+    if (!ImGui::BeginTable("Interactions", count + 1, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_ScrollX,
+                           {0, ImGui::GetFrameHeightWithSpacing() * static_cast<float>(count + 1) +
+                                   ImGui::GetFontSize() * 7.0f})) {
+        return false;
+    }
+    ImGui::TableSetupColumn("##layer", ImGuiTableColumnFlags_NoHide);
+    for (const std::string& name : names) {
+        ImGui::TableSetupColumn(name.c_str(), ImGuiTableColumnFlags_AngledHeader | ImGuiTableColumnFlags_WidthFixed,
+                                ImGui::GetFrameHeight());
+    }
+    ImGui::TableAngledHeadersRow();
+    for (int row = 0; row < count; ++row) {
+        const std::string& a = names[static_cast<std::size_t>(row)];
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(a.c_str());
+        // Each pair is shown once.
+        for (int column = 0; column <= row; ++column) {
+            const std::string& b = names[static_cast<std::size_t>(column)];
+            ImGui::TableNextColumn();
+            bool interact = layersInteract(data, a, b);
+            if (ImGui::Checkbox(std::format("##{} and {}", a, b).c_str(), &interact)) {
+                setLayersInteract(data, a, b, interact);
+                edited = true;
+            }
+            ImGui::SetItemTooltip("%s and %s", a.c_str(), b.c_str());
+        }
+    }
+    ImGui::EndTable();
+    return edited;
+}
+
+bool ProjectSettingsWindow::inputChoice(const char* id, std::string& input, ActionType type) {
+    bool edited = false;
+    if (beginCombo(id, input.empty() ? "Add input" : input.c_str(), ImGuiComboFlags_HeightLarge)) {
+        searchBox(search_);
+        for (const std::string& name : inputNames(type)) {
+            if (matchesSearch(name, search_) && ImGui::Selectable(name.c_str(), name == input)) {
+                input = name;
+                edited = true;
+            }
+        }
+        ImGui::EndCombo();
+    }
+    return edited;
+}
+
+bool ProjectSettingsWindow::action(const std::string& name, Object& data) {
+    const ActionType type = typeOf(data);
+    const char* types[] = {"button", "axis", "vector"};
+    const float gap = ImGui::GetStyle().ItemInnerSpacing.x;
+    const float width = ImGui::GetFontSize() * 13.0f;
+    bool edited = false;
+    int chosen = static_cast<int>(type);
+    ImGui::SetNextItemWidth(width);
+    if (ImGui::Combo("Type", &chosen, types, 3)) {
+        data.set("type", types[chosen]);
+        // Inputs that the new type cannot have would be a mistake in the file.
+        const std::vector<std::string> allowed = inputNames(typeOf(data));
+        std::erase_if(listIn(data, "bindings"), [&](const Value& binding) {
+            return binding.asString() ? std::ranges::find(allowed, *binding.asString()) == allowed.end()
+                                      : typeOf(data) != ActionType::Axis;
+        });
+        return true;
+    }
+    Array& bindings = listIn(data, "bindings");
+    const auto recordButton = [&](std::size_t binding, const char* half, ActionType recorded) {
+        ImGui::SameLine(0.0f, gap);
+        if (ImGui::Button(std::format("Press a key###record {}", half).c_str())) {
+            recording_ = Recording{name, binding, half, recorded};
+            openRecording_ = true;
+        }
+    };
+    for (std::size_t i = 0; i < bindings.size(); ++i) {
+        ImGui::PushID(static_cast<int>(i));
+        if (Object* pair = bindings[i].asObject()) {
+            for (const char* half : {"negative", "positive"}) {
+                const Value* value = pair->find(half);
+                std::string input = value && value->asString() ? *value->asString() : std::string();
+                ImGui::SetNextItemWidth(width);
+                if (inputChoice(std::format("##{}", half).c_str(), input, ActionType::Button)) {
+                    pair->set(half, input);
+                    edited = true;
+                }
+                ImGui::SetItemTooltip("%s", half == std::string_view("negative") ? "Towards -1" : "Towards 1");
+                recordButton(i, half, ActionType::Button);
+                ImGui::SameLine(0.0f, gap * 2.0f);
+            }
+        } else {
+            std::string input = bindings[i].asString() ? *bindings[i].asString() : std::string();
+            ImGui::SetNextItemWidth(width);
+            if (inputChoice("##input", input, type)) {
+                bindings[i] = input;
+                edited = true;
+            }
+            recordButton(i, "", type);
+            ImGui::SameLine(0.0f, gap * 2.0f);
+        }
+        const bool removed = ImGui::Button("x", {ImGui::GetFrameHeight(), 0});
+        ImGui::SetItemTooltip("Remove");
+        ImGui::PopID();
+        if (removed) {
+            bindings.erase(bindings.begin() + static_cast<std::ptrdiff_t>(i));
+            return true;
+        }
+    }
+    std::string added;
+    ImGui::SetNextItemWidth(width);
+    if (inputChoice("##add", added, type)) {
+        bindings.emplace_back(added);
+        edited = true;
+    }
+    recordButton(bindings.size(), "", type);
+    if (type == ActionType::Axis) {
+        ImGui::SameLine(0.0f, gap);
+        if (ImGui::Button("Add pair")) {
+            Object pair;
+            pair.set("negative", "key:Left");
+            pair.set("positive", "key:Right");
+            bindings.emplace_back(std::move(pair));
+            edited = true;
+        }
+        ImGui::SetItemTooltip("One input for each direction");
+    }
+    return edited;
+}
+
+bool ProjectSettingsWindow::inputPage(Session& session, Object& data) {
+    bool edited = false;
+    const Value* stored = data.find("deadZone");
+    auto deadZone = stored && stored->isNumber() ? static_cast<float>(stored->number()) : vizsla::InputSettings{}.deadZone;
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 13.0f);
+    if (ImGui::SliderFloat("Dead zone", &deadZone, 0.0f, 0.9f, "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
+        data.set("deadZone", deadZone);
+        edited = true;
+    }
+    ImGui::SetItemTooltip("How far a stick has to move before it counts");
+    ImGui::SeparatorText("Actions");
+    Object actions = objectIn(data, "actions");
+    std::vector<std::string> names;
+    for (const auto& entry : actions) {
+        names.push_back(entry.first);
+    }
+    for (const std::string& name : names) {
+        ImGui::PushID(name.c_str());
+        const bool unfolded = ImGui::TreeNodeEx("##open", ImGuiTreeNodeFlags_AllowOverlap | ImGuiTreeNodeFlags_FramePadding);
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 13.0f);
+        std::string newName;
+        const bool renamed = nameField("##action", name, newName);
+        ImGui::SameLine();
+        const bool removed = ImGui::Button("Remove");
+        if (unfolded) {
+            if (Object* item = actions.find(name)->asObject(); item && action(name, *item)) {
+                edited = true;
+            }
+            ImGui::TreePop();
+        }
+        ImGui::PopID();
+        if (removed) {
+            actions.erase(name);
+            edited = true;
+        } else if (renamed && newName.empty()) {
+            session.notices().warn("an action needs a name");
+        } else if (renamed && actions.contains(newName)) {
+            session.notices().warn(std::format("there is already an action \"{}\"", newName));
+        } else if (renamed) {
+            Object kept;  // in the same order
+            for (const auto& [key, value] : actions) {
+                kept.set(key == name ? newName : key, value);
+            }
+            actions = std::move(kept);
+            edited = true;
+        }
+    }
+    if (ImGui::Button("Add action")) {
+        Object item;
+        item.set("type", "button");
+        item.set("bindings", Array());
+        actions.set(freeName(names, "action"), std::move(item));
+        edited = true;
+    }
+
+    // Records an input in place of a binding, or as a new one.
+    if (std::exchange(openRecording_, false)) {
+        ImGui::OpenPopup(recordTitle);
+    } else if (recording_ && beginDialog(recordTitle)) {
+        dialogText(recording_->type == ActionType::Vector ? "Move a stick of a gamepad."
+                                                          : "Press a key, a mouse button, or something on a gamepad.");
+        const bool cancelled = dialogButton("Cancel");
+        const bool overButton = ImGui::IsItemHovered();
+        const auto input = overButton ? std::nullopt : recordedInput(session.platform().events(), recording_->type);
+        Value* item = input ? actions.find(recording_->action) : nullptr;
+        if (item && item->asObject()) {
+            Array& bindings = listIn(*item->asObject(), "bindings");
+            if (recording_->binding >= bindings.size()) {
+                bindings.emplace_back(*input);
+            } else if (Object* pair = bindings[recording_->binding].asObject()) {
+                pair->set(recording_->half, *input);
+            } else {
+                bindings[recording_->binding] = *input;
+            }
+            edited = true;
+        }
+        if (cancelled || input) {
+            recording_.reset();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (edited) {
+        data.set("actions", std::move(actions));
+    }
+    return edited;
+}
+
+void ProjectSettingsWindow::draw(Session& session) {
+    if (!open) {
+        recording_.reset();
+        return;
+    }
+    const float unit = ImGui::GetFontSize();
+    ImGui::SetNextWindowSize({unit * 54.0f, unit * 32.0f}, ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_FirstUseEver, {0.5f, 0.5f});
+    if (!ImGui::Begin("Project settings", &open, ImGuiWindowFlags_NoDocking)) {
+        ImGui::End();
+        return;
+    }
+    ImGui::BeginChild("Pages", {unit * 9.0f, 0}, ImGuiChildFlags_Borders);
+    const char* pages[] = {"Project", "Window", "Time", "Rendering", "Physics", "Input"};
+    for (int i = 0; i < IM_COUNTOF(pages); ++i) {
+        if (ImGui::Selectable(pages[i], page_ == i)) {
+            page_ = i;
+        }
+    }
+    ImGui::EndChild();
+    ImGui::SameLine();
+    ImGui::BeginChild("Page", {0, 0}, ImGuiChildFlags_Borders);
+    const collie::TypeRegistry& registry = session.engine().registry();
+    const auto plain = [&](const char* title, const char* name, const collie::TypeInfo* type) {
+        section(session, title, name, [&](Object& data) { return controls_.drawData(session, *type, data); });
+    };
+    ImGui::PushID(pages[page_]);
+    switch (page_) {
+        case 0: projectPage(session); break;
+        case 1: plain("Window", "window", windowSettings()); break;
+        case 2: plain("Time", "time", registry.findByName("TimeSettings")); break;
+        case 3:
+            section(session, "Rendering", "rendering", [&](Object& data) {
+                const std::string_view hidden[] = {"layers"};
+                bool edited = controls_.drawData(session, *registry.findByName("RenderingSettings"), data, hidden);
+                ImGui::SeparatorText("Layers, from back to front");
+                edited = layers(session, data, true, ~std::size_t{0}) || edited;
+                return edited;
+            });
+            break;
+        case 4:
+            section(session, "Physics", "physics", [&](Object& data) {
+                const std::string_view hidden[] = {"layers", "ignore"};
+                bool edited = controls_.drawData(session, *registry.findByName("PhysicsSettings"), data, hidden);
+                ImGui::SeparatorText("Collision layers");
+                edited = layers(session, data, false, mostCollisionLayers) || edited;
+                edited = interactions(data) || edited;
+                return edited;
+            });
+            break;
+        default:
+            section(session, "Input", "input", [&](Object& data) { return inputPage(session, data); });
+            break;
+    }
+    ImGui::PopID();
+    ImGui::Spacing();
+    ImGui::TextDisabled("Changes apply the next time the game is played.");
+    ImGui::EndChild();
+    ImGui::End();
+}
+
+// --- Preferences ---
+
+bool PreferencesWindow::draw(Preferences& preferences) {
+    if (!open) {
+        return false;
+    }
+    bool changed = false;
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_FirstUseEver, {0.5f, 0.5f});
+    if (ImGui::Begin("Preferences", &open, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_AlwaysAutoResize)) {
+        const float width = ImGui::GetFontSize() * 26.0f;
+        ImGui::TextUnformatted("Command that opens scripts");
+        ImGui::SetNextItemWidth(width);
+        ImGui::InputTextWithHint("##command", "code -g {file}:{line}", &preferences.scriptCommand);
+        changed |= ImGui::IsItemDeactivatedAfterEdit();
+        ImGui::TextDisabled("Without one, the system chooses a program.");
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Stop scripts that take longer than");
+        ImGui::SetNextItemWidth(width);
+        ImGui::InputFloat("##limit", &preferences.scriptTimeLimit, 0.0f, 0.0f,
+                          preferences.scriptTimeLimit > 0.0f ? "%.1f seconds" : "never");
+        preferences.scriptTimeLimit = std::clamp(preferences.scriptTimeLimit, 0.0f, 3600.0f);
+        changed |= ImGui::IsItemDeactivatedAfterEdit();
+        ImGui::TextDisabled("0 turns this off. A script without an end then stops the editor as well.");
+    }
+    ImGui::End();
+    return changed;
+}
+
+}  // namespace mutt::shepherd::ui

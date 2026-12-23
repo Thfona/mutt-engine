@@ -26,8 +26,16 @@ Result<void> checkFileName(std::string_view name);
 
 // Every scene, asset, and script that refers to one of these assets, or to something in one of these folders. Scripts
 // count if they contain the path. The open scene counts as it is now, and without a file it is called "". The project
-// file is res://project.mutt. Sorted by path.
+// file is res://project.mutt. Sorted by path. A path that does not exist any more is found by what it was called.
 std::vector<std::string> findUses(const Document& document, std::span<const std::string> paths);
+
+struct MissingAsset {
+    std::string path;  // or the ID, if the file gives no path
+    std::string user;
+    friend bool operator==(const MissingAsset&, const MissingAsset&) = default;
+};
+// References in all scenes and assets that lead nowhere. Each is listed once for each file.
+std::vector<MissingAsset> findMissing(const Document& document);
 
 // --- Moving and deleting ---
 

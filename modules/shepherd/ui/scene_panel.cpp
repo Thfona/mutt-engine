@@ -8,6 +8,7 @@
 #include "mutt/boxer/outlines.h"
 #include "mutt/dalmatian/camera.h"
 #include "mutt/dalmatian/rendering_service.h"
+#include "mutt/shepherd/object_commands.h"
 #include "panels.h"
 
 namespace mutt::shepherd::ui {
@@ -373,6 +374,17 @@ void ScenePanel::draw(Session& session, const TextureLookup& textures) {
             origin_ = ImGui::GetCursorScreenPos();
             view_ = {.position = session.state.viewPosition, .height = session.state.viewHeight};
             ImGui::InvisibleButton("View", area, ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonMiddle);
+            if (ImGui::BeginDragDropTarget()) {
+                const std::vector<std::string> paths = draggedPaths(ImGui::GetDragDropPayload());
+                if (session.canEdit() && std::ranges::any_of(paths, [&](const std::string& path) {
+                        return canBePlaced(session.document(), path);
+                    }) && ImGui::AcceptDragDropPayload(draggedAssets)) {
+                    session.later([&session, paths, position = toWorld(ImGui::GetMousePos())] {
+                        session.selectCreated(placeAssets(session.document(), paths, position));
+                    });
+                }
+                ImGui::EndDragDropTarget();
+            }
             navigate(session, ImGui::IsItemHovered() || ImGui::IsItemActive());
             useMouse(session);
             view_.position = session.state.viewPosition;

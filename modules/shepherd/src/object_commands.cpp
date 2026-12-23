@@ -4,6 +4,7 @@
 #include <format>
 #include <unordered_map>
 
+#include "mutt/shepherd/asset_commands.h"
 #include "mutt/shepherd/selection.h"
 
 namespace mutt::shepherd {
@@ -113,6 +114,52 @@ Result<Id64> createObject(Document& document, std::string name, Id64 parentId, V
     }
     MUTT_TRY(edit.commit());
     return object.id();
+}
+
+namespace {
+
+// How assets are shown in a scene.
+struct PlacedKind {
+    std::string_view assetType;
+    std::string_view components[2];
+    std::string_view property;
+};
+constexpr PlacedKind placedKinds[] = {{"Texture", {"SpriteRenderer"}, "SpriteRenderer.sprite"},
+                                      {"AnimationClip", {"SpriteRenderer", "Animator"}, "Animator.clip"},
+                                      {"Tileset", {"Tilemap"}, "Tilemap.tileset"}};
+
+}  // namespace
+
+bool canBePlaced(const Document& document, const std::string& path) {
+    const std::string type = document.engine().assets().typeOf(path);
+    return std::ranges::find(placedKinds, type, &PlacedKind::assetType) != std::end(placedKinds);
+}
+
+Result<std::vector<Id64>> placeAssets(Document& document, std::span<const std::string> paths, Vec2 position) {
+    labrador::AssetManager& assets = document.engine().assets();
+    std::vector<Id64> created;
+    CommandScope edit(document, paths.size() == 1 ? "Add " + nameOf(paths.front()) : "Add Assets");
+    for (const std::string& path : paths) {
+        const std::string type = assets.typeOf(path);
+        const auto kind = std::ranges::find(placedKinds, type, &PlacedKind::assetType);
+        if (kind == std::end(placedKinds)) {
+            continue;
+        }
+        const std::string name = nameOf(path);
+        ObjectEdit object = edit.createObject(name.substr(0, name.rfind('.')));
+        object.set("transform.position", position);
+        for (const std::string_view component : kind->components) {
+            // The second may have come with the first.
+            const collie::TypeInfo* info = document.world().registry().findByName(component);
+            if (info && !document.find(object.id())->getComponent(*info)) {
+                object.addComponent(component);
+            }
+        }
+        object.set(kind->property, collie::AssetPointer(assets.loadUntyped({{}, path}, type, "the editor")));
+        created.push_back(object.id());
+    }
+    MUTT_TRY(edit.commit());
+    return created;
 }
 
 Result<void> deleteObjects(Document& document, std::span<const Id64> ids) {

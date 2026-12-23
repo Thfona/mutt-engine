@@ -15,6 +15,10 @@ namespace mutt::shepherd {
 // Adds an object with these components, last under its parent, at a position in the world.
 Result<Id64> createObject(Document& document, std::string name, Id64 parent = {}, Vec2 position = {},
                           std::span<const std::string_view> components = {});
+// Makes an object for each asset that can be shown in a scene, called like its file: a sprite for an image, an animated
+// sprite for a clip, and a tilemap for a tileset. Others are skipped. Returns nothing if there is none.
+bool canBePlaced(const Document& document, const std::string& path);
+Result<std::vector<Id64>> placeAssets(Document& document, std::span<const std::string> paths, Vec2 position);
 // Objects that do not exist are skipped.
 Result<void> deleteObjects(Document& document, std::span<const Id64> ids);
 // Moves objects under a parent, or to the top level, in front of the child that is at the index now. -1 is the last

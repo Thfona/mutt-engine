@@ -56,6 +56,8 @@ private:
     void startGame(bool project);
     void stopGame();
     void togglePause();
+    // Objects or files.
+    void deleteSelected();
     void defaultLayout(ImGuiID dockspace);
     void banner();
     void dialogs();
@@ -63,6 +65,7 @@ private:
     void lockedDialog();
     void changedOnDiskDialog();
     void openSceneDialog();
+    void findAssetDialog();
     void saveSceneDialog();
     void updateTitle();
     void saveLayout();
@@ -71,6 +74,8 @@ private:
     void closeProject();
     void newScene();
     void openScene(const std::string& path);
+    // A scene in the editor, and other files in the program for them.
+    void openAsset(const Session::OpenRequest& request);
     // Runs the action once unsaved changes are saved or given up. Not at all if the user cancels.
     void whenSaved(Action action);
     // Asks for a name first if there is none. The action runs after the scene was saved.
@@ -91,6 +96,10 @@ private:
     ScenePanel scene_;
     GamePanel game_;
     LogPanel logPanel_;
+    AssetsPanel assetsPanel_;
+    ProjectSettingsWindow projectSettings_;
+    PreferencesWindow preferencesWindow_;
+    Preferences preferences_;
     std::shared_ptr<LogHistory> log_ = std::make_shared<LogHistory>();
     std::uint64_t lastGameFrame_ = 0;
     bool windowFocused_ = true;
@@ -103,6 +112,7 @@ private:
     std::string lockedFolder_;
     const char* openDialog_ = nullptr;
     std::string search_;
+    int found_ = 0;            // the marked line of the search for assets
     std::string scenePath_;
     std::string problem_;
     std::string title_;

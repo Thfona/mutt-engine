@@ -357,7 +357,12 @@ Result<void> checkFileName(std::string_view name) {
 std::vector<std::string> findUses(const Document& document, std::span<const std::string> paths) {
     const labrador::AssetIndex& index = document.engine().assets().index();
     const auto assets = assetsIn(document, paths);
-    const Targets targets = targetsOf(assets);
+    Targets targets = targetsOf(assets);
+    for (const std::string& path : paths) {
+        if (!exists(document, path)) {
+            targets.paths.insert(path);
+        }
+    }
     std::vector<std::string> users;
     if (targets.paths.empty()) {
         return users;
@@ -381,6 +386,44 @@ std::vector<std::string> findUses(const Document& document, std::span<const std:
     }
     std::ranges::sort(users);
     return users;
+}
+
+std::vector<MissingAsset> findMissing(const Document& document) {
+    const labrador::AssetIndex& index = document.engine().assets().index();
+    std::vector<MissingAsset> missing;
+    const auto check = [&](const auto& self, const Value& value, const std::string& user) -> void {
+        if (const Array* list = value.asArray()) {
+            for (const Value& item : *list) {
+                self(self, item, user);
+            }
+        } else if (const Object* object = value.asObject()) {
+            const Value* path = object->find("path");
+            const bool named = object->size() == 1 && path && path->asString() && path->asString()->starts_with(root);
+            if (const auto reference = collie::readAssetReference(value);
+                reference && (named || object->contains("$asset"))) {
+                const bool found = (reference->id && index.find(reference->id)) || index.find(reference->path) ||
+                                   reference->path.starts_with("engine://");
+                const MissingAsset entry{reference->path.empty() ? reference->id.toString() : reference->path, user};
+                if (!found && std::ranges::find(missing, entry) == missing.end()) {
+                    missing.push_back(entry);
+                }
+                return;
+            }
+            for (const auto& item : *object) {
+                self(self, item.second, user);
+            }
+        }
+    };
+    for (const auto& [path, entry] : index.entries()) {
+        if (!canRefer(path) || path.ends_with(".lua")) {
+            continue;
+        }
+        const auto text = filesOf(document).readText(fullPath(document, path));
+        if (const auto data = text ? collie::parse(*text) : Result<Value>(text.error())) {
+            check(check, *data, path);
+        }
+    }
+    return missing;
 }
 
 // --- Moving and deleting ---

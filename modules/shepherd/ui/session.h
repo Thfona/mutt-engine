@@ -81,13 +81,39 @@ public:
     // Before anything else that needs the document.
     void finishChange();
     // Whether a control or a handle is being used, so that no other command can start.
-    bool isBusy() const { return scope_ != nullptr || drag.has_value(); }
+    bool isBusy() const { return scope_ != nullptr || draft_.has_value() || drag.has_value(); }
     // Whether a command of a menu can change the open scene.
     bool canEdit() const { return !isBusy() && !play_; }
     std::optional<TransformDrag> drag;
 
-    // What happened to the files of the project. Not while something is being changed.
+    // What other programs did to the files of the project. Not while something is being changed.
     void filesChanged(const labrador::FileChanges& changes);
+
+    // --- The same for data in files, such as import settings and project settings ---
+
+    // Shows new data for as long as the user holds a control, and then saves it once. The key says what it is.
+    void changeData(const std::string& key, collie::Object data, std::function<Result<void>(collie::Object)> save);
+    // The data that is not saved yet. nullptr if there is none for this key.
+    const collie::Object* changedData(const std::string& key) const;
+
+    // --- Assets ---
+
+    // Paths of files and folders, such as res://art. An object that is selected afterwards takes their place.
+    std::vector<std::string> selectedAssets;
+    void selectAssets(std::vector<std::string> paths);
+    // The Assets panel selects a file and shows its folder in the next frame.
+    std::string revealing;
+    // The editor opens this file in the next frame. A line is only for scripts, and needs a command in the preferences.
+    struct OpenRequest {
+        std::string path;
+        int line = 0;
+    };
+    std::optional<OpenRequest> opening;
+    // Shows the scripts that a move has broken, or what went wrong.
+    void afterMove(const Result<std::vector<std::string>>& scripts);
+
+    // Stops a script after this time. See docs/specs/husky.md §6.3.
+    void setScriptTimeLimit(float seconds);
 
     // Runs at the end of the frame, because objects must not come or go while a panel goes through them. Dropped if a
     // control or a handle is still being used then.
@@ -115,7 +141,16 @@ public:
     Result<void> saveState();
 
 private:
-    void reloadScripts(const std::vector<std::string>& paths);
+    struct Draft {
+        std::string key;
+        collie::Object data;
+        std::function<Result<void>(collie::Object)> save;
+        ImGuiID control = 0;
+    };
+    // Scripts that have a new version.
+    void reloadScripts(const labrador::FileChanges& changes);
+    void readWindowShape();
+    void applyTimeLimit(corgi::World& world) const;
     Session(newfoundland::Platform& platform, Notices& notices)
         : platform_(platform), notices_(notices), gamePlatform_(std::make_unique<GamePlatform>(platform)) {}
 
@@ -129,6 +164,8 @@ private:
     dalmatian::PixelSize windowShape_{1280, 720};
     std::unique_ptr<CommandScope> scope_;
     ImGuiID scopeControl_ = 0;
+    std::optional<Draft> draft_;
+    float scriptTimeLimit_ = 5.0f;
     std::vector<std::function<void()>> later_;
 };
 

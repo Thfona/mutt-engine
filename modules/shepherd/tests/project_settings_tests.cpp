@@ -99,3 +99,36 @@ TEST_CASE("pairs of layers are switched on and off in either order") {
     setLayersInteract(section, "b", "a", true);
     CHECK(section == data(R"({"layers": ["a", "b"]})"));
 }
+
+TEST_CASE("every input that is offered for an action can be bound to it") {
+    for (const auto& [type, name] : {std::pair{vizsla::ActionType::Button, "button"},
+                                     std::pair{vizsla::ActionType::Axis, "axis"},
+                                     std::pair{vizsla::ActionType::Vector, "vector"}}) {
+        const Names inputs = inputNames(type);
+        CHECK(inputs.size() >= 2);
+        for (const std::string& input : inputs) {
+            CAPTURE(name, input);
+            const std::string text = std::string(R"({"actions": {"a": {"type": ")") + name + R"(", "bindings": [")" +
+                                     input + "\"]}}}";
+            CHECK(vizsla::readInputSettings(collie::parse(text).value()).ok());
+        }
+    }
+}
+
+TEST_CASE("the next input that fits the action is recorded") {
+    using namespace newfoundland;
+    using vizsla::ActionType;
+    const std::vector<PlatformEvent> events{MouseMoveEvent{}, KeyEvent{Key::A, false}, KeyEvent{Key::B, true, true},
+                                            GamepadAxisEvent{1, GamepadAxis::LeftStickY, 0.2f},
+                                            GamepadAxisEvent{1, GamepadAxis::RightStickY, -0.9f},
+                                            GamepadAxisEvent{1, GamepadAxis::LeftTrigger, 0.8f},
+                                            KeyEvent{Key::Space, true}};
+    CHECK(recordedInput(events, ActionType::Vector) == "pad:RightStick");
+    CHECK(recordedInput(events, ActionType::Axis) == "pad:RightStickY");
+    CHECK(recordedInput(events, ActionType::Button) == "pad:LeftTrigger");
+    CHECK(recordedInput(std::vector<PlatformEvent>{events.back()}, ActionType::Button) == "key:Space");
+    CHECK(recordedInput(std::vector<PlatformEvent>{MouseButtonEvent{MouseButton::Right, true}}, ActionType::Button) ==
+          "mouse:Right");
+    CHECK_FALSE(recordedInput(std::vector<PlatformEvent>{events.back()}, ActionType::Vector));
+    CHECK_FALSE(recordedInput({}, ActionType::Button));
+}

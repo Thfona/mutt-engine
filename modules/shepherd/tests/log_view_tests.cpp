@@ -68,3 +68,12 @@ TEST_CASE("an object is found by its name in a message") {
     CHECK(objectNamedIn(editor.document, "\"Door \"A\"\" has a problem") == door);
     CHECK_FALSE(objectNamedIn(editor.document, "Key without quotes"));
 }
+
+TEST_CASE("a message leads to the file and line that it names") {
+    HeadlessEditor editor({.files = {{"my script.lua", "return {}"}, {"my script.lua.lua", "return {}"}}});
+    const auto& index = editor.engine.engine().assets().index();
+    CHECK(assetNamedIn(index, "res://my script.lua:12: attempt to index nil") == AssetPlace{"res://my script.lua", 12});
+    CHECK(assetNamedIn(index, "res://missing.png, used by res://my script.lua.lua") ==
+          AssetPlace{"res://my script.lua.lua", 0});
+    CHECK_FALSE(assetNamedIn(index, "nothing at res://missing.png"));
+}

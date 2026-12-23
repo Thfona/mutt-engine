@@ -4,11 +4,13 @@
 #include <cstdint>
 #include <deque>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
 
 #include "mutt/beagle/log.h"
+#include "mutt/labrador/asset_index.h"
 #include "mutt/shepherd/scene_objects.h"
 
 // What the Log panel shows. See docs/specs/shepherd.md §4.8.
@@ -56,6 +58,14 @@ private:
     std::uint64_t version_ = 0;
     std::uint64_t nextNumber_ = 1;
 };
+
+struct AssetPlace {
+    std::string path;
+    int line = 0;  // 0 if the message names none
+    friend bool operator==(const AssetPlace&, const AssetPlace&) = default;
+};
+// The first file of the project in a message, such as res://scripts/player.lua:12.
+std::optional<AssetPlace> assetNamedIn(const labrador::AssetIndex& index, std::string_view text);
 
 // The first object whose name is quoted in a message. An empty ID if there is none.
 Id64 objectNamedIn(const SceneObjects& scene, std::string_view text);
