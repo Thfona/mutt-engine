@@ -5,7 +5,7 @@
 |---|---|
 | Document | Software Requirements Specification |
 | Project | 2D Game Engine |
-| Version | 1.5 |
+| Version | 1.6 |
 | Status | Approved for M0 to M2; later milestones in draft |
 | Last updated | December 22, 2026 |
 | Target platforms | Windows, Linux, macOS |
@@ -2904,6 +2904,8 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-064 | User manual | Markdown in the repository, without a website in M2 | Confirmed | M2 |
 | DEC-065 | M2 sample game | A three-level platformer with original art and sound | Confirmed | M2 |
 | DEC-066 | Windows signing | Exported Windows games are not signed by the engine in M2 | Confirmed | M2 |
+| DEC-067 | Color blending | Colors are tinted, filtered, and blended as stored, in sRGB, without converting to linear light | Confirmed | M0 |
+| DEC-068 | Top-down characters | A character controller setting turns off ground detection, slope handling, and one-way platforms | Confirmed | M2 |
 
 ---
 
@@ -2999,6 +3001,10 @@ All M0, M1, and M2 requirements are confirmed, and so are their decisions, excep
 ---
 
 # 27. Revision History
+
+## Version 1.6
+
+- Added DEC-067 and DEC-068, both confirmed. They come from checking the M3 requirements against the M0 specifications. DEC-067 applies to M0.
 
 ## Version 1.5
 

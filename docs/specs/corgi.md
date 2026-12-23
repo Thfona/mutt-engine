@@ -23,6 +23,7 @@ World
 - The scene owns its objects, and each object owns its components and children. Everything else refers to them by handle.
 - An object may hold several components of the same type.
 - `Transform` is built in and cannot be removed or duplicated.
+- A `World` holds a list of scenes, even though M0 never has more than one. Code that needs an object's scene asks the object, and file IDs are looked up within one loaded scene, never across the world. Several loaded scenes (M3) can then be added without changing other modules.
 
 ```cpp
 GameObject* player = scene.createObject("Player", parent);
