@@ -109,7 +109,7 @@ Finally, `b2ClipVector` removes motion into the surfaces.
 
 **Surfaces.** A surface within `maxGroundAngle` of level, 50° by default, is ground. A surface facing down is a ceiling. Anything else is a wall.
 
-**Hidden body.** The mover is only a set of queries, so triggers and crates cannot detect it. Each controller therefore keeps a hidden kinematic capsule in the physics world and moves it to match (P-08). It sets off triggers and stops dynamic bodies from passing through the character. Walking into a crate does not push it; a script can apply an impulse when `CollisionBegin` arrives.
+**Hidden body.** The mover is only a set of queries, so triggers and crates cannot detect it. Each controller therefore keeps a hidden kinematic capsule in the physics world and moves it to match (DEC-032). It sets off triggers and stops dynamic bodies from passing through the character. Walking into a crate does not push it; a script can apply an impulse when `CollisionBegin` arrives.
 
 The character must not collide with its own hidden body. The filter handles this:
 
@@ -120,7 +120,7 @@ The character must not collide with its own hidden body. The filter handles this
 | Hidden body | Its layer | Layers it interacts with, without bit 63 |
 | Character movement query | Bit 63 only | Layers the character interacts with |
 
-Box2D accepts a query only if each side's category appears in the other's mask, so movement queries never see hidden bodies or triggers. Triggers need this because Box2D's mover queries do not skip sensors by themselves. As a side effect, characters do not block each other (P-09). They can still detect each other with triggers.
+Box2D accepts a query only if each side's category appears in the other's mask, so movement queries never see hidden bodies or triggers. Triggers need this because Box2D's mover queries do not skip sensors by themselves. As a side effect, characters do not block each other (DEC-033). They can still detect each other with triggers.
 
 Contacts found while moving produce the usual collision events. Box2D's own contact events for hidden bodies are ignored, to avoid duplicates.
 

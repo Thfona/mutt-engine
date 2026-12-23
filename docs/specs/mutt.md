@@ -120,7 +120,7 @@ A `World` is one running instance of a game: its loaded scenes, physics simulati
 | 6 | Structure | Create and destroy objects, change scenes | Corgi |
 | 7 | Render | Final world transforms, interpolation, drawing | Corgi, Dalmatian |
 
-The interpolation factor is fixed once step 3 ends. Cameras in step 5 use it to follow the position that step 7 will draw (P-07).
+The interpolation factor is fixed once step 3 ends. Cameras in step 5 use it to follow the position that step 7 will draw (DEC-031).
 
 ## 4. Threading
 
@@ -154,7 +154,7 @@ Main-thread functions begin with `MUTT_ASSERT_MAIN_THREAD()`, which is active in
 | Script error | Husky catches it, logs it, and the game continues |
 | Startup failure, such as no usable GPU | Log it, show a message box, and exit with a nonzero code |
 
-Exceptions never cross a module boundary (P-10). Modules that use a throwing library catch its exceptions internally.
+Exceptions never cross a module boundary (DEC-034). Modules that use a throwing library catch its exceptions internally.
 
 An `Error` holds a code, a message, and a chain of context. For example: `could not load res://hero.png: file not found (requested by SpriteRenderer on "Player" in res://level1.scene)`.
 
@@ -208,10 +208,10 @@ CMake builds everything. Dependencies are fetched with `FetchContent`, pinned by
 | Lua | 5.4.9 | M0 | 5.4 series |
 | nlohmann/json | 3.12.0 | M0 | Library only |
 | Catch2 | 3.16.1 | M0 | Library only |
-| SDL_shadercross | Commit to be recorded at first integration | M0, build tool only | No (P-03) |
+| SDL_shadercross | Commit to be recorded at first integration | M0, build tool only | Library only (DEC-027) |
 | Dear ImGui | 1.93.1-docking | M1 | Library only |
 | SDL_mixer | 3.2.6 | M2 | Library only |
-| SDL_ttf | 3.2.2 | M2 | No (P-05) |
+| SDL_ttf | 3.2.2 | M2 | Library only (DEC-029) |
 
 ### 7.1 Build types
 

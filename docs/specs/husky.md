@@ -72,7 +72,7 @@ Every call into Lua is protected. When a script fails:
 
 A script file that fails to load leaves its component idle, with the error logged once.
 
-Lua is compiled as C++ (P-10). Its errors are then C++ exceptions, which run destructors properly. Husky catches all of them before they reach another module. Lua's source is not modified.
+Lua is compiled as C++ (DEC-034). Its errors are then C++ exceptions, which run destructors properly. Husky catches all of them before they reach another module. Lua's source is not modified.
 
 An endless loop in a script freezes the game, and NFR-006 does not cover that case. From M1, development builds will stop a callback that runs longer than a set limit, 5 seconds by default, and report where it was.
 
@@ -87,7 +87,7 @@ An endless loop in a script freezes the game, and NFR-006 does not cover that ca
 | `load`, for text only | Precompiled bytecode, which can crash Lua |
 
 - `require("scripts.player")` loads `res://scripts/player.lua` once and returns its result.
-- Creating or changing a global variable is an error that names the variable (P-11). Shared libraries such as `string` are read-only.
+- Creating or changing a global variable is an error that names the variable (DEC-035). Shared libraries such as `string` are read-only.
 
 The sandbox stops scripts from reaching the operating system. It does not limit memory or processing time.
 

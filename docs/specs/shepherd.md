@@ -45,7 +45,7 @@ Copied objects use the scene file format. Pasting gives each object a new file I
 ## 5. To settle before M1
 
 - Whether several scenes can be open in tabs.
-- How a project with C++ modules opens. Shepherd must be built with those modules (P-12), so the workflow needs to be easy to follow.
+- How a project with C++ modules opens. Shepherd must be built with those modules (DEC-036), so the workflow needs to be easy to follow.
 - Which text editors open when a script is double-clicked.
 
 ## 6. Requirements owned

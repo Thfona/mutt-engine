@@ -69,7 +69,7 @@ The callbacks are those in OBJ-019. Corgi alone calls them.
 
 | Situation | Behaviour |
 |---|---|
-| Object created during play | The handle is valid immediately, and components can be added and configured. OnCreate and OnEnable run in step 6 of the same frame, and OnStart in step 2 of the next (P-06) |
+| Object created during play | The handle is valid immediately, and components can be added and configured. OnCreate and OnEnable run in step 6 of the same frame, and OnStart in step 2 of the next (DEC-030) |
 | Component added to an existing object | Same as above |
 | Scene loaded | All objects are built and references resolved, then OnCreate runs for all, then OnEnable for all |
 | Object activated or deactivated | OnEnable or OnDisable runs immediately |
