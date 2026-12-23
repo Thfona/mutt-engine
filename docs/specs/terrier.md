@@ -50,6 +50,17 @@ Each runs in a release build with vertical sync off, after CMake has built the [
 
 From M1, Shepherd's own tests build a `HeadlessEditor` on top of this. It opens a project, runs commands, and compares serialized scenes without a window. It lives in `modules/shepherd/tests`, so Terrier does not depend on the editor.
 
+### 4.1 M2: Additions
+
+| Benchmark | Content | Limit on the reference machine |
+|---|---|---|
+| `tilemap_1m` | A 1,000 × 1,000 map with a moving camera | 8.3 ms |
+| `background_load` | A scene with 200 MB of images loads while another runs | No frame above 33 ms |
+
+`sprites_10k`, `gameplay_1k`, and `tilemap_1m` also fail if a frame after the warm-up [allocates memory](greyhound.md#52-m2-no-allocations-in-a-steady-frame).
+
+Text tests need fonts with Cyrillic and Japanese characters. They use Noto Sans and Noto Sans JP, both under the SIL Open Font License. CMake downloads them by hash for tests only, because the Japanese font alone is about 10 MB.
+
 ## 5. Required integration tests
 
 | Area | Example |

@@ -7,7 +7,7 @@
 | Depends on | all runtime modules, Bernard |
 | Third-party | Dear ImGui with docking (private) |
 
-Shepherd is the visual editor. This spec covers M1 in detail and serves as the Editor Workflow Specification that the SRS asks for. Bernard is only needed from M2.
+Shepherd is the visual editor. This spec covers M1 and M2 in detail and serves as the Editor Workflow Specification that the SRS asks for. Bernard is only needed from M2.
 
 ## 1. Structure
 
@@ -203,7 +203,7 @@ Shows the selected objects' name, active state, `runWhilePaused`, transform, and
 - **Add component** lists types by category with a search box, together with the project's scripts. Missing requirements are added too, and shown in the result.
 - Removing a component that another needs is refused, naming the component that needs it.
 
-Custom controls for special types are part of M2.
+Custom controls for special types are described in §9.3.
 
 ### 4.5 Assets
 
@@ -307,8 +307,69 @@ On macOS, Cmd replaces Ctrl. Single-letter shortcuts work only when no text fiel
 
 ## 9. Later milestones
 
-- **M2.** Prefab editing, crash recovery, custom property controls, and export through [Bernard](bernard.md).
-- **M3.** Shader import errors, particle editing, and Tiled import.
+**M3** adds shader import errors, particle editing, and Tiled import. M2 adds the following.
+
+### 9.1 M2: Prefab editing
+
+**Creating.** Dragging an object from the Hierarchy to the Assets panel saves it as a prefab, and the object becomes an instance of it. References to objects outside the prefab are cleared in the file and kept as overrides on the instance. A warning lists them.
+
+**Using.** Dragging a prefab into the Scene view or Hierarchy creates an instance. Instances have their own colour in the Hierarchy.
+
+**Overriding.** Editing an instance changes only that instance. Overridden properties are marked in the Inspector, and right-clicking one offers:
+
+| Command | Effect |
+|---|---|
+| Revert | Uses the prefab's value again |
+| Apply to prefab | Moves the value into the prefab, which updates every other instance |
+
+The same commands exist for added and removed objects and components, and for the whole instance. **Unlink** turns an instance into ordinary objects.
+
+**Editing the prefab.** Double-clicking a prefab opens it in place of the scene, with a bar to return. The scene stays in memory with its unsaved changes. On return, its instances show the new values.
+
+- Prefab edits use the same commands and the same history. Opening a prefab does not clear the history, and undoing a change made in the other document switches to it first.
+- Prefabs edited this way are saved with Ctrl+S. **Apply to prefab** saves the prefab at once, like other asset changes, and undo writes the old file back.
+- Internally, an object inside an instance is identified by the path of file IDs from the instance, as in [scene files](corgi.md#73-m2-prefabs).
+
+### 9.2 M2: Crash recovery
+
+- Every 60 seconds, if something changed, unsaved scenes and prefabs are written to `.mutt-cache/recovery/`. This never touches the real files. The interval can be changed in preferences.
+- Saving a file removes its recovery copy.
+- A marker file exists while a project is open. If it is still there at the next start and the editor that made it is no longer running, the last session ended abnormally.
+- The editor then lists the recovered files with their times, and offers to open or discard them. A recovered file opens as unsaved, so nothing is replaced until the user saves.
+- Undo history is not recovered.
+
+If Shepherd itself fails, it tries to write a last recovery copy before closing.
+
+### 9.3 M2: Custom property controls
+
+A control can be registered for a type, or by name for the `control` attribute:
+
+```cpp
+void MyEditorModule::registerControls(PropertyControls& controls) {
+    controls.add<DamageRange>([](PropertyEdit& edit) { /* Dear ImGui calls */ });
+    controls.add("angle", drawAngleDial);
+}
+```
+
+The control receives the current value and returns a new one. Undo, resetting, overrides, and mixed values work without extra code, because the Inspector still makes the change.
+
+Editor code for a game's module goes in a separate target, `my_module_editor`, passed to `mutt_add_game(... EDITOR_MODULES my_module_editor)`. It is never part of the game.
+
+### 9.4 M2: UI editing
+
+Selecting an object under a `Canvas` switches the Scene view to that canvas, shown flat without the world. A list offers common window shapes to test the layout. The move and scale handles change `offset` and `size`, and lines show what an element is anchored to. A small grid of buttons sets `horizontal` and `vertical` together.
+
+### 9.5 M2: Other additions
+
+| Panel | Added |
+|---|---|
+| Assets | Play audio, and preview fonts with sample text |
+| Animation | Events on frames, and the lists for [states](poodle.md#31-m2-states) |
+| Tiles | Tile properties, one-way tiles |
+| Stats | [Profiling](beagle.md#32-m2-profiling) and the [resource report](beagle.md#33-m2-resource-report) |
+| Project settings | Pages for Audio, Resolution, and Export, and input contexts |
+| Scene view | Camera bounds as a rectangle that can be dragged |
+| Project menu | [Export](bernard.md#2-running-an-export) |
 
 ## 10. Tests
 
@@ -323,6 +384,9 @@ Most tests use the `mutt_shepherd` library without a window.
 - Deleting an object that others refer to, then undoing, restores the references.
 - Moving an asset keeps references working. Deleting and undoing restores the file and its `.meta`.
 - Opening and saving a project with a missing C++ module changes nothing in the file.
+- In M2: a prefab is created, edited, applied, and reverted, with undo at every step. Overrides on other instances are kept.
+- In M2: killing the editor and opening the project again offers the changes from the last recovery copy. Discarding them changes nothing.
+- In M2: a test module adds a control for its own type without changes to the Inspector, and undo works with it.
 - The M1 sample, `samples/platformer_editor`, has the same level as the M0 sample. It is rebuilt from an empty project by a script of commands, and matches the committed version.
 
 By hand, for the M1 exit test: a person builds the sample level using only the editor and Lua scripts.
@@ -348,12 +412,12 @@ By hand, for the M1 exit test: a person builds the sample level using only the e
 | EDT-013 | §5 |
 | EDT-014 | §5 |
 | EDT-016 | §4.4 |
-| EDT-018 | §9 |
+| EDT-018 | §9.3 |
 | EDT-019 | §3.2, §3.3 |
 | EDT-020 | §2 |
 | EDT-021 | §4.1, §6 |
 | EDT-022 | §4.2 |
-| EDT-023 | §9 |
+| EDT-023 | §9.2 |
 | EDT-024 | §4.6 |
-| EDT-026 | §9 |
+| EDT-026 | §9.1 |
 | NFR-008 | §8 |

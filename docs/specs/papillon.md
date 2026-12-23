@@ -6,36 +6,210 @@
 | First needed | M2 |
 | Depends on | Basenji, Beagle, Collie, Labrador, Corgi, Vizsla, Dalmatian |
 
-Papillon provides menus and in-game displays for players. The editor's own interface uses Dear ImGui and is unrelated. **Status: direction only**, to be detailed before M2.
+Papillon provides menus and in-game displays for players. The editor's own interface uses Dear ImGui and is unrelated.
 
-## 1. Design
+## 1. Structure
 
-- UI elements are components on ordinary GameObjects under a `Canvas`. Scenes, prefabs, the Inspector, and Lua therefore work with them unchanged.
-- `UIRect` positions an element using anchors on its parent's edges, plus offsets and a size.
-- A `Canvas` has a reference resolution and scales to the window. It draws after the world and ignores the camera.
-- M2 elements are `UIText`, `UIImage`, `UIButton`, and simple row and column layouts.
-- Buttons have normal, hover, pressed, and disabled states, and send a `Clicked` event.
-- The topmost element under the pointer receives the click. UI uses a high-priority input context in Vizsla, so gameplay does not see input the UI has used.
-- A gamepad moves focus to the nearest element in the pressed direction. An element can name its neighbours explicitly.
+UI elements are components on ordinary GameObjects under an object with a `Canvas`. Scenes, prefabs, the Inspector, and Lua therefore work with them unchanged.
 
-M3 adds language tables, switched while the game runs, and a text field with input method support.
+```text
+PauseMenu        Canvas (modal), runWhilePaused
+└─ Panel         UIRect, UIImage
+   └─ Buttons    UIRect, UIStack
+      ├─ Resume  UIRect, UIImage, UIButton
+      │  └─ Label   UIRect, UIText
+      └─ Quit    UIRect, UIImage, UIButton
+         └─ Label   UIRect, UIText
+```
 
-## 2. To settle before M2
+Every element needs a `UIRect`, which is added automatically through [component requirements](corgi.md#71-m1-component-requirements).
 
-- UI units and Y direction. The world is Y-up, but UI is often laid out from the top.
-- Whether a canvas can be placed in the world, for example as a health bar.
+## 2. Canvas
 
-## 3. Requirements owned
+| Property | Default | Meaning |
+|---|---|---|
+| `referenceSize` | `[1280, 720]` | Size the layout is designed for, in UI units |
+| `order` | `0` | Higher canvases are drawn on top and receive input first |
+| `modal` | `false` | While active, blocks all input to gameplay and to canvases below |
+| `firstFocus` | None | Element that receives focus when the canvas becomes active |
+
+The canvas is scaled so that the whole reference size fits the game area, and is extended along the longer side:
+
+```text
+scale       = min(areaWidth / referenceWidth, areaHeight / referenceHeight)
+canvas size = area size / scale
+```
+
+| Window | Scale | Canvas size |
+|---|---|---|
+| 1280 × 720 | 1 | 1280 × 720 |
+| 2560 × 1440 | 2 | 1280 × 720 |
+| 3440 × 1440 | 2 | 1720 × 720 |
+
+Elements anchored to edges move outwards on wide screens, and nothing overlaps that did not overlap before. The game area is the part inside any bars, as set by the [resolution mode](dalmatian.md#75-m2-game-resolution).
+
+A canvas always covers the screen, is drawn after the world, and ignores the camera (DEC-052). Labels and health bars in the world use `TextRenderer` and `SpriteRenderer`.
+
+## 3. Layout
+
+### 3.1 UIRect
+
+| Property | Default | Meaning |
+|---|---|---|
+| `horizontal` | `center` | `left`, `center`, `right`, or `stretch` |
+| `vertical` | `center` | `top`, `center`, `bottom`, or `stretch` |
+| `offset` | `[0, 0]` | Distance from the anchored edge |
+| `size` | `[100, 100]` | Ignored in a direction that stretches |
+| `margins` | `[0, 0, 0, 0]` | Left, top, right, and bottom gaps when stretching |
+| `blocksPointer` | `false` | Stops clicks from reaching anything behind, even without a button |
+
+**Offsets point inwards (DEC-051).** An element anchored to the top right with offset `[20, 10]` is 20 units from the right edge and 10 from the top. Designers never need negative numbers to stay on screen. For centred elements, positive offsets move right and up, like the world.
+
+Papillon sets the object's position from this layout, so changing `transform.position` has no effect. `rotation` and `scale` still work, around the element's centre, and suit animation. They do not affect other elements.
+
+### 3.2 UIStack
+
+Arranges its direct children in a row or column. Children keep their `size`, and their anchors in the stack's direction are ignored.
+
+| Property | Default | Meaning |
+|---|---|---|
+| `direction` | `column` | `row` or `column` |
+| `spacing` | `0` | Gap between children |
+| `padding` | `[0, 0, 0, 0]` | Left, top, right, bottom |
+| `align` | `center` | `start`, `center`, `end`, or `stretch`, across the stack's direction |
+| `distribute` | `start` | `start`, `center`, `end`, or `space`, along the stack's direction |
+| `fit` | `false` | Resize the stack to its contents |
+
+Inactive children take no space. Layout is recalculated only for canvases where something changed.
+
+## 4. Elements
+
+### 4.1 UIImage
+
+| Property | Default | Meaning |
+|---|---|---|
+| `sprite` | None | Without one, a plain rectangle is drawn |
+| `tint` | `#FFFFFFFF` | |
+| `border` | `[0, 0, 0, 0]` | Left, top, right, and bottom edges in pixels that do not stretch, for panels and buttons |
+| `keepAspect` | `false` | Fit inside the rectangle without distortion |
+| `fill` | `1` | 0 to 1. Draws only part of the image, for health bars |
+| `fillDirection` | `right` | `right`, `left`, `up`, or `down` |
+
+### 4.2 UIText
+
+| Property | Default | Meaning |
+|---|---|---|
+| `text` | `""` | UTF-8. `\n` starts a new line |
+| `font` | The project's default | |
+| `size` | `24` | Line height in UI units |
+| `color` | `#FFFFFFFF` | |
+| `align` | `center` | `left`, `center`, or `right` |
+| `verticalAlign` | `middle` | `top`, `middle`, or `bottom` |
+| `wrap` | `true` | Break lines at the element's width |
+| `overflow` | `show` | `show`, or `shrink`, which reduces the size until the text fits |
+
+Fonts and fallback are described in [dalmatian.md §7.3](dalmatian.md#73-m2-text).
+
+### 4.3 UIButton
+
+A button changes the `UIImage` on the same object.
+
+| Property | Default |
+|---|---|
+| `interactable` | `true` |
+| `hoverTint`, `pressedTint`, `disabledTint`, `focusTint` | Slightly lighter, darker, faded, and lighter |
+| `hoverSprite`, `pressedSprite`, `disabledSprite`, `focusSprite` | None: the normal sprite is kept |
+| `up`, `down`, `left`, `right` | None. Names the next element for gamepad movement |
+
+A click counts when the button is pressed and released over the same element. The object then receives `Clicked { button }`.
+
+```lua
+function PauseMenu:OnCreate()
+    self.resume.gameObject:subscribe(self, "Clicked", self.onResume)
+end
+
+function PauseMenu:onResume()
+    Time.setPaused(false)
+    self.gameObject.active = false
+end
+```
+
+`Hovered` and `Focused` events are also sent, for sounds.
+
+## 5. Input
+
+### 5.1 Pointer
+
+In step 1, Papillon runs between two parts of Vizsla: after devices are read, and before actions are updated. It finds the topmost interactive element under the pointer, using the layout that was last drawn, and tells Vizsla which inputs to keep from gameplay. Canvases are checked from the highest `order` down, and elements from front to back.
+
+- Buttons are interactive. Images and text are not, unless `blocksPointer` is set on their `UIRect`.
+- Only the topmost element receives the click.
+- While the pointer is over an interactive element, mouse buttons and the wheel do not reach gameplay.
+- Moving the pointer moves the focus, so only one element is ever highlighted.
+
+### 5.2 Gamepad and keyboard
+
+A built-in [input context](vizsla.md#43-m2-contexts) named `ui` has these actions, which a project can change like any others:
+
+| Action | Default bindings |
+|---|---|
+| `uiUp`, `uiDown`, `uiLeft`, `uiRight` | Arrow keys, D-pad, left stick |
+| `uiAccept` | `key:Enter`, `key:Space`, `pad:South` |
+| `uiCancel` | `key:Escape`, `pad:East` |
+
+- The context is active while any element has focus.
+- A direction moves focus to the nearest interactive element that way, measured from the edges and favouring elements in line with the current one. A name in `up`, `down`, `left`, or `right` takes priority. Focus never leaves a modal canvas.
+- Holding a direction repeats after 0.4 seconds, then every 0.1 seconds.
+- `uiCancel` sends `Cancelled` to the canvas.
+- If the focused element is disabled or destroyed, focus moves to the nearest one left.
+
+Lua can use `UI.focus(object)`, `UI.focused()`, and `UI.clearFocus()`.
+
+### 5.3 Keeping input separate
+
+| Canvas | Effect on gameplay |
+|---|---|
+| Not modal, nothing focused, such as a health display | Only clicks on interactive elements are blocked |
+| Not modal, with focus | Inputs bound to `ui` actions are also blocked |
+| Modal, such as a pause menu | All gameplay input is blocked |
+
+The input that opens or closes a menu is never used twice, because a held input must be released before it counts in another context.
+
+### 5.4 Pausing
+
+Papillon handles input during a game pause only for canvases marked `runWhilePaused`. A pause menu therefore needs that setting.
+
+## 6. In the editor
+
+Shepherd shows canvases separately from the world, as described in [shepherd.md §9.4](shepherd.md#94-m2-ui-editing).
+
+## 7. Later milestones
+
+- **M3.** Language tables, switched while the game runs, and a text field with input method support.
+- **Not planned for M2.** Scrolling lists, sliders, and canvases placed in the world. A volume setting can use two buttons and a `UIImage` with `fill`.
+
+## 8. Tests
+
+- Every anchor and stretch combination gives the right rectangle at 1280 × 720, 2560 × 1440, and 3440 × 1440.
+- Stacks arrange, align, and resize correctly, and skip inactive children.
+- A click reaches only the topmost element. Clicking a button does not trigger a gameplay action bound to the same mouse button.
+- Pressing a button, moving off it, and releasing does nothing.
+- Opening a modal menu with `Escape` does not close it in the same press.
+- Every element in the sample menus can be reached and used with a gamepad.
+- The pause menu works while the game is paused.
+- Reference images match for borders, fills, text alignment, and all button states.
+
+## 9. Requirements owned
 
 | Requirement | Where |
 |---|---|
 | UI-001 | §1 |
-| UI-002 | §1 |
-| UI-003 | §1 |
-| UI-004 | §1 |
-| UI-005 | §1 |
-| UI-006 | §1 |
-| UI-007 | §1 |
-| UI-008 | §1 |
-| UI-009 | §1 |
-| UI-010 | §1 |
+| UI-002 | §2, §4 |
+| UI-003 | §4.3 |
+| UI-004 | §5.1 |
+| UI-005 | §5.2 |
+| UI-006 | §3 |
+| UI-007 | §2 |
+| UI-008 | §5.3 |
+| UI-009 | §7 |
+| UI-010 | §7 |

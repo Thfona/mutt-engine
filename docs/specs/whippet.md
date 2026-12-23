@@ -23,8 +23,11 @@ whippet --project <folder> [options]
 | `--build-index` | Create the [asset index](labrador.md#21-asset-index) and exit, without a window |
 | `--gpu <name>` | `d3d12`, `vulkan`, or `metal` |
 | `--log-level <level>` | Lowest severity to log |
+| `--check` | From M2. Load every asset without a window, then exit |
+| `--profile <frames> <file>` | From M2, in development builds. Write a [capture](beagle.md#32-m2-profiling) |
+| `--resource-report <file>` | From M2. Write a [resource report](beagle.md#33-m2-resource-report) when the game ends |
 
-When `project.mutt` is in the same folder as the program, as in an exported game, only `--gpu` and `--log-level` are accepted. Players therefore cannot load other content by passing arguments. This applies to every build type.
+When `project.mutt` or `game.pack` is in the same folder as the program, as in an exported game, only `--gpu`, `--log-level`, and `--check` are accepted. Players therefore cannot load other content by passing arguments. This applies to every build type.
 
 ## 2. Startup
 
@@ -41,6 +44,9 @@ If a step fails, Whippet logs the reason, shows a message box unless headless, a
 | 1 | Invalid arguments or project, or no asset index in a release build |
 | 2 | No usable display or GPU |
 | 3 | The first scene failed to load |
+| 4 | `--check` found an asset that does not load |
+
+From M2, the release build on Windows does not open a console window. It still writes to the console it was started from.
 
 ## 3. The M0 sample
 
@@ -59,13 +65,29 @@ If a step fails, Whippet logs the reason, shows a message box unless headless, a
 - The font is loaded but not drawn in M0 (DEC-028).
 - No other third-party assets are used. The art is a placeholder and can be replaced without code changes, as long as the file names and frame sizes stay the same.
 
+### 3.2 M2: The sample game
+
+`samples/good_boy` is the M2 exit test: a small complete platformer about a dog collecting bones (DEC-065). It is built in the editor and exported on all three platforms.
+
+| Part | Shows |
+|---|---|
+| Main menu, options, and pause menu | UI, gamepad navigation, rebinding, volume |
+| Three short levels | Slopes, one-way platforms, prefabs, camera bounds, tile properties |
+| In-game display | Text, images, and a health bar |
+| Music and sound effects | Crossfades, groups, streaming |
+| Progress and settings | Saves, restored after a restart |
+
+It uses the same kind of assets as the M0 sample: original pixel art and sounds made by scripts in its `tools` folder, and fonts under the SIL Open Font License. The music is a simple original tune made the same way, and stored as Ogg Vorbis. The scripts are not needed for building.
+
 ## 4. Tests
 
 - Whippet builds and runs with Shepherd excluded.
 - The sample runs headless for 600 frames in CI without errors.
 - By hand: the sample can be completed on Windows and Linux.
 - A missing project, a missing index, and an invalid scene return the documented exit codes.
-- With `project.mutt` beside the program, `--scene` and `--project` are refused.
+- With `project.mutt` or `game.pack` beside the program, `--scene` and `--project` are refused.
+- In M2: the sample game runs headless from start to finish with recorded input, and restores its progress after a restart.
+- In M2, by hand: the exported sample game is completed on a clean Windows, Linux, and macOS machine.
 
 ## 5. Requirements owned
 

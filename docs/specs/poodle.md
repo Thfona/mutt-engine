@@ -49,15 +49,65 @@ Time carries over between frames. After a slow frame, the clip moves to where it
 
 ## 3. Later milestones
 
-- **States (M2).** An asset with named states, parameters, and transitions, such as idle to run when `speed` exceeds 0.1.
-- **Events (M2).** Named markers on frames. Each fires once per pass, in order, even if its frame is skipped.
 - **Later.** Skeletal animation.
+
+### 3.1 M2: States
+
+A `.states` file describes when to change clips:
+
+```json
+{
+  "format": "mutt.states",
+  "version": 1,
+  "parameters": { "speed": 0, "grounded": true, "attack": "trigger" },
+  "start": "idle",
+  "states": {
+    "idle": { "clip": { "path": "res://idle.anim" } },
+    "run": { "clip": { "path": "res://run.anim" }, "speedFrom": "speed" },
+    "jump": { "clip": { "path": "res://jump.anim" } },
+    "attack": { "clip": { "path": "res://attack.anim" } }
+  },
+  "transitions": [
+    { "from": "*", "to": "attack", "when": [["attack"]] },
+    { "from": "attack", "to": "idle", "atEnd": true },
+    { "from": "*", "to": "jump", "when": [["grounded", "==", false]] },
+    { "from": "jump", "to": "idle", "when": [["grounded", "==", true]] },
+    { "from": "idle", "to": "run", "when": [["speed", ">", 0.1]] },
+    { "from": "run", "to": "idle", "when": [["speed", "<=", 0.1]] }
+  ]
+}
+```
+
+```lua
+self.animator:set("speed", math.abs(velocity.x))
+self.animator:trigger("attack")
+```
+
+- `Animator` gains a `states` property, used instead of `clip`. `animator.state` gives the current state and can be read only.
+- Parameters are numbers, `true` or `false`, or triggers. A trigger stays set until a transition uses it, or until the end of the frame.
+- Each frame, transitions are checked in the order listed, and the first whose conditions all hold is taken. This repeats until none applies, up to eight times.
+- `atEnd` waits for the clip to finish. `*` means any state except the target itself.
+- `speedFrom` multiplies the clip's speed by a parameter.
+- Calling `play` on an animator with states is an error, because the two would compete.
+
+The editor shows a `.states` file as lists of states and transitions, not as a diagram (DEC-063).
+
+### 3.2 M2: Events
+
+A clip frame can name an event: `{ "region": [0, 0, 32, 32], "duration": 0.1, "event": "footstep" }`. When the frame starts, the object receives `AnimationEvent { name, clip }`.
+
+- If a slow frame skips several animation frames, all their events are sent, in order. A clip that loops twice in one frame sends them twice.
+- Starting a clip sends the event of its first frame.
+- When a clip without looping ends, the object receives `AnimationFinished { clip }`.
+- Events are sent in step 5, after every animator has advanced.
 
 ## 4. Tests
 
 - A clip with different frame durations shows the right frame at each time.
 - Results are the same at 30, 60, and 144 FPS.
 - Speed and looping can be changed from Lua.
+- In M2: a character moves between idle, run, and jump from parameters. A trigger is used only once.
+- In M2: an event is sent once per pass at 10, 30, and 144 FPS.
 - A clip without looping ends on its last frame.
 
 ## 5. Requirements owned
@@ -67,6 +117,6 @@ Time carries over between frames. After a slow frame, the clip moves to where it
 | ANI-001 | §2 |
 | ANI-002 | §1, §2 |
 | ANI-003 | §2 |
-| ANI-004 | §3 |
-| ANI-005 | §3 |
+| ANI-004 | §3.1 |
+| ANI-005 | §3.2 |
 | ANI-006 | §3 |

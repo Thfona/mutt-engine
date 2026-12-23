@@ -74,16 +74,68 @@ A press and release within one frame still counts as a press. An unknown action 
 
 ## 4. Later milestones
 
-- **Hotplugging (M2).** M0 opens gamepads present at startup. From M2 they can be connected and removed during play.
-- **Rebinding (M2).** Player changes are saved in `user://input.json` and applied over the project's defaults.
-- **Contexts (M2).** Named sets of actions on a stack. The top context can consume input so lower ones do not receive it. Papillon uses this to keep UI clicks out of gameplay.
-- **Focus loss (M2).** All held input is released.
+M0 only opens gamepads that are present at startup. M2 adds the following.
+
+### 4.1 M2: Connecting gamepads
+
+Gamepads can be connected and removed at any time. Removing one releases everything held on it. The world channel receives `GamepadConnected` and `GamepadDisconnected`, with the gamepad's `name`, so a game can pause and show a message.
+
+`Input.lastDevice()` returns `"keyboard"`, `"mouse"`, or `"gamepad"`, which helps a game show the right button prompts. Stick movement inside the dead zone does not count.
+
+### 4.2 M2: Changing bindings
+
+| Function | Effect |
+|---|---|
+| `Input.bindings(action)` | Table of bindings in order. Each has `binding`, or `negative` and `positive` |
+| `Input.listen(self, options, handler)` | Waits for the next key, button, or stick movement, then calls `handler(self, binding)`. The input does nothing else. `options` can set `device` and `cancel`, a binding that gives `nil` |
+| `Input.conflicts(action, binding)` | Other actions in the same context that already use it |
+| `Input.rebind(action, index, binding, part)` | Replaces a binding. `part` is `"negative"` or `"positive"` for an axis made of two keys |
+| `Input.resetBindings(action)` | Restores the project's bindings, for all actions if none is given |
+| `Input.displayName(binding)` | Name to show players. Keys use the player's own keyboard layout |
+
+Changes work immediately. They are saved to `user://input.json` through an atomic write, and applied over the project's defaults at startup. Only changed actions are stored, so a game update can still improve the others. Saved bindings for actions that no longer exist are ignored.
+
+### 4.3 M2: Contexts
+
+A context is a named set of actions. Actions defined directly in `input`, as in M0, belong to the `default` context, which is always active.
+
+```json
+"contexts": {
+  "vehicle": { "blocks": "bound", "actions": { "brake": { "type": "button", "bindings": ["key:Space"] } } }
+}
+```
+
+```lua
+Input.pushContext(self, "vehicle")     -- removed by popContext, or when this script is destroyed
+Input.popContext(self, "vehicle")
+```
+
+Active contexts form a stack. An input goes to the newest context first, and `blocks` decides what the ones below receive:
+
+| `blocks` | Contexts below receive |
+|---|---|
+| `nothing` | Everything |
+| `bound` (default) | Everything except inputs that this context uses |
+| `all` | Nothing |
+
+- If several active contexts have an action with the same name, the newest one is used.
+- When a context starts or stops receiving an input, that input must be released before it counts as pressed. The key that opens a menu therefore cannot also close it.
+- Actions that stop receiving input are released, and `wasReleased` reports it.
+
+[Papillon](papillon.md#5-input) adds the built-in `ui` context and blocks input for modal canvases in the same way. For this, Vizsla works in two parts from M2: it reads devices, lets registered filters block inputs, then updates actions.
+
+### 4.4 M2: Losing focus
+
+When the window loses focus, everything held is released. Input is ignored until focus returns, and gamepads follow the same rule. Pausing the game is a separate [setting](greyhound.md#51-m2-focus).
 
 ## 5. Tests
 
 - Press, hold, and release are correct for keyboard, mouse, and gamepad events injected through the null platform.
 - One press is seen exactly once in `OnFixedUpdate` at 30, 60, and 144 FPS.
 - Stick values are correct inside, at, and outside the dead zone.
+- In M2: removing a gamepad releases its input, and reconnecting it restores control.
+- In M2: a changed binding works at once and after a restart. Resetting restores the default.
+- In M2: each `blocks` value works as described. A key held while a context is pushed does not trigger it.
 - By hand: the sample game can be completed with a gamepad.
 
 ## 6. Requirements owned
@@ -94,8 +146,8 @@ A press and release within one frame still counts as a press. An unknown action 
 | INP-002 | §1 |
 | INP-003 | §1 |
 | INP-004 | §2 |
-| INP-005 | §4 |
+| INP-005 | §4.1 |
 | INP-006 | §2, §3 |
-| INP-007 | §4 |
-| INP-008 | §4 |
-| INP-009 | §4 |
+| INP-007 | §4.2 |
+| INP-008 | §4.3 |
+| INP-009 | §4.3 |

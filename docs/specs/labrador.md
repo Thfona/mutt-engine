@@ -111,10 +111,6 @@ void DalmatianModule::registerLoaders(labrador::AssetManager& assets) {
 
 ## 4. Later milestones
 
-- **Background loading (M2).** `loadAsync` reports progress and completion.
-- **Archives (M2).** `res://` can read from an archive written by [Bernard](bernard.md), with no change to game code.
-- **Save files (M2).** `SaveStore` writes a `Value` to `user://saves/<name>.save` using an atomic write. It carries both the engine's format version and the game's own version number. Lua uses it as `Save.write` and `Save.read`.
-
 Atomic writing itself is available from M0 through Newfoundland. NFR-007 requires it for scenes in M1.
 
 ### 4.1 M1: Import and reimport
@@ -143,6 +139,48 @@ Atomic writing itself is available from M0 through Newfoundland. NFR-007 require
 
 **Checking a project.** When a project opens, every reference in its scenes and assets is checked. Missing assets are logged with the file that refers to them.
 
+### 4.2 M2: Background loading
+
+```lua
+self.loading = Assets.loadAsync({ "res://boss.png", "res://boss.ogg" })
+-- .progress is 0 to 1, .ready is true or false, .errors is a table
+```
+
+- Files are read and decoded by [Basenji's jobs](basenji.md#41-m2-job-system). Loaders need no changes, because `decode` never touched shared state.
+- `finalize` still runs on the main thread, for at most 2 ms per frame. At least one asset is finished each frame, so loading always makes progress. Large images are [uploaded in parts](dalmatian.md#76-m2-uploading-large-images).
+- Progress counts bytes, including assets found along the way. It never goes backwards.
+- The returned object keeps its assets loaded for as long as the script holds it.
+- Asking normally for an asset that is still loading waits for it to finish. It is not loaded twice.
+- `loading:cancel()` stops assets that have not started. A failed asset does not stop the others.
+
+[Loading a scene in the background](corgi.md#75-m2-loading-scenes-in-the-background) uses the same mechanism.
+
+### 4.3 M2: Archives
+
+`res://` reads from a source, which is either a folder or an [archive](bernard.md#42-archive-format). Game code cannot tell the difference. Whippet uses `game.pack` if it is next to the program, and otherwise the folder. Editing and development always use the folder.
+
+### 4.4 M2: Save data
+
+```lua
+Save.write("slot1", { level = 3, coins = 120, position = Vec2(4, 2) })
+local data, info = Save.read("slot1")       -- nil if it does not exist
+```
+
+| Function | Result |
+|---|---|
+| `Save.write(name, table)` | `true`, or `false` and a reason |
+| `Save.read(name)` | The table, and `info` with `version`, `time`, and `recovered` |
+| `Save.list()` | Names, times, and versions, newest first |
+| `Save.delete(name)` | Removes a save and its backup |
+
+- Saves are stored in `user://saves/<name>.save` as readable JSON (DEC-057). A name can contain letters, digits, `-`, and `_`.
+- A table can hold text, numbers, `true` and `false`, `Vec2`, `Rect`, `Color`, and other tables. Keys are either text or 1 to n in order. Anything else, such as a GameObject or a table that contains itself, is an error that names the key.
+- Writing is atomic, and the previous save is kept as a backup. If a save cannot be read, the backup is used and `info.recovered` is `true`.
+- A file holds the engine's format version and the game's own `saveVersion` from the project file. The engine converts its own format. The game converts its data by looking at `info.version`.
+- Saves are not encrypted or protected against editing.
+
+Game settings, such as volume, use the same functions with a name like `"settings"`.
+
 ## 5. Tests
 
 - The same texture requested twice is loaded once.
@@ -154,6 +192,9 @@ Atomic writing itself is available from M0 through Newfoundland. NFR-007 require
 - A changed file is picked up the next time the game runs.
 - A release build runs a project from its saved index, and fails with a clear message when there is none.
 - A module outside the engine can add a loader for a new file type.
+- In M2: assets loaded on workers match those loaded on the main thread, and no frame exceeds 33 ms while a 4096 × 4096 texture loads on the reference machine.
+- In M2: the same game gives the same results from a folder and from an archive.
+- In M2: every supported value survives a save and load. A damaged save is replaced by its backup. Stopping the process while saving leaves a valid file.
 - In M1: a changed texture setting is saved and applied. An image saved by another program appears in the open scene.
 - In M1: a reload that fails keeps the old version. A file still being written is not read.
 
@@ -167,12 +208,12 @@ Atomic writing itself is available from M0 through Newfoundland. NFR-007 require
 | RES-003 | §3 |
 | RES-004 | §3 |
 | RES-005 | §3 |
-| RES-006 | §4 |
+| RES-006 | §4.2 |
 | RES-007 | §2 |
 | RES-008 | §1 |
-| RES-009 | §1, §4 |
+| RES-009 | §1, §4.3 |
 | RES-011 | §3, §4.1. The placeholder and error message are ready in M0 |
 | RES-012 | §2, §4.1 |
 | RES-013 | §4.1 |
-| DAT-008 | §4 |
+| DAT-008 | §4.4 |
 | NFR-007 | §4 and [newfoundland.md §3](newfoundland.md#3-files) |

@@ -75,6 +75,7 @@ This boundary meets DAT-009, planned for M1, from the start.
 |---|---|
 | GameObject in the same file | `{"$object": "9f2c41d07ab3e815"}` |
 | Component in the same file | `{"$object": "9f2c41d07ab3e815", "component": "03bd6612f08a7c94"}` |
+| Object inside a prefab instance, from M2 | `{"$object": ["<instance id>", "<id in the prefab>"]}` |
 | Asset | `{"$asset": "<id>", "path": "res://hero.png"}` |
 
 Collie reads and writes these forms, and a resolver supplied by Corgi or Labrador turns them into handles. Objects are created first and references are resolved second, so order in the file does not matter. A reference that cannot be resolved becomes empty and is logged.
@@ -95,7 +96,6 @@ Unknown component types and properties are kept and written back when saving, wi
 
 ## 5. Later milestones
 
-- **Migrations (M2).** Functions that convert a `Value` from version N to N + 1, applied in order. The file is upgraded when next saved.
 
 ### 5.1 M1: Editor metadata
 
@@ -113,6 +113,23 @@ Import settings and project sections are registered as structs, so the Inspector
 
 Husky creates a type for each script file from its declared properties. These types use the same metadata as C++ types but can be replaced when the script changes. Values that no longer match any property are kept in the scene file, and shown in the Inspector as unused with a button to remove them.
 
+### 5.3 M2: Migrations
+
+A module registers functions that convert one version of a format to the next:
+
+```cpp
+migrations.add("mutt.scene", 1, [](Value& file) -> Result<void> { /* 1 to 2 */ });
+```
+
+- They run in order on the `Value`, before any objects are created. A file from version 1 passes through every step up to the current version.
+- Loading does not change the file. It is written in the new version when next saved, and Shepherd says so when it opens an older file.
+- A migration that fails stops the load with an error, and the file is left as it was.
+- Each format keeps example files of every old version in the repository. Tests load all of them.
+
+The first real migration converts the tile data in scenes from version 1 to 2, described in [dachshund.md §5.5](dachshund.md#55-m2-large-maps).
+
+A single renamed property needs no migration. `renamedFrom` handles it.
+
 ## 6. Tests
 
 - One registered property can be saved, loaded, and used from Lua. The Inspector is added in M1.
@@ -121,6 +138,7 @@ Husky creates a type for each script file from its declared properties. These ty
 - Out-of-range values are clamped on load.
 - Truncated, malformed, and newer files give a clear error and no partial data.
 - Unknown properties survive a round trip.
+- In M2: a scene from version 1 loads, and saving it writes version 2 with the same content.
 
 ## 7. Requirements owned
 
@@ -131,6 +149,6 @@ Husky creates a type for each script file from its declared properties. These ty
 | EDT-017 | §1.2 |
 | DAT-003 | §1, §2 |
 | DAT-006 | §4 |
-| DAT-007 | §5 |
+| DAT-007 | §5.3 |
 | DAT-009 | §2 |
 | DAT-010 | §2, §3, with the scene schema in [corgi.md §6](corgi.md#6-scene-and-prefab-files) |
