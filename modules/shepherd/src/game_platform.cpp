@@ -121,17 +121,17 @@ std::span<const PlatformEvent> GamePlatform::pumpEvents() {
     const Devices none{.keys = {}, .mouseButtons = {}, .gamepads = {}, .pointer = known_.pointer};
     const Devices& wanted = focused_ ? real_ : none;
     if (wanted.pointer != known_.pointer) {
-        current_.push_back(MouseMoveEvent{wanted.pointer, {}});
+        current_.emplace_back(MouseMoveEvent{wanted.pointer, {}});
     }
     const auto compare = [&](const auto& before, const auto& after, auto makeEvent) {
         for (const auto item : before) {
             if (!after.contains(item)) {
-                current_.push_back(makeEvent(item, false));
+                current_.emplace_back(makeEvent(item, false));
             }
         }
         for (const auto item : after) {
             if (!before.contains(item)) {
-                current_.push_back(makeEvent(item, true));
+                current_.emplace_back(makeEvent(item, true));
             }
         }
     };
@@ -140,7 +140,7 @@ std::span<const PlatformEvent> GamePlatform::pumpEvents() {
             [](MouseButton button, bool down) { return MouseButtonEvent{button, down}; });
     for (const auto& [id, gamepad] : known_.gamepads) {
         if (!wanted.gamepads.contains(id)) {
-            current_.push_back(GamepadDisconnectedEvent{id});
+            current_.emplace_back(GamepadDisconnectedEvent{id});
         }
     }
     for (const auto& entry : wanted.gamepads) {
@@ -153,7 +153,7 @@ std::span<const PlatformEvent> GamePlatform::pumpEvents() {
         for (const auto& [axis, value] : gamepad.axes) {
             const auto old = before.axes.find(axis);
             if (old == before.axes.end() || old->second != value) {
-                current_.push_back(GamepadAxisEvent{id, axis, value});
+                current_.emplace_back(GamepadAxisEvent{id, axis, value});
             }
         }
     }
