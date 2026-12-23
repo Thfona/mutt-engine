@@ -116,6 +116,10 @@ void Tasks::end(Task& task) {
 
 // --- Continuing --------------------------------------------------------------------------------------------------
 
+void Tasks::resume(const std::shared_ptr<Task>& task) {
+    resume(task, [](lua_State*) { return 0; });
+}
+
 template <class Push>
 void Tasks::resume(const std::shared_ptr<Task>& task, Push&& arguments) {
     // Released if the task waits for something else.
