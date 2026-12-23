@@ -12,6 +12,7 @@
 #include "mutt/dalmatian/dalmatian_module.h"
 #include "mutt/greyhound/greyhound_module.h"
 #include "mutt/husky/husky_module.h"
+#include "mutt/labrador/save_service.h"
 #include "mutt/papillon/papillon_module.h"
 #include "mutt/poodle/poodle_module.h"
 #include "mutt/engine/window_settings.h"
@@ -50,13 +51,14 @@ Result<void> Engine::start(EngineOptions options) {
     }
 
     registerWindowSettings(registry_);
+    labrador::registerSaveTypes(registry_);
     for (const auto& module : modules_) {
         module->registerTypes(registry_);
     }
     MUTT_TRY(registry_.finish());
 
     if (options.userFolder.empty()) {
-        MUTT_TRY_ASSIGN(options.userFolder, platform_.files().userDataFolder(project_.name));
+        MUTT_TRY_ASSIGN(options.userFolder, platform_.files().userDataFolder(project_.dataFolderName()));
     }
     jobs_ = std::make_unique<JobSystem>(options.workers);
     assets_ = std::make_unique<labrador::AssetManager>(
@@ -122,6 +124,8 @@ std::vector<std::string> Engine::missingModules() const {
 
 std::unique_ptr<corgi::World> Engine::createWorld(corgi::WorldMode mode) {
     auto world = std::make_unique<corgi::World>(registry_, *assets_, mode);
+    world->addService<labrador::SaveService>(platform_.files(), newfoundland::joinPath(assets_->folders().user, "saves"),
+                                             project_.saveVersion);
     for (const auto& module : modules_) {
         module->addSystems(*world);
     }

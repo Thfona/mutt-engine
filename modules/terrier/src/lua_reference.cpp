@@ -57,6 +57,12 @@ public:
         line("\n### Subscription\n");
         line("Returned by every `subscribe`.\n");
         builtIns("Subscription");
+        line("\n### Task\n");
+        line("Returned by `start`, `after`, and `every`.\n");
+        builtIns("Task");
+        line("\n### Wait\n");
+        line("These only work in a task. They stop it, and the game goes on.\n");
+        builtIns("Wait");
         line("\n### Properties\n");
         line("A script lists its properties in the table that it returns. The editor shows them, and scenes save them. They "
              "are fields of `self`, which have their values before `OnCreate`.\n");

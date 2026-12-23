@@ -37,7 +37,7 @@ struct Game {
         REQUIRE(png.ok());
         HeadlessOptions options;
         options.files = {
-            {"project.mutt", R"({"format": "mutt.project", "version": 1, "name": "Test", "sections": {
+            {"project.mutt", R"({"format": "mutt.project", "version": 1, "name": "Test", "saveVersion": 3, "sections": {
                 "physics": {"gravity": [0, 0]},
                 "input": {"actions": {
                   "fire": {"type": "button", "bindings": ["key:F", "mouse:Left"]},
@@ -49,8 +49,13 @@ struct Game {
             {"some.tileset", R"({"format": "mutt.tileset", "version": 1, "texture": {"path": "res://image.png"},
                 "tileSize": [32, 32], "tiles": {"1": {"collision": "full", "properties": {"damage": 5, "surface": "lava"}}}})"},
             {"walk.anim", R"({"format": "mutt.anim", "version": 1, "texture": {"path": "res://image.png"},
-                "loop": false, "frames": [{"region": [0, 0, 32, 32], "duration": 0.1},
+                "loop": false, "frames": [{"region": [0, 0, 32, 32], "duration": 0.1, "event": "step"},
                                           {"region": [32, 0, 32, 32], "duration": 0.1}]})"},
+            {"hero.states", R"({"format": "mutt.states", "version": 1, "start": "walk",
+                "parameters": {"speed": 0, "grounded": true, "wave": "trigger"},
+                "states": {"walk": {"clip": {"path": "res://walk.anim"}}, "jump": {"clip": {"path": "res://walk.anim"}}},
+                "transitions": [{"from": "walk", "to": "jump", "when": [["grounded", "==", false], ["speed", ">", 1]]},
+                                {"from": "jump", "to": "walk", "when": [["wave"]]}]})"},
             {"beep.wav", sound(0.1)},
             {"tune.wav", sound(1.0)},
             {"test.lua", script},
@@ -592,4 +597,103 @@ TEST_CASE("scripts play sounds and music") {
         end
         return Test)lua");
     game.finish(20);
+}
+
+TEST_CASE("scripts wait for time, frames, events, and conditions") {
+    Game game(R"lua(
+        local Test = {}
+        World.defineEvent("Opened", { "by" })
+        function Test:OnCreate()
+            self.ticks = 0
+            self:every(0.1, function(me) me.ticks = me.ticks + 1 end)
+            self.late = self:after(60, function() error("too late") end)
+        end
+        function Test:OnStart()
+            self:start(function(me)
+                assert(me == self)
+                local before = Time.elapsed
+                Wait.seconds(0.5)
+                assert(math.abs(Time.elapsed - before - 0.5) < 0.03)
+                Wait.unscaledSeconds(0.1)
+                local now = Time.elapsed
+                Wait.frame()
+                assert(math.abs(Time.elapsed - now - Time.delta) < 0.0001)
+                Wait.fixedStep()
+                self:after(0.1, function() World.emit("Opened", { by = "a timer" }) end)
+                assert(Wait.event(World, "Opened").by == "a timer")
+                Wait.condition(function() return self.ticks >= 10 end)
+                assert(self.late:isRunning())
+                self.late:cancel()
+                assert(not self.late:isRunning())
+                print("done")
+            end)
+        end
+        return Test)lua");
+    game.finish(90);
+}
+
+TEST_CASE("scripts change animation states and hear animation events") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            local animator = self.gameObject:addComponent("Animator", { states = "res://hero.states" })
+            self:start(function()
+                assert(Wait.event(self.gameObject, "AnimationEvent").name == "step")
+                assert(animator.state == "walk" and animator.states == "res://hero.states")
+                assert(Wait.event(self.gameObject, "AnimationFinished").clip == "res://walk.anim")
+                animator:set("grounded", false)
+                animator:set("speed", 1.5)
+                assert(Wait.event(self.gameObject, "AnimationEvent").clip == "res://walk.anim")
+                assert(animator.state == "jump")
+                animator:set("grounded", true)
+                animator:trigger("wave")
+                Wait.frame()  -- animations move on after this
+                Wait.frame()
+                assert(animator.state == "walk")
+                assert(not pcall(animator.play, animator, "res://walk.anim"))
+                print("done")
+            end)
+        end
+        return Test)lua");
+    game.finish(40);
+}
+
+TEST_CASE("scripts save tables and read them again") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            assert(Save.read("slot1") == nil and #Save.list() == 0)
+            assert(Save.write("slot1", { level = 3, time = 1.5, name = "Ana", position = Vec2(4, 2),
+                                         items = { "key", { count = 2 } }, tint = Color("#FF8000FF") }))
+            local data, info = Save.read("slot1")
+            assert(math.type(data.level) == "integer" and data.level == 3 and data.time == 1.5 and data.name == "Ana")
+            assert(data.position == Vec2(4, 2) and data.items[1] == "key" and data.items[2].count == 2)
+            assert(data.tint == Color("#FF8000FF"))
+            assert(info.version == 3 and not info.recovered and math.abs(info.time - os.time()) < 60)
+            assert(Save.list()[1].name == "slot1")
+
+            local function refuses(data, text)
+                local ok, message = pcall(Save.write, "slot1", data)
+                assert(not ok and message:find(text, 1, true), message)
+            end
+            refuses({ player = { body = self.gameObject } }, "\"player.body\" is a GameObject")
+            refuses({ list = { 1, print } }, "\"list[2]\" is a function")
+            refuses({ me = self }, "\"me\" is a script")
+            refuses({ 1, 2, x = 3 }, "the table has the key x")
+            refuses({ holes = { [1] = true, [3] = true } }, "Keys must all be text")
+            refuses({ odd = { [true] = 1 } }, "\"odd\" has the key true")
+            local loop = { inner = {} }
+            loop.inner.outer = loop
+            refuses(loop, "\"inner.outer\" contains itself")
+            assert(not pcall(Save.write, "slot1", 5))
+            assert(not pcall(Save.write, "slot 1", {}))
+            local shared = { 1 }
+            assert(Save.write("slot2", { a = shared, b = shared }))
+            assert(Save.read("slot1").level == 3)
+
+            assert(Save.delete("slot1") and Save.read("slot1") == nil)
+            print("done")
+        end
+        return Test)lua");
+    game.finish(3);
 }

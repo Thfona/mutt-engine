@@ -108,7 +108,7 @@ private:
     Result<void> openLog(const Project& project, std::string& userFolder) {
         const newfoundland::FileSystem& files = platform_->files();
         if (userFolder.empty()) {
-            MUTT_TRY_ASSIGN(userFolder, files.userDataFolder(project.name));
+            MUTT_TRY_ASSIGN(userFolder, files.userDataFolder(project.dataFolderName()));
         }
         const std::string folder = newfoundland::joinPath(userFolder, "logs");
         MUTT_TRY(files.createFolder(folder));

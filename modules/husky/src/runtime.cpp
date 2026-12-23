@@ -294,6 +294,15 @@ void Runtime::pushInstance(lua_State* L, const Script& script) {
     }
 }
 
+bool Runtime::testInstance(lua_State* L, int index) {
+    lua_pushvalue(L, index);
+    lua_rawgetp(L, LUA_REGISTRYINDEX, &instancesKey);
+    lua_insert(L, -2);
+    const bool found = lua_rawget(L, -2) != LUA_TNIL;
+    lua_pop(L, 2);
+    return found;
+}
+
 Script* Runtime::findScript(lua_State* L, int index) const {
     if (!lua_istable(L, index)) {
         return nullptr;

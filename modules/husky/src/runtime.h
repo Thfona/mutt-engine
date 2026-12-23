@@ -194,6 +194,8 @@ public:
     void pushFile(lua_State* L, const std::string& path);
     // Pushes nil if the script does not run.
     static void pushInstance(lua_State* L, const Script& script);
+    // Whether the value is a script instance, also if its component is gone.
+    static bool testInstance(lua_State* L, int index);
     // The component of a script instance, or nullptr if the value is something else. Throws if it is destroyed.
     Script* findScript(lua_State* L, int index) const;
     Script& checkScript(lua_State* L, int index) const;
@@ -236,6 +238,8 @@ public:
 
     void push(lua_State* L, const collie::Var& var);
     collie::Var read(lua_State* L, int index, const collie::PropertyType& type);
+    // Copies a table with everything in it. The place is for messages, and the list holds the tables around this one.
+    collie::Var readData(lua_State* L, int index, const std::string& place, std::vector<const void*>& tables);
     collie::VarStruct readEvent(lua_State* L, int index, const corgi::EventType& type);
 
     void pushObject(lua_State* L, const corgi::GameObject* object);

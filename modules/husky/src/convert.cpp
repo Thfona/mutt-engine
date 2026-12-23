@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <format>
 
 #include "mutt/collie/serialize.h"
@@ -46,8 +47,9 @@ void Runtime::push(lua_State* L, const Var& var) {
     } else if (const auto* fields = var.get<collie::VarStruct>()) {
         lua_createtable(L, 0, static_cast<int>(fields->fields.size()));
         for (const auto& [name, value] : fields->fields) {
+            lua_pushlstring(L, name.data(), name.size());
             push(L, value);
-            lua_setfield(L, -2, name.c_str());
+            lua_rawset(L, -3);
         }
     } else if (const auto* shared = var.get<collie::SharedObject>(); shared && *shared) {
         pushShared(L, *shared);
@@ -231,10 +233,83 @@ Var Runtime::read(lua_State* L, int index, const PropertyType& type) {
             lua_pushvalue(L, index);
             return std::shared_ptr<collie::Opaque>(std::make_shared<LuaValue>(keep(L)));
         }
+        case Kind::Data: {
+            if (actual != LUA_TTABLE) {
+                return fail();
+            }
+            std::vector<const void*> tables;
+            return readData(L, index, "", tables);
+        }
         case Kind::Raw:
         case Kind::None: break;
     }
     throw ScriptError{std::format("scripts cannot set a value of type {}", type.name())};
+}
+
+Var Runtime::readData(lua_State* L, int index, const std::string& place, std::vector<const void*>& tables) {
+    luaL_checkstack(L, 6, "too many nested tables");
+    index = lua_absindex(L, index);
+    const auto refuse = [&](const std::string& what) {
+        throw ScriptError{place.empty() ? std::format("the table {}", what) : std::format("\"{}\" {}", place, what)};
+    };
+    if (lua_type(L, index) != LUA_TTABLE) {
+        switch (lua_type(L, index)) {
+            case LUA_TBOOLEAN:
+            case LUA_TNUMBER:
+            case LUA_TSTRING: return read(L, index, {.kind = Kind::Any});
+            default: break;
+        }
+        if (testVec2(L, index) || testRect(L, index) || testColor(L, index)) {
+            return read(L, index, {.kind = Kind::Any});
+        }
+        refuse(std::format("is {}, which is not plain data", describe(L, index)));
+    }
+    if (testInstance(L, index)) {
+        refuse("is a script, which is not plain data");
+    }
+    const void* table = lua_topointer(L, index);
+    if (std::ranges::find(tables, table) != tables.end()) {
+        refuse("contains itself");
+    }
+    tables.push_back(table);
+    const auto inner = [&](std::string_view key) { return place.empty() ? std::string(key) : std::format("{}.{}", place, key); };
+
+    const auto count = static_cast<lua_Integer>(lua_rawlen(L, index));
+    collie::VarStruct fields;
+    lua_Integer entries = 0;
+    for (lua_pushnil(L); lua_next(L, index); lua_pop(L, 1)) {
+        ++entries;
+        if (lua_type(L, -2) == LUA_TSTRING && count == 0) {
+            std::size_t length = 0;
+            const char* text = lua_tolstring(L, -2, &length);
+            std::string key(text, length);
+            Var value = readData(L, -1, inner(key), tables);
+            fields.fields.emplace_back(std::move(key), std::move(value));
+        } else if (count == 0 || !lua_isinteger(L, -2) || lua_tointeger(L, -2) < 1 || lua_tointeger(L, -2) > count) {
+            lua_pushvalue(L, -2);
+            const std::string key = luaL_tolstring(L, -1, nullptr);
+            refuse(std::format("has the key {}. Keys must all be text, or 1, 2, 3, and so on", key));
+        }
+    }
+    if (entries != 0 && count != 0 && entries != count) {
+        refuse("has gaps. Keys must all be text, or 1, 2, 3, and so on");
+    }
+    Var result;
+    if (count > 0) {
+        collie::VarList list;
+        for (lua_Integer i = 1; i <= count; ++i) {
+            lua_rawgeti(L, index, i);
+            list.push_back(readData(L, -1, std::format("{}[{}]", place, i), tables));
+            lua_pop(L, 1);
+        }
+        result = std::move(list);
+    } else {
+        // The order of a table is different each time.
+        std::ranges::sort(fields.fields, {}, [](const auto& field) -> const std::string& { return field.first; });
+        result = std::move(fields);
+    }
+    tables.pop_back();
+    return result;
 }
 
 collie::VarStruct Runtime::readEvent(lua_State* L, int index, const corgi::EventType& type) {
