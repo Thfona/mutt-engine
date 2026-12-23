@@ -40,7 +40,7 @@ TEST_CASE("ten thousand small jobs all finish, and their results arrive on the m
     for (int i = 0; i < 10'000; ++i) {
         const JobKind kind = i % 3 == 0 ? JobKind::Disk : JobKind::Compute;
         jobs.submit(static_cast<Priority>(i % 3), [i](JobContext&) { return Result<int>(i * 2); }, kind)
-            .then(owner, [&, i](Result<int> result) {
+            .then(owner, [&, i](const Result<int>& result) {
                 results[static_cast<std::size_t>(i)] = *result;
                 alwaysMain = alwaysMain && isMainThread();
                 ++finished;
@@ -82,7 +82,7 @@ TEST_CASE("a cancelled job does not start and never calls back") {
     int started = 0;
     int called = 0;
     auto job = jobs.submit(Priority::Normal, [&](JobContext&) { return Result<int>(++started); });
-    job.then(owner, [&](Result<int>) { ++called; });
+    job.then(owner, [&](const Result<int>&) { ++called; });
 
     job.cancel();
     jobs.poll();
@@ -105,7 +105,7 @@ TEST_CASE("a job that is running can stop early, and its result is not used") {
         }
         return Result<int>(1);
     });
-    job.then(owner, [&](Result<int>) { ++called; });
+    job.then(owner, [&](const Result<int>&) { ++called; });
     running.wait();
 
     job.cancel();
@@ -121,7 +121,7 @@ TEST_CASE("results are not given to an owner that is gone") {
     int called = 0;
     {
         const JobOwner owner;
-        jobs.submit(Priority::Normal, [](JobContext&) { return Result<int>(1); }).then(owner, [&](Result<int>) {
+        jobs.submit(Priority::Normal, [](JobContext&) { return Result<int>(1); }).then(owner, [&](const Result<int>&) {
             ++called;
         });
     }
@@ -155,7 +155,7 @@ TEST_CASE("a function that is added after a job has finished is still called") {
     jobs.poll();
     REQUIRE(job.isDone());
     int result = 0;
-    job.then(owner, [&](Result<int> value) { result = *value; });
+    job.then(owner, [&](const Result<int>& value) { result = *value; });
     CHECK(result == 0);
     jobs.poll();
     CHECK(result == 3);

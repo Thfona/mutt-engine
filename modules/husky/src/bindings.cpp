@@ -486,7 +486,8 @@ int sharedToString(lua_State* L) {
 }  // namespace
 
 void Runtime::pushShared(lua_State* L, const collie::SharedObject& object) {
-    const TypeInfo* type = world_.registry().find(typeid(*object));
+    const auto& value = *object;  // clang warns about operators inside typeid
+    const TypeInfo* type = world_.registry().find(typeid(value));
     MUTT_ASSERT_MSG(type, "the type of the object is not registered");
     if (!type) {
         lua_pushnil(L);

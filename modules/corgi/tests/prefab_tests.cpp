@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <format>
 
 #include "mutt/corgi/scene_edit.h"
