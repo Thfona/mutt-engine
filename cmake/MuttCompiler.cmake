@@ -14,10 +14,12 @@ endif()
 
 add_library(mutt_compiler INTERFACE)
 target_compile_features(mutt_compiler INTERFACE cxx_std_20)
+if(WIN32)
+  target_compile_definitions(mutt_compiler INTERFACE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
+endif()
 
 if(MSVC)
   target_compile_options(mutt_compiler INTERFACE /W4 /permissive- /utf-8 /EHsc /Zc:__cplusplus /Zc:preprocessor)
-  target_compile_definitions(mutt_compiler INTERFACE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
   if(MUTT_WARNINGS_AS_ERRORS)
     target_compile_options(mutt_compiler INTERFACE /WX)
   endif()

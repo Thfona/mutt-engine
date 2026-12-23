@@ -49,6 +49,8 @@ jobs:
             Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" > nul && echo %PATH%" | ForEach-Object { $_ -split ';' } |
             Where-Object { $_ } | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          # The runner also has Clang and MinGW, which CMake would otherwise prefer.
+          "CC=cl", "CXX=cl" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - name: Restore the shader compiler
         uses: actions/cache@v4
         with:
