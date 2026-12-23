@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 
+#include "mutt/shepherd/recovery.h"
 #include "panels.h"
 #include "start_screen.h"
 
@@ -43,6 +44,8 @@ public:
     ScenePanel& scenePanel() { return scene_; }
     GamePanel& gamePanel() { return game_; }
     const Notices& notices() const { return notices_; }
+    // Called before the editor is destroyed without having finished. Unsaved work is then offered at the next start.
+    void keepForRecovery();
 
 private:
     using Action = std::function<void()>;
@@ -62,6 +65,9 @@ private:
     void banner();
     void dialogs();
     void unsavedDialog();
+    void recoveryDialog();
+    void updateRecovery();
+    void recover();
     void lockedDialog();
     void changedOnDiskDialog();
     void openSceneDialog();
@@ -96,6 +102,12 @@ private:
     // Destroyed after everything that uses the project.
     std::unique_ptr<newfoundland::FileLock> lock_;
     std::unique_ptr<Session> session_;
+    // Only with the lock of the project.
+    std::optional<RecoveryFile> recovery_;
+    // What the last session left, until the user has decided.
+    std::optional<RecoveryCopy> recovered_;
+    std::uint64_t lastRecovery_ = 0;
+    std::vector<std::string> unsavedBefore_;
     HierarchyPanel hierarchy_;
     ScenePanel scene_;
     GamePanel game_;

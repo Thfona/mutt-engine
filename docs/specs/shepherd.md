@@ -390,13 +390,15 @@ The same commands exist for added and removed objects and components, and for th
 
 ### 9.2 M2: Crash recovery
 
-- Every 60 seconds, if something changed, unsaved scenes and prefabs are written to `.mutt-cache/recovery/`. This never touches the real files. The interval can be changed in preferences.
-- Saving a file removes its recovery copy.
-- A marker file exists while a project is open. If it is still there at the next start and the editor that made it is no longer running, the last session ended abnormally.
-- The editor then lists the recovered files with their times, and offers to open or discard them. A recovered file opens as unsaved, so nothing is replaced until the user saves.
+- Every 60 seconds, if something changed, unsaved scenes and prefabs are written to `.mutt-cache/recovery/unsaved.json`. This never touches the real files. The interval can be changed in preferences, and 0 turns the copies off.
+- All copies are in one file, so they always belong together. It also names the scene that was open.
+- Saving a file removes its recovery copy, and closing the project removes all of them. If there are copies when a project opens, the last session therefore ended abnormally.
+- The editor then lists the recovered files with their times, and offers to open or discard them. A recovered file opens as unsaved, so nothing is replaced until the user saves. If the project is closed without an answer, the copies stay.
+- Copies that cannot be opened are kept beside the others under another name, and a warning says where.
+- Only the editor that holds the lock of the project makes and offers copies. A second one that was opened anyway has none.
 - Undo history is not recovered.
 
-If Shepherd itself fails, it tries to write a last recovery copy before closing.
+If an error or an exception ends Shepherd, it writes a last recovery copy before closing, unless a change is only half done. A failed assertion or a crash leaves the copy of the last interval.
 
 ### 9.3 M2: Custom property controls
 

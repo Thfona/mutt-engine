@@ -98,6 +98,11 @@ void UiDriver::start(const std::string& project) {
 
 void UiDriver::stop() { editor_.reset(); }
 
+void UiDriver::crash() {
+    editor_->keepForRecovery();
+    editor_.reset();
+}
+
 void UiDriver::frames(int count) {
     for (int i = 0; i < count; ++i) {
         platform_->pumpEvents();

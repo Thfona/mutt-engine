@@ -31,6 +31,8 @@ public:
     void start(const std::string& project = {});
     // Ends it like closing the program.
     void stop();
+    // Ends it like a crash after the last copy of unsaved work.
+    void crash();
     std::string path(const std::string& name) const { return (folder_ / name).generic_string(); }
 
     void frames(int count = 1);

@@ -14,6 +14,8 @@ struct Preferences {
     std::string scriptCommand{};
     // Seconds after which a script is stopped. 0 turns this off.
     float scriptTimeLimit = 5.0f;
+    // Seconds between two copies of unsaved work. 0 turns them off.
+    float recoveryInterval = 60.0f;
     friend bool operator==(const Preferences&, const Preferences&) = default;
 };
 // The defaults if there are none, or for entries that make no sense.

@@ -5,6 +5,7 @@
 #include "mutt/dalmatian/camera.h"
 #include "mutt/dalmatian/sprite_renderer.h"
 #include "mutt/engine/engine.h"
+#include "mutt/shepherd/preferences.h"
 #include "mutt/shepherd/object_commands.h"
 #include "mutt/terrier/headless_engine.h"
 #include "headless_editor.h"
@@ -702,4 +703,61 @@ TEST_CASE("the four sides of a UI element are changed one by one, and none can b
     std::string text = *ui.document().text();
     std::erase_if(text, [](char c) { return c == ' ' || c == '\n'; });
     CHECK(text.find("\"margins\":[0,7,0,0]") != std::string::npos);
+}
+
+TEST_CASE("unsaved work of a session that ended unexpectedly is offered and opened") {
+    UiDriver ui;
+    const std::string project = ui.makeProject();
+    REQUIRE(savePreferences(ui.platform().files(), ui.path("user"), {.recoveryInterval = 1.0f}).ok());
+    const std::string file = ui.path("game/scenes/main.scene");
+    const std::string saved = ui.platform().files().readText(file).value();
+    const std::string copies = ui.path("game/.mutt-cache/recovery/unsaved.json");
+    ui.start(project);
+    REQUIRE(createObject(ui.document(), "Late").ok());
+    CHECK_FALSE(ui.platform().files().isFile(copies));
+    ui.frames(70);
+    CHECK(ui.platform().files().isFile(copies));
+    ui.crash();
+
+    ui.start(project);
+    REQUIRE(ui.has("Open", "Recover unsaved work"));
+    CHECK_FALSE(ui.document().scene().find("Late"));
+    // Closing without an answer keeps the copies.
+    ui.stop();
+    CHECK(ui.platform().files().isFile(copies));
+    ui.start(project);
+    ui.click("Open", "Recover unsaved work");
+    ui.frames(2);
+    CHECK(ui.document().scene().find("Late"));
+    CHECK(ui.document().isChanged());
+    CHECK(ui.document().path() == "res://scenes/main.scene");
+    CHECK(ui.platform().files().readText(file).value() == saved);
+
+    ui.key(ImGuiMod_Ctrl | ImGuiKey_S);
+    ui.frames(4);
+    CHECK_FALSE(ui.document().isChanged());
+    CHECK_FALSE(ui.platform().files().isFile(copies));
+}
+
+TEST_CASE("nothing is offered after a normal end, or after the copies were discarded") {
+    UiDriver ui;
+    const std::string project = ui.makeProject();
+    REQUIRE(savePreferences(ui.platform().files(), ui.path("user"), {.recoveryInterval = 1.0f}).ok());
+    ui.start(project);
+    REQUIRE(createObject(ui.document(), "Late").ok());
+    ui.frames(70);
+    ui.stop();
+    ui.start(project);
+    CHECK_FALSE(ui.has("Open", "Recover unsaved work"));
+
+    REQUIRE(createObject(ui.document(), "Late").ok());
+    ui.crash();
+    ui.start(project);
+    ui.click("Discard", "Recover unsaved work");
+    ui.frames(2);
+    CHECK(ui.editor().notices().list().empty());
+    CHECK_FALSE(ui.document().isChanged());
+    ui.crash();
+    ui.start(project);
+    CHECK_FALSE(ui.has("Open", "Recover unsaved work"));
 }

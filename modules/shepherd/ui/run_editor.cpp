@@ -72,6 +72,15 @@ Result<void> run(const Arguments& arguments, EditorHost host, newfoundland::Plat
                        .project = arguments.project,
                        .host = std::move(host),
                        .textures = [&](dalmatian::TextureId id) { return gui->texture(id); }});
+    // An error or an exception must not cost the user their work.
+    struct Guard {
+        ui::Editor& editor;
+        ~Guard() {
+            if (!editor.isFinished()) {
+                editor.keepForRecovery();
+            }
+        }
+    } guard{editor};
     while (!editor.isFinished()) {
         const std::uint64_t start = platform.ticksNs();
         platform.pumpEvents();

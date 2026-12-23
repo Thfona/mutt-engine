@@ -9,6 +9,7 @@
 #include "mutt/dalmatian/camera.h"
 #include "mutt/dalmatian/rendering_service.h"
 #include "mutt/husky/script_service.h"
+#include "mutt/shepherd/recovery.h"
 
 namespace mutt::shepherd {
 
@@ -182,13 +183,52 @@ bool Document::isUpToDate(Page& page) {
 }
 
 void Document::keepOpenVersion() {
-    Page& current = pages_[shown_];
-    if (const auto file = filePath(current.path)) {
+    rememberFile(pages_[shown_]);
+    history_.markUnsaved(page());
+}
+
+void Document::rememberFile(Page& page) {
+    if (const auto file = filePath(page.path)) {
         if (auto text = engine_.assets().files().readText(*file)) {
-            remember(current, std::move(text).value());
+            remember(page, std::move(text).value());
         }
     }
-    history_.markUnsaved(current.id);
+}
+
+Result<void> Document::recover(const RecoveryCopy& copy) {
+    MUTT_ASSERT_MSG(!editing_, "a command is still open");
+    const auto isPrefabPath = [](const std::string& path) { return path.ends_with(".prefab"); };
+    Result<void> result;
+    const auto failed = [&](const std::string& path, const Error& error) {
+        result = Error(error.code(), (path.empty() ? "the new scene" : path) + " could not be recovered: " + error.text());
+    };
+    const auto scene = std::ranges::find_if(copy.files, [&](const auto& file) { return !isPrefabPath(file.path); });
+    if (scene == copy.files.end()) {
+        if (const auto opened = copy.scene.empty() ? Result<void>() : open(copy.scene); !opened) {
+            failed(copy.scene, opened.error());
+        }
+    } else if (const auto loaded = worldOf(pages_.front()).loadSceneText(scene->text, scene->path); loaded) {
+        replaced(scene->path);
+        rememberFile(pages_.front());
+        history_.markUnsaved(0);
+    } else {
+        failed(scene->path, loaded.error());
+    }
+    for (const RecoveryCopy::File& file : copy.files) {
+        if (!isPrefabPath(file.path)) {
+            continue;
+        }
+        Page page{.id = lastPage_ + 1, .path = file.path, .world = engine_.createWorld(corgi::WorldMode::Edit)};
+        if (const auto loaded = page.world->loadPrefabText(file.text, file.path); !loaded) {
+            failed(file.path, loaded.error());
+            continue;
+        }
+        rememberFile(page);
+        ++lastPage_;
+        history_.markUnsaved(page.id);
+        pages_.push_back(std::move(page));
+    }
+    return result;
 }
 
 Result<std::string> Document::filePath(const std::string& path) const {

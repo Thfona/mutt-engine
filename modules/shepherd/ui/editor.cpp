@@ -1,6 +1,8 @@
 #include "editor.h"
 
 #include <algorithm>
+#include <chrono>
+#include <ctime>
 #include <format>
 #include <utility>
 
@@ -16,6 +18,7 @@ using newfoundland::joinPath;
 
 constexpr const char* layoutFile = "editor-layout.ini";
 constexpr const char* unsaved = "Unsaved changes";
+constexpr const char* recoverTitle = "Recover unsaved work";
 constexpr const char* locked = "Project in use";
 constexpr const char* changedOnDisk = "Scene changed on disk";
 constexpr const char* openSceneTitle = "Open scene";
@@ -78,9 +81,100 @@ void Editor::closeProject() {
         tilesPanel_ = {};
         animationPanel_ = {};
         projectSettings_ = {};
+        // Until the user has decided about them, the copies of the last session stay.
+        if (recovery_ && !recovered_) {
+            notices_.check(recovery_->remove());
+        }
         session_.reset();
     }
+    recovery_.reset();
+    recovered_.reset();
     lock_.reset();
+}
+
+// --- Recovery ---
+
+namespace {
+
+std::int64_t secondsSince1970() {
+    return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+std::string localTime(std::int64_t seconds) {
+    const auto time = static_cast<std::time_t>(seconds);
+    std::tm parts{};
+#ifdef _WIN32
+    localtime_s(&parts, &time);
+#else
+    localtime_r(&time, &parts);
+#endif
+    return std::format("{:04}-{:02}-{:02} {:02}:{:02}", parts.tm_year + 1900, parts.tm_mon + 1, parts.tm_mday,
+                       parts.tm_hour, parts.tm_min);
+}
+
+}  // namespace
+
+void Editor::updateRecovery() {
+    if (!recovery_ || recovered_ || session_->isBusy()) {
+        return;
+    }
+    const std::uint64_t now = platform_.ticksNs();
+    std::vector<std::string> unsavedNow = session_->document().unsavedPaths();
+    // What was saved needs no copy any more.
+    const bool saved = std::ranges::any_of(unsavedBefore_, [&](const std::string& path) {
+        return std::ranges::find(unsavedNow, path) == unsavedNow.end();
+    });
+    const bool due = preferences_.recoveryInterval > 0.0f &&
+                     static_cast<double>(now - lastRecovery_) * 1e-9 >= preferences_.recoveryInterval;
+    if (!saved && !due) {
+        return;
+    }
+    lastRecovery_ = now;
+    unsavedBefore_ = std::move(unsavedNow);
+    if (const auto written = recovery_->write(session_->document(), secondsSince1970()); !written) {
+        beagle::logger().writeRepeating("shepherd.recovery", beagle::Severity::Warning, "shepherd",
+                                        "unsaved work could not be copied: " + written.error().text());
+    }
+}
+
+void Editor::keepForRecovery() {
+    // In the middle of a change, the last copy is the better one.
+    if (session_ && recovery_ && !recovered_ && !session_->isBusy()) {
+        notices_.check(recovery_->write(session_->document(), secondsSince1970()));
+    }
+    recovery_.reset();
+}
+
+void Editor::recover() {
+    session_->selection.clear();
+    if (!notices_.check(session_->document().recover(*recovered_))) {
+        if (const auto aside = recovery_->setAside()) {
+            notices_.warn("The copies are kept in " + *aside);
+        }
+    }
+    recovered_.reset();
+    lastRecovery_ = 0;
+}
+
+void Editor::recoveryDialog() {
+    if (!beginDialog(recoverTitle)) {
+        return;
+    }
+    std::string text = "The editor did not close this project the last time. It has copies of unsaved work:\n";
+    for (const RecoveryCopy::File& file : recovered_->files) {
+        text += std::format("\n{} ({})", file.path.empty() ? "New scene" : file.path, localTime(file.time));
+    }
+    dialogText(text + "\n\nOpening them changes no file until you save.");
+    if (dialogButton("Open")) {
+        ImGui::CloseCurrentPopup();
+        next_ = [this] { recover(); };
+    }
+    if (dialogButton("Discard")) {
+        ImGui::CloseCurrentPopup();
+        notices_.check(recovery_->remove());
+        recovered_.reset();
+    }
+    ImGui::EndPopup();
 }
 
 void Editor::openProject(const std::string& folder, bool evenIfLocked) {
@@ -101,6 +195,19 @@ void Editor::openProject(const std::string& folder, bool evenIfLocked) {
     }
     session_ = std::move(opened).value();
     session_->setScriptTimeLimit(preferences_.scriptTimeLimit);
+    unsavedBefore_.clear();
+    lastRecovery_ = platform_.ticksNs();
+    if (lock_) {
+        recovery_.emplace(platform_.files(), folder);
+        if (auto left = recovery_->read()) {
+            recovered_ = std::move(left).value();
+            openDialog_ = recovered_ ? recoverTitle : openDialog_;
+        } else {
+            const auto aside = recovery_->setAside();
+            notices_.warn(std::format("Unsaved work of the last session could not be read: {}\nIt is kept in {}",
+                                      left.error().text(), aside ? *aside : "its place"));
+        }
+    }
     hierarchy_ = {};
     inspector_ = {};
     recent_.add({session_->engine().project().name, folder});
@@ -447,6 +554,7 @@ void Editor::update() {
         }
         shortcuts();
         session_->endFrame();
+        updateRecovery();
         if (saveIn_ > 0 && --saveIn_ == 0) {
             save();
         }
@@ -727,6 +835,7 @@ void Editor::dialogs() {
     }
     lockedDialog();
     if (session_) {
+        recoveryDialog();
         unsavedDialog();
         changedOnDiskDialog();
         openSceneDialog();

@@ -517,6 +517,14 @@ bool PreferencesWindow::draw(Preferences& preferences) {
         preferences.scriptTimeLimit = std::clamp(preferences.scriptTimeLimit, 0.0f, 3600.0f);
         changed |= ImGui::IsItemDeactivatedAfterEdit();
         ImGui::TextDisabled("0 turns this off. A script without an end then stops the editor as well.");
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Copy unsaved work for recovery every");
+        ImGui::SetNextItemWidth(width);
+        ImGui::InputFloat("##recovery", &preferences.recoveryInterval, 0.0f, 0.0f,
+                          preferences.recoveryInterval > 0.0f ? "%.0f seconds" : "never");
+        preferences.recoveryInterval = std::clamp(preferences.recoveryInterval, 0.0f, 3600.0f);
+        changed |= ImGui::IsItemDeactivatedAfterEdit();
+        ImGui::TextDisabled("The copies are offered if the editor did not close the project itself.");
     }
     ImGui::End();
     return changed;

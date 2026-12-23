@@ -15,6 +15,7 @@ mutt_add_module(shepherd
     src/preferences.cpp
     src/project_files.cpp
     src/project_settings.cpp
+    src/recovery.cpp
     src/scene_objects.cpp
     src/scene_queries.cpp
     src/selection.cpp
@@ -109,6 +110,7 @@ if(MUTT_BUILD_TESTS)
       tests/preferences_tests.cpp
       tests/project_file_tests.cpp
       tests/project_settings_tests.cpp
+      tests/recovery_tests.cpp
       tests/sample_project_tests.cpp
       tests/scene_query_tests.cpp
       tests/statistic_tests.cpp

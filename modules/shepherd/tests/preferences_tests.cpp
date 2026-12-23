@@ -15,7 +15,7 @@ TEST_CASE("preferences are kept between sessions") {
     const newfoundland::FileSystem files;
     const std::string path = folder.generic_string();
     CHECK(loadPreferences(files, path) == Preferences{});
-    const Preferences changed{.scriptCommand = "code -g {file}:{line}", .scriptTimeLimit = 0.5f};
+    const Preferences changed{.scriptCommand = "code -g {file}:{line}", .scriptTimeLimit = 0.5f, .recoveryInterval = 90.0f};
     REQUIRE(savePreferences(files, path, changed).ok());
     CHECK(loadPreferences(files, path) == changed);
     REQUIRE(files.writeAtomic(path + "/preferences.json", std::string_view("{ broken")).ok());

@@ -16,6 +16,8 @@
 
 namespace mutt::shepherd {
 
+struct RecoveryCopy;
+
 // The open scene and its history. Every change goes through a CommandScope. See docs/specs/shepherd.md §3.
 //
 // A prefab can be opened in place of the scene, which stays in memory with its unsaved changes. The world, the path, and
@@ -38,6 +40,9 @@ public:
     // Such as res://scenes/main.scene. Empty for a new scene.
     const std::string& path() const { return pages_[shown_].path; }
     bool isChanged() const { return history_.isChanged(pages_[shown_].id); }
+    // Opens copies of unsaved files, which have unsaved changes then. Files that cannot be opened are left out, and the
+    // error names the last of them. See docs/specs/shepherd.md §9.2.
+    Result<void> recover(const RecoveryCopy& copy);
     // What saving would write.
     Result<std::string> text() const;
 
@@ -110,6 +115,8 @@ private:
     // Closes all prefabs.
     void replaced(std::string path);
     void remember(Page& page, std::string text);
+    // The same with the current text of the file, whatever it is.
+    void rememberFile(Page& page);
     void show(std::size_t index);
     Result<void> showPage(int id);
     // Shows the file that a command belongs to.
