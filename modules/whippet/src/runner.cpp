@@ -125,7 +125,6 @@ private:
         verticalSync_ = settings.vsync;
         MUTT_TRY_ASSIGN(gpu_, dalmatian::createGpuDevice(
                                   *platform_, window_, {.backend = arguments_.gpu, .verticalSync = settings.vsync}));
-        MUTT_LOG_INFO("whippet", "drawing with {}", gpu_->description());
         return {};
     }
 

@@ -34,7 +34,10 @@ HeadlessEngine::HeadlessEngine(HeadlessOptions options) : folder_(options.projec
 
     temporary_ = (std::filesystem::temp_directory_path() / ("mutt-headless-" + Id64::random().toString())).generic_string();
     orThrow(files.createFolder(temporary_ + "/user"));
-    if (folder_.empty()) {
+    if (!options.copyOf.empty()) {
+        folder_ = temporary_ + "/project";
+        std::filesystem::copy(options.copyOf, folder_, std::filesystem::copy_options::recursive);
+    } else if (folder_.empty()) {
         folder_ = temporary_ + "/project";
         options.files.try_emplace("project.mutt", R"({"format": "mutt.project", "version": 1, "name": "Test"})");
         for (const auto& [name, text] : options.files) {
