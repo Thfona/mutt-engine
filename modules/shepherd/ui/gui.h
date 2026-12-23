@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -33,6 +34,22 @@ using TextureLookup = std::function<ImTextureID(dalmatian::TextureId)>;
 // Shows an image as large as it fits, with its own shape. Nothing if it is not loaded.
 void drawTexture(const TextureLookup& textures, const labrador::AssetRef<dalmatian::Texture>& texture, ImVec2 area);
 
+// While it exists, parts of this image are drawn as in the game: with sharp pixels, unless its settings say otherwise.
+class ImageFilter {
+public:
+    ImageFilter(ImDrawList& list, const labrador::AssetRef<dalmatian::Texture>& texture);
+    ~ImageFilter();
+    ImageFilter(const ImageFilter&) = delete;
+    ImageFilter& operator=(const ImageFilter&) = delete;
+
+private:
+    ImDrawList& list_;
+    bool sharp_;
+};
+// A part of an image, in pixels from its top left, between corners that begin at its top left and go clockwise.
+void drawPart(ImDrawList& list, const TextureLookup& textures, const labrador::AssetRef<dalmatian::Texture>& texture,
+              const Rect& part, const std::array<ImVec2, 4>& corners, ImU32 tint = IM_COL32_WHITE);
+
 struct Colors {
     static constexpr ImU32 selection = IM_COL32(255, 160, 40, 255);
     static constexpr ImU32 xAxis = IM_COL32(235, 80, 80, 255);
@@ -50,6 +67,8 @@ void setUpGui(float scale);
 
 // Text that looks bold, because there is only one font.
 void boldText(std::string_view text);
+// A button that stays pressed.
+bool toggle(const char* label, bool on, const char* tooltip);
 void warningIcon(const std::string& tooltip);
 // A square button with an arrow that turns back.
 bool resetButton(const char* id);

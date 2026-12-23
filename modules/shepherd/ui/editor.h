@@ -97,6 +97,12 @@ private:
     GamePanel game_;
     LogPanel logPanel_;
     AssetsPanel assetsPanel_;
+    StatsPanel statsPanel_;
+    TilesPanel tilesPanel_;
+    AnimationPanel animationPanel_;
+    std::uint64_t lastFrame_ = 0;
+    // Of the editor without the game.
+    beagle::Statistics statistics_;
     ProjectSettingsWindow projectSettings_;
     PreferencesWindow preferencesWindow_;
     Preferences preferences_;
@@ -120,6 +126,7 @@ private:
     int saveIn_ = 0;           // frames until a scene is saved, so that a text field can hand over its text first
     bool openedScene_ = false;
     bool resetLayout_ = false;
+    int arranging_ = 0;        // frames until the panels of a new layout have their places
     bool finished_ = false;
 };
 

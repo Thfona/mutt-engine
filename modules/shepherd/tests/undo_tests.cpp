@@ -4,6 +4,7 @@
 #include "headless_editor.h"
 #include "mutt/dalmatian/camera.h"
 #include "mutt/dalmatian/image.h"
+#include "mutt/shepherd/asset_commands.h"
 
 using namespace mutt;
 using namespace mutt::shepherd;
@@ -23,12 +24,30 @@ terrier::HeadlessOptions project() {
 
 }  // namespace
 
-TEST_CASE("fifty mixed edits are undone and redone byte for byte") {
+TEST_CASE("seventy mixed edits are undone and redone byte for byte") {
     HeadlessEditor editor(project());
     Document& document = editor.document;
     document.create();
 
-    std::vector<std::string> states{editor.text()};
+    // The scene, and the content of all files that the commands change.
+    const auto& files = editor.engine.platform().files();
+    const auto state = [&] {
+        std::string text = editor.text();
+        for (const char* path : {"image.png.meta", "some.tileset", "some.tileset.meta", "moved/some.tileset",
+                                 "moved/some.tileset.meta"}) {
+            const auto content = files.readText(newfoundland::joinPath(editor.engine.projectFolder(), path));
+            text += std::string("\n") + path + ": " + (content ? *content : "none");
+        }
+        return text;
+    };
+    REQUIRE(createFolder(document, "res://", "moved").ok());
+    std::vector<std::string> states{state()};
+    const auto finished = [&](const std::string& name) {
+        states.push_back(state());
+        INFO(name);
+        REQUIRE(states.back() != states[states.size() - 2]);
+        REQUIRE(document.history().nextUndo()->name == name);
+    };
     const auto step = [&](const std::string& name, const std::function<void(CommandScope&)>& change) {
         {
             CommandScope edit(document, name);
@@ -37,16 +56,14 @@ TEST_CASE("fifty mixed edits are undone and redone byte for byte") {
             INFO(name << (result ? "" : ": " + result.error().text()));
             REQUIRE(result.ok());
         }
-        states.push_back(editor.text());
-        INFO(name);
-        REQUIRE(states.back() != states[states.size() - 2]);
-        REQUIRE(document.history().nextUndo()->name == name);
+        finished(name);
     };
-    const auto asset = [&](const char* path, const char* type) {
+    const auto asset = [&](const std::string& path, const char* type) {
         return collie::Var(collie::AssetPointer(document.world().assets().loadUntyped({{}, path}, type, "a test")));
     };
 
-    // Ten rounds of five edits. Together they use every kind of change and every kind of property.
+    // Ten rounds of seven edits. Together they use every kind of change and every kind of property.
+    std::string tileset = "res://some.tileset";
     for (int round = 0; round < 10; ++round) {
         const std::string tag = std::to_string(round);
         step("Create " + tag, [&](CommandScope& edit) {
@@ -88,25 +105,52 @@ TEST_CASE("fifty mixed edits are undone and redone byte for byte") {
             hero.addComponent("Script");
             hero.set("Script.script", asset("res://some.lua", "Script"));
             hero.addComponent("Tilemap");
-            hero.set("Tilemap.tileset", asset("res://some.tileset", "Tileset"));
+            hero.set("Tilemap.tileset", asset(tileset, "Tileset"));
         });
+        step("Paint " + tag, [&](CommandScope& edit) {
+            auto hero = edit.object(editor.id("Heroine" + tag));
+            const Id64 tilemap = editor.component("Heroine" + tag, "Tilemap");
+            hero.setTiles(tilemap, std::vector<dachshund::CellTile>{{{0, 0}, 1}, {{-40, 3}, 0}, {{round, 70}, 1}});
+            hero.setTiles(tilemap, std::vector<dachshund::CellTile>{{{0, 0}, 0}, {{-40, 3}, -1}});
+            if (round % 2 == 1) {
+                // The rest of the command keeps the whole object.
+                hero.set("Tilemap.order", std::int64_t{3});
+                hero.setTiles(tilemap, std::vector<dachshund::CellTile>{{{5, 5}, 1}, {{0, 0}, 1}});
+            }
+        });
+        if (round % 2 == 0) {
+            REQUIRE(changeSettings(document, "res://image.png", [&] {
+                collie::Object settings;
+                settings.set("filter", round % 4 == 0 ? "linear" : "nearest");
+                settings.set("pack", round % 4 == 0);
+                return settings;
+            }()).ok());
+            finished("Change image.png");
+        } else {
+            const std::string folder = tileset == "res://some.tileset" ? "res://moved" : "res://";
+            const auto moved = moveAssets(document, std::vector<std::string>{tileset}, folder);
+            INFO((moved ? "" : moved.error().text()));
+            REQUIRE(moved.ok());
+            tileset = pathIn(folder, "some.tileset");
+            finished("Move some.tileset");
+        }
         step("Delete " + tag, [&](CommandScope& edit) {
             edit.object(editor.id(round % 2 == 0 ? "Heroine" + tag : "Group" + tag)).destroy();
         });
     }
-    REQUIRE(states.size() == 51);
+    REQUIRE(states.size() == 71);
 
     for (int pass = 0; pass < 2; ++pass) {
         for (std::size_t i = states.size() - 1; i-- > 0;) {
             REQUIRE(document.undo().ok());
             INFO("undo to state " << i);
-            REQUIRE(editor.text() == states[i]);
+            REQUIRE(state() == states[i]);
         }
         CHECK_FALSE(document.isChanged());
         for (std::size_t i = 1; i < states.size(); ++i) {
             REQUIRE(document.redo().ok());
             INFO("redo to state " << i);
-            REQUIRE(editor.text() == states[i]);
+            REQUIRE(state() == states[i]);
         }
     }
     CHECK(editor.engine.log().errorCount() == 0);

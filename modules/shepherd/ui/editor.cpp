@@ -40,7 +40,7 @@ Editor::Editor(newfoundland::Platform& platform, newfoundland::WindowId window, 
     if (const auto layout = platform_.files().readText(joinPath(options_.userFolder, layoutFile))) {
         ImGui::LoadIniSettingsFromMemory(layout->c_str(), layout->size());
         // A layout from an older version has no place for panels that are new.
-        for (const char* panel : {"Hierarchy", "Scene", "Game", "Inspector", "Log", "Assets"}) {
+        for (const char* panel : {"Hierarchy", "Scene", "Game", "Inspector", "Log", "Assets", "Stats", "Tiles", "Animation"}) {
             resetLayout_ = resetLayout_ || layout->find(std::format("[Window][{}]", panel)) == std::string::npos;
         }
     }
@@ -72,9 +72,11 @@ void Editor::closeProject() {
     if (session_) {
         session_->stop();
         session_->finishChange();
-        session_->drag.reset();
+        session_->cancelMouse();
         notices_.check(session_->saveState());
         assetsPanel_ = {};  // it holds images of the project
+        tilesPanel_ = {};
+        animationPanel_ = {};
         projectSettings_ = {};
         session_.reset();
     }
@@ -132,6 +134,12 @@ void Editor::openAsset(const Session::OpenRequest& request) {
         notices_.check(platform_.runCommand(commandFor(preferences_.scriptCommand, file, request.line)));
     } else if ((type == "Script" && request.line == 0) || type == "Texture" || type == "Font") {
         notices_.check(platform_.openExternally(file));
+    } else if (type == dachshund::Tileset::assetTypeName) {
+        tilesPanel_.show(request.path);
+        ImGui::SetWindowFocus("Tiles");
+    } else if (type == poodle::Clip::assetTypeName) {
+        animationPanel_.show(request.path);
+        ImGui::SetWindowFocus("Animation");
     }
 }
 
@@ -322,6 +330,9 @@ void Editor::handleEvents() {
 }
 
 void Editor::update() {
+    statistics_.endFrame();
+    const beagle::StatisticsScope scope(&statistics_);
+    MUTT_STAT_TIME("shepherd/frame");
     if (const Action action = std::exchange(next_, {})) {
         action();
     }
@@ -343,13 +354,30 @@ void Editor::update() {
         const ImGuiID dockspace = ImGui::DockSpaceOverViewport(ImGui::GetID("Dockspace"));
         if (std::exchange(resetLayout_, false) || ImGui::DockBuilderGetNode(dockspace)->IsLeafNode()) {
             defaultLayout(dockspace);
+            arranging_ = 3;
         }
         hierarchy_.draw(*session_);
         inspector_.draw(*session_, options_.textures);
+        tilesPanel_.draw(*session_, options_.textures, !game_.isFocused() && !openDialog_);
         scene_.draw(*session_, options_.textures);
         game_.draw(*session_, options_.textures);
-        logPanel_.draw(*session_, *log_);
         assetsPanel_.draw(*session_, options_.textures);
+        logPanel_.draw(*session_, *log_);
+        const std::uint64_t now = platform_.ticksNs();
+        const double elapsed = static_cast<double>(now - std::exchange(lastFrame_, now)) * 1e-9;
+        animationPanel_.draw(*session_, options_.textures, std::min(elapsed, 0.25));
+        statsPanel_.draw(*session_, statistics_);
+        // Dear ImGui makes the tabs over the next frames. It would show and use the ones that were drawn last.
+        if (arranging_ > 0) {
+            --arranging_;
+            ImGui::SetWindowFocus("Scene");
+            for (const char* panel : {"Scene", "Assets", "Inspector"}) {
+                const ImGuiWindow* window = ImGui::FindWindowByName(panel);
+                if (window && window->DockNode && window->DockNode->TabBar) {
+                    window->DockNode->TabBar->NextSelectedTabId = window->TabId;
+                }
+            }
+        }
         projectSettings_.draw(*session_);
         if (preferencesWindow_.draw(preferences_)) {
             notices_.check(savePreferences(platform_.files(), options_.userFolder, preferences_));
@@ -376,6 +404,8 @@ void Editor::update() {
 }
 
 void Editor::render() {
+    const beagle::StatisticsScope scope(&statistics_);
+    MUTT_STAT_TIME("shepherd/frame");
     if (session_) {
         game_.render(*session_);
         if (const auto drawn = scene_.render(*session_); !drawn) {
@@ -397,7 +427,10 @@ void Editor::defaultLayout(ImGuiID dockspace) {
     ImGui::DockBuilderDockWindow("Game", center);
     ImGui::DockBuilderDockWindow("Assets", bottom);
     ImGui::DockBuilderDockWindow("Log", bottom);
+    ImGui::DockBuilderDockWindow("Animation", bottom);
+    ImGui::DockBuilderDockWindow("Stats", bottom);
     ImGui::DockBuilderDockWindow("Inspector", right);
+    ImGui::DockBuilderDockWindow("Tiles", right);
     ImGui::DockBuilderFinish(dockspace);
 }
 
@@ -587,7 +620,7 @@ void Editor::shortcuts() {
         session.renaming = selected.empty() ? Id64{} : selected.back();
     } else if (pressed(ImGuiKey_F)) {
         session.frameSelection = true;
-    } else if (!session.drag) {
+    } else if (!session.isBusy()) {
         const std::pair<ImGuiKey, TransformTool> tools[] = {{ImGuiKey_Q, TransformTool::Select},
                                                             {ImGuiKey_W, TransformTool::Move},
                                                             {ImGuiKey_E, TransformTool::Rotate},
@@ -595,13 +628,16 @@ void Editor::shortcuts() {
         for (const auto& [key, tool] : tools) {
             if (pressed(key)) {
                 session.tool = tool;
+                session.painting.on = false;
             }
         }
     }
 }
 
 void Editor::deleteSelected() {
-    if (!session_->selectedAssets.empty()) {
+    if (animationPanel_.wantsDelete()) {
+        animationPanel_.deleteFrames(*session_);
+    } else if (!session_->selectedAssets.empty()) {
         assetsPanel_.askToDelete(*session_);
     } else {
         session_->later([this] { session_->deleteSelection(); });

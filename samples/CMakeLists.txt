@@ -16,6 +16,7 @@ function(mutt_add_sample name program folder)
 endfunction()
 
 mutt_add_sample(platformer whippet platformer)
+mutt_add_sample(platformer_editor whippet platformer_editor)
 
 # A game with its own C++ module (NFR-002). It uses only public headers.
 add_executable(cpp_module cpp_module/src/main.cpp cpp_module/src/spinner.cpp)

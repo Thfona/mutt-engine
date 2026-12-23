@@ -1,0 +1,27 @@
+{
+  "format": "mutt.anim",
+  "version": 1,
+  "texture": {
+    "$asset": "36ead4c2bd1a73bdc9dec1a8c358c30a",
+    "path": "res://art/coin.png"
+  },
+  "loop": true,
+  "frames": [
+    {
+      "region": [0, 0, 32, 32],
+      "duration": 0.25
+    },
+    {
+      "region": [32, 0, 32, 32],
+      "duration": 0.1
+    },
+    {
+      "region": [64, 0, 32, 32],
+      "duration": 0.1
+    },
+    {
+      "region": [96, 0, 32, 32],
+      "duration": 0.1
+    }
+  ]
+}

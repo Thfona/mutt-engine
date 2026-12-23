@@ -91,7 +91,11 @@ void BoxerModule::registerTypes(collie::TypeRegistry& registry) {
         .category("Physics")
         .description("Base of everything that is solid or a trigger.")
         .property("layer", &Collider::layer, &Collider::setLayer, Attr::tooltip("A collision layer of the project"),
-                  Attr::choices("collisionLayers"));
+                  Attr::choices("collisionLayers"))
+        .property("friction", &Collider::friction, &Collider::setFriction, Attr::min(0), Attr::max(1e6),
+                  Attr::tooltip("How much it slows down what slides on it. 0 is ice"))
+        .property("restitution", &Collider::restitution, &Collider::setRestitution, Attr::min(0), Attr::max(1),
+                  Attr::tooltip("How strongly it bounces. 0 does not bounce, and 1 keeps all speed"));
     const auto size = Attr::tooltip("Width and height");
     registerShapeCollider(registry.component<BoxCollider>("BoxCollider")
                               .description("A rectangle.")

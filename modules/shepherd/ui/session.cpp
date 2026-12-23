@@ -128,14 +128,26 @@ void Session::readWindowShape() {
 }
 
 Session::~Session() {
-    drag.reset();
+    cancelMouse();
     scope_.reset();
     play_.reset();
 }
 
+dachshund::Tilemap* Session::paintedMap() const {
+    return painting.on && !play_ ? findTilemap(*document_, painting.layer.object, painting.layer.component) : nullptr;
+}
+
+void Session::cancelMouse() {
+    if (drag) {
+        drag->cancel();
+        drag.reset();
+    }
+    painting.stroke.reset();
+}
+
 void Session::change(const std::string& name, const std::function<void(CommandScope&)>& make) {
     const ImGuiID control = ImGui::GetActiveID();
-    if (drag || draft_ || (scope_ && control != scopeControl_)) {
+    if (drag || painting.stroke || draft_ || (scope_ && control != scopeControl_)) {
         return;
     }
     if (!scope_) {
@@ -257,7 +269,7 @@ void Session::filesChanged(const labrador::FileChanges& changes) {
 void Session::changeData(const std::string& key, collie::Object data,
                          std::function<Result<void>(collie::Object)> save) {
     const ImGuiID control = ImGui::GetActiveID();
-    if (drag || scope_ || (draft_ && (draft_->key != key || draft_->control != control))) {
+    if (drag || painting.stroke || scope_ || (draft_ && (draft_->key != key || draft_->control != control))) {
         return;
     }
     draft_ = Draft{key, std::move(data), std::move(save), control};

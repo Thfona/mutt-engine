@@ -37,6 +37,7 @@ public:
     dalmatian::PixelSize tileSize() const { return data_.tileSize; }
     // Empty if the image did not load, because the number is unknown then.
     std::optional<int> tileCount() const { return count_; }
+    int columns() const { return columns_; }
     const Tile& tile(int number) const;
     // The area of a tile in the image, in pixels from the top left. Empty size for a tile outside the image.
     Rect region(int number) const;

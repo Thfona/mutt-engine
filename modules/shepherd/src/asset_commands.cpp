@@ -11,6 +11,7 @@
 #include "mutt/beagle/log.h"
 #include "mutt/collie/serialize.h"
 #include "mutt/dalmatian/texture.h"
+#include "mutt/shepherd/asset_data.h"
 #include "mutt/shepherd/project_files.h"
 
 namespace mutt::shepherd {
@@ -568,13 +569,11 @@ Result<std::string> createClip(Document& document, const std::string& folder, st
                                const std::string& image, dalmatian::PixelSize frame) {
     MUTT_TRY_ASSIGN(Picture picture, findPicture(document, image, frame));
     Array frames;
-    for (int y = 0; y + frame.height <= picture.size.height; y += frame.height) {
-        for (int x = 0; x + frame.width <= picture.size.width; x += frame.width) {
-            Object item;
-            item.set("region", Array{x, y, frame.width, frame.height});
-            item.set("duration", 0.1);
-            frames.emplace_back(std::move(item));
-        }
+    for (const Rect& region : cutImage(picture.size, frame)) {
+        Object item;
+        item.set("region", Array{static_cast<int>(region.x), static_cast<int>(region.y), frame.width, frame.height});
+        item.set("duration", 0.1);
+        frames.emplace_back(std::move(item));
     }
     Object file = collie::makeFile("mutt.anim", 1);
     file.set("texture", std::move(picture.reference));

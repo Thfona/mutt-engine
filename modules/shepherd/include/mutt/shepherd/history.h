@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "mutt/corgi/scene_edit.h"
+#include "mutt/dachshund/tilemap.h"
 
 namespace mutt::shepherd {
 
@@ -16,6 +17,14 @@ struct ObjectPatch {
     Id64 id{};
     std::optional<corgi::ObjectState> before{};
     std::optional<corgi::ObjectState> after{};
+};
+
+// Cells of a tilemap. Only those that changed, because a map can be large.
+struct TilePatch {
+    Id64 object{};
+    Id64 component{};
+    std::vector<dachshund::CellTile> before{};
+    std::vector<dachshund::CellTile> after{};
 };
 
 // A file or folder that was moved. The .meta file goes along. Paths start in the project folder. Creating something moves
@@ -35,13 +44,15 @@ struct TextPatch {
 // One step in the Edit menu. See docs/specs/shepherd.md §3.2.
 struct Command {
     std::string name;
+    // Carried out before the objects, and undone after them.
+    std::vector<TilePatch> tiles{};
     std::vector<ObjectPatch> objects{};
     // Files are changed on disk at once. First all moves, in this order, and then the texts.
     std::vector<FileMove> moves{};
     std::vector<TextPatch> texts{};
 
     // Otherwise the open scene stays the same, and counts as saved if it did before.
-    bool changesScene() const { return !objects.empty(); }
+    bool changesScene() const { return !objects.empty() || !tiles.empty(); }
     bool changesFiles() const { return !moves.empty() || !texts.empty(); }
 
     // Roughly how much memory it needs, in bytes.

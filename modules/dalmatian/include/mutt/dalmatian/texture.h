@@ -69,6 +69,7 @@ public:
     // A magenta checkerboard.
     std::shared_ptr<Texture> placeholder() override;
     void collected() override;
+    const std::shared_ptr<TexturePacker>& packer() const { return packer_; }
 
 private:
     GpuDevice& gpu_;

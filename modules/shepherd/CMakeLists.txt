@@ -2,6 +2,7 @@
 mutt_add_module(shepherd
   SOURCES
     src/asset_commands.cpp
+    src/asset_data.cpp
     src/command.cpp
     src/document.cpp
     src/game_platform.cpp
@@ -16,6 +17,8 @@ mutt_add_module(shepherd
     src/scene_objects.cpp
     src/scene_queries.cpp
     src/selection.cpp
+    src/statistic_rows.cpp
+    src/tile_tools.cpp
     src/transform_tool.cpp
   DEPENDS engine)
 
@@ -50,6 +53,7 @@ add_custom_target(mutt_shepherd_resources DEPENDS "${MUTT_INTERFACE_FONT_HEADER}
 
 # The panels. They only show state and send commands.
 set(MUTT_SHEPHERD_UI_SOURCES
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/animation_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/assets_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/editor.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/game_panel.cpp"
@@ -62,7 +66,9 @@ set(MUTT_SHEPHERD_UI_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/sdl_gui.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/session.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/settings_windows.cpp"
-  "${CMAKE_CURRENT_SOURCE_DIR}/ui/start_screen.cpp")
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/start_screen.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/stats_panel.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/tiles_panel.cpp")
 
 mutt_add_imgui(mutt_imgui)
 add_library(mutt_shepherd_ui STATIC ui/run_editor.cpp ${MUTT_SHEPHERD_UI_SOURCES})
@@ -85,6 +91,7 @@ if(MUTT_BUILD_TESTS)
   mutt_add_tests(shepherd
     SOURCES
       tests/asset_command_tests.cpp
+      tests/asset_data_tests.cpp
       tests/document_tests.cpp
       tests/history_tests.cpp
       tests/play_tests.cpp
@@ -94,7 +101,10 @@ if(MUTT_BUILD_TESTS)
       tests/preferences_tests.cpp
       tests/project_file_tests.cpp
       tests/project_settings_tests.cpp
+      tests/sample_project_tests.cpp
       tests/scene_query_tests.cpp
+      tests/statistic_tests.cpp
+      tests/tile_tool_tests.cpp
       tests/transform_tool_tests.cpp
       tests/undo_tests.cpp
     LIBRARIES mutt_terrier)
@@ -108,6 +118,7 @@ if(MUTT_BUILD_TESTS)
     SOURCES
       tests/ui_driver.cpp
       tests/ui_asset_tests.cpp
+      tests/ui_tile_tests.cpp
       tests/ui_tests.cpp
       ${MUTT_SHEPHERD_UI_SOURCES}
     LIBRARIES mutt_terrier mutt_imgui_testing mutt_newfoundland_interop mutt_dalmatian_interop)

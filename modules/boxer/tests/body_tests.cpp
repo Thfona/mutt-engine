@@ -250,6 +250,64 @@ TEST_CASE("a polygon that is not convex is refused") {
     CHECK(polygon.setPoints({{0, 0}, {0, 1}, {1, 0}}).ok());
 }
 
+TEST_CASE("a body slides further with lower friction") {
+    const auto distance = [](float friction) {
+        Physics physics;
+        physics.box("Ground", {0, -0.5f}, {200, 1}).getComponent<BoxCollider>()->setFriction(friction);
+        Rigidbody& crate = physics.body("Crate", {0, 0.5f});
+        crate.gameObject().getComponent<BoxCollider>()->setFriction(friction);
+        crate.setVelocity({5, 0});
+        physics.step(120);
+        return positionOf(crate).x;
+    };
+    const float rough = distance(1.0f);
+    const float normal = distance(0.6f);
+    const float ice = distance(0.0f);
+    CHECK(rough < normal);
+    CHECK(normal < 0.5f * ice);
+    CHECK(ice == Approx(10).epsilon(0.02));
+}
+
+TEST_CASE("a body bounces higher with higher restitution") {
+    const auto height = [](float restitution) {
+        Physics physics;
+        physics.box("Ground", {0, -0.5f}, {20, 1});
+        Rigidbody& ball = physics.body("Ball", {0, 3});
+        ball.gameObject().getComponent<BoxCollider>()->setRestitution(restitution);
+        physics.step(60);  // it lands after about 43 steps
+        float highest = 0.0f;
+        for (int i = 0; i < 60; ++i) {
+            physics.step();
+            highest = std::max(highest, positionOf(ball).y);
+        }
+        return highest;
+    };
+    CHECK(height(0.0f) == Approx(0.5f).margin(0.02));
+    CHECK(height(0.5f) > 0.9f);
+    CHECK(height(1.0f) > 2.7f);
+}
+
+TEST_CASE("a new material acts on what already touches, also on outlines") {
+    Physics physics;
+    GameObject& ramp = physics.object("Ramp");
+    Outline* outline = ramp.addComponent<Outline>();
+    // Falls 20 degrees to the right, which is too little to slide with the usual friction.
+    outline->set({{{-10, 3.64f}, {-10, -10}, {10, -10}, {10, -3.64f}}});
+    Rigidbody& crate = physics.body("Crate", {0, 0.6f});
+    crate.transform().setRotation(-20.0f);
+    Script& events = physics.script(crate.gameObject());
+    physics.step(300);
+    events.take();
+    const Vec2 resting = positionOf(crate);
+    CHECK(resting.x == Approx(0).margin(0.3));
+
+    outline->setFriction(0.0f);
+    physics.step(5);
+    CHECK(events.take().empty());  // it did not stop touching
+    physics.step(55);
+    CHECK(positionOf(crate).x > resting.x + 1.0f);
+}
+
 TEST_CASE("layers that ignore each other pass through") {
     Physics physics(R"({"layers": ["default", "ghost"], "ignore": [["default", "ghost"]]})");
     physics.box("Ground", {0, -0.5f}, {20, 1});

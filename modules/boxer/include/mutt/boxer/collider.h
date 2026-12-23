@@ -36,6 +36,18 @@ public:
         layer_ = std::move(layer);
         shapesChanged();
     }
+    // 0 is ice. When two colliders touch, Box2D combines their values.
+    float friction() const { return friction_; }
+    void setFriction(float friction) {
+        friction_ = friction;
+        shapesChanged();
+    }
+    // 0 does not bounce, and 1 keeps all speed.
+    float restitution() const { return restitution_; }
+    void setRestitution(float restitution) {
+        restitution_ = restitution;
+        shapesChanged();
+    }
     virtual bool isTrigger() const { return false; }
     virtual std::vector<ColliderShape> shapes() const = 0;
 
@@ -49,6 +61,8 @@ protected:
 
 private:
     std::string layer_ = "default";
+    float friction_ = 0.6f;
+    float restitution_ = 0.0f;
     std::uint32_t revision_ = 0;
 };
 

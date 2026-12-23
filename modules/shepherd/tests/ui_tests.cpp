@@ -572,6 +572,28 @@ TEST_CASE("the game gets the keyboard only while its view has the focus") {
     CHECK(speedOf() > 50.0f);
 }
 
+#if MUTT_DEV
+
+TEST_CASE("the Stats panel shows the numbers of the running game") {
+    UiDriver ui;
+    startWithRunner(ui);
+    ui.clickTab("Stats");
+    CHECK_FALSE(ui.has("Frame time##greyhound/frame"));
+
+    ui.key(ImGuiKey_F5);
+    ui.clickTab("Stats");
+    ui.frames(5);
+
+    CHECK(ui.has("Frame time##greyhound/frame"));
+    CHECK(ui.has("Draw calls##dalmatian/drawCalls"));
+    ui.click("Draw calls##dalmatian/drawCalls");
+    ui.moveTo(ui.centerOf("Graph"));
+    ui.frames(2);
+    CHECK(ui.has("Graph"));
+}
+
+#endif
+
 TEST_CASE("while a game runs, the Inspector changes the game and not the scene") {
     UiDriver ui;
     const Id64 hero = startWithRunner(ui);

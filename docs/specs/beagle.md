@@ -40,13 +40,17 @@ Text labels are not available until M2, when text rendering arrives.
 ### 3.1 M1: Statistics
 
 ```cpp
-MUTT_STAT_COUNT("dalmatian/drawCalls", 1);
-MUTT_STAT_TIME("boxer/step");
+MUTT_STAT_COUNT("dalmatian/drawCalls", 1);      // added up within a frame
+MUTT_STAT_LEVEL("corgi/objects", count);        // the last value stays
+MUTT_STAT_TIME("boxer/step");                   // the time until the end of the block, added up
+MUTT_STAT_SECONDS("greyhound/droppedTime", t);  // a time that was measured elsewhere
 ```
 
 Values are collected per frame, and the last 600 frames are kept. M1 provides frame time, time per frame phase, fixed steps, dropped time, draw calls, sprites, texture pages, objects, components, active bodies, and Lua memory. The calls do nothing in release builds.
 
-While playing, only the running game is counted. The editor's own work appears separately, so it does not distort the game's numbers.
+While playing, only the running game is counted. The editor's own work appears separately, so it does not distort the game's numbers. Each has a `Statistics` object of its own, and a `StatisticsScope` decides which one the macros count in. Without a scope, and on other threads, they count nothing. The frame time of a game is therefore the time that its own work takes, without waiting for the display. Frames in which the game is suspended are not counted.
+
+`Statistics` takes its clock as an argument, so tests supply the time.
 
 ### 3.2 M2: Profiling
 
@@ -71,6 +75,7 @@ Memory is counted in main memory and on the GPU separately. Images in shared tex
 - Each message has a severity, category, and timestamp, and reaches the file.
 - Messages from several threads are complete and never interleaved.
 - A repeated message is written once, then summarized.
+- In M1: values are added up within a frame, the last 600 frames are kept, and the numbers of the editor and the game do not mix.
 - A failed asset load names the asset, the reason, and the requester. This test runs with Labrador.
 
 ## 5. Requirements owned

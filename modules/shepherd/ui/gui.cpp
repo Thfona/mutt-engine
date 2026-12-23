@@ -206,8 +206,52 @@ void drawTexture(const TextureLookup& textures, const labrador::AssetRef<dalmati
     const auto height = static_cast<float>(texture->size().height);
     const float scale = std::min(area.x / std::max(width, 1.0f), area.y / std::max(height, 1.0f));
     const Rect part = texture->textureArea({0, 0, width, height});
+    const ImageFilter filter(*ImGui::GetWindowDrawList(), texture);
     ImGui::Image(ImTextureRef(id), {width * scale, height * scale}, {part.x, part.y},
                  {part.x + part.width, part.y + part.height});
+}
+
+ImageFilter::ImageFilter(ImDrawList& list, const labrador::AssetRef<dalmatian::Texture>& texture)
+    // Without a GPU, there is nothing that could change the filter.
+    : list_(list),
+      sharp_(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest && texture &&
+             texture->filter() == dalmatian::Filter::Nearest) {
+    if (sharp_) {
+        list_.AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest, nullptr);
+    }
+}
+
+ImageFilter::~ImageFilter() {
+    if (sharp_) {
+        list_.AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerLinear, nullptr);
+    }
+}
+
+void drawPart(ImDrawList& list, const TextureLookup& textures, const labrador::AssetRef<dalmatian::Texture>& texture,
+              const Rect& part, const std::array<ImVec2, 4>& corners, ImU32 tint) {
+    if (!texture || !textures) {
+        return;
+    }
+    const ImTextureID id = textures(texture->place().texture);
+    if (id == ImTextureID_Invalid) {
+        return;
+    }
+    const Rect area = texture->textureArea(part);
+    const Vec2 end = area.max();
+    list.AddImageQuad(ImTextureRef(id), corners[0], corners[1], corners[2], corners[3], {area.x, area.y},
+                      {end.x, area.y}, {end.x, end.y}, {area.x, end.y}, tint);
+}
+
+bool toggle(const char* label, bool on, const char* tooltip) {
+    if (on) {
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
+    }
+    const bool pressed = ImGui::Button(label);
+    if (on) {
+        ImGui::PopStyleColor();
+    }
+    ImGui::SetItemTooltip("%s", tooltip);
+    return pressed;
 }
 
 }  // namespace mutt::shepherd::ui

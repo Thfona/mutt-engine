@@ -77,6 +77,8 @@ struct Shapes {
     std::uint32_t revision = 0;
     std::uint64_t layer = 1;
     std::uint64_t mask = 0;
+    float friction = 0.0f;
+    float restitution = 0.0f;
     bool trigger = false;
     bool built = false;
     // From the space of the object to the space of the body.
@@ -173,6 +175,7 @@ private:
 
     corgi::World& world_;
     b2WorldId box_ = b2_nullWorldId;
+    bool materialsChanged_ = false;
     std::unordered_map<std::string, int> layers_;
     std::vector<std::uint64_t> masks_;
     std::uint64_t structure_ = 0;

@@ -4,6 +4,7 @@
 
 #include "mutt/corgi/module.h"
 #include "mutt/dalmatian/rendering_service.h"
+#include "mutt/dalmatian/texture_packer.h"
 
 namespace mutt::dalmatian {
 
@@ -24,6 +25,8 @@ public:
 private:
     GpuDevice& gpu_;
     const collie::TypeRegistry* registry_ = nullptr;
+    // Belongs to the textures.
+    std::weak_ptr<TexturePacker> packer_;
     RenderingSettings settings_;
     std::unique_ptr<Renderer2D> renderer_;
 };

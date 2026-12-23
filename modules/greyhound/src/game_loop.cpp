@@ -5,6 +5,7 @@
 #include <utility>
 #include <variant>
 
+#include "mutt/beagle/statistics.h"
 #include "mutt/greyhound/time_service.h"
 
 namespace mutt::greyhound {
@@ -22,6 +23,7 @@ constexpr double rounding = 1e-9;
 
 FrameResult GameLoop::update(corgi::World& world, double elapsedSeconds) {
     MUTT_ASSERT_MAIN_THREAD();
+    MUTT_STAT_TIME("greyhound/frame");
     TimeService* service = world.service<TimeService>();
     GameService* game = world.service<GameService>();
     MUTT_ASSERT_MSG(service && game, "the world has no Time and Game services");
@@ -74,8 +76,10 @@ FrameResult GameLoop::update(corgi::World& world, double elapsedSeconds) {
     if (service->accumulator_ + rounding >= fixedDelta) {
         const double rest = std::fmod(service->accumulator_, fixedDelta);
         service->dropped_ += service->accumulator_ - rest;
+        MUTT_STAT_SECONDS("greyhound/droppedTime", service->accumulator_ - rest);
         service->accumulator_ = rest;
     }
+    MUTT_STAT_COUNT("greyhound/fixedSteps", result.fixedSteps);
     time.alpha = static_cast<float>(std::clamp(service->accumulator_ / fixedDelta, 0.0, 1.0));
 
     for (const Phase phase : {Phase::Update, Phase::Animation, Phase::Camera, Phase::Structure}) {
@@ -87,6 +91,7 @@ FrameResult GameLoop::update(corgi::World& world, double elapsedSeconds) {
 
 void GameLoop::draw(corgi::World& world) {
     MUTT_ASSERT_MAIN_THREAD();
+    MUTT_STAT_TIME("greyhound/frame");
     world.runPhase(Phase::Render, world.service<TimeService>()->time_);
 }
 

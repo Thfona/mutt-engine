@@ -139,10 +139,10 @@ Default layout:
 ```text
 ┌───────────┬──────────────────────────────┬───────────┐
 │ Hierarchy │  Scene | Game                │ Inspector │
-│           │                              │           │
+│           │                              │ | Tiles   │
 │           │                              │           │
 ├───────────┴──────────────────────────────┤           │
-│  Assets | Tiles | Animation | Log | Stats│           │
+│  Assets | Log | Animation | Stats        │           │
 └──────────────────────────────────────────┴───────────┘
 ```
 
@@ -249,16 +249,28 @@ Edits tilemaps and tilesets.
 | Fill | G | Replaces connected cells holding the same tile |
 | Pick | I | Takes a tile or block from the map |
 
-- The active layer is chosen from a list of the scene's `Tilemap` objects. Other layers can be dimmed or hidden while painting.
+- The Tiles panel has a page for painting and one for the tileset. Choosing a tool or a tile starts painting. The mouse then paints in the Scene view instead of selecting objects, until the user chooses a transform tool, presses Escape, or leaves the page. The keys of the tools work while the panel can be seen.
+- The palette shows the image of the tileset. Dragging over it chooses a block, which repeats its pattern in strokes, rectangles, and fills. The pointer is at the top left of the block, and the Scene view shows what a click would paint.
+- The active layer is chosen from a list of the scene's `Tilemap` objects, or by selecting its object. Other layers can be dimmed or hidden while painting. This is never saved.
+- **Add tile layer** creates the next child of the same parent, with the same tileset, transform, collision layer, and drawing layer, cells of the same size, and an order above the other layers. If the active layer is at the top level, the new one becomes its child, so that both move together. In a scene without a tilemap, the panel creates a parent with a first layer.
 - Fast strokes have no gaps, because cells between two pointer positions are filled in.
-- Filling an empty area stops at the map's used area plus the visible area, so it cannot run forever.
-- Each stroke or fill is one undo step.
+- Filling an empty area stops at the map's used area plus the visible area, so it cannot run forever. A rectangle or fill of more than 250,000 cells is refused.
+- Each stroke or fill is one undo step. Escape gives up a stroke that is in progress.
 
-**Tileset editing (DEC-045).** Creating a tileset asks for an image and tile size. Clicking tiles marks them as solid or not solid, and a polygon can be drawn for a tile with an unusual shape.
+**Tileset editing (DEC-045).** Creating a tileset asks for an image and tile size, which can be changed later together with the margin and spacing. Clicking tiles marks them as solid or not solid, and dragging marks several with the same value.
+
+A tile with an unusual shape gets a polygon. It is drawn on a large view of the tile, by adding, dragging, and removing corners, which snap to pixels. The shape is always the smallest convex one around the corners, so their order does not matter, and it is saved as soon as it has three. More than eight corners are refused. Clicking such a tile in the palette only selects it, so that a shape is not lost by accident.
+
+Every change is written to the file at once, after checking that the engine would load it, and the open scene follows.
 
 ### 4.7 Animation (DEC-045)
 
 Edits `.anim` clips. Choosing an image and frame size cuts it into a grid. Frames are clicked or dragged onto a timeline, where they can be reordered and given durations, all at once or one at a time. A preview plays the clip at normal speed, with looping on or off.
+
+- A click adds a frame at the end, with the duration of the frame before it.
+- Several frames are selected with Shift and Ctrl, and dragged, timed, or deleted together. Without a selection, a duration applies to all frames.
+- Looping in the preview is separate from whether the clip loops in the game.
+- A clip always keeps at least one frame. Every change is one undo step.
 
 This panel arranges existing images. It does not draw them, in line with SCP-004 and SCP-007.
 
@@ -266,7 +278,7 @@ This panel arranges existing images. It does not draw them, in line with SCP-004
 
 **Log** lists the last 5,000 messages with filters for severity, category, and text. The same message several times in a row is shown once, with a count. Clicking a message selects the object or asset it names. Messages put names of objects in quotes, and the first one that exists in the scene is used. A right click copies the message.
 
-**Stats** shows a graph of frame time, and the counters from [Beagle](beagle.md#31-m1-statistics), such as draw calls and object count.
+**Stats** shows a graph of frame time, and the counters from [Beagle](beagle.md#31-m1-statistics), such as draw calls and object count. Each has its value in the last frame, its average over the last 60 frames, and the highest one that is kept. Clicking one shows it in the graph. The numbers of the game and of the editor are listed separately. Release builds collect no statistics, so there the panel only says so.
 
 ## 5. Playing
 
@@ -397,7 +409,7 @@ Selecting an object under a `Canvas` switches the Scene view to that canvas, sho
 
 Most tests use the `mutt_shepherd` library without a window.
 
-- A fixed sequence of 50 mixed edits, covering every kind of patch, is undone and redone. The serialized scene matches byte for byte at every step.
+- A fixed sequence of at least 50 mixed edits, covering every kind of patch, is undone and redone. The serialized scene and the changed files match byte for byte at every step.
 - After playing for 100 frames and stopping, the serialized scene is identical to before.
 - A scene saved by the editor loads in Whippet with the same property values.
 - Every property type can be read, changed, reset, and undone through its control's logic.
@@ -412,7 +424,7 @@ Most tests use the `mutt_shepherd` library without a window.
 - In M2: a prefab is created, edited, applied, and reverted, with undo at every step. Overrides on other instances are kept.
 - In M2: killing the editor and opening the project again offers the changes from the last recovery copy. Discarding them changes nothing.
 - In M2: a test module adds a control for its own type without changes to the Inspector, and undo works with it.
-- The M1 sample, `samples/platformer_editor`, has the same level as the M0 sample. It is rebuilt from an empty project by a script of commands, and matches the committed version.
+- The M1 sample, `samples/platformer_editor`, has the same level as the M0 sample. It is rebuilt from an empty project by a script of commands, and matches the committed version. IDs are random, so only what refers to what is compared.
 
 By hand, for the M1 exit test: a person builds the sample level using only the editor and Lua scripts.
 

@@ -35,6 +35,15 @@ std::optional<Cell> readChunkName(std::string_view name) {
 
 }  // namespace
 
+CellArea CellArea::between(Cell a, Cell b) {
+    return {{std::min(a.x, b.x), std::min(a.y, b.y)}, {std::max(a.x, b.x), std::max(a.y, b.y)}};
+}
+
+CellArea CellArea::including(const CellArea& other) const {
+    return {{std::min(low.x, other.low.x), std::min(low.y, other.low.y)},
+            {std::max(high.x, other.high.x), std::max(high.y, other.high.y)}};
+}
+
 Tilemap::Tilemap() : outlines_(std::make_unique<Outlines>()) {}
 Tilemap::~Tilemap() = default;
 
@@ -145,7 +154,7 @@ Result<void> Tilemap::setCells(std::shared_ptr<const collie::Value> cells) {
 
 int Tilemap::getTile(int x, int y) const { return tileAt({x, y}); }
 
-Result<void> Tilemap::setTile(int x, int y, int tile) {
+Result<void> Tilemap::checkTile(int tile) const {
     const auto count = tileset_ ? tileset_->tileCount() : std::nullopt;
     if (tile < empty || (count && tile >= *count)) {
         return Error(ErrorCode::InvalidArgument,
@@ -153,18 +162,42 @@ Result<void> Tilemap::setTile(int x, int y, int tile) {
                                          *count, empty)
                            : std::format("{} is not the number of a tile", tile));
     }
-    const Cell cell{x, y};
+    return {};
+}
+
+Result<void> Tilemap::setTile(int x, int y, int tile) {
+    MUTT_TRY(checkTile(tile));
+    replace({x, y}, tile);
+    return {};
+}
+
+Result<void> Tilemap::setTiles(std::span<const CellTile> cells) {
+    for (const CellTile& cell : cells) {
+        MUTT_TRY(checkTile(cell.tile));
+    }
+    restoreTiles(cells);
+    return {};
+}
+
+void Tilemap::restoreTiles(std::span<const CellTile> cells) {
+    for (const CellTile& cell : cells) {
+        replace(cell.cell, cell.tile);
+    }
+}
+
+// Outlines are only marked here, and calculated once when the simulation or the editor asks for them.
+void Tilemap::replace(Cell cell, int tile) {
     auto it = chunks_.find(chunkOf(cell));
     if (it == chunks_.end()) {
         if (tile == empty) {
-            return {};
+            return;
         }
         it = chunks_.try_emplace(chunkOf(cell)).first;
     }
     Chunk& chunk = it->second;
     std::int32_t& current = chunk.tiles[indexIn(cell)];
     if (current == tile) {
-        return {};
+        return;
     }
     const Tile::Collision before = collisionOf(current);
     const Tile::Collision after = collisionOf(tile);
@@ -178,7 +211,26 @@ Result<void> Tilemap::setTile(int x, int y, int tile) {
         outlines_->set(cell, after == Tile::Collision::Full);
         shapesChanged();
     }
-    return {};
+}
+
+std::optional<CellArea> Tilemap::usedArea() const {
+    std::optional<CellArea> area;
+    for (const auto& [position, chunk] : chunks_) {
+        for (int i = 0; i < chunkSize * chunkSize; ++i) {
+            if (chunk.tiles[static_cast<std::size_t>(i)] != empty) {
+                const Cell cell{position.x * chunkSize + i % chunkSize, position.y * chunkSize + i / chunkSize};
+                area = area ? area->including({cell, cell}) : CellArea{cell, cell};
+            }
+        }
+    }
+    return area;
+}
+
+void Tilemap::setOpacity(float opacity) {
+    if (opacity != opacity_) {
+        opacity_ = opacity;
+        forgetSprites();
+    }
 }
 
 std::tuple<int, int> Tilemap::worldToCell(Vec2 position) const {
@@ -258,7 +310,7 @@ void Tilemap::rebuildSprites(Cell position, const Chunk& chunk, const Affine2& m
             }
             const Rect local{static_cast<float>(position.x * chunkSize + column) * cellSize.x,
                              static_cast<float>(position.y * chunkSize + row) * cellSize.y, cellSize.x, cellSize.y};
-            chunk.sprites.push_back(dalmatian::makeSprite(matrix, local, region, image, Color::white()));
+            chunk.sprites.push_back(dalmatian::makeSprite(matrix, local, region, image, {1.0f, 1.0f, 1.0f, opacity_}));
         }
     }
     chunk.rows[chunkSize] = static_cast<std::uint32_t>(chunk.sprites.size());
@@ -269,7 +321,7 @@ void Tilemap::rebuildSprites(Cell position, const Chunk& chunk, const Affine2& m
 }
 
 void Tilemap::draw(const Affine2& matrix, const Rect& visible, int layer, dalmatian::RenderList& list) const {
-    if (!tileset_ || !tileset_->texture()) {
+    if (!tileset_ || !tileset_->texture() || opacity_ <= 0.0f) {
         return;
     }
     const dalmatian::Texture& texture = *tileset_->texture();

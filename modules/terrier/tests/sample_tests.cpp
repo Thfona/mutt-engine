@@ -14,9 +14,10 @@ using namespace mutt::terrier;
 
 namespace {
 
-HeadlessOptions platformer() {
+// Both have the same level. One was written by hand, and the other one was made with the editor.
+HeadlessOptions platformer(const std::string& folder = "platformer") {
     HeadlessOptions options;
-    options.copyOf = std::string(MUTT_SAMPLES_FOLDER) + "/platformer";
+    options.copyOf = std::string(MUTT_SAMPLES_FOLDER) + "/" + folder;
     return options;
 }
 
@@ -52,9 +53,11 @@ std::optional<int> playLevel(HeadlessEngine& engine, const std::string& right, c
 
 }  // namespace
 
-TEST_CASE("the sample game can be completed with the keyboard and with a gamepad") {
+TEST_CASE("the sample games can be completed with the keyboard and with a gamepad") {
     const bool gamepad = GENERATE(false, true);
-    HeadlessEngine engine(platformer());
+    const std::string folder = GENERATE("platformer", "platformer_editor");
+    INFO(folder);
+    HeadlessEngine engine(platformer(folder));
     engine.loadScene("res://scenes/level1.scene");
     const auto frames = gamepad ? playLevel(engine, "pad:LeftStickX", "pad:South") : playLevel(engine, "key:D", "key:Space");
     CHECK(frames);

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "mutt/dalmatian/view.h"
+#include "mutt/shepherd/asset_data.h"
 #include "mutt/shepherd/inspection.h"
 #include "mutt/shepherd/log_view.h"
 #include "mutt/shepherd/preferences.h"
@@ -181,6 +182,10 @@ private:
     void navigate(Session& session, bool hovered);
     void useMouse(Session& session);
     void click(Session& session, ImVec2 position);
+    bool beginStroke(Session& session, Vec2 pointer);
+    void finishStroke(Session& session);
+    // The cells that the tile tool would change.
+    void drawPainting(Session& session, const TextureLookup& textures, ImDrawList& list);
     void drawOverlay(Session& session, ImDrawList& list);
     void drawHandles(Session& session, ImDrawList& list);
 
@@ -191,7 +196,7 @@ private:
     ImVec2 origin_{};
     float pixelsPerPoint_ = 1.0f;
     bool visible_ = false;
-    enum class Mouse { None, Pan, Handle, Click, Box };
+    enum class Mouse { None, Pan, Handle, Paint, Click, Box };
     Mouse mouse_ = Mouse::None;
     ImVec2 pressedAt_{};
     std::optional<ImVec2> lastClick_;
@@ -229,6 +234,90 @@ private:
     bool focusNext_ = false;
 };
 
+// Paints tilemaps in the Scene view, and edits tilesets. See docs/specs/shepherd.md §4.6.
+class TilesPanel {
+public:
+    // The keys belong to the tools while the panel can be seen, unless a game has the keyboard.
+    void draw(Session& session, const TextureLookup& textures, bool useKeys);
+    // Shows this tileset in the next frame.
+    void show(std::string tileset);
+
+private:
+    enum class Others { Show, Dim, Hide };
+
+    void keys(Session& session);
+    void chooseLayer(Session& session);
+    void showLayers(Session& session) const;
+    void paintPage(Session& session, const TextureLookup& textures);
+    void tilesetPage(Session& session, const TextureLookup& textures);
+    void sizes(Session& session);
+    void drawTile(Session& session, const TextureLookup& textures);
+    void tilesetCombo(Session& session);
+    // Loads tileset_ again if it has changed. Returns nullptr if it cannot be shown.
+    const dachshund::Tileset* load(Session& session);
+    // All tiles as in the image. Returns the tile under the pointer, or -1.
+    int palette(const char* id, const dachshund::Tileset& tileset, const TextureLookup& textures, ImVec2 size,
+                const std::function<void(ImDrawList& list, int tile, const ImRect& area)>& mark);
+    void setCollision(Session& session, std::vector<int> tiles, dachshund::Tile collision) const;
+
+    std::vector<TileLayer> layers_;
+    std::vector<Id64> lastSelection_;
+    Others others_ = Others::Dim;
+    float zoom_ = 2.0f;
+    int pressed_ = -1;
+
+    std::string tileset_;
+    std::string layerTileset_;
+    std::string search_;
+    bool showTileset_ = false;
+    labrador::AssetRef<dachshund::Tileset> loaded_;
+    std::uint32_t loadedVersion_ = 0;
+    TilesetData data_{};
+    // While the mouse marks tiles as solid or not solid.
+    std::vector<int> marked_;
+    bool markSolid_ = true;
+    int tile_ = 0;
+    // The corners of a shape that has too few of them to be saved.
+    bool drawing_ = false;
+    std::vector<Vec2> points_;
+    std::optional<std::size_t> corner_;
+};
+
+// Edits animation clips. See docs/specs/shepherd.md §4.7.
+class AnimationPanel {
+public:
+    void draw(Session& session, const TextureLookup& textures, double seconds);
+    void show(std::string clip);
+    // Whether the Delete key is for the frames.
+    bool wantsDelete() const { return focused_ && !selected_.empty(); }
+    void deleteFrames(Session& session);
+
+private:
+    bool load(Session& session);
+    void change(Session& session, const std::string& name, ClipData data) const;
+    void settings(Session& session);
+    void image(Session& session, const TextureLookup& textures);
+    void timeline(Session& session, const TextureLookup& textures);
+    void preview(const TextureLookup& textures, double seconds);
+    void insert(Session& session, const Rect& region, std::size_t place) const;
+    void drop(Session& session, std::size_t place);
+
+    std::string clip_;
+    std::string search_;
+    labrador::AssetRef<poodle::Clip> loaded_;
+    std::uint32_t loadedVersion_ = 0;
+    ClipData data_{};
+    int frameSize_[2] = {32, 32};
+    int pressed_ = -1;  // the part of the image
+    std::vector<std::size_t> selected_;
+    std::size_t anchor_ = 0;
+    double duration_ = 0.1;
+    double time_ = 0.0;
+    bool playing_ = true;
+    bool loop_ = true;
+    bool focused_ = false;
+};
+
 // See docs/specs/shepherd.md §4.8.
 class LogPanel {
 public:
@@ -239,6 +328,20 @@ private:
     std::vector<LogEntry> entries_;
     std::uint64_t version_ = ~std::uint64_t{0};
     std::uint64_t selected_ = 0;
+};
+
+// See docs/specs/shepherd.md §4.8.
+class StatsPanel {
+public:
+    // The second one has the numbers of the editor itself.
+    void draw(const Session& session, const beagle::Statistics& editor);
+
+private:
+    void rows(const beagle::Statistics& statistics, bool ofEditor);
+
+    // What the graph shows.
+    std::string chosen_ = "greyhound/frame";
+    bool ofEditor_ = false;
 };
 
 }  // namespace mutt::shepherd::ui

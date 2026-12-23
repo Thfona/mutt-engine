@@ -1,0 +1,239 @@
+#include "mutt/shepherd/asset_data.h"
+
+#include <algorithm>
+#include <cmath>
+#include <span>
+
+#include "mutt/shepherd/asset_commands.h"
+
+namespace mutt::shepherd {
+namespace {
+
+using collie::Array;
+using collie::Object;
+using collie::Value;
+
+std::string relative(const std::string& path) { return path.substr(std::string_view("res://").size()); }
+
+Result<std::string> readFile(const Document& document, const std::string& path) {
+    return document.engine().assets().files().readText(
+        newfoundland::joinPath(document.engine().project().folder, relative(path)));
+}
+
+Value referenceValue(const collie::AssetReference& reference) {
+    Object object;
+    if (reference.id) {
+        object.set("$asset", reference.id.toString());
+    }
+    if (!reference.path.empty()) {
+        object.set("path", reference.path);
+    }
+    return object;
+}
+
+template <class Loader>
+auto decode(const std::string& text) {
+    return Loader().decode(std::as_bytes(std::span(text)), Value());
+}
+
+// Refuses content that the engine would not load.
+template <class Loader>
+Result<void> writeFile(Document& document, const std::string& path, std::string name, const std::string& before,
+                       Object data) {
+    MUTT_TRY_ASSIGN(std::string after, collie::write(std::move(data)));
+    if (after == before) {
+        return {};
+    }
+    if (const auto decoded = decode<Loader>(after); !decoded) {
+        return decoded.error();
+    }
+    Command command{.name = std::move(name)};
+    command.texts.push_back({relative(path), before, std::move(after)});
+    return document.changeFiles(std::move(command));
+}
+
+// The entries of a file that this editor does not know are kept.
+Result<Object> entriesOf(const std::string& text) {
+    MUTT_TRY_ASSIGN(Value value, collie::parse(text));
+    if (Object* object = value.asObject()) {
+        return std::move(*object);
+    }
+    return Error(ErrorCode::InvalidData, "the file must be an object");
+}
+
+float cross(Vec2 a, Vec2 b, Vec2 c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
+
+}  // namespace
+
+Result<collie::AssetReference> referenceTo(const Document& document, const std::string& path) {
+    const labrador::AssetEntry* entry = document.engine().assets().index().find(path);
+    if (!entry) {
+        return Error(ErrorCode::NotFound, "there is no asset " + path);
+    }
+    return collie::AssetReference{entry->id, entry->path};
+}
+
+// --- Tilesets ----------------------------------------------------------------------------------------------------
+
+Result<TilesetData> readTileset(const Document& document, const std::string& path) {
+    MUTT_TRY_ASSIGN(const std::string text, readFile(document, path));
+    return decode<dachshund::TilesetLoader>(text);
+}
+
+Result<void> changeTileset(Document& document, const std::string& path, std::string name, const TilesetData& data) {
+    MUTT_TRY_ASSIGN(const std::string before, readFile(document, path));
+    MUTT_TRY_ASSIGN(Object file, entriesOf(before));
+    file.set("texture", referenceValue(data.texture));
+    file.set("tileSize", Array{data.tileSize.width, data.tileSize.height});
+    const auto setOrLeaveOut = [&](const char* key, int value) {
+        if (value != 0) {
+            file.set(key, value);
+        } else {
+            file.erase(key);
+        }
+    };
+    setOrLeaveOut("margin", data.margin);
+    setOrLeaveOut("spacing", data.spacing);
+    Object tiles;
+    for (const auto& [number, tile] : data.tiles) {
+        Object entry;
+        if (tile.collision == dachshund::Tile::Collision::Full) {
+            entry.set("collision", "full");
+        } else if (tile.collision == dachshund::Tile::Collision::Polygon) {
+            Array points;
+            for (const Vec2 point : tile.polygon) {
+                points.emplace_back(Array{point.x, point.y});
+            }
+            entry.set("collision", std::move(points));
+        } else {
+            continue;
+        }
+        tiles.set(std::to_string(number), std::move(entry));
+    }
+    file.set("tiles", std::move(tiles));
+    return writeFile<dachshund::TilesetLoader>(document, path, std::move(name), before, std::move(file));
+}
+
+Result<void> setCollision(Document& document, const std::string& path, const std::vector<int>& tiles,
+                          const dachshund::Tile& collision) {
+    MUTT_TRY_ASSIGN(TilesetData data, readTileset(document, path));
+    for (const int tile : tiles) {
+        data.tiles[tile] = collision;
+    }
+    return changeTileset(document, path, "Change Collision", data);
+}
+
+std::optional<std::vector<Vec2>> collisionShape(std::vector<Vec2> points) {
+    std::ranges::sort(points, [](Vec2 a, Vec2 b) { return a.x != b.x ? a.x < b.x : a.y < b.y; });
+    const auto repeated = std::ranges::unique(points);
+    points.erase(repeated.begin(), repeated.end());
+    if (points.size() < 3) {
+        return points;
+    }
+    std::vector<Vec2> shape;
+    // First the lower side from left to right, and then the upper one back.
+    const auto addSide = [&](auto begin, auto end) {
+        const std::size_t first = shape.size();
+        for (auto it = begin; it != end; ++it) {
+            while (shape.size() >= first + 2 && cross(shape[shape.size() - 2], shape.back(), *it) <= 0.0f) {
+                shape.pop_back();
+            }
+            shape.push_back(*it);
+        }
+        shape.pop_back();  // the next side starts there
+    };
+    addSide(points.begin(), points.end());
+    addSide(points.rbegin(), points.rend());
+    if (shape.size() > 8) {
+        return std::nullopt;
+    }
+    return shape;
+}
+
+// --- Clips -------------------------------------------------------------------------------------------------------
+
+Result<ClipData> readClip(const Document& document, const std::string& path) {
+    MUTT_TRY_ASSIGN(const std::string text, readFile(document, path));
+    MUTT_TRY_ASSIGN(const poodle::Clip::Decoded decoded, decode<poodle::ClipLoader>(text));
+    MUTT_TRY_ASSIGN(const Object file, entriesOf(text));
+    ClipData data{.texture = decoded.texture, .loop = decoded.loop, .frames = {}};
+    // From the text, because the times that the engine adds up are not exact.
+    const Array& frames = *file.find("frames")->asArray();
+    for (std::size_t i = 0; i < decoded.frames.size(); ++i) {
+        data.frames.push_back({decoded.frames[i].region, frames[i].asObject()->find("duration")->number()});
+    }
+    return data;
+}
+
+Result<void> changeClip(Document& document, const std::string& path, std::string name, const ClipData& data) {
+    MUTT_TRY_ASSIGN(const std::string before, readFile(document, path));
+    MUTT_TRY_ASSIGN(Object file, entriesOf(before));
+    file.set("texture", referenceValue(data.texture));
+    file.set("loop", data.loop);
+    Array frames;
+    // Whole numbers of pixels are written without a decimal point, like those of a new clip.
+    const auto number = [](float value) -> Value {
+        return value == std::floor(value) ? Value(static_cast<std::int64_t>(value)) : Value(value);
+    };
+    for (const ClipData::Frame& frame : data.frames) {
+        Object entry;
+        const Rect& region = frame.region;
+        entry.set("region", Array{number(region.x), number(region.y), number(region.width), number(region.height)});
+        entry.set("duration", frame.duration);
+        frames.emplace_back(std::move(entry));
+    }
+    file.set("frames", std::move(frames));
+    return writeFile<poodle::ClipLoader>(document, path, std::move(name), before, std::move(file));
+}
+
+std::vector<Rect> cutImage(dalmatian::PixelSize image, dalmatian::PixelSize part) {
+    std::vector<Rect> parts;
+    if (part.width < 1 || part.height < 1) {
+        return parts;
+    }
+    for (int y = 0; y + part.height <= image.height; y += part.height) {
+        for (int x = 0; x + part.width <= image.width; x += part.width) {
+            parts.push_back({static_cast<float>(x), static_cast<float>(y), static_cast<float>(part.width),
+                             static_cast<float>(part.height)});
+        }
+    }
+    return parts;
+}
+
+std::size_t moveFrames(std::vector<ClipData::Frame>& frames, const std::vector<std::size_t>& moved,
+                       std::size_t target) {
+    std::vector<ClipData::Frame> taken;
+    std::vector<ClipData::Frame> rest;
+    std::size_t place = 0;
+    for (std::size_t i = 0; i < frames.size(); ++i) {
+        if (std::ranges::binary_search(moved, i)) {
+            taken.push_back(frames[i]);
+        } else {
+            place += i < target ? 1 : 0;
+            rest.push_back(frames[i]);
+        }
+    }
+    rest.insert(rest.begin() + static_cast<std::ptrdiff_t>(place), taken.begin(), taken.end());
+    frames = std::move(rest);
+    return place;
+}
+
+std::size_t frameAt(const ClipData& clip, double time) {
+    double length = 0.0;
+    for (const ClipData::Frame& frame : clip.frames) {
+        length += frame.duration;
+    }
+    if (clip.loop && length > 0.0) {
+        time = std::fmod(time, length);
+    }
+    double end = 0.0;
+    for (std::size_t i = 0; i < clip.frames.size(); ++i) {
+        end += clip.frames[i].duration;
+        if (time < end) {
+            return i;
+        }
+    }
+    return clip.frames.empty() ? 0 : clip.frames.size() - 1;
+}
+
+}  // namespace mutt::shepherd
