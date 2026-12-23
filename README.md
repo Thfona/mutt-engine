@@ -18,3 +18,21 @@ ctest --preset dev
 - **Linux:** install the packages listed under `LINUX_PACKAGES` in [ci.yml](.github/workflows/ci.yml).
 
 The first configure also builds the shader compiler, which takes a few minutes. The `release` preset builds without development features, and `debug` builds without optimization.
+
+## Playing the sample
+
+```text
+build/dev/modules/whippet/whippet --project samples/platformer
+```
+
+Help the dog find its doghouse, and collect coins on the way. Go into the doghouse at home to play again.
+
+| | Keyboard | Gamepad |
+|---|---|---|
+| Move | A and D, or the arrow keys | Left stick or D-pad |
+| Jump | Space, W, or Up | South button (A or Cross) |
+| Start over | R | Start |
+| Quit | Escape | Back |
+| Show colliders, in development builds | F3 | |
+
+`samples/cpp_module` shows how a game adds its own component in C++. The [Lua reference](docs/reference/lua.md) lists everything that scripts can use.

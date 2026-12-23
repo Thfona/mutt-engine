@@ -88,6 +88,20 @@ TEST_CASE("layers and order decide what is on top") {
                          sprite(6, "[1.75, 0.5]", arrow + R"(, "order": -1)")) == "");
 }
 
+TEST_CASE("the level of the sample game looks right") {
+    basenji::setMainThread();
+    const auto gpu = createOffscreenGpuDevice();
+    REQUIRE(gpu.ok());
+    HeadlessOptions options;
+    options.gpu = gpu->get();
+    options.copyOf = std::string(MUTT_SAMPLES_FOLDER) + "/platformer";
+    HeadlessEngine engine(std::move(options));
+    engine.loadScene("res://scenes/level1.scene");
+    engine.run(30);
+    CHECK(engine.log().errorCount() == 0);
+    CHECK(compareWithReference(drawImage(engine, **gpu, {640, 352}), "platformer") == "");
+}
+
 TEST_CASE("a rotated and scaled child follows its parent") {
     const std::string child = sprite(2, "[1.5, 0]", arrow, R"(, "rotation": 45, "scale": [0.5, 1])");
     CHECK(checkScene("hierarchy", sprite(1, "[-1, -1]", arrow, R"(, "rotation": 30, "scale": [2, 2])") + "," +

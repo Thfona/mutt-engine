@@ -1,0 +1,32 @@
+{
+  "format": "mutt.project",
+  "version": 1,
+  "name": "Mutt Platformer",
+  "startScene": "res://scenes/level1.scene",
+  "sections": {
+    "window": { "title": "Mutt Platformer", "width": 1280, "height": 720 },
+    "time": { "fixedRate": 60, "maxFixedSteps": 8 },
+    "rendering": { "pixelsPerUnit": 32, "layers": ["background", "default", "foreground"] },
+    "physics": {
+      "gravity": [0, -20],
+      "layers": ["default", "player", "pickup"],
+      "ignore": [["pickup", "default"]]
+    },
+    "input": {
+      "actions": {
+        "move": {
+          "type": "axis",
+          "bindings": [
+            { "negative": "key:A", "positive": "key:D" },
+            { "negative": "key:Left", "positive": "key:Right" },
+            { "negative": "pad:DPadLeft", "positive": "pad:DPadRight" },
+            "pad:LeftStickX"
+          ]
+        },
+        "jump": { "type": "button", "bindings": ["key:Space", "key:W", "key:Up", "pad:South"] },
+        "restart": { "type": "button", "bindings": ["key:R", "pad:Start"] },
+        "quit": { "type": "button", "bindings": ["key:Escape", "pad:Back"] }
+      }
+    }
+  }
+}

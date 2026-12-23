@@ -5,10 +5,13 @@
 #include "mutt/basenji/assert.h"
 #include "mutt/boxer/boxer_module.h"
 #include "mutt/corgi/corgi_module.h"
+#include "mutt/dachshund/dachshund_module.h"
 #include "mutt/dalmatian/dalmatian_module.h"
 #include "mutt/greyhound/greyhound_module.h"
 #include "mutt/husky/husky_module.h"
 #include "mutt/labrador/font.h"
+#include "mutt/poodle/poodle_module.h"
+#include "mutt/engine/window_settings.h"
 #include "mutt/vizsla/vizsla_module.h"
 
 namespace mutt {
@@ -33,12 +36,15 @@ Result<void> Engine::start(EngineOptions options) {
     modules_.push_back(std::make_unique<greyhound::GreyhoundModule>());
     modules_.push_back(std::make_unique<dalmatian::DalmatianModule>(*options.gpu));
     modules_.push_back(std::make_unique<boxer::BoxerModule>());
+    modules_.push_back(std::make_unique<dachshund::DachshundModule>());
+    modules_.push_back(std::make_unique<poodle::PoodleModule>());
     modules_.push_back(std::make_unique<vizsla::VizslaModule>(platform_));
     modules_.push_back(std::make_unique<husky::HuskyModule>());
     for (auto& module : options.modules) {
         modules_.push_back(std::move(module));
     }
 
+    registerWindowSettings(registry_);
     for (const auto& module : modules_) {
         module->registerTypes(registry_);
     }

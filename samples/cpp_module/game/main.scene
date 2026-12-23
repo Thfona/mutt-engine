@@ -1,0 +1,19 @@
+{
+  "format": "mutt.scene",
+  "version": 1,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Camera",
+      "components": [{ "id": "0000000000000002", "type": "Camera" }]
+    },
+    {
+      "id": "0000000000000003",
+      "name": "Wheel",
+      "components": [
+        { "id": "0000000000000004", "type": "Spinner", "properties": { "speed": 720 } },
+        { "id": "0000000000000005", "type": "Script", "properties": { "script": { "path": "res://wheel.lua" } } }
+      ]
+    }
+  ]
+}

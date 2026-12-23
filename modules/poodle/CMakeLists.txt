@@ -1,0 +1,11 @@
+mutt_add_module(poodle
+  SOURCES
+    src/animator.cpp
+    src/clip.cpp
+    src/poodle_module.cpp
+  DEPENDS basenji beagle collie labrador corgi dalmatian)
+
+mutt_add_tests(poodle
+  SOURCES
+    tests/animator_tests.cpp
+    tests/clip_tests.cpp)

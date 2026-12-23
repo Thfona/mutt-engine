@@ -1,0 +1,225 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "mutt/corgi/game_object.h"
+#include "mutt/dalmatian/image.h"
+#include "mutt/terrier/headless_engine.h"
+
+using namespace mutt;
+using namespace mutt::terrier;
+
+// Uses the functions of every module from Lua. The modules' own tests check in detail what they do.
+
+namespace {
+
+struct Game {
+    HeadlessEngine engine;
+
+    static HeadlessOptions options(const std::string& script) {
+        dalmatian::Image image{{64, 32}, std::vector<std::byte>(std::size_t{64} * 32 * 4, std::byte{255})};
+        const auto png = dalmatian::encodePng(image);
+        REQUIRE(png.ok());
+        HeadlessOptions options;
+        options.files = {
+            {"project.mutt", R"({"format": "mutt.project", "version": 1, "name": "Test", "sections": {
+                "physics": {"gravity": [0, 0]},
+                "input": {"actions": {
+                  "fire": {"type": "button", "bindings": ["key:F", "mouse:Left"]},
+                  "move": {"type": "axis", "bindings": [{"negative": "key:A", "positive": "key:D"}]},
+                  "aim": {"type": "vector", "bindings": ["pad:LeftStick"]}}}}})"},
+            {"image.png", std::string(reinterpret_cast<const char*>(png->data()), png->size())},
+            {"some.tileset", R"({"format": "mutt.tileset", "version": 1, "texture": {"path": "res://image.png"},
+                "tileSize": [32, 32], "tiles": {"1": {"collision": "full"}}})"},
+            {"walk.anim", R"({"format": "mutt.anim", "version": 1, "texture": {"path": "res://image.png"},
+                "loop": false, "frames": [{"region": [0, 0, 32, 32], "duration": 0.1},
+                                          {"region": [32, 0, 32, 32], "duration": 0.1}]})"},
+            {"test.lua", script},
+            {"empty.lua", "return {}"},
+            {"test.scene", R"({"format": "mutt.scene", "version": 1, "objects": [
+              {"id": "0000000000000001", "name": "Camera", "components": [{"id": "00000000000000a1", "type": "Camera"}]},
+              {"id": "0000000000000002", "name": "Test", "components": [
+                {"id": "00000000000000a2", "type": "Script", "properties": {"script": {"path": "res://test.lua"}}}]}]})"}};
+        return options;
+    }
+    explicit Game(const std::string& script) : engine(options(script)) { engine.loadScene("res://test.scene"); }
+    void finish(int frames) {
+        engine.run(frames);
+        CHECK(engine.log().contains("done"));
+        for (const auto& message : engine.log().messages()) {
+            if (message.severity >= beagle::Severity::Warning) {
+                FAIL_CHECK(message.text);
+            }
+        }
+    }
+};
+
+}  // namespace
+
+TEST_CASE("scripts use tilemaps") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            local map = self.gameObject:addComponent("Tilemap", { tileset = "res://some.tileset" })
+            map:setTile(2, -1, 1)
+            assert(map:getTile(2, -1) == 1 and map:getTile(0, 0) == -1)
+            local x, y = map:worldToCell(Vec2(2.5, -0.5))
+            assert(x == 2 and y == -1 and math.type(x) == "integer")
+            assert(not pcall(function() map:setTile(0, 0, 99) end))
+            print("done")
+        end
+        return Test)lua");
+    game.finish(3);
+}
+
+TEST_CASE("scripts use animators") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            self:getComponent("Script")
+            self.sprite = self.gameObject:addComponent("SpriteRenderer")
+            self.animator = self.gameObject:addComponent("Animator", { playOnStart = false, speed = 2 })
+            self.animator:play("res://walk.anim")
+            assert(self.animator:isPlaying() and self.animator.clip == "res://walk.anim")
+            self.frames = 0
+        end
+        function Test:OnUpdate(dt)
+            self.frames = self.frames + 1
+            if self.frames == 20 then
+                assert(not self.animator:isPlaying() and self.sprite.region == Rect(32, 0, 32, 32))
+                self.animator.loop = true
+                self.animator:restart()
+                assert(self.animator:isPlaying())
+                self.animator:stop()
+                assert(not self.animator:isPlaying())
+                print("done")
+            end
+        end
+        return Test)lua");
+    game.finish(25);
+}
+
+TEST_CASE("scripts push bodies") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            self.gameObject:addComponent("BoxCollider")
+            self.body = self.gameObject:addComponent("Rigidbody")
+            self.steps = 0
+        end
+        function Test:OnFixedUpdate(dt)
+            self.steps = self.steps + 1
+            if self.steps == 2 then
+                self.body:applyImpulse(Vec2(1, 0))
+                self.body:applyAngularImpulse(0.1)
+            elseif self.steps > 2 and self.steps < 10 then
+                self.body:applyForce(Vec2(0, 5))
+                self.body:applyForce(Vec2(0, 5), self.transform.worldPosition)
+                self.body:applyTorque(0.5)
+            elseif self.steps == 20 then
+                assert(self.body.velocity.x > 0.9 and self.body.velocity.y > 0.5 and self.body.angularVelocity > 0)
+                print("done")
+            end
+        end
+        return Test)lua");
+    game.finish(25);
+}
+
+TEST_CASE("scripts ask the physics what is where") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            local box = Scene.createObject("Box")
+            box:addComponent("BoxCollider")
+            box.transform.position = Vec2(5, 0)
+        end
+        function Test:OnUpdate()
+            if self.done then return end
+            local from, to = Vec2(0, 0), Vec2(10, 0)
+            local hit = Physics.raycast(from, to)
+            if not hit then return end
+            assert(hit.gameObject.name == "Box" and hit.point:distance(Vec2(4.5, 0)) < 0.01)
+            assert(#Physics.raycastAll(from, to) == 1)
+            assert(#Physics.overlapBox(Vec2(5, 0), Vec2(1, 1)) == 1)
+            assert(#Physics.overlapCircle(Vec2(5, 1), 0.6) == 1)
+            assert(#Physics.overlapPoint(Vec2(5, 0)) == 1)
+            assert(Physics.castBox(from, to, Vec2(1, 1)).point.x > 4.4)
+            assert(Physics.castCircle(from, to, 0.5).gameObject == hit.gameObject)
+            assert(Physics.raycast(from, to, { layers = { "default" }, ignore = hit.gameObject }) == nil)
+            Physics.gravity = Vec2(0, -5)
+            assert(Physics.gravity == Vec2(0, -5))
+            self.done = true
+            print("done")
+        end
+        return Test)lua");
+    game.finish(10);
+}
+
+TEST_CASE("scripts move characters") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            self.body = self.gameObject:addComponent("CharacterController")
+            self.steps = 0
+        end
+        function Test:OnFixedUpdate(dt)
+            self.steps = self.steps + 1
+            local result = self.body:move(Vec2(3, 0), dt)
+            assert(result.velocity == Vec2(3, 0) and not result.grounded and not result.hitWall)
+            if self.steps == 10 then
+                assert(math.abs(self.transform.position.x - 0.5) < 0.01)
+                print("done")
+            end
+        end
+        return Test)lua");
+    game.finish(20);
+}
+
+TEST_CASE("scripts read every kind of input") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnUpdate()
+            if Input.wasPressed("fire") then
+                assert(Input.isDown("fire") and not Input.wasReleased("fire"))
+                assert(Input.axis("move") == 1 and Input.vector("aim").x > 0.9)
+                assert(Input.mousePosition() == Vec2(30, 40) and Input.mouseDelta() == Vec2(3, 4))
+                assert(Input.mouseWheel() == Vec2(0, 1) or Input.mouseWheel() == 1)
+                self.pressed = true
+            elseif self.pressed and Input.wasReleased("fire") then
+                print("done")
+            end
+        end
+        return Test)lua");
+    game.engine.run(2);
+    game.engine.press("mouse:Left");
+    game.engine.press("key:D");
+    game.engine.press("pad:LeftStickX");
+    game.engine.platform().push(newfoundland::MouseMoveEvent{{30, 40}, {3, 4}});
+    game.engine.platform().push(newfoundland::MouseWheelEvent{{0, 1}});
+    game.engine.run(1);
+    game.engine.release("mouse:Left");
+    game.finish(1);
+}
+
+TEST_CASE("scripts control the screen, time, and the game") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            assert(Screen.camera().gameObject.name == "Camera" and Screen.size() == Vec2(1280, 720))
+            local point = Screen.fromWorld(Vec2(1, 1))
+            assert(Screen.toWorld(point):distance(Vec2(1, 1)) < 0.001)
+            assert(Time.delta > 0 and Time.fixedDelta > 0 and Time.elapsed >= 0 and not Time.paused)
+            Time.timeScale = 0.5
+            assert(Time.timeScale == 0.5)
+            self.gameObject.runWhilePaused = true
+            Time.setPaused(true)
+        end
+        function Test:OnUpdate()
+            if Time.paused then
+                assert(Time.delta == 0 and Time.unscaledDelta > 0)
+                print("done")
+                Game.quit()
+            end
+        end
+        return Test)lua");
+    game.finish(4);
+    CHECK(game.engine.quitRequested());
+}

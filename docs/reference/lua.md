@@ -1,0 +1,484 @@
+# Lua reference
+
+Everything that scripts can use in this version of the engine. [The Lua API](../specs/lua-api.md) explains how it fits together.
+
+This file is generated. To update it, build the target `mutt_update_reference`.
+
+## Global functions
+
+| Member | Meaning |
+|---|---|
+| `Vec2(x, y)` | Creates a vector. |
+| `Rect(x, y, width, height)` | Creates a rectangle. |
+| `Color(r, g, b, a)` | Creates a colour from numbers between 0 and 1, or from text such as "#FF8000FF". |
+| `print(...)` | The same as Log.info, for any number of values. |
+| `require(name)` | Runs a script file once and returns its result. "scripts.player" is res://scripts/player.lua. |
+
+## Values
+
+### Vec2
+
+| Member | Meaning |
+|---|---|
+| `Vec2.zero` | The vector (0, 0). |
+| `vector.x` | The horizontal part. Read-only. |
+| `vector.y` | The vertical part. Read-only. |
+| `vector:length()` | The length. |
+| `vector:normalized()` | The same direction with a length of 1. The zero vector stays zero. |
+| `vector:dot(other)` | The dot product. |
+| `vector:distance(other)` | The distance between two points. |
+| `vector:angle()` | The direction in degrees, counterclockwise from the right. |
+| `vector:rotated(degrees)` | The vector turned counterclockwise. |
+
+### Rect
+
+| Member | Meaning |
+|---|---|
+| `rect.x` | The left edge. Read-only. |
+| `rect.y` | The bottom edge in the world. Read-only. |
+| `rect.width` | The width. Read-only. |
+| `rect.height` | The height. Read-only. |
+| `rect:contains(point)` | Whether a point is inside. |
+
+### Color
+
+| Member | Meaning |
+|---|---|
+| `color.r` | Red. Read-only. |
+| `color.g` | Green. Read-only. |
+| `color.b` | Blue. Read-only. |
+| `color.a` | Opacity. Read-only. |
+
+## Scripts
+
+Every script instance has these.
+
+| Member | Meaning |
+|---|---|
+| `self.gameObject` | The object the script belongs to. Read-only. |
+| `self.transform` | The transform of the object. Read-only. |
+| `self.enabled` | Turns this script on or off. |
+| `self:getComponent(type)` | The same as on the GameObject. |
+| `self:getComponents(type)` | The same as on the GameObject. |
+| `self:getScript(path)` | The same as on the GameObject. |
+| `self:subscribe(event, handler)` | Calls handler(self, event) for events of the script's own object. Returns the subscription. |
+| `self:destroy()` | Removes this script from its object in step 6 of the frame. |
+
+### Subscription
+
+Returned by every `subscribe`.
+
+| Member | Meaning |
+|---|---|
+| `subscription:cancel()` | Ends the subscription early. |
+
+## Objects
+
+### GameObject
+
+An object in a scene.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | string |  |
+| `active` | boolean | The object's own setting |
+| `activeInHierarchy` | boolean | Whether the object is really active, counting its ancestors. Read-only |
+| `runWhilePaused` | boolean | Keeps updating during a game pause, together with all descendants |
+| `transform` | Component | Read-only |
+| `parent` | GameObject | Read-only |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `object:getChildren()` | list of GameObject | Direct children, in order. |
+| `object:findChild(name: string)` | GameObject | The first match among all descendants, or nil. |
+| `object:destroy()` | nothing | Destroys the object and its children in step 6 of the frame. |
+| `object:getComponent(type)` | | The first component of a type or a type based on it, or nil. |
+| `object:getComponents(type)` | | All components of a type or a type based on it. |
+| `object:hasComponent(type)` | | Whether the object has a component of a type. |
+| `object:addComponent(type, properties)` | | Adds a component. The table of properties is optional. |
+| `object:getScript(path)` | | The instance of a script on this object, or nil. |
+| `object:addScript(path)` | | Adds a script and returns its instance. |
+| `object:emit(event, data)` | | Sends an event to this object. |
+| `object:subscribe(self, event, handler)` | | Calls handler(self, event) for events of this object. Returns the subscription. |
+| `object:isValid()` | | False once the object is gone. |
+
+## Components
+
+### Every component
+
+| Member | Meaning |
+|---|---|
+| `component.gameObject` | The object it belongs to. Read-only. |
+| `component.enabled` | Turns the component on or off. |
+| `component:destroy()` | Removes the component in step 6 of the frame. |
+| `component:isValid()` | False once the component is gone. |
+
+### Animator
+
+Plays an animation clip with the SpriteRenderer of its object.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `clip` | AnimationClip path | The current clip |
+| `playOnStart` | boolean | Starts by itself |
+| `speed` | number | 1 is normal speed, and 0 freezes |
+| `loop` | boolean or nil | The clip decides if empty |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `component:play(clip: AnimationClip path)` | nothing | Starts a clip. Playing the current clip again does not restart it. |
+| `component:restart()` | nothing | Plays the current clip from its first frame. |
+| `component:stop()` | nothing | Stops on the current frame. |
+| `component:isPlaying()` | boolean | False once a clip without looping has ended. |
+
+### BoxCollider
+
+A rectangle.
+
+It is also a Collider, and has everything listed there.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `size` | Vec2 | Width and height |
+| `offset` | Vec2 | Centre of the shape, relative to the object |
+| `isTrigger` | boolean | Detects others without stopping them |
+
+### Camera
+
+Shows a part of the world.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `height` | number | World units visible vertically. From 0.001 to 1e+06 |
+| `background` | Color |  |
+| `priority` | integer | The active camera with the highest value is used |
+| `follow` | GameObject | GameObject to follow |
+| `followOffset` | Vec2 |  |
+
+### CapsuleCollider
+
+A rectangle with round ends, vertical or horizontal.
+
+It is also a Collider, and has everything listed there.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `size` | Vec2 | Width and height |
+| `offset` | Vec2 | Centre of the shape, relative to the object |
+| `isTrigger` | boolean | Detects others without stopping them |
+
+### CharacterController
+
+Moves a character that is stopped by colliders but not pushed by physics.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `size` | Vec2 | Width and height of the capsule. The height is at least the width |
+| `offset` | Vec2 | Centre of the capsule, relative to the object |
+| `layer` | string | A collision layer of the project |
+| `maxGroundAngle` | number | The steepest surface to stand on, in degrees. From 0 to 89 |
+| `grounded` | boolean | The result of the last move. Read-only |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `component:move(velocity: Vec2, dt: number)` | MoveResult | Moves by velocity * dt as far as possible. Call it in OnFixedUpdate. |
+
+### CircleCollider
+
+A circle.
+
+It is also a Collider, and has everything listed there.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `radius` | number | At least 0.005 |
+| `offset` | Vec2 | Centre of the shape, relative to the object |
+| `isTrigger` | boolean | Detects others without stopping them |
+
+### Collider
+
+Base of everything that is solid or a trigger.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `layer` | string | A collision layer of the project |
+
+### PolygonCollider
+
+A convex shape.
+
+It is also a Collider, and has everything listed there.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `points` | list of Vec2 | 3 to 8 points that form a convex shape |
+| `offset` | Vec2 | Centre of the shape, relative to the object |
+| `isTrigger` | boolean | Detects others without stopping them |
+
+### Rigidbody
+
+Lets physics move an object, or lets an object push others.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `bodyType` | BodyType | dynamic is moved by physics, kinematic by scripts, and static stays in place |
+| `mass` | number | From 0.001 to 1e+06 |
+| `gravityScale` | number | How strongly gravity acts. 0 floats |
+| `linearDamping` | number | How quickly movement slows down. From 0 to 1e+06 |
+| `angularDamping` | number | How quickly rotation slows down. From 0 to 1e+06 |
+| `fixedRotation` | boolean | Collisions do not turn the body |
+| `velocity` | Vec2 | World units per second |
+| `angularVelocity` | number | Degrees per second, counterclockwise |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `component:applyForce(force: Vec2, point: Vec2 or nil)` | nothing | Pushes for one fixed step. Without a world point, it acts on the centre of mass. |
+| `component:applyImpulse(impulse: Vec2, point: Vec2 or nil)` | nothing | Changes the velocity at once by the impulse divided by the mass. |
+| `component:applyTorque(torque: number)` | nothing | Turns the body for one fixed step. |
+| `component:applyAngularImpulse(impulse: number)` | nothing | Changes the angular velocity at once. |
+
+### SpriteRenderer
+
+Draws an image.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `sprite` | Texture path | The image to draw |
+| `region` | Rect or nil | Part of the image, in pixels from its top left. The whole image if empty |
+| `tint` | Color | The image is multiplied by this colour |
+| `flipX` | boolean | Mirrors left and right |
+| `flipY` | boolean | Mirrors top and bottom |
+| `pivot` | Vec2 | The point at the position of the object. [0, 0] is the bottom left |
+| `layer` | string | A render layer |
+| `order` | integer | Higher values are drawn on top within a layer |
+
+### Tilemap
+
+A grid of tiles that is drawn, and solid where its tileset says so.
+
+It is also a Collider, and has everything listed there.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `tileset` | Tileset path |  |
+| `cellSize` | Vec2 or nil | World units per tile. The size of the tile in pixels decides if empty |
+| `renderLayer` | string | A render layer |
+| `order` | integer | Higher values are drawn on top within a layer |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `component:getTile(x: integer, y: integer)` | integer | The number of the tile in a cell, or -1 if it is empty. |
+| `component:setTile(x: integer, y: integer, tile: integer)` | nothing | Changes a cell. -1 empties it. Collision changes before the next physics step. |
+| `component:worldToCell(position: Vec2)` | integer, integer | The column and the row of the cell at a world position. |
+
+### Transform
+
+Position, rotation, and scale. Every object has one, which cannot be disabled or destroyed.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `position` | Vec2 | In world units |
+| `rotation` | number | In degrees, counterclockwise |
+| `scale` | Vec2 |  |
+| `worldPosition` | Vec2 | Read-only |
+| `worldRotation` | number | Read-only |
+| `worldScale` | Vec2 | Read-only |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `component:teleport(worldPosition: Vec2)` | nothing | Moves the object without blending, so that it does not streak across the screen. |
+| `component:toWorld(point: Vec2)` | Vec2 | Converts a point from local to world space. |
+| `component:toLocal(point: Vec2)` | Vec2 | Converts a point from world to local space. |
+
+## Services
+
+### World
+
+| Member | Meaning |
+|---|---|
+| `World.emit(event, data)` | Sends an event on the world channel. |
+| `World.subscribe(self, event, handler)` | Calls handler(self, event) for events on the world channel. Returns the subscription. |
+| `World.defineEvent(name, fields)` | Declares an event and the names of its fields. Doing so again with the same fields does nothing. |
+
+### Log
+
+| Member | Meaning |
+|---|---|
+| `Log.debug(text)` | Writes a message that is only shown in development builds. |
+| `Log.info(text)` | Writes a message to the log. |
+| `Log.warn(text)` | Writes a warning to the log. |
+| `Log.error(text)` | Writes an error to the log. The script continues. |
+
+### Game
+
+The running game.
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `Game.quit()` | nothing | Ends the game after the current frame. In the editor, it stops play mode. |
+
+### Input
+
+The actions of the project file, and the mouse.
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `Input.isDown(action: string)` | boolean | Whether a button action is held now. |
+| `Input.wasPressed(action: string)` | boolean | Whether a button action was pressed since the previous frame, or the previous fixed step in OnFixedUpdate. |
+| `Input.wasReleased(action: string)` | boolean | Whether a button action was released since the previous frame, or the previous fixed step in OnFixedUpdate. |
+| `Input.axis(action: string)` | number | The value of an axis action, from -1 to 1. |
+| `Input.vector(action: string)` | Vec2 | The value of a vector action, with a length of at most 1. |
+| `Input.mousePosition()` | Vec2 | The position of the pointer in pixels from the top left of the window. |
+| `Input.mouseDelta()` | Vec2 | The movement of the pointer in pixels, over the same time as wasPressed. |
+| `Input.mouseWheel()` | number | The movement of the wheel, over the same time as wasPressed. Positive is away from the player. |
+
+### Physics
+
+Questions about the physics world, as of the last physics step.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `gravity` | Vec2 |  |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `Physics.raycast(from: Vec2, to: Vec2, options: QueryOptions or nil)` | Hit or nil | The nearest hit on a line, or nil. |
+| `Physics.raycastAll(from: Vec2, to: Vec2, options: QueryOptions or nil)` | list of Hit | All hits on a line, nearest first. |
+| `Physics.overlapBox(center: Vec2, size: Vec2, options: QueryOptions or nil)` | list of Component | The colliders in a box. |
+| `Physics.overlapCircle(center: Vec2, radius: number, options: QueryOptions or nil)` | list of Component | The colliders in a circle. |
+| `Physics.overlapPoint(point: Vec2, options: QueryOptions or nil)` | list of Component | The colliders at a point. |
+| `Physics.castBox(from: Vec2, to: Vec2, size: Vec2, options: QueryOptions or nil)` | Hit or nil | The nearest hit of a box that moves along a line, or nil. |
+| `Physics.castCircle(from: Vec2, to: Vec2, radius: number, options: QueryOptions or nil)` | Hit or nil | The nearest hit of a circle that moves along a line, or nil. |
+
+### Scene
+
+The current scene.
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `Scene.find(name: string)` | GameObject | The first object with that name in tree order, or nil. |
+| `Scene.findAll(name: string)` | list of GameObject | All objects with that name. |
+| `Scene.createObject(name: string, parent: GameObject or nil)` | GameObject | Creates an object. OnCreate runs in step 6 of the frame. |
+| `Scene.load(path: string)` | nothing | Changes scene in step 6 of the frame. |
+| `Scene.reload()` | nothing | Loads the current scene again. |
+| `Scene.path()` | string | The path of the current scene. |
+
+### Screen
+
+The camera in use and the window. Positions are pixels from the top left, with Y down.
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `Screen.camera()` | Component | The camera in use, or nil. |
+| `Screen.size()` | Vec2 | The size of the window in pixels. |
+| `Screen.toWorld(point: Vec2)` | Vec2 | The world position of a screen position, as seen in the last frame. |
+| `Screen.fromWorld(point: Vec2)` | Vec2 | The screen position of a world position, as seen in the last frame. |
+
+### Time
+
+The time of the game. Units are seconds.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `delta` | number | Time since the last frame, after time scaling. Read-only |
+| `unscaledDelta` | number | Time since the last frame, without scaling or pausing. Read-only |
+| `fixedDelta` | number | Length of a fixed step. Read-only |
+| `elapsed` | number | Game time since the first scene started. Read-only |
+| `timeScale` | number | Speed of game time, from 0 upwards |
+| `paused` | boolean | Whether the game is paused. Read-only |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `Time.setPaused(paused: boolean)` | nothing | Pauses or resumes from the next frame. |
+
+## Events
+
+### CollisionBegin
+
+Two solid colliders touch.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `self` | GameObject | The GameObject that receives the event |
+| `other` | GameObject | The other GameObject. It may already be destroyed |
+| `selfCollider` | Component | The collider or CharacterController of self |
+| `otherCollider` | Component | The collider or CharacterController of other |
+| `point` | Vec2 |  |
+| `normal` | Vec2 | Points away from the other collider |
+
+### CollisionEnd
+
+Two solid colliders stop touching.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `self` | GameObject | The GameObject that receives the event |
+| `other` | GameObject | The other GameObject. It may already be destroyed |
+| `selfCollider` | Component | The collider or CharacterController of self |
+| `otherCollider` | Component | The collider or CharacterController of other |
+
+### TriggerBegin
+
+A collider enters a trigger.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `self` | GameObject | The GameObject that receives the event |
+| `other` | GameObject | The other GameObject. It may already be destroyed |
+| `selfCollider` | Component | The collider or CharacterController of self |
+| `otherCollider` | Component | The collider or CharacterController of other |
+
+### TriggerEnd
+
+A collider leaves a trigger.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `self` | GameObject | The GameObject that receives the event |
+| `other` | GameObject | The other GameObject. It may already be destroyed |
+| `selfCollider` | Component | The collider or CharacterController of self |
+| `otherCollider` | Component | The collider or CharacterController of other |
+
+## Tables
+
+### MoveResult
+
+What happened when a character moved.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `velocity` | Vec2 | What is left after motion into surfaces is removed |
+| `grounded` | boolean | Whether the character stands on something |
+| `hitWall` | boolean |  |
+| `hitCeiling` | boolean |  |
+| `groundNormal` | Vec2 | Zero if the character is in the air |
+
+### QueryOptions
+
+Settings of a physics query.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `layers` | list of string or nil | Names of the layers to include. All by default |
+| `includeTriggers` | boolean or nil | Whether to report triggers |
+| `ignore` | GameObject | A GameObject to skip, together with its descendants |
+
+### Hit
+
+Something that a physics query found.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `gameObject` | GameObject |  |
+| `collider` | Component | The collider or CharacterController |
+| `point` | Vec2 |  |
+| `normal` | Vec2 | Points away from the collider |
+| `distance` | number | From the start of the query |
+
+## Names
+
+Text with one of these values.
+
+| Type | Values |
+|---|---|
+| BodyType | `"dynamic"`, `"kinematic"`, `"static"` |

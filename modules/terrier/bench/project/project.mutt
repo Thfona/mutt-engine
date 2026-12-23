@@ -1,0 +1,10 @@
+{
+  "format": "mutt.project",
+  "version": 1,
+  "name": "Mutt Benchmarks",
+  "startScene": "res://empty.scene",
+  "sections": {
+    "window": { "width": 1280, "height": 720, "resizable": false, "vsync": false },
+    "physics": { "gravity": [0, -10] }
+  }
+}
