@@ -4,6 +4,7 @@
 #include <format>
 
 #include "mutt/beagle/log.h"
+#include "mutt/beagle/statistics.h"
 #include "mutt/husky/script_service.h"
 
 namespace mutt::husky {
@@ -353,7 +354,10 @@ void Runtime::defineEvent(const std::string& name, std::vector<std::string> fiel
 }
 
 void Runtime::collectGarbage() {
-    run([](lua_State* L) { lua_gc(L, LUA_GCSTEP, 0); });
+    run([](lua_State* L) {
+        lua_gc(L, LUA_GCSTEP, 0);
+        MUTT_STAT_LEVEL("husky/memory", lua_gc(L, LUA_GCCOUNT) * 1024.0 + lua_gc(L, LUA_GCCOUNTB));
+    });
 }
 
 // --- Tools -------------------------------------------------------------------------------------------------------

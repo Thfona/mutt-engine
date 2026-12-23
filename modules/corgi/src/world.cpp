@@ -5,6 +5,7 @@
 #include <tuple>
 
 #include "mutt/beagle/log.h"
+#include "mutt/beagle/statistics.h"
 #include "mutt/corgi/scene_service.h"
 #include "scene_reader.h"
 
@@ -21,6 +22,15 @@ std::string_view phaseName(Phase phase) {
                                                     "Update", "Animation", "Camera",      "Structure", "Render"};
     return names[static_cast<std::size_t>(phase)];
 }
+
+namespace {
+
+[[maybe_unused]] constexpr std::string_view phaseTimers[phaseCount] = {
+    "corgi/phase/Input",         "corgi/phase/Start",  "corgi/phase/FixedUpdate", "corgi/phase/Physics",
+    "corgi/phase/PhysicsEvents", "corgi/phase/Update", "corgi/phase/Animation",   "corgi/phase/Camera",
+    "corgi/phase/Structure",     "corgi/phase/Render"};
+
+}  // namespace
 
 World::World(const collie::TypeRegistry& registry, labrador::AssetManager& assets, WorldMode mode)
     : registry_(registry), assets_(assets), mode_(mode), dispatcher_(*this), events_(*this, {}) {
@@ -460,6 +470,7 @@ void World::requestScene(const std::string& path) {
 
 void World::runPhase(Phase phase, const FrameTime& time) {
     MUTT_ASSERT_MAIN_THREAD();
+    MUTT_STAT_TIME(phaseTimers[static_cast<std::size_t>(phase)]);
     phase_ = phase;
     time_ = time;
     if (observer_) {
@@ -475,6 +486,8 @@ void World::runPhase(Phase phase, const FrameTime& time) {
     }
     if (phase == Phase::Structure) {
         runStructure();
+        MUTT_STAT_LEVEL("corgi/objects", objects_.size());
+        MUTT_STAT_LEVEL("corgi/components", components_.size());
     }
     for (const auto& system : systems_[static_cast<std::size_t>(phase)]) {
         if (!isEditMode() || system->runsInEditMode()) {

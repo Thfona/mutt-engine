@@ -1,5 +1,7 @@
 #include "mutt/shepherd/play_session.h"
 
+#include <utility>
+
 #include "mutt/dalmatian/rendering_service.h"
 #include "mutt/shepherd/document.h"
 
@@ -32,9 +34,25 @@ void PlaySession::setTarget(const dalmatian::RenderTarget& target) {
     world().service<dalmatian::RenderingService>()->setTarget(target);
 }
 
-bool PlaySession::update(double elapsedSeconds) { return !engine_.loop().update(world(), elapsedSeconds).quit; }
+bool PlaySession::update(double elapsedSeconds) {
+    if (counting_) {
+        statistics_.endFrame();
+    }
+    const bool stepping = std::exchange(stepping_, false);
+    counting_ = !isSuspended() || stepping;
+    const beagle::StatisticsScope scope(counting_ ? &statistics_ : nullptr);
+    return !engine_.loop().update(world(), elapsedSeconds).quit;
+}
 
-void PlaySession::draw() { engine_.loop().draw(world()); }
+void PlaySession::draw() {
+    const beagle::StatisticsScope scope(counting_ ? &statistics_ : nullptr);
+    engine_.loop().draw(world());
+}
+
+void PlaySession::step() {
+    stepping_ = isSuspended();
+    engine_.loop().step();
+}
 
 void PlaySession::setSuspended(bool suspended) {
     if (suspended) {

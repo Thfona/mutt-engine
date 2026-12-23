@@ -10,6 +10,7 @@
 
 #include "mutt/basenji/assert.h"
 #include "mutt/beagle/log.h"
+#include "mutt/beagle/statistics.h"
 
 namespace mutt::boxer::detail {
 namespace {
@@ -547,6 +548,7 @@ void Simulation::updateMass(Body& body) {
 // --- Stepping ----------------------------------------------------------------------------------------------------
 
 void Simulation::step(float seconds) {
+    MUTT_STAT_TIME("boxer/step");
     refresh();
     for (Body* body : bodiesByDepth_) {
         refreshBody(*body, seconds);
@@ -573,6 +575,7 @@ void Simulation::step(float seconds) {
     if (std::exchange(materialsChanged_, false)) {
         b2World_SetContactRecycleDistance(box_, recycleDistance);
     }
+    MUTT_STAT_LEVEL("boxer/activeBodies", b2World_GetAwakeBodyCount(box_));
     writePoses();
     collectEvents();
 }

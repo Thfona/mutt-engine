@@ -141,3 +141,33 @@ TEST_CASE("the Assets panel shows pictures of images, and the settings have thei
         keep(ui.picture(), std::string("editor_settings_") + page + ".png");
     }
 }
+
+#if MUTT_DEV
+
+TEST_CASE("the Stats panel draws a graph of the running game") {
+    UiDriver ui(true);
+    ui.start(ui.makeProject());
+    const std::string_view camera[] = {"Camera"};
+    REQUIRE(createObject(ui.document(), "Camera", {}, {}, camera).ok());
+    ui.key(ImGuiKey_F5);
+    ui.clickTab("Stats");
+    ui.frames(300);
+    ui.moveTo(ui.centerOf("Graph"));
+    ui.frames(2);
+    ui.click("Objects##corgi/objects");
+    ui.frames(2);
+    const dalmatian::Image picture = ui.picture();
+    keep(picture, "stats.png");
+    // Always the same number, on a scale that ends there, so the line is near the top.
+    const ImRect graph = ui.areaOf("Graph");
+    const float x = graph.Max.x - 150.0f;
+    const auto below = pixel(picture, {x, graph.GetCenter().y});
+    int different = 0;
+    for (float y = graph.Min.y + 1.0f; y < graph.Min.y + 30.0f; ++y) {
+        different += pixel(picture, {x, y}) != below ? 1 : 0;
+    }
+    CHECK(different > 0);
+    CHECK(different < 5);
+}
+
+#endif

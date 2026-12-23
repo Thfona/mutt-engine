@@ -3,6 +3,7 @@
 #include <memory>
 #include <string>
 
+#include "mutt/beagle/statistics.h"
 #include "mutt/engine/engine.h"
 #include "mutt/shepherd/scene_objects.h"
 
@@ -31,12 +32,18 @@ public:
     void setSuspended(bool suspended);
     bool isSuspended() const { return engine_.loop().isSuspended(); }
     // While suspended, runs one fixed step and one update of the same length.
-    void step() { engine_.loop().step(); }
+    void step();
+
+    // Of the game alone. A frame is complete when the next one begins, and none is counted while the game is suspended.
+    const beagle::Statistics& statistics() const { return statistics_; }
 
 private:
     explicit PlaySession(Engine& engine);
 
     Engine& engine_;
+    beagle::Statistics statistics_;
+    bool counting_ = false;
+    bool stepping_ = false;
 };
 
 }  // namespace mutt::shepherd

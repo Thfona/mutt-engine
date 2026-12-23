@@ -241,4 +241,18 @@ private:
     std::uint64_t selected_ = 0;
 };
 
+// See docs/specs/shepherd.md §4.8.
+class StatsPanel {
+public:
+    // The second one has the numbers of the editor itself.
+    void draw(const Session& session, const beagle::Statistics& editor);
+
+private:
+    void rows(const beagle::Statistics& statistics, bool ofEditor);
+
+    // What the graph shows.
+    std::string chosen_ = "greyhound/frame";
+    bool ofEditor_ = false;
+};
+
 }  // namespace mutt::shepherd::ui

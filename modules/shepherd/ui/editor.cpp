@@ -40,7 +40,7 @@ Editor::Editor(newfoundland::Platform& platform, newfoundland::WindowId window, 
     if (const auto layout = platform_.files().readText(joinPath(options_.userFolder, layoutFile))) {
         ImGui::LoadIniSettingsFromMemory(layout->c_str(), layout->size());
         // A layout from an older version has no place for panels that are new.
-        for (const char* panel : {"Hierarchy", "Scene", "Game", "Inspector", "Log", "Assets"}) {
+        for (const char* panel : {"Hierarchy", "Scene", "Game", "Inspector", "Log", "Assets", "Stats"}) {
             resetLayout_ = resetLayout_ || layout->find(std::format("[Window][{}]", panel)) == std::string::npos;
         }
     }
@@ -322,6 +322,9 @@ void Editor::handleEvents() {
 }
 
 void Editor::update() {
+    statistics_.endFrame();
+    const beagle::StatisticsScope scope(&statistics_);
+    MUTT_STAT_TIME("shepherd/frame");
     if (const Action action = std::exchange(next_, {})) {
         action();
     }
@@ -343,13 +346,26 @@ void Editor::update() {
         const ImGuiID dockspace = ImGui::DockSpaceOverViewport(ImGui::GetID("Dockspace"));
         if (std::exchange(resetLayout_, false) || ImGui::DockBuilderGetNode(dockspace)->IsLeafNode()) {
             defaultLayout(dockspace);
+            arranging_ = 3;
         }
         hierarchy_.draw(*session_);
         inspector_.draw(*session_, options_.textures);
         scene_.draw(*session_, options_.textures);
         game_.draw(*session_, options_.textures);
-        logPanel_.draw(*session_, *log_);
         assetsPanel_.draw(*session_, options_.textures);
+        logPanel_.draw(*session_, *log_);
+        statsPanel_.draw(*session_, statistics_);
+        // Dear ImGui makes the tabs over the next frames. It would show and use the ones that were drawn last.
+        if (arranging_ > 0) {
+            --arranging_;
+            ImGui::SetWindowFocus("Scene");
+            for (const char* panel : {"Scene", "Assets"}) {
+                const ImGuiWindow* window = ImGui::FindWindowByName(panel);
+                if (window && window->DockNode && window->DockNode->TabBar) {
+                    window->DockNode->TabBar->NextSelectedTabId = window->TabId;
+                }
+            }
+        }
         projectSettings_.draw(*session_);
         if (preferencesWindow_.draw(preferences_)) {
             notices_.check(savePreferences(platform_.files(), options_.userFolder, preferences_));
@@ -376,6 +392,8 @@ void Editor::update() {
 }
 
 void Editor::render() {
+    const beagle::StatisticsScope scope(&statistics_);
+    MUTT_STAT_TIME("shepherd/frame");
     if (session_) {
         game_.render(*session_);
         if (const auto drawn = scene_.render(*session_); !drawn) {
@@ -397,6 +415,7 @@ void Editor::defaultLayout(ImGuiID dockspace) {
     ImGui::DockBuilderDockWindow("Game", center);
     ImGui::DockBuilderDockWindow("Assets", bottom);
     ImGui::DockBuilderDockWindow("Log", bottom);
+    ImGui::DockBuilderDockWindow("Stats", bottom);
     ImGui::DockBuilderDockWindow("Inspector", right);
     ImGui::DockBuilderFinish(dockspace);
 }

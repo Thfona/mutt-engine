@@ -16,6 +16,7 @@ mutt_add_module(shepherd
     src/scene_objects.cpp
     src/scene_queries.cpp
     src/selection.cpp
+    src/statistic_rows.cpp
     src/transform_tool.cpp
   DEPENDS engine)
 
@@ -62,7 +63,8 @@ set(MUTT_SHEPHERD_UI_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/sdl_gui.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/session.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/settings_windows.cpp"
-  "${CMAKE_CURRENT_SOURCE_DIR}/ui/start_screen.cpp")
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/start_screen.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/stats_panel.cpp")
 
 mutt_add_imgui(mutt_imgui)
 add_library(mutt_shepherd_ui STATIC ui/run_editor.cpp ${MUTT_SHEPHERD_UI_SOURCES})
@@ -95,6 +97,7 @@ if(MUTT_BUILD_TESTS)
       tests/project_file_tests.cpp
       tests/project_settings_tests.cpp
       tests/scene_query_tests.cpp
+      tests/statistic_tests.cpp
       tests/transform_tool_tests.cpp
       tests/undo_tests.cpp
     LIBRARIES mutt_terrier)

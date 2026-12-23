@@ -266,7 +266,7 @@ This panel arranges existing images. It does not draw them, in line with SCP-004
 
 **Log** lists the last 5,000 messages with filters for severity, category, and text. The same message several times in a row is shown once, with a count. Clicking a message selects the object or asset it names. Messages put names of objects in quotes, and the first one that exists in the scene is used. A right click copies the message.
 
-**Stats** shows a graph of frame time, and the counters from [Beagle](beagle.md#31-m1-statistics), such as draw calls and object count.
+**Stats** shows a graph of frame time, and the counters from [Beagle](beagle.md#31-m1-statistics), such as draw calls and object count. Each has its value in the last frame, its average over the last 60 frames, and the highest one that is kept. Clicking one shows it in the graph. The numbers of the game and of the editor are listed separately. Release builds collect no statistics, so there the panel only says so.
 
 ## 5. Playing
 

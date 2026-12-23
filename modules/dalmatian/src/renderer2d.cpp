@@ -5,6 +5,7 @@
 
 #include "line.frag.h"
 #include "line.vert.h"
+#include "mutt/beagle/statistics.h"
 #include "sprite.frag.h"
 #include "sprite.vert.h"
 
@@ -129,6 +130,8 @@ Result<void> Renderer2D::draw(const RenderList& list, const View& view, const Re
     }
     statistics_.drawCalls += draws_.size();
     statistics_.sprites += instances_.size();
+    MUTT_STAT_COUNT("dalmatian/drawCalls", draws_.size());
+    MUTT_STAT_COUNT("dalmatian/sprites", instances_.size());
     const ViewUniforms uniforms = uniformsFor(view, target.size);
     return gpu_.submit({target, clear, bytesOf(uniforms), std::as_bytes(std::span(instances_)), draws_});
 }
@@ -147,6 +150,7 @@ Result<void> Renderer2D::drawLines(std::span<const beagle::DebugDraw::Line> line
     }
     const DrawCall draw{.program = lines_, .count = static_cast<std::uint32_t>(vertices.size())};
     ++statistics_.drawCalls;
+    MUTT_STAT_COUNT("dalmatian/drawCalls", 1);
     const ViewUniforms uniforms = uniformsFor(view, target.size);
     return gpu_.submit({target, std::nullopt, bytesOf(uniforms), std::as_bytes(std::span(vertices)), {&draw, 1}});
 }

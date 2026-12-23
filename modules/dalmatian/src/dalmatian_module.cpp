@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <format>
 
+#include "mutt/beagle/statistics.h"
 #include "mutt/collie/serialize.h"
 #include "mutt/dalmatian/camera.h"
 #include "mutt/dalmatian/screen_service.h"
@@ -23,10 +24,17 @@ public:
 
 class RenderSystem final : public corgi::System {
 public:
+    explicit RenderSystem(std::weak_ptr<TexturePacker> packer) : packer_(std::move(packer)) {}
     Phase phase() const override { return Phase::Render; }
     void run(corgi::World& world, const corgi::FrameTime& time) override {
         world.service<RenderingService>()->drawToWindow(time.alpha);
+        if (const auto packer = packer_.lock()) {
+            MUTT_STAT_LEVEL("dalmatian/texturePages", packer->pageCount());
+        }
     }
+
+private:
+    std::weak_ptr<TexturePacker> packer_;
 };
 
 // Others can draw on top of the world before this.
@@ -100,8 +108,9 @@ void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
 }
 
 void DalmatianModule::registerLoaders(labrador::AssetManager& assets) {
-    assets.addLoader<Texture>("texture", {".png"}, std::make_unique<TextureLoader>(gpu_, *registry_),
-                              "TextureSettings");
+    auto loader = std::make_unique<TextureLoader>(gpu_, *registry_);
+    packer_ = loader->packer();
+    assets.addLoader<Texture>("texture", {".png"}, std::move(loader), "TextureSettings");
 }
 
 Result<void> DalmatianModule::configure(const collie::Value& section) {
@@ -117,7 +126,7 @@ void DalmatianModule::addSystems(corgi::World& world) {
     auto& rendering = world.addService<RenderingService>(world, *renderer_, settings_);
     world.addService<ScreenService>(world, rendering);
     world.addSystem<CameraSystem>();
-    world.addSystem<RenderSystem>();
+    world.addSystem<RenderSystem>(packer_);
     world.addSystem<FinishSystem>();
 }
 
