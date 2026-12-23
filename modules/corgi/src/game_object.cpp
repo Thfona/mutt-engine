@@ -18,6 +18,19 @@ GameObject::GameObject(World& world, Scene& scene, Handle<GameObject> handle, st
 
 GameObject::~GameObject() = default;
 
+Result<void> GameObject::setPersistent(bool persistent) {
+    if (persistent && parent_) {
+        return Error(ErrorCode::InvalidArgument,
+                     std::format("\"{}\" is inside another object. Only objects at the top level can be persistent",
+                                 name_));
+    }
+    if (persistent && !persistent_) {
+        origin_ = scene_->path();
+    }
+    persistent_ = persistent;
+    return {};
+}
+
 bool GameObject::runsWhilePaused() const {
     for (const GameObject* object = this; object; object = object->parent_) {
         if (object->runWhilePaused_) {
@@ -88,6 +101,11 @@ Result<void> GameObject::setParent(GameObject* parent, Keep keep, int index) {
 
     const bool changed = parent_ != parent;
     parent_ = parent;
+    if (parent && persistent_) {
+        persistent_ = false;
+        MUTT_LOG_WARN("corgi", "\"{}\" is no longer persistent, because it was placed inside \"{}\"", name_,
+                      parent->name_);
+    }
     if (!changed) {
         if (world_->isEditMode()) {
             ++world_->structureRevision_;  // the order in which it is drawn

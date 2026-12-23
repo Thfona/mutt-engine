@@ -42,6 +42,9 @@ private:
 class ClipLoader final : public labrador::AssetLoader<Clip> {
 public:
     Result<Clip::Decoded> decode(std::span<const std::byte> bytes, const collie::Value& settings) override;
+    labrador::AssetReferences references(const Clip::Decoded& decoded) const override {
+        return {.assets = {decoded.texture}};
+    }
     Result<std::unique_ptr<Clip>> finalize(Clip::Decoded decoded, labrador::LoadContext& context) override;
 };
 

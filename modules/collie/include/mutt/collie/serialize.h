@@ -44,6 +44,8 @@ public:
 Value writeReference(const FileReference& reference);
 Result<FileReference> readReference(const Value& value);
 Result<AssetReference> readAssetReference(const Value& value);
+// Every asset reference in a value, in the order of the file and without repetitions.
+std::vector<AssetReference> findAssetReferences(const Object& value);
 
 Result<Value> toValue(const PropertyType& type, const Var& var, const ReferenceWriter* references);
 // References may be null for data that cannot contain any.

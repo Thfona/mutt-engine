@@ -154,6 +154,7 @@ Both use the same structure. Overrides and nesting are part of version 1, althou
 | `id` | File ID. Required |
 | `name`, `active`, `parent` | Optional. Defaults are `"GameObject"`, `true`, and none |
 | `runWhilePaused` | Optional, default `false` |
+| `persistent` | Optional, default `false`. From M2, for objects at the top level. See §7.4 |
 | `components[].enabled` | Optional, default `true` |
 | `prefab` | Marks a prefab instance and replaces `components` |
 | `overrides[].target` | Path of file IDs from the instance to the object. More than one entry reaches into a nested prefab |
@@ -240,6 +241,15 @@ local arrow = Scene.instantiate("res://arrow.prefab", {
 - During play, instances are ordinary objects with no link to the prefab.
 - A prefab that contains another prefab is an error until M3.
 
+**Details.**
+
+- `position` and `rotation` in `Scene.instantiate` are in the parent, like the transform itself. Without a parent, they are in the world.
+- An override of a component names one of its properties, `enabled`, or `properties.` followed by the name of a property that the script declares. An override of an object names `name`, `active`, `runWhilePaused`, `persistent`, `position`, `rotation`, or `scale`.
+- An object that is placed inside an instance and is an instance itself has its own entry in the scene. Its `parent` is then the path to the object in the outer instance, in the same form as in a reference.
+- In memory, every object and component of an instance has an ID of its own. It is calculated from the ID of the instance and the ID in the prefab, so it is the same each time the scene loads. Undo, copying, and script reloading rely on it.
+- In edit mode, an instance remembers the version of the prefab that it was built from, and saving compares it with that version. A prefab that changes while the scene is open therefore does not turn into differences.
+- If the prefab of an instance is missing or broken, the scene still loads. An empty object takes the place of the instance, with an error in the log, and its entry stays in the file as it was.
+
 ### 7.4 M2: Persistent objects
 
 `persistent` is a setting on top-level objects, `false` by default. A persistent object and its descendants are kept when the scene changes. Its physics bodies, scripts, and subscriptions continue, and OnDestroy is not called.
@@ -247,6 +257,8 @@ local arrow = Scene.instantiate("res://arrow.prefab", {
 - Returning to the scene that contains the object would create a second copy. The loader therefore skips a persistent object if the one it created before still exists (DEC-056). This is checked by file ID and scene.
 - References from a persistent object to the old scene become invalid.
 - Setting `persistent` on a child object is an error.
+- A persistent object that is placed inside another one is no longer persistent, and a warning is logged. An instance inside another object ignores the setting of its prefab.
+- In edit mode, persistent objects are replaced like all others.
 
 ### 7.5 M2: Loading scenes in the background
 
@@ -260,7 +272,9 @@ loading:activate()
 - When everything is ready, the change happens in step 6. With `activate = false`, it waits for `activate()`.
 - Creating the objects still happens in a single frame, because it runs game code.
 - If loading fails, the current scene stays, and `error` gives the reason.
-- Starting another load cancels the first.
+- Starting another load cancels the first, and so does `Scene.load`. Its `error` then says so.
+- An image or another asset of the scene that does not load is no reason to stop. The scene appears with a placeholder, as it does with `Scene.load`.
+- `activate` is `true` if it is left out.
 
 `Scene.load` stays as it was: it waits for the load to finish. For a loading screen, load a small scene first and call `loadAsync` from there.
 

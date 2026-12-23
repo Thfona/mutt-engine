@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <set>
+#include <utility>
 
 #include "mutt/beagle/log.h"
 
@@ -114,6 +116,40 @@ Result<AssetReference> readAssetReference(const Value& value) {
     return reference;
 }
 
+std::vector<AssetReference> findAssetReferences(const Object& value) {
+    std::vector<AssetReference> found;
+    std::set<std::pair<std::string, std::string>> seen;
+    const auto search = [&](const auto& self, const Value& item) -> void {
+        if (const Array* array = item.asArray()) {
+            for (const Value& child : *array) {
+                self(self, child);
+            }
+        } else if (const Object* object = item.asObject()) {
+            if (object->contains("$asset")) {
+                if (auto reference = readAssetReference(item);
+                    reference && seen.emplace(reference->id.toString(), reference->path).second) {
+                    found.push_back(std::move(reference).value());
+                }
+                return;
+            }
+            // References that were written by hand may have only a path.
+            const Value* path = object->find("path");
+            if (path && object->size() == 1 && path->asString() && path->asString()->find("://") != std::string::npos &&
+                seen.emplace("", *path->asString()).second) {
+                found.push_back({{}, *path->asString()});
+                return;
+            }
+            for (const auto& [name, child] : *object) {
+                self(self, child);
+            }
+        }
+    };
+    for (const auto& [name, child] : value) {
+        search(search, child);
+    }
+    return found;
+}
+
 Result<Value> toValue(const PropertyType& type, const Var& var, const ReferenceWriter* references) {
     if (var.isNull()) {
         return Value();
@@ -214,6 +250,7 @@ Result<Value> toValue(const PropertyType& type, const Var& var, const ReferenceW
             }
             break;
         case Kind::None:
+        case Kind::Shared:
         case Kind::Any: return Error(ErrorCode::InvalidArgument, "the value has a type that cannot be saved");
     }
     return wrongType(type.name(), var);
@@ -313,6 +350,7 @@ Result<Var> fromValue(const PropertyType& type, const Value& value, ReferenceRea
         }
         case Kind::Raw: return Var(std::make_shared<const Value>(value));
         case Kind::None:
+        case Kind::Shared:
         case Kind::Any: break;
     }
     return Error(ErrorCode::InvalidData, "the property has a type that cannot be saved");

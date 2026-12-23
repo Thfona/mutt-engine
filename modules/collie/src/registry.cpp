@@ -25,6 +25,7 @@ std::string_view Var::typeName() const {
         case 11: return "a list";
         case 12: return "a table with named fields";
         case 13: return "plain data";
+        case 15: return "an engine object";
         default: return "a script value";
     }
 }
@@ -42,6 +43,7 @@ std::string PropertyType::name() const {
         case Kind::Rect: return "Rect";
         case Kind::Color: return "Color";
         case Kind::Enum:
+        case Kind::Shared:
         case Kind::Struct: return type ? type->name : "unregistered type";
         case Kind::Object: return "GameObject";
         case Kind::Component: return type ? type->name : "Component";
@@ -119,7 +121,7 @@ bool clampNumber(T& value, const std::optional<double>& min, const std::optional
 
 bool isMissing(const PropertyType& type) {
     if (type.kind == Kind::Array) {
-        return isMissing(*type.element);
+    return (type.kind == Kind::Enum || type.kind == Kind::Struct || type.kind == Kind::Shared) && !type.type;
     }
     return (type.kind == Kind::Enum || type.kind == Kind::Struct) && !type.type;
 }

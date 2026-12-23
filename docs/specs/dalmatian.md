@@ -223,7 +223,7 @@ The `rendering` section gains:
 
 ### 7.6 M2: Uploading large images
 
-Images loaded in the background are sent to the GPU in strips of at most 8 MB per frame, so a large texture does not cause a slow frame. The texture is ready once the last strip has arrived.
+Images loaded in the background are sent to the GPU in strips of at most 8 MB per frame, so a large texture does not cause a slow frame. The texture is ready once the last strip has arrived. The limit is for all images together. If a texture is needed before that, the rest is sent at once.
 
 ## 8. Tests
 

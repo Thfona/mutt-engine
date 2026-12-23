@@ -22,8 +22,8 @@ class ObjectEdit {
 public:
     Id64 id() const { return id_; }
 
-    // The path is "name", "active", "runWhilePaused", or a component and its property, such as "transform.position",
-    // "SpriteRenderer.tint", or "SpriteRenderer.enabled". The properties that a script declares are found under
+    // The path is "name", "active", "runWhilePaused", "persistent", or a component and its property, such as
+    // "transform.position", "SpriteRenderer.tint", or "SpriteRenderer.enabled". The properties that a script declares are found under
     // "properties", such as "Script.properties.speed". Values go through the same setters as everywhere else.
     ObjectEdit& set(std::string_view path, collie::Var value);
     // The same for one of several components of a type.

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "mutt/corgi/game_object.h"
+#include "mutt/corgi/prefab.h"
 #include "mutt/labrador/asset_manager.h"
 
 namespace mutt::corgi {
@@ -35,6 +36,7 @@ private:
     friend class GameObject;
     friend class World;
     friend struct SceneReader;
+    friend struct SceneWriter;
 
     Scene(World& world, std::string path) : world_(world), path_(std::move(path)) {}
 
@@ -52,6 +54,7 @@ struct SceneAsset {
     collie::Object file;
 };
 
+// Prefabs have the same structure, and the same version.
 inline constexpr int sceneVersion = 1;
 
 // See docs/specs/corgi.md §6. The text is the same every time for the same scene.

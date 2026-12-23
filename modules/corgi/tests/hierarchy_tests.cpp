@@ -128,7 +128,7 @@ TEST_CASE("a scene file without a required component still loads") {
     const GameObject* object = f.scene().find("a");
     CHECK(object->getComponent<Recorder>());
     CHECK(object->getComponent<Middle>());
-    CHECK(f.log->contains("the Dependent of \"a\" needs a Recorder, which is not in the scene file. It was added"));
+    CHECK(f.log->contains("the Dependent of \"a\" needs a Recorder, which is not in the file. It was added"));
 }
 
 TEST_CASE("a required component may come later in a scene file") {

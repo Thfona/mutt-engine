@@ -126,11 +126,12 @@ Values that no longer match any property are kept in the scene file, and shown i
 A module registers functions that convert one version of a format to the next:
 
 ```cpp
-migrations.add("mutt.scene", 1, [](Value& file) -> Result<void> { /* 1 to 2 */ });
+registry.migrations().add("mutt.scene", 1, [](Value& file) -> Result<void> { /* 1 to 2 */ });
 ```
 
 - They run in order on the `Value`, before any objects are created. A file from version 1 passes through every step up to the current version.
 - Loading does not change the file. It is written in the new version when next saved, and Shepherd says so when it opens an older file.
+- They run on worker threads for files that are loaded in the background, so they change only the data they are given.
 - A migration that fails stops the load with an error, and the file is left as it was.
 - Each format keeps example files of every old version in the repository. Tests load all of them.
 

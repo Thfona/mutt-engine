@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -18,6 +19,7 @@
 #include "mutt/corgi/component.h"
 #include "mutt/corgi/events.h"
 #include "mutt/corgi/scene.h"
+#include "mutt/corgi/scene_load.h"
 #include "mutt/labrador/asset_manager.h"
 
 namespace mutt::corgi {
@@ -56,6 +58,13 @@ public:
 
 enum class WorldMode { Play, Edit };
 
+struct InstanceOptions {
+    Vec2 position{};  // in the parent
+    float rotation = 0.0f;
+    GameObject* parent = nullptr;
+    std::optional<std::string> name{};  // that of the prefab's root if empty
+};
+
 // One running instance of a game: its scenes, systems, and services. See docs/specs/mutt.md §2.1.
 class World final {
 public:
@@ -81,7 +90,17 @@ public:
     // Changes scene in step 6 of the frame. The last request in a frame wins.
     void requestScene(const std::string& path);
 
+    // Loads a scene and its assets in the background, and changes to it in step 6 once it is ready and activated.
+    // Another request to change scene cancels it.
+    std::shared_ptr<SceneLoad> loadSceneAsync(const std::string& path, bool activate = true);
+    // Hands out the results of background work, at the start of every frame.
+    void updateLoading();
+
     // --- Objects ---
+
+    // Creates an instance of a prefab, with its descendants. During play, OnCreate runs in step 6 of the frame, so
+    // properties can be set first.
+    Result<GameObject*> instantiate(const std::string& path, const InstanceOptions& options = {});
 
     // nullptr if the object is gone.
     GameObject* find(Handle<GameObject> handle) const;
@@ -175,6 +194,7 @@ private:
     friend class GameObject;
     friend class Scene;
     friend struct SceneReader;
+    friend struct SceneWriter;
 
     struct Service {
         std::type_index type;
@@ -191,8 +211,11 @@ private:
     void refreshRunning(GameObject& object);
 
     Result<void> replaceScene(const collie::Object& file, const std::string& path);
-    static void addMissingRequirements(Scene& scene);
-    void makeLive(Scene& scene);
+    static void addMissingRequirements(GameObject& root);
+    // Objects that were kept from another scene run already, so they are not in the list.
+    void makeLive(Scene& scene, std::span<GameObject* const> roots);
+    // The persistent object that was created from this entry of this scene, if it still exists.
+    GameObject* findPersistent(Id64 id, const std::string& path) const;
     // Runs OnCreate for all, then OnEnable for all.
     void createAll(std::vector<Component*> components);
     // Runs OnDisable and OnDestroy, children first.
@@ -207,6 +230,7 @@ private:
     void runFixedUpdate(float delta);
     void runUpdate(const FrameTime& time);
     void runStructure();
+    void cancelSceneLoad(const std::string& next);
     bool applyRound();
 
     const std::vector<const collie::TypeInfo*>& typesDerivedFrom(std::type_index type);
@@ -235,6 +259,7 @@ private:
 
     std::vector<std::unique_ptr<Scene>> scenes_;
     std::string requestedScene_;
+    std::shared_ptr<SceneLoad> sceneLoad_;  // until its scene appears, or it fails
 
     std::vector<Handle<Component>> pendingCreate_;
     std::vector<Handle<Component>> pendingStart_;

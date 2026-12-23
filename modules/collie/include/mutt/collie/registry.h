@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "mutt/basenji/result.h"
+#include "mutt/collie/migrations.h"
 #include "mutt/collie/var.h"
 
 // Types are registered once, and the registration serves the serializer, Lua, and the Inspector.
@@ -37,6 +38,7 @@ public:
 enum class Kind {
     None,  // a method that returns nothing
     Bool, Int32, Int64, Float, Double, String, Vec2, Rect, Color, Enum, Struct, Object, Component, Asset, Array,
+    Shared,  // a SharedObject, which scripts receive from the engine and cannot make or save
     Raw,   // a Value that is stored as it is
     Any,   // any Var, used by events that scripts define
 };
@@ -44,7 +46,7 @@ enum class Kind {
 struct PropertyType {
     Kind kind = Kind::None;
     bool optional = false;            // may be empty
-    const TypeInfo* type = nullptr;   // for Enum, Struct, and a Component that must have a certain type
+    const TypeInfo* type = nullptr;   // for Enum, Struct, Shared, and a Component that must have a certain type
     std::string assetType{};          // for Asset
     std::shared_ptr<const PropertyType> element{};  // for Array
 
@@ -250,6 +252,20 @@ struct TypeTraits<std::shared_ptr<const Value>> {
     static Result<std::shared_ptr<const Value>> fromVar(const TypeRegistry&, const Var& var) {
         const auto* value = var.get<std::shared_ptr<const Value>>();
         return value ? Result<std::shared_ptr<const Value>>(*value) : wrongType("plain data", var);
+    }
+};
+
+template <class T>
+    requires std::is_base_of_v<Reflected, T>
+struct TypeTraits<std::shared_ptr<T>> {
+    static PropertyType describe(const TypeRegistry& registry);
+    static Var toVar(const TypeRegistry&, const std::shared_ptr<T>& value) {
+        return value ? Var(SharedObject(value)) : Var();
+    }
+    static Result<std::shared_ptr<T>> fromVar(const TypeRegistry& registry, const Var& var) {
+        const SharedObject* value = var.get<SharedObject>();
+        auto object = value ? std::dynamic_pointer_cast<T>(*value) : nullptr;
+        return object ? Result<std::shared_ptr<T>>(std::move(object)) : wrongType(describe(registry).name(), var);
     }
 };
 
@@ -473,7 +489,7 @@ public:
         return {*this, add(std::move(name), TypeKind::Service, typeid(T))};
     }
 
-    // GameObject, which scripts use but which is neither a component nor a service.
+    // GameObject, and types that are passed around as a std::shared_ptr, such as a load that is going on.
     template <class T>
         requires std::is_base_of_v<Reflected, T>
     TypeBuilder<T> object(std::string name) {
@@ -496,6 +512,10 @@ public:
     // In registration order.
     const std::vector<std::unique_ptr<TypeInfo>>& types() const { return types_; }
 
+    // Conversions of files from older versions. Modules add theirs while they register their types.
+    Migrations& migrations() { return migrations_; }
+    const Migrations& migrations() const { return migrations_; }
+
     // Records a problem that finish() will report.
     void addProblem(std::string text) { problems_.push_back(std::move(text)); }
 
@@ -516,8 +536,15 @@ private:
     std::unordered_map<std::string, TypeInfo*> byName_;
     std::unordered_map<std::string, TypeInfo*> events_;
     std::vector<std::string> problems_;
+    Migrations migrations_;
     bool finished_ = false;
 };
+
+template <class T>
+    requires std::is_base_of_v<Reflected, T>
+PropertyType TypeTraits<std::shared_ptr<T>>::describe(const TypeRegistry& registry) {
+    return {.kind = Kind::Shared, .type = registry.find<T>()};
+}
 
 // Reads every registered field of a struct or event.
 VarStruct structToVar(const TypeInfo& type, const void* object);

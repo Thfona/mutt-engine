@@ -53,6 +53,7 @@ HeadlessEngine::HeadlessEngine(HeadlessOptions options) : folder_(options.projec
     // Tests write their files just before, so there is never a saved index, not even in a release build.
     engineOptions.indexSource = labrador::IndexSource::Scan;
     engineOptions.gpu = options.gpu;
+    engineOptions.workers = options.workers;
     engineOptions.modules = std::move(options.modules);
     engine_ = orThrow(Engine::create(*platform_, std::move(engineOptions)));
     world_ = engine_->createWorld();

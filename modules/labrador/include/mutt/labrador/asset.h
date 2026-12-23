@@ -7,6 +7,7 @@
 
 #include "mutt/basenji/handle.h"
 #include "mutt/collie/registry.h"
+#include "mutt/collie/serialize.h"
 
 namespace mutt::labrador {
 
@@ -37,6 +38,8 @@ private:
     bool loading_ = false;
     std::shared_ptr<void> object_;
     std::vector<std::shared_ptr<AssetSlot>> dependencies_;
+    // What it refers to without loading it. See AssetReferences.
+    std::vector<collie::AssetReference> contents_;
 };
 
 // Not counted. AssetManager::get returns nullptr for it once the asset is unloaded.

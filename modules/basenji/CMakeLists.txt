@@ -2,6 +2,7 @@ mutt_add_module(basenji
   SOURCES
     src/assert.cpp
     src/id.cpp
+    src/jobs.cpp
     src/math.cpp
     src/string_id.cpp)
 
@@ -14,5 +15,6 @@ mutt_add_tests(basenji
     tests/assert_tests.cpp
     tests/handle_tests.cpp
     tests/id_tests.cpp
+    tests/jobs_tests.cpp
     tests/math_tests.cpp
     tests/result_tests.cpp)
