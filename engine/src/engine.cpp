@@ -5,6 +5,7 @@
 #include "mutt/basenji/assert.h"
 #include "mutt/boxer/boxer_module.h"
 #include "mutt/corgi/corgi_module.h"
+#include "mutt/dachshund/dachshund_module.h"
 #include "mutt/dalmatian/dalmatian_module.h"
 #include "mutt/greyhound/greyhound_module.h"
 #include "mutt/husky/husky_module.h"
@@ -33,6 +34,7 @@ Result<void> Engine::start(EngineOptions options) {
     modules_.push_back(std::make_unique<greyhound::GreyhoundModule>());
     modules_.push_back(std::make_unique<dalmatian::DalmatianModule>(*options.gpu));
     modules_.push_back(std::make_unique<boxer::BoxerModule>());
+    modules_.push_back(std::make_unique<dachshund::DachshundModule>());
     modules_.push_back(std::make_unique<vizsla::VizslaModule>(platform_));
     modules_.push_back(std::make_unique<husky::HuskyModule>());
     for (auto& module : options.modules) {

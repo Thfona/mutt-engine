@@ -28,11 +28,13 @@ A `.tileset` file cuts one image into tiles and describes them. Several tilemaps
 ```
 
 - Tiles are numbered from 0, left to right and top to bottom in the image. Only tiles with extra data are listed.
-- `collision` is `none` (the default), `full`, or a convex polygon of 3 to 8 points in tile pixels. The polygon's origin is the tile's bottom left, with Y up.
+- `collision` is `none` (the default), `full`, or a convex polygon of 3 to 8 points in tile pixels. The polygon's origin is the tile's bottom left, with Y up, and its points stay inside the tile.
+- `margin` is the empty border of the image, and `spacing` is the gap between tiles, both in pixels and 0 by default.
+- If the image does not load, its placeholder is drawn and collision still works.
 
 ## 2. Tilemaps
 
-The `Tilemap` component has a `tileset`, `cellSize` in world units, a collision `layer`, a drawing `renderLayer` and `order`, and `cells`. Without a `cellSize`, a tile's size comes from `pixelsPerUnit`.
+The `Tilemap` component has a `tileset`, `cellSize` in world units as a `Vec2`, a collision `layer`, a drawing `renderLayer` and `order`, and `cells`. Without a `cellSize`, a tile's size comes from `pixelsPerUnit`. Cell (0, 0) has its bottom left corner at the position of the object.
 
 Cells are stored in chunks of 32 × 32, and empty chunks are left out. Each chunk lists 1,024 tile numbers in rows from the bottom up, with `-1` for empty. Files stay readable, and editing one area changes only a small part of the file.
 
@@ -40,7 +42,7 @@ Cells are stored in chunks of 32 × 32, and empty chunks are left out. Each chun
 "cells": { "0,0": [3, 3, 3, -1, "..."], "1,0": ["..."] }
 ```
 
-Lua can use `getTile(x, y)`, `setTile(x, y, tile)`, and `worldToCell(position)`.
+Lua can use `getTile(x, y)`, `setTile(x, y, tile)`, and `worldToCell(position)`. An empty cell is `-1`, and setting a tile that the tileset does not have is an error.
 
 M0 has one tile layer per component. Objects with several `Tilemap` components already draw in order, which is the basis for REN-015 in M1.
 

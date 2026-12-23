@@ -1,0 +1,139 @@
+#pragma once
+
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "mutt/beagle/log.h"
+#include "mutt/boxer/boxer_module.h"
+#include "mutt/boxer/character_controller.h"
+#include "mutt/boxer/rigidbody.h"
+#include "mutt/corgi/corgi_module.h"
+#include "mutt/corgi/game_object.h"
+#include "mutt/dachshund/dachshund_module.h"
+#include "mutt/dachshund/tilemap.h"
+#include "mutt/dalmatian/camera.h"
+#include "mutt/dalmatian/dalmatian_module.h"
+#include "mutt/dalmatian/image.h"
+
+namespace mutt::dachshund::test {
+
+using Catch::Approx;
+using Catch::Matchers::ContainsSubstring;
+using corgi::GameObject;
+using corgi::Phase;
+
+// Eight tiles of 16 pixels in two rows. 1 and 3 are solid, 2 is a slope up to the right, and the rest are not solid.
+inline const std::string plainTileset = R"({"format": "mutt.tileset", "version": 1,
+  "texture": {"path": "res://tiles.png"}, "tileSize": [16, 16],
+  "tiles": {"1": {"collision": "full"}, "2": {"collision": [[0, 0], [16, 0], [16, 16]]},
+            "3": {"collision": "full"}, "4": {"collision": "none"}}})";
+
+struct Tiles {
+    newfoundland::FileSystem files;
+    std::filesystem::path root = std::filesystem::temp_directory_path() / ("mutt-tiles-" + Id64::random().toString());
+    std::shared_ptr<beagle::MemorySink> log = std::make_shared<beagle::MemorySink>();
+    dalmatian::NullGpuDevice gpu;
+    collie::TypeRegistry registry;
+    corgi::CorgiModule core;
+    dalmatian::DalmatianModule rendering{gpu};
+    boxer::BoxerModule physics;
+    DachshundModule module;
+    std::unique_ptr<labrador::AssetManager> assets;
+    std::unique_ptr<corgi::World> world;
+
+    Tiles() {
+        basenji::setMainThread();
+        beagle::logger().addSink(log);
+        std::filesystem::create_directories(root / "user");
+        const std::vector<corgi::Module*> modules{&core, &rendering, &physics, &module};
+        for (corgi::Module* item : modules) {
+            item->registerTypes(registry);
+        }
+        REQUIRE(registry.finish().ok());
+        // 16 pixels per unit, so a tile covers one unit.
+        REQUIRE(rendering.configure(*collie::parse(R"({"pixelsPerUnit": 16, "layers": ["default", "front"]})")).ok());
+        REQUIRE(physics.configure(*collie::parse(R"({"gravity": [0, -10]})")).ok());
+        assets = std::make_unique<labrador::AssetManager>(
+            files, labrador::AssetFolders{root.generic_string(), (root / "user").generic_string()});
+        for (corgi::Module* item : modules) {
+            item->registerLoaders(*assets);
+        }
+        writeImage("tiles.png", 64, 32);
+        write("plain.tileset", plainTileset);
+        world = std::make_unique<corgi::World>(registry, *assets, corgi::WorldMode::Play);
+        for (corgi::Module* item : modules) {
+            item->addSystems(*world);
+        }
+    }
+    ~Tiles() {
+        world.reset();
+        assets->collect();
+        assets.reset();
+        rendering.shutdown();
+        beagle::logger().removeSink(log.get());
+        std::error_code ignored;
+        std::filesystem::remove_all(root, ignored);
+    }
+
+    void write(const std::string& name, std::string_view text) {
+        REQUIRE(files.writeAtomic((root / name).generic_string(), text).ok());
+        REQUIRE(assets->openIndex(labrador::IndexSource::Scan).ok());
+    }
+    void writeImage(const std::string& name, int width, int height) {
+        const dalmatian::Image image{{width, height},
+                                     std::vector<std::byte>(static_cast<std::size_t>(width * height) * 4, std::byte{255})};
+        const auto bytes = dalmatian::encodePng(image);
+        REQUIRE(bytes.ok());
+        write(name, {reinterpret_cast<const char*>(bytes->data()), bytes->size()});
+    }
+    labrador::AssetRef<Tileset> tileset(const std::string& name = "plain.tileset") {
+        return assets->load<Tileset>("res://" + name);
+    }
+    Tilemap& map(Vec2 position = {}) {
+        GameObject* object = world->scene().createObject("Map");
+        object->transform().setPosition(position);
+        auto* map = object->addComponent<Tilemap>();
+        map->setTileset(tileset());
+        return *map;
+    }
+
+    void run(Phase phase) {
+        corgi::FrameTime time;
+        time.fixedDelta = 1.0f / 60.0f;
+        time.alpha = 1.0f;
+        world->runPhase(phase, time);
+    }
+    void step(int count = 1) {
+        run(Phase::Structure);
+        run(Phase::Start);
+        for (int i = 0; i < count; ++i) {
+            run(Phase::FixedUpdate);
+            run(Phase::Physics);
+            run(Phase::PhysicsEvents);
+        }
+    }
+    void frame() {
+        for (const Phase phase : {Phase::Start, Phase::Structure, Phase::Camera, Phase::Render}) {
+            run(phase);
+        }
+    }
+};
+
+// Puts tile 1 where the picture has a #. The last row is y = 0.
+inline void paint(Tilemap& map, const std::vector<std::string>& rows, int tile = 1) {
+    for (std::size_t row = 0; row < rows.size(); ++row) {
+        for (std::size_t x = 0; x < rows[row].size(); ++x) {
+            if (rows[row][x] == '#') {
+                REQUIRE(map.setTile(static_cast<int>(x), static_cast<int>(rows.size() - 1 - row), tile).ok());
+            }
+        }
+    }
+}
+
+}  // namespace mutt::dachshund::test
