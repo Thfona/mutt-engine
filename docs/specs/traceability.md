@@ -15,7 +15,7 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 | [Corgi](corgi.md) | 31 | 3 | 7 | 2 | 43 |
 | [Vizsla](vizsla.md) | 5 | 0 | 4 | 0 | 9 |
 | [Dalmatian](dalmatian.md) | 11 | 1 | 5 | 5 | 22 |
-| [Boxer](boxer.md) | 17 | 1 | 2 | 0 | 20 |
+| [Boxer](boxer.md) | 17 | 1 | 3 | 0 | 21 |
 | [Husky](husky.md) | 13 | 3 | 1 | 0 | 17 |
 | [Dachshund](dachshund.md) | 4 | 1 | 2 | 1 | 8 |
 | [Poodle](poodle.md) | 3 | 0 | 2 | 0 | 5 |
@@ -27,7 +27,7 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 | [Whippet](whippet.md) | 1 | 0 | 0 | 0 | 1 |
 | [Shepherd](shepherd.md) | 0 | 23 | 3 | 0 | 26 |
 | [Terrier](terrier.md) | 6 | 0 | 0 | 0 | 6 |
-| **Total** | 128 | 39 | 61 | 14 | 242 |
+| **Total** | 128 | 39 | 62 | 14 | 243 |
 
 ## M0
 
@@ -234,6 +234,7 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 | REN-020* | Large Tilemap Optimization | [Dachshund](dachshund.md) |
 | PHY-019 | One-Way Platforms | [Boxer](boxer.md) |
 | PHY-020 | Slope Handling | [Boxer](boxer.md) |
+| PHY-022 | Moving Platforms | [Boxer](boxer.md) |
 | INP-005* | Gamepad Hotplugging | [Vizsla](vizsla.md) |
 | INP-007 | Configurable Bindings | [Vizsla](vizsla.md) |
 | INP-008* | Input Contexts | [Vizsla](vizsla.md) |

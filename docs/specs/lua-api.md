@@ -218,7 +218,7 @@ Every component has `gameObject` (read-only), `enabled`, `:destroy()`, and `:isV
 | `Camera`: `zoom`, `bounds`, `smoothTime`, `deadZone`, `:snap()`. `Screen.area()` | [dalmatian.md §7.4](dalmatian.md#74-m2-camera-controls) |
 | `Input`: contexts, rebinding, `lastDevice` | [vizsla.md §4](vizsla.md#4-later-milestones) |
 | `Animator`: `states`, `state`, `:set(name, value)`, `:trigger(name)` | [poodle.md §3.1](poodle.md#31-m2-states) |
-| `CharacterController`: `snapDistance`, `hasGround`, `:dropThrough()`. `oneWay` on box and polygon colliders | [boxer.md §7](boxer.md#7-later-milestones) |
+| `CharacterController`: `snapDistance`, `hasGround`, `:dropThrough()`, and `groundVelocity` in the result of `:move`. `oneWay` on box and polygon colliders | [boxer.md §7](boxer.md#7-later-milestones) |
 | `Tilemap`: `:getTileProperty(x, y, name)`, `:findTiles(name, value)` | [dachshund.md §5.3](dachshund.md#53-m2-tile-properties) |
 
 | Engine event | Sent to | Fields |

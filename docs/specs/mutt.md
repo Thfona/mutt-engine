@@ -395,7 +395,7 @@ Undo is built first on purpose. Adding it after the panels exist would mean rewr
 | Stage | Work | Result |
 |---|---|---|
 | 1 | Job system, background loading, prefabs and persistent objects, migrations | Large scenes load without a pause |
-| 2 | Slopes, one-way platforms, slope tiles, large tilemaps. Prototype one-way platforms first | Platformer movement is complete |
+| 2 | Slopes, one-way and moving platforms, slope tiles, large tilemaps. Prototype both kinds of platform first | Platformer movement is complete |
 | 3 | Resolution modes, camera controls, text | The same scene looks right in every window shape |
 | 4 | Input contexts, rebinding, gamepad connection, focus, UI | Menus work with mouse and gamepad |
 | 5 | Audio, coroutines, animation states and events, saves | All parts of the sample game exist |
