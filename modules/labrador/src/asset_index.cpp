@@ -124,8 +124,9 @@ public:
             if (existing == listing.files.end() && !files_.isFile(joinPath(folder_, relative))) {
                 continue;  // deleted since the folder was read
             }
-            AssetIndex::Meta meta = existing != listing.files.end() ? read(metaPath, existing->second)
+            AssetIndex::Meta meta = existing != listing.files.end() ? read(metaPath, existing->second, stamp)
                                                                     : create(metaPath, importer);
+            meta.source = stamp;
             if (meta.entry) {
                 AssetEntry entry = *meta.entry;
                 entry.path = "res://" + relative;
@@ -162,10 +163,12 @@ private:
         index_.problems_.insert(std::move(problem));
     }
 
-    AssetIndex::Meta read(const std::string& relative, FileStamp stamp) const {
+    AssetIndex::Meta read(const std::string& relative, FileStamp stamp, FileStamp source) const {
         if (previous_) {
             const auto known = previous_->metas_.find(relative);
-            if (known != previous_->metas_.end() && known->second.stamp == stamp) {
+            // .meta files that were made together look the same from outside, so two that were exchanged are only noticed
+            // by their sources.
+            if (known != previous_->metas_.end() && known->second.stamp == stamp && known->second.source == source) {
                 return known->second;
             }
         }

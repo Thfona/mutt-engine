@@ -125,7 +125,7 @@ Atomic writing itself is available from M0 through Newfoundland. NFR-007 require
 
 **Cache.** A loader can offer a slower `import` step that turns a source file into a form that loads faster. Results are stored in `.mutt-cache/imported`, keyed by the source file's hash, its settings, and the loader's version. The cache can be deleted at any time. No M1 asset needs this step, so it is built with the first one that does, which is audio or custom shaders.
 
-**Detecting changes.** SDL has no way to watch folders, so Shepherd compares file sizes and modification times once a second, and at once when its window gains focus (DEC-043). A file is processed when it has not changed between two checks, so half-written files are not read. The folder is read on another thread, because listing thousands of files takes longer than a frame. Everything else happens on the main thread, between frames.
+**Detecting changes.** SDL has no way to watch folders, so Shepherd compares file sizes and modification times once a second, and at once when its window gains focus (DEC-043). A file is processed when it has not changed between two checks, so half-written files are not read. When a file has changed, its `.meta` file is read again as well, because `.meta` files that were made together can have the same size and time. The folder is read on another thread, because listing thousands of files takes longer than a frame. Everything else happens on the main thread, between frames.
 
 | Change on disk | Response |
 |---|---|

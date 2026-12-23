@@ -66,6 +66,7 @@ private:
         newfoundland::FileStamp stamp;
         std::optional<AssetEntry> entry{};  // without a path. Empty if the file is invalid
         std::string problem{};
+        newfoundland::FileStamp source{};  // of the file that it belongs to
     };
     void add(AssetEntry entry);
 

@@ -1,3 +1,5 @@
+#include <chrono>
+
 #include "mutt/labrador/font.h"
 #include "project_fixture.h"
 
@@ -279,6 +281,13 @@ TEST_CASE("two files that swap names keep their references") {
     project.write("a.txt", "A");
     project.write("b.txt", "B");
     const auto assets = project.open();
+    // Files that are made together can have the same time. The .meta files then look the same from outside.
+    const auto time = std::filesystem::last_write_time(project.file("a.txt"));
+    std::filesystem::last_write_time(project.file("b.txt"), time + std::chrono::seconds(1));
+    for (const char* meta : {"a.txt.meta", "b.txt.meta"}) {
+        std::filesystem::last_write_time(project.file(meta), time);
+    }
+    assets->refresh();
     const auto a = assets->load<Text>("res://a.txt");
     const auto b = assets->load<Text>("res://b.txt");
     for (const char* extension : {".txt", ".txt.meta"}) {
