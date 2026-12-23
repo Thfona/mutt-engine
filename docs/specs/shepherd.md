@@ -299,7 +299,7 @@ Copying places JSON text on the system clipboard, using the scene's object forma
 | Ctrl+N, Ctrl+O | New scene, open scene |
 | Ctrl+P | Find an asset by name |
 
-On macOS, Cmd replaces Ctrl. Single-letter shortcuts work only when no text field is active. Tile tool shortcuts apply while the Tiles panel is in use. Shortcuts cannot be changed in M1.
+Single-letter shortcuts work only when no text field is active. Tile tool shortcuts apply while the Tiles panel is in use. Shortcuts cannot be changed in M1.
 
 ## 8. Tutorial
 

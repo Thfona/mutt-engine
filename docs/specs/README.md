@@ -47,11 +47,7 @@ The SRS approves M0 to M2, and leaves later milestones in draft. The specs follo
 
 ## Needed before M2 can finish
 
-Three things cannot be settled in a spec, and M2 cannot be finished without them:
-
-- **A Mac** for development and testing (DEC-023).
-- **A low-end test machine** with integrated graphics (DEC-015).
-- **An Apple Developer membership**, which is paid yearly, to test signing and notarization (BLD-007).
+M2 cannot be finished without **a low-end test machine** with integrated graphics (DEC-015). A spec cannot settle this.
 
 ## Decisions behind these specs
 
@@ -62,7 +58,7 @@ These points were open when the specs for each milestone were first written. All
 | DEC-024 | Which way does Y point? | Up | Matches Box2D and ordinary maths. Godot and Tiled use Y-down, so Tiled maps are flipped on import. |
 | DEC-025 | What units are used? | One world unit is one metre. Angles are in degrees, counterclockwise. | Box2D is tuned for metres, and degrees are easier to read in files and the Inspector. |
 | DEC-026 | What decodes images? | SDL's own PNG loader, which requires SDL 3.4.0 or later | M0 needs PNG, and this adds no dependency. |
-| DEC-027 | What compiles HLSL? | SDL_shadercross, pinned to a commit | It outputs SPIR-V, DXIL, and MSL. It has no tagged releases, so a commit is the only exact pin TEC-008 allows. |
+| DEC-027 | What compiles HLSL? | SDL_shadercross, pinned to a commit | It outputs both formats the engine needs, SPIR-V and DXIL. It has no tagged releases, so a commit is the only exact pin TEC-008 allows. |
 | DEC-028 | What does "loads a font" mean in M0? | The font file is loaded and checked, but not drawn | SER-005 needs a font in M0, while text rendering (REN-013) is M2. |
 | DEC-029 | What renders text in M2? | SDL_ttf | It supports font fallback and SDL_GPU. ARC-004 now lists it too. |
 | DEC-030 | When does OnCreate run for objects created during play? | In step 6 of the frame. The handle works immediately. | Follows RUN-004 literally. Unlike Unity, a new object's OnCreate has not run when the creating call returns. |
@@ -94,7 +90,7 @@ These points were open when the specs for each milestone were first written. All
 | DEC-056 | What prevents duplicates of persistent objects? | The loader skips one that still exists | Otherwise each return to the first scene adds another copy, a common mistake in other engines. |
 | DEC-057 | How are saves stored? | Readable JSON with a backup, not encrypted | Easy to debug and recover. Players can edit them, which encryption would only slow down. |
 | DEC-058 | What does the archive format look like? | One file, without compression or encryption | Images and audio are already compressed. A key would have to ship with the game. |
-| DEC-059 | Which systems are supported? | Windows 10 22H2, Linux with glibc 2.39 (Ubuntu 24.04), and macOS 14 on Apple silicon | Current, testable systems. Intel Macs would need a second test machine. |
+| DEC-059 | Which systems are supported? | Windows 10 22H2, and Linux with glibc 2.39 (Ubuntu 24.04) | Current, testable systems. |
 | DEC-060 | How are libraries shipped? | Linked into one program file | Nothing to install, and nothing can be missing. |
 | DEC-061 | How are large tilemaps stored? | As text that groups repeated tiles. The scene format becomes version 2 | Smaller files that are still easy to compare. It also gives migrations a real case to handle. |
 | DEC-062 | How do characters use one-way platforms? | A second collision bit and a separate query | Box2D's movement cast cannot skip single shapes. **Needs a prototype.** |
@@ -104,6 +100,7 @@ These points were open when the specs for each milestone were first written. All
 | DEC-066 | Are exported Windows games signed? | Not by Mutt in M2 | No requirement asks for it, and it needs a paid certificate. Developers can sign the file themselves. |
 | DEC-067 | Are colours blended as stored, or converted to linear light first? | As stored, in sRGB | Transparency looks as it does in most image editors, and colours in files appear unchanged. Linear light mixes coloured lights more realistically, but makes ordinary transparency look different from the artist's image. It applies from M0, because changing it later would alter every transparent sprite. |
 | DEC-068 | How does `CharacterController` work in top-down games? | A `hasGround` setting turns off ground, slopes, snapping, and one-way platforms | Otherwise the slope handling added in M2 makes top-down characters stick to walls. |
+| DEC-069 | Is macOS supported? | No. Windows and Linux only | Removes the need for a Mac, an Apple Developer membership, a third shader format, and signing. SDL3 runs on macOS, so support could be added later. |
 
 A later choice that the SRS does not cover should be raised here first, then added to the register once it is accepted.
 

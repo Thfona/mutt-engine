@@ -21,7 +21,7 @@ whippet --project <folder> [options]
 | `--headless` | No window or GPU |
 | `--frames <n>` | Exit after n frames |
 | `--build-index` | Create the [asset index](labrador.md#21-asset-index) and exit, without a window |
-| `--gpu <name>` | `d3d12`, `vulkan`, or `metal` |
+| `--gpu <name>` | `d3d12` or `vulkan` |
 | `--log-level <level>` | Lowest severity to log |
 | `--check` | From M2. Load every asset without a window, then exit |
 | `--profile <frames> <file>` | From M2, in development builds. Write a [capture](beagle.md#32-m2-profiling) |
@@ -67,7 +67,7 @@ From M2, the release build on Windows does not open a console window. It still w
 
 ### 3.2 M2: The sample game
 
-`samples/good_boy` is the M2 exit test: a small complete platformer about a dog collecting bones (DEC-065). It is built in the editor and exported on all three platforms.
+`samples/good_boy` is the M2 exit test: a small complete platformer about a dog collecting bones (DEC-065). It is built in the editor and exported on both platforms.
 
 | Part | Shows |
 |---|---|
@@ -87,7 +87,7 @@ It uses the same kind of assets as the M0 sample: original pixel art and sounds 
 - A missing project, a missing index, and an invalid scene return the documented exit codes.
 - With `project.mutt` or `game.pack` beside the program, `--scene` and `--project` are refused.
 - In M2: the sample game runs headless from start to finish with recorded input, and restores its progress after a restart.
-- In M2, by hand: the exported sample game is completed on a clean Windows, Linux, and macOS machine.
+- In M2, by hand: the exported sample game is completed on a clean Windows machine and a clean Linux machine.
 
 ## 5. Requirements owned
 
