@@ -11,6 +11,7 @@ mutt_add_module(shepherd
     src/log_view.cpp
     src/object_commands.cpp
     src/play_session.cpp
+    src/prefab_commands.cpp
     src/preferences.cpp
     src/project_files.cpp
     src/project_settings.cpp

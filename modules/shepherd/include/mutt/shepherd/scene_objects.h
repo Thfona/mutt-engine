@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <unordered_map>
+#include <utility>
 
 #include "mutt/corgi/world.h"
 #include "mutt/dachshund/tilemap.h"
@@ -21,6 +22,13 @@ public:
     corgi::Scene& scene() const { return world_->scene(); }
     // nullptr if there is none with this ID.
     corgi::GameObject* find(Id64 id) const;
+
+protected:
+    // Shows the objects of another world, and returns the one before.
+    std::unique_ptr<corgi::World> exchange(std::unique_ptr<corgi::World> world) {
+        byId_.clear();
+        return std::exchange(world_, std::move(world));
+    }
 
 private:
     std::unique_ptr<corgi::World> world_;

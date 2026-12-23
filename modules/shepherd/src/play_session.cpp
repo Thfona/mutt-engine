@@ -14,9 +14,9 @@ PlaySession::PlaySession(Engine& engine) : SceneObjects(engine.createWorld(corgi
 PlaySession::~PlaySession() { engine_.loop().resume(); }
 
 Result<std::unique_ptr<PlaySession>> PlaySession::playScene(Engine& engine, const Document& document) {
-    MUTT_TRY_ASSIGN(const std::string text, document.text());
+    MUTT_TRY_ASSIGN(const std::string text, document.sceneText());
     std::unique_ptr<PlaySession> session(new PlaySession(engine));
-    MUTT_TRY(session->world().loadSceneText(text, document.path()));
+    MUTT_TRY(session->world().loadSceneText(text, document.scenePath()));
     return session;
 }
 

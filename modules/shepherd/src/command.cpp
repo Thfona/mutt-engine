@@ -6,6 +6,7 @@
 
 #include "mutt/basenji/assert.h"
 #include "mutt/beagle/log.h"
+#include "mutt/corgi/prefab_edit.h"
 #include "mutt/dachshund/tilemap.h"
 
 namespace mutt::shepherd {
@@ -270,8 +271,7 @@ ObjectEdit CommandScope::createObject(std::string name, Id64 parentId, int index
     rememberPlaces();
     GameObject* object = scene_.scene().createObject(std::move(name), parent);
     const Id64 id = object->fileId();
-    touched_.insert(id);
-    before_.emplace_back(id, std::nullopt);
+    touchNew(id);
     if (index >= 0) {
         if (auto result = object->setParent(parent, corgi::Keep::Local, index); !result) {
             fail(std::move(result).error());
@@ -288,12 +288,91 @@ void CommandScope::insertObjects(std::span<const corgi::ObjectChange> objects) {
     rememberPlaces();
     for (const corgi::ObjectChange& object : objects) {
         MUTT_ASSERT_MSG(!scene_.find(object.id), "an object with this ID exists already");
-        touched_.insert(object.id);
-        before_.emplace_back(object.id, std::nullopt);
+        touchNew(object.id);
     }
     if (auto result = corgi::applyChanges(scene_.scene(), objects); !result) {
         fail(std::move(result).error());
     }
+}
+
+Id64 CommandScope::createInstance(const std::string& prefab, Id64 parentId, Vec2 position) {
+    if (refuseWhileRunning()) {
+        return {};
+    }
+    if (document_->isPrefab()) {
+        fail(Error(ErrorCode::Unsupported, "a prefab cannot contain other prefabs yet"));
+        return {};
+    }
+    GameObject* parent = parentId ? scene_.find(parentId) : nullptr;
+    rememberPlaces();
+    auto created = scene_.world().instantiate(prefab, {.position = position, .parent = parent});
+    if (!created) {
+        fail(std::move(created).error());
+        return {};
+    }
+    forEachInTree(**created, [&](const GameObject& object) { touchNew(object.fileId()); });
+    return (*created)->fileId();
+}
+
+void CommandScope::change(std::span<const corgi::ObjectChange> changes) {
+    if (refuseWhileRunning()) {
+        return;
+    }
+    rememberPlaces();
+    touchAll();
+    for (const corgi::ObjectChange& change : changes) {
+        const auto place = placesBefore_->find(change.id);
+        if (place == placesBefore_->end()) {
+            touchNew(change.id);
+        } else if (change.state && change.state->parent != place->second.parent) {
+            moved_.insert(change.id);
+        }
+    }
+    if (auto result = corgi::applyChanges(scene_.scene(), changes); !result) {
+        fail(std::move(result).error());
+    }
+}
+
+void CommandScope::changeFiles(Command files) {
+    if (error_ || refuseWhileRunning()) {
+        return;
+    }
+    MUTT_ASSERT_MSG(!files_.changesFiles(), "the files of a command change only once");
+    if (auto result = document_->applyFiles(files, true); !result) {
+        fail(std::move(result).error());
+        return;
+    }
+    files_ = std::move(files);
+}
+
+void CommandScope::linkToPrefab(Id64 id, const std::string& path) {
+    GameObject* object = scene_.find(id);
+    if (error_ || refuseWhileRunning() || !object) {
+        return;
+    }
+    touchTree(*object);
+    const auto prefab = scene_.world().assets().load<corgi::PrefabAsset>(path);
+    if (auto result = corgi::linkToPrefab(*object, prefab); !result) {
+        fail(std::move(result).error());
+    }
+}
+
+void CommandScope::unlinkFromPrefab(Id64 id) {
+    GameObject* object = scene_.find(id);
+    if (refuseWhileRunning() || !object) {
+        return;
+    }
+    touchTree(*object);
+    corgi::unlinkFromPrefab(*object);
+}
+
+void CommandScope::touchNew(Id64 id) {
+    touched_.insert(id);
+    before_.emplace_back(id, std::nullopt);
+}
+
+void CommandScope::touchTree(const GameObject& root) {
+    forEachInTree(root, [&](const GameObject& object) { touch(object); });
 }
 
 void CommandScope::touch(const GameObject& object) {
@@ -374,7 +453,11 @@ Result<Command> CommandScope::finish() const {
     }
     const Places after = places();
     const Places& before = placesBefore_ ? *placesBefore_ : after;
-    Command command{.name = name_, .tiles = tilePatches()};
+    Command command{.name = name_,
+                    .page = document_->page(),
+                    .tiles = tilePatches(),
+                    .moves = files_.moves,
+                    .texts = files_.texts};
     for (const auto& [id, data] : before_) {
         const GameObject* object = scene_.find(id);
         ObjectPatch patch{id, {}, {}};
@@ -410,14 +493,19 @@ Result<void> CommandScope::commit() {
         open_ = false;
         return {};
     }
+    if (document_->isPrefab() && scene_.scene().roots().size() != 1) {
+        cancel();
+        return Error(ErrorCode::InvalidArgument, "a prefab has exactly one object at the top level");
+    }
     MUTT_TRY_ASSIGN(Command command, finish());
     open_ = false;
     document_->editing_ = false;
     if (placesBefore_) {
         scene_.world().orderByTree();
     }
-    if (command.changesScene()) {
+    if (command.changesScene() || command.changesFiles()) {
         document_->history_.add(std::move(command));
+        ++document_->revision_;
     }
     return {};
 }
@@ -449,6 +537,13 @@ void CommandScope::cancel() {
             tilemap->restoreTiles(patch.before);
         }
     }
+    if (files_.changesFiles()) {
+        if (const auto result = document_->applyFiles(files_, false); !result) {
+            MUTT_LOG_ERROR("shepherd", "{} could not be cancelled completely: {}", name_, result.error().text());
+        }
+        document_->updateInstances();
+    }
+    ++document_->revision_;
 }
 
 }  // namespace mutt::shepherd

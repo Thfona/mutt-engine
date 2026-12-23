@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -44,10 +45,12 @@ struct TextPatch {
 // One step in the Edit menu. See docs/specs/shepherd.md §3.2.
 struct Command {
     std::string name;
+    // The file that the objects belong to: 0 for the scene, and another number for each prefab that was opened.
+    int page = 0;
     // Carried out before the objects, and undone after them.
     std::vector<TilePatch> tiles{};
     std::vector<ObjectPatch> objects{};
-    // Files are changed on disk at once. First all moves, in this order, and then the texts.
+    // Files are changed on disk at once, and always before the objects. First all moves, in this order, and then the texts.
     std::vector<FileMove> moves{};
     std::vector<TextPatch> texts{};
 
@@ -82,11 +85,13 @@ public:
     void dropRedo();
 
     void clear();
-    void markSaved() { saved_ = current(); }
+    void markSaved(int page = 0) { saved_[page] = current(page); }
     // Counts as changed until the next save, because the file is not what was saved before.
-    void markUnsaved() { saved_ = ~std::uint64_t{0}; }
+    void markUnsaved(int page = 0) { saved_[page] = ~std::uint64_t{0}; }
     // Whether anything differs from the state that was last saved.
-    bool isChanged() const { return saved_ != current(); }
+    bool isChanged(int page = 0) const;
+    // Drops every command of this file, which then counts as saved.
+    void forget(int page);
 
     std::size_t commandCount() const { return entries_.size(); }
     std::size_t bytes() const { return bytes_; }
@@ -99,17 +104,18 @@ private:
         bool changesScene;
     };
     void drop(std::size_t index);
-    // Names the state of the scene after the last command that was not undone. A state that is gone for good is never
+    // Names the state of a file after the last command that was not undone. A state that is gone for good is never
     // named again.
-    std::uint64_t current() const;
+    std::uint64_t current(int page) const;
 
     HistoryLimits limits_;
     std::deque<Entry> entries_;
     std::size_t position_ = 0;  // number of entries that are not undone
     std::size_t bytes_ = 0;
-    std::uint64_t base_ = 0;  // the state before the first entry
     std::uint64_t lastSerial_ = 0;
-    std::uint64_t saved_ = 0;
+    std::uint64_t start_ = 0;  // the state of every file that is not listed below
+    std::map<int, std::uint64_t> base_;  // the state before the first entry
+    std::map<int, std::uint64_t> saved_;
 };
 
 }  // namespace mutt::shepherd
