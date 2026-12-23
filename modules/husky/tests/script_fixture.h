@@ -82,7 +82,7 @@ public:
     }
 };
 struct Bang {
-    Handle<GameObject> source;
+    Handle<GameObject> source{};
     float power = 1.0f;
 };
 
