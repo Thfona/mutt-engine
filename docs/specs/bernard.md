@@ -19,8 +19,7 @@ The `export` section of the project file:
   "copyright": "© 2027 Example Studio",
   "include": "used",
   "alwaysInclude": ["res://levels/"],
-  "archive": true,
-  "macos": { "signingIdentity": "", "notaryProfile": "" }
+  "archive": true
 }
 ```
 
@@ -39,7 +38,7 @@ The game's `name` and `identifier` come from [the project itself](mutt.md#63-m2-
 In Shepherd, **Project > Export** shows the settings, progress, and any problems. From the command line, which suits CI:
 
 ```text
-bernard --project <folder> --out <folder> [--loose] [--skip-signing]
+bernard --project <folder> --out <folder> [--loose]
 ```
 
 It exits with 0 on success and 1 on failure, with the reason in the log. Bernard exports only for the platform it runs on (DEC-020).
@@ -51,9 +50,8 @@ It exits with 0 on success and 1 on failure, with the reason in the log. Bernard
 3. **Copy the program.** The release build of Whippet for this platform, renamed after the game, with its icon and version set.
 4. **Write the assets** and the [asset index](labrador.md#21-asset-index), as one archive or loose files. `.meta` files and editor data are left out.
 5. **Add licences.** See §5.
-6. **Sign and notarize**, on macOS only. See §6.
-7. **Test.** Run the exported game with `--check`, which loads every asset without a window and exits.
-8. **Replace** the previous export.
+6. **Test.** Run the exported game with `--check`, which loads every asset without a window and exits.
+7. **Replace** the previous export.
 
 Everything is written to a temporary folder next to the target. The previous export is replaced only after every step succeeds. Bernard refuses to replace a folder that it did not create, which it recognizes by a marker file.
 
@@ -74,7 +72,6 @@ It cannot detect paths that scripts build from pieces, such as `"res://levels/" 
 |---|---|
 | Windows | Folder with `Good Boy.exe`, `game.pack`, and `licenses/` |
 | Linux | Folder with `good-boy`, `game.pack`, `licenses/`, and an icon |
-| macOS | `Good Boy.app`, with the rest inside |
 
 With loose files, `project.mutt` and the asset folders take the place of `game.pack`.
 
@@ -86,7 +83,6 @@ With loose files, `project.mutt` and the asset folders take the place of `game.p
 |---|---|---|
 | Windows | Windows 10 22H2, 64-bit, with a Direct3D 12 or Vulkan GPU | A new Windows 10 and Windows 11 installation |
 | Linux | 64-bit with glibc 2.39 and Vulkan, such as Ubuntu 24.04 | Ubuntu 24.04 and the current Fedora |
-| macOS | macOS 14 on Apple silicon | A Mac without Xcode |
 
 Release builds for Linux are made on Ubuntu 24.04, because a program built on a newer system may not start on an older one.
 
@@ -112,22 +108,11 @@ The export contains `licenses/THIRD_PARTY_NOTICES.txt`, with the licence text of
 
 Files in the project's own `licenses/` folder are copied too, for fonts and other assets.
 
-## 6. macOS signing
-
-1. Build the `.app` with its `Info.plist` and icon.
-2. Sign it with `codesign`, using the hardened runtime and a secure timestamp.
-3. Send it to Apple with `xcrun notarytool submit --wait`.
-4. Attach the result with `xcrun stapler staple`, so it opens without an internet connection.
-
-This needs Apple's command line tools and a paid Apple Developer membership, which the game's developer provides. The project stores only the names of the signing identity and of the credentials profile. The credentials themselves stay in the system keychain, where the developer places them with `xcrun notarytool store-credentials`.
-
-If no identity is set, the app is signed only for local use, and the export warns that other Macs will block it. If Apple rejects the app, its log is shown.
-
-## 7. Games with C++ modules
+## 6. Games with C++ modules
 
 Such a game builds its own Whippet (DEC-038). `mutt_add_game` registers it, so exporting from `my_game_editor` uses the matching release build. If that build is missing or older than the module's source, the export stops and names the command that builds it.
 
-## 8. Tests
+## 7. Tests
 
 - Exports with an archive and with loose files both pass `--check` and give the same results in a scripted 600-frame run.
 - The exported game runs after the project folder is renamed.
@@ -135,9 +120,8 @@ Such a game builds its own Whippet (DEC-038). `mutt_add_game` registers it, so e
 - A missing asset, a failed step, and a full disk leave the previous export intact.
 - An asset used only through `alwaysInclude` is present, and an unused one is left out and listed.
 - A truncated archive gives an error, not a crash.
-- By hand: a signed and notarized game opens on a clean Mac.
 
-## 9. Requirements owned
+## 8. Requirements owned
 
 | Requirement | Where |
 |---|---|
@@ -147,4 +131,3 @@ Such a game builds its own Whippet (DEC-038). `mutt_add_game` registers it, so e
 | BLD-003 | §4 |
 | BLD-004 | §4, §5 |
 | BLD-005 | §3.1 |
-| BLD-007 | §6 |

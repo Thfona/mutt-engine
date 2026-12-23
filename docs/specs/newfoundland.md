@@ -7,7 +7,7 @@
 | Depends on | Basenji, Beagle |
 | Third-party | SDL3 (private) |
 
-Newfoundland is the engine's only route to the operating system: windows, device events, files, and clocks. The breed works on land and in water, and this module works on Windows, Linux, and macOS.
+Newfoundland is the engine's only route to the operating system: windows, device events, files, and clocks. The breed works on land and in water, and this module works on Windows and Linux.
 
 ## 1. Interface
 

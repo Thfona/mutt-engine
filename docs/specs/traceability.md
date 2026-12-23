@@ -6,7 +6,7 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS_v1.0.md) is owned by
 
 | Module | M0 | M1 | M2 | M3 | Later | Total |
 |---|---|---|---|---|---|---|
-| [Mutt (architecture)](mutt.md) | 14 | 0 | 2 | 1 | 0 | 17 |
+| [Mutt (architecture)](mutt.md) | 14 | 0 | 1 | 1 | 0 | 16 |
 | [Basenji](basenji.md) | 1 | 0 | 2 | 0 | 0 | 3 |
 | [Beagle](beagle.md) | 2 | 1 | 2 | 0 | 0 | 5 |
 | [Newfoundland](newfoundland.md) | 1 | 0 | 0 | 0 | 0 | 1 |
@@ -23,11 +23,11 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS_v1.0.md) is owned by
 | [Basset](basset.md) | 0 | 0 | 9 | 1 | 0 | 10 |
 | [Papillon](papillon.md) | 0 | 0 | 8 | 2 | 0 | 10 |
 | [Bloodhound](bloodhound.md) | 0 | 0 | 0 | 2 | 0 | 2 |
-| [Bernard](bernard.md) | 0 | 0 | 7 | 0 | 0 | 7 |
+| [Bernard](bernard.md) | 0 | 0 | 6 | 0 | 0 | 6 |
 | [Whippet](whippet.md) | 1 | 0 | 0 | 0 | 0 | 1 |
 | [Shepherd](shepherd.md) | 0 | 23 | 3 | 0 | 0 | 26 |
 | [Terrier](terrier.md) | 6 | 0 | 0 | 0 | 0 | 6 |
-| **Total** | 128 | 39 | 63 | 14 | 6 | 250 |
+| **Total** | 128 | 39 | 61 | 14 | 6 | 248 |
 
 ## M0
 
@@ -211,7 +211,6 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS_v1.0.md) is owned by
 | Requirement | Title | Module |
 |---|---|---|
 | SER-002 | Native Executables | [Bernard](bernard.md) |
-| SER-007 | macOS Verification | [Mutt (architecture)](mutt.md) |
 | TEC-009 | Audio Library | [Basset](basset.md) |
 | ARC-006* | Selective Multithreading | [Basenji](basenji.md) |
 | ARC-008* | Background Tasks | [Basenji](basenji.md) |
@@ -270,7 +269,6 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS_v1.0.md) is owned by
 | BLD-003 | Native Distribution | [Bernard](bernard.md) |
 | BLD-004 | Runtime Dependencies | [Bernard](bernard.md) |
 | BLD-005 | Asset Distribution | [Bernard](bernard.md) |
-| BLD-007 | macOS Signing and Notarization | [Bernard](bernard.md) |
 | NFR-005* | Resource Efficiency | [Greyhound](greyhound.md) |
 | NFR-009 | Documentation | [Mutt (architecture)](mutt.md) |
 
@@ -306,4 +304,4 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS_v1.0.md) is owned by
 
 ## Retired requirements
 
-These IDs were merged into others and have no owner: TEC-007, OBJ-018, REN-010, REN-011, PHY-001, DBG-003, DBG-007.
+These IDs were merged into others or withdrawn, and have no owner: SER-007, TEC-007, OBJ-018, REN-010, REN-011, PHY-001, DBG-003, DBG-007, BLD-007.

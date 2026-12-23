@@ -27,7 +27,7 @@ Four rules apply from M0, because the effects planned for M3 depend on them:
 3. **Drawing always goes to a given target**, which has its own size and pixel format, and never assumes the window. SDL_GPU fixes the target's format when a pipeline is created, so pipelines are looked up by shader, blend mode, and target format. Full-screen effects and lighting draw to a texture first.
 4. **Shaders are created from data.** `GpuDevice` receives the compiled code for its platform and the number of samplers and uniform buffers, which SDL_GPU requires. SDL_shadercross can write these numbers as JSON. The engine's own shaders are embedded, but they take the same path that shaders from a game will take.
 
-SDL_GPU runs on Direct3D 12 or Vulkan on Windows, Vulkan on Linux, and Metal on macOS. A command-line option can force a backend. If none works, the program reports it and exits.
+SDL_GPU runs on Direct3D 12 or Vulkan on Windows, and Vulkan on Linux. A command-line option can force a backend. If none works, the program reports it and exits.
 
 ## 2. Textures and sprites
 
@@ -98,9 +98,8 @@ Engine shaders are written in HLSL and compiled during the build by SDL_shadercr
 |---|---|
 | DXIL | Direct3D 12 |
 | SPIR-V | Vulkan |
-| MSL | Metal |
 
-Every build produces all three formats and embeds them in the library. SDL_shadercross is a build tool and does not ship with games. MSL output is compiled on macOS CI from M0 but first drawn with in M2.
+Every build produces both formats and embeds them in the library. SDL_shadercross is a build tool and does not ship with games.
 
 ## 6. Performance
 

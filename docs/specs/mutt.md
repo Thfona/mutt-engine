@@ -287,7 +287,7 @@ Fitting the game to different window shapes is described in [dalmatian.md §7.5]
 
 Two entries join `name` at the top of the project file:
 
-- `identifier`, such as `"com.example.goodboy"`, names the player's data folder and the macOS app. It should never change after release, or players would lose their saves. If it is missing, it is made from `name`, and export asks for it.
+- `identifier`, such as `"com.example.goodboy"`, names the player's data folder. It should never change after release, or players would lose their saves. If it is missing, it is made from `name`, and export asks for it.
 - `saveVersion` is a whole number, 1 by default. The game raises it when the content of its [saves](labrador.md#44-m2-save-data) changes.
 
 ## 7. Build
@@ -320,12 +320,7 @@ Dependencies are fetched with `FetchContent`, pinned by exact version and SHA-25
 
 The SDL_shadercross commit also fixes the versions of everything it needs, through its submodules and its download script.
 
-| Platform | HLSL compiler (DXC) |
-|---|---|
-| Windows, Linux | Prebuilt v1.9.2602, fetched by SDL_shadercross's own script, which checks its SHA-256 hash |
-| macOS | Built from the submodule. This is slow, so CI caches the result by commit |
-
-SPIRV-Cross is built from its submodule on every platform. The tool is built once as a separate CMake project, and is not rebuilt when engine code changes. Setting `MUTT_SHADERCROSS` to an existing `shadercross` program skips building it.
+The HLSL compiler (DXC) is the prebuilt v1.9.2602, fetched by SDL_shadercross's own script, which checks its SHA-256 hash. SPIRV-Cross is built from its submodule on every platform. The tool is built once as a separate CMake project, and is not rebuilt when engine code changes. Setting `MUTT_SHADERCROSS` to an existing `shadercross` program skips building it.
 
 ### 7.2 Build types
 
@@ -344,14 +339,14 @@ From M1, `cmake --install` produces a copy of the engine that a game's own CMake
 
 Every change runs the following:
 
-| Job | Windows | Linux | macOS |
-|---|---|---|---|
-| Build development and release | Yes | Yes | Yes |
-| Build with the editor excluded | No | Yes | No |
-| Run tests | Yes | Yes | From M2 |
-| Compare reference images | Yes | Yes | From M2 |
-| Thread and address sanitizers | No | Yes | No |
-| Public header check | No | Yes | No |
+| Job | Windows | Linux |
+|---|---|---|
+| Build development and release | Yes | Yes |
+| Build with the editor excluded | No | Yes |
+| Run tests | Yes | Yes |
+| Compare reference images | Yes | Yes |
+| Thread and address sanitizers | No | Yes |
+| Public header check | No | Yes |
 
 CI machines have no GPU, so image tests use a software renderer:
 
@@ -372,7 +367,7 @@ Each stage leaves something that runs. Modules within a stage can be built in pa
 
 | Stage | Modules | Result |
 |---|---|---|
-| 1 | CMake, CI, Catch2, Basenji, Beagle, the shader compiler | Tests run on every platform; a test shader compiles to all three formats, and a small SDL program opens a GPU device in CI |
+| 1 | CMake, CI, Catch2, Basenji, Beagle, the shader compiler | Tests run on every platform; a test shader compiles to DXIL and SPIR-V, and a small SDL program opens a GPU device in CI |
 | 2 | Newfoundland, Collie | A window opens; registered values survive a JSON round trip |
 | 3 | Labrador, then Corgi, then Greyhound, with Terrier's headless engine | A scene loads and runs its lifecycle without a window |
 | 4 | Dalmatian, Boxer, Vizsla, Husky | A scripted sprite moves, collides, and responds to input |
@@ -380,7 +375,7 @@ Each stage leaves something that runs. Modules within a stage can be built in pa
 
 Some M0 rules exist only because later milestones depend on them, so nothing in M0 fails if they are missed. They are in [§2.3](#23-edit-mode), [dalmatian.md §1](dalmatian.md#1-layers-of-the-design), [dachshund.md §3](dachshund.md#3-drawing), and [corgi.md §1](corgi.md#1-object-model).
 
-Two parts carry the most risk and deserve an early prototype: compiling HLSL for all three platforms, and the character controller moving over tiles.
+Two parts carry the most risk and deserve an early prototype: compiling HLSL for both platforms, and the character controller moving over tiles.
 
 ### 8.2 M1
 
@@ -405,9 +400,7 @@ Undo is built first on purpose. Adding it after the panels exist would mean rewr
 | 4 | Input contexts, rebinding, gamepad connection, focus, UI | Menus work with mouse and gamepad |
 | 5 | Audio, coroutines, animation states and events, saves | All parts of the sample game exist |
 | 6 | Prefab editing, crash recovery, custom controls, UI editing, profiling | The sample game is built in the editor |
-| 7 | Archives, export, licences, macOS signing, user manual | The M2 exit test |
-
-macOS should be tested from stage 1, not left for stage 7. Metal is first used here, and problems with it could affect the renderer's design.
+| 7 | Archives, export, licences, user manual | The M2 exit test |
 
 ### 8.4 User manual
 
@@ -428,7 +421,6 @@ It is plain Markdown in the repository, with no website in M2 (DEC-064). A test 
 |---|---|
 | SER-001 | §7.3, checked by the M0 sample |
 | SER-003 | §2: features are optional modules, checked by the M3 samples |
-| SER-007 | §7.3 |
 | TEC-001 | §1 |
 | TEC-005 | §7 |
 | TEC-006 | §5.3 |

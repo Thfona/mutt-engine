@@ -5,10 +5,10 @@
 |---|---|
 | Document | Software Requirements Specification |
 | Project | 2D Game Engine |
-| Version | 1.6 |
+| Version | 1.7 |
 | Status | Approved for M0 to M2; later milestones in draft |
 | Last updated | December 22, 2026 |
-| Target platforms | Windows, Linux, macOS |
+| Target platforms | Windows, Linux |
 
 ---
 
@@ -73,18 +73,17 @@ Each requirement is assigned to the milestone in which it must first be verified
 |---|---|---|---|---|---|
 | M0 | Runtime | A Lua-scripted platformer level runs from a hand-written scene file on Windows and Linux. | 121 | 7 | 0 |
 | M1 | Editor core | The same level is built entirely in the editor, with undo, play mode, and saving. | 25 | 14 | 0 |
-| M2 | Shippable | A small complete game with UI, audio, saves, and prefabs is exported and runs on clean Windows, Linux, and macOS machines. | 34 | 29 | 0 |
+| M2 | Shippable | A small complete game with UI, audio, saves, and prefabs is exported and runs on clean Windows and Linux machines. | 32 | 29 | 0 |
 | M3 | Breadth | An RPG or strategy sample adds Tiled import, pathfinding, and lighting. | 1 | 13 | 0 |
 | Later | Unscheduled | Not assigned to a release. | 0 | 0 | 6 |
 
 ## 1.7 Platform Coverage by Milestone
 
-| Milestone | Windows | Linux | macOS |
-|---|---|---|---|
-| M0 and M1 | Verified | Verified | Compiled by automated builds, not verified |
-| M2 onward | Verified | Verified | Verified |
+| Milestone | Windows | Linux |
+|---|---|---|
+| M0 onward | Verified | Verified |
 
-In this document, "current platforms" means the platforms marked Verified for the milestone being checked. At M2, every M0 and M1 requirement is also verified on macOS, as stated in SER-007.
+In this document, "current platforms" means the platforms marked Verified for the milestone being checked.
 
 ## 1.8 Requirement Wording
 
@@ -102,9 +101,9 @@ In this document, "current platforms" means the platforms marked Verified for th
 - Status: Confirmed
 - Milestone: M0
 
-The engine shall support development and execution of games on Windows, Linux, and macOS.
+The engine shall support development and execution of games on Windows and Linux.
 
-*Verification:* The M0 sample game starts and is completable on Windows and Linux. macOS is covered by SER-007.
+*Verification:* The M0 sample game starts and is completable on Windows and Linux.
 
 **SER-002 — Native Executables**
 
@@ -158,13 +157,9 @@ The engine architecture shall separate editor functionality from runtime functio
 
 **SER-007 — macOS Verification**
 
-- Priority: Must
-- Status: Confirmed
-- Milestone: M2
+- Status: Retired
 
-The engine, editor, and exported games shall meet all M0, M1, and M2 Must requirements on macOS by the end of M2. Until then, all engine code shall compile for macOS.
-
-*Verification:* The M0 and M1 exit tests and the automated test suite pass on a Mac. From M0 onward, automated macOS builds succeed.
+Withdrawn. macOS is no longer a target platform (DEC-069).
 
 ---
 
@@ -254,7 +249,7 @@ Every third-party dependency shall be pinned to an exact version in the build co
 
 The engine shall use the SDL3 version of SDL_mixer for audio decoding and mixing, pinned to an exact version under TEC-008.
 
-*Verification:* The audio tests pass on all three platforms against the pinned SDL_mixer version.
+*Verification:* The audio tests pass on all current platforms against the pinned SDL_mixer version.
 
 **TEC-010 — Editor UI Framework**
 
@@ -1532,7 +1527,7 @@ The engine could support a configurable chain of post-processing effects.
 
 The engine shall render through SDL_GPU, behind an engine-owned 2D renderer interface.
 
-*Verification:* The renderer runs on Direct3D 12 or Vulkan on Windows, Vulkan on Linux, and, from M2, Metal on macOS.
+*Verification:* The renderer runs on Direct3D 12 or Vulkan on Windows, and Vulkan on Linux.
 
 **REN-028 — Shader Compilation**
 
@@ -1542,7 +1537,7 @@ The engine shall render through SDL_GPU, behind an engine-owned 2D renderer inte
 
 Engine shaders shall be authored in HLSL and compiled at build time to every format required by the supported platforms.
 
-*Verification:* A clean build produces every shader format from the HLSL sources, and each format loads on its platform once that platform is verified.
+*Verification:* A clean build produces every shader format from the HLSL sources, and each format loads on its platform.
 
 **REN-029 — Custom Shader Import**
 
@@ -1870,7 +1865,7 @@ The input system should support prioritization or consumption of input events by
 
 The engine shall support playing sound effects and music.
 
-*Verification:* Sound effects and music play on all three platforms.
+*Verification:* Sound effects and music play on all current platforms.
 
 **AUD-002 — Multiple Audio Sources**
 
@@ -2604,17 +2599,13 @@ The distribution process shall include or package all assets required for the ga
 
 The project should support automated builds for its target platforms through CI/CD.
 
-*Verification:* Every change is built on all three platforms and tested on all current platforms.
+*Verification:* Every change is built and tested on all current platforms.
 
 **BLD-007 — macOS Signing and Notarization**
 
-- Priority: Must
-- Status: Confirmed
-- Milestone: M2
+- Status: Retired
 
-The export process shall support signing and notarizing macOS builds using credentials supplied by the game developer.
-
-*Verification:* A signed and notarized game opens on a clean Mac without a security override.
+Withdrawn. macOS is no longer a target platform (DEC-069).
 
 ---
 
@@ -2646,7 +2637,7 @@ The project shall provide integration tests for interactions between major engin
 - Status: Confirmed
 - Milestone: M0
 
-The engine shall be tested on Windows, Linux, and macOS.
+The engine shall be tested on Windows and Linux.
 
 *Verification:* The full automated suite passes on all current platforms before each milestone is completed.
 
@@ -2830,11 +2821,17 @@ Console platform support is not part of the current target platform requirements
 
 The engine is not intended to replace dedicated animation authoring applications. Configuring sprite animation clips in the editor remains in scope.
 
+**SCP-008 — macOS**
+
+- Status: Deferred
+
+macOS is not a target platform for the engine, the editor, or exported games.
+
 ---
 
 # 24. Decisions Register
 
-Confirmed decisions are settled. Proposed decisions are the working assumption until reviewed. Open decisions must be resolved before the milestone shown.
+Confirmed decisions are settled. Proposed decisions are the working assumption until reviewed. Open decisions must be resolved before the milestone shown. Retired decisions no longer apply.
 
 | ID | Decision | Resolution or candidates | Status | Needed by |
 |---|---|---|---|---|
@@ -2859,8 +2856,8 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-019 | Script state on hot reload | Restart the script and keep Inspector-exposed properties | Confirmed | M1 |
 | DEC-020 | Cross-platform export | Current platform only at first | Confirmed | M2 |
 | DEC-021 | JSON library | nlohmann/json, used only inside the reflection module | Confirmed | M0 |
-| DEC-022 | macOS testing | macOS is compiled from M0 and verified in M2 | Confirmed | M0 |
-| DEC-023 | Mac hardware | Own, borrowed, or rented Mac | Open | M2 |
+| DEC-022 | macOS testing | Withdrawn, see DEC-069 | Retired | |
+| DEC-023 | Mac hardware | Withdrawn, see DEC-069 | Retired | |
 | DEC-024 | World axis direction | X points right and Y points up | Confirmed | M0 |
 | DEC-025 | World units and angles | One world unit is one metre in physics. Angles are in degrees, counterclockwise, in properties, files, and Lua | Confirmed | M0 |
 | DEC-026 | Image decoding | SDL's built-in PNG loader, which requires SDL 3.4.0 or later | Confirmed | M0 |
@@ -2896,7 +2893,7 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-056 | Persistent object duplicates | Loading a scene skips a persistent object that still exists | Confirmed | M2 |
 | DEC-057 | Save files | Readable JSON with a backup, not encrypted | Confirmed | M2 |
 | DEC-058 | Archive format | One file, without compression or encryption | Confirmed | M2 |
-| DEC-059 | Supported systems | Windows 10 22H2 or later, 64-bit Linux with glibc 2.39 or later, and macOS 14 or later on Apple silicon | Confirmed | M2 |
+| DEC-059 | Supported systems | Windows 10 22H2 or later, and 64-bit Linux with glibc 2.39 or later | Confirmed | M2 |
 | DEC-060 | Library linking | Exported games link their libraries statically into one program file | Confirmed | M2 |
 | DEC-061 | Tilemap storage | Text that groups repeated tiles. The scene and prefab formats become version 2 | Confirmed | M2 |
 | DEC-062 | One-way platforms | Characters use a separate collision bit and query. To be prototyped before the rest of the platform work | Confirmed | M2 |
@@ -2906,6 +2903,7 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-066 | Windows signing | Exported Windows games are not signed by the engine in M2 | Confirmed | M2 |
 | DEC-067 | Color blending | Colors are tinted, filtered, and blended as stored, in sRGB, without converting to linear light | Confirmed | M0 |
 | DEC-068 | Top-down characters | A character controller setting turns off ground detection, slope handling, and one-way platforms | Confirmed | M2 |
+| DEC-069 | Target platforms | Windows and Linux. macOS support is removed, including Metal shaders, signing, and notarization | Confirmed | M0 |
 
 ---
 
@@ -2967,7 +2965,7 @@ The following decisions have been explicitly confirmed:
 | Scene organization | Hierarchical scene tree |
 | Component communication | Direct references + stable handles + typed events |
 | Development workflow | Visual editor + scripting |
-| Target platforms | Windows, Linux, macOS |
+| Target platforms | Windows, Linux |
 | Asset approach | External assets |
 | Multithreading approach | Selective |
 | Rendering backend | SDL_GPU |
@@ -2989,18 +2987,23 @@ The following decisions have been explicitly confirmed:
 | JSON library | nlohmann/json |
 | C++ error handling | Result values; no exceptions across module boundaries |
 | C++ game modules | Linked at build time |
-| macOS | Compiled from M0, verified in M2 |
-| Supported systems | Windows 10 22H2, Linux with glibc 2.39, and macOS 14 on Apple silicon, or later |
+| Supported systems | Windows 10 22H2 and Linux with glibc 2.39, or later |
 | Save files | Readable JSON with a backup |
 | Delivery | Milestones M0 to M3 |
 
 **Important:** The confirmed decisions above establish the project's direction. They do not mean every associated feature has already been fully specified or implemented.
 
-All M0, M1, and M2 requirements are confirmed, and so are their decisions, except DEC-023. Changes to them follow Section 25.3. Requirements for later milestones should be reviewed and confirmed before each milestone starts. DEC-023 must be resolved before M2 verification begins.
+All M0, M1, and M2 requirements are confirmed, and so are their decisions. Changes to them follow Section 25.3. Requirements for later milestones should be reviewed and confirmed before each milestone starts.
 
 ---
 
 # 27. Revision History
+
+## Version 1.7
+
+- Removed macOS as a target platform (DEC-069), and added scope exclusion SCP-008.
+- Retired SER-007 and BLD-007, along with DEC-022 and DEC-023, which only concerned macOS.
+- Updated the M2 exit test, the platform coverage table in Section 1.7, SER-001, TEC-009, REN-027, REN-028, AUD-001, BLD-006, TST-003, DEC-059, and the baseline in Section 26 to match.
 
 ## Version 1.6
 
