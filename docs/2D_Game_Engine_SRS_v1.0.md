@@ -5,8 +5,8 @@
 |---|---|
 | Document | Software Requirements Specification |
 | Project | 2D Game Engine |
-| Version | 1.3 |
-| Status | Approved for M0; later milestones in draft |
+| Version | 1.4 |
+| Status | Approved for M0 and M1; later milestones in draft |
 | Last updated | December 22, 2026 |
 | Target platforms | Windows, Linux, macOS |
 
@@ -485,7 +485,7 @@ Components shall expose configurable properties that can be inspected, modified,
 **OBJ-012 — Component Dependencies**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The engine should let a component declare the components it requires. Adding a component should add its missing requirements, and removing a component that others require should be refused with an explanation.
@@ -643,7 +643,7 @@ A GameObject's world transform shall be calculated from its local transform and 
 **SCN-007 — Reparenting**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The engine should allow GameObjects to be reparented at runtime and in the editor.
@@ -653,7 +653,7 @@ The engine should allow GameObjects to be reparented at runtime and in the edito
 **SCN-008 — Reparenting Transform Behavior**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 Reparenting should preserve the world-space transform by default, with an option to preserve the local-space transform instead.
@@ -793,7 +793,7 @@ The project shall provide a dedicated visual editor for creating, configuring, a
 **EDT-002 — Shared Engine APIs**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The editor shall use the same underlying engine APIs and data models as the runtime.
@@ -803,7 +803,7 @@ The editor shall use the same underlying engine APIs and data models as the runt
 **EDT-003 — Scene Viewport**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The editor shall provide a visual viewport for viewing and manipulating scenes.
@@ -813,7 +813,7 @@ The editor shall provide a visual viewport for viewing and manipulating scenes.
 **EDT-004 — Scene Hierarchy Panel**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The editor shall provide a panel displaying the GameObject hierarchy of the current scene.
@@ -823,7 +823,7 @@ The editor shall provide a panel displaying the GameObject hierarchy of the curr
 **EDT-005 — Inspector Panel**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The editor shall provide an Inspector for viewing and editing selected GameObjects and their components.
@@ -833,7 +833,7 @@ The editor shall provide an Inspector for viewing and editing selected GameObjec
 **EDT-006 — Asset Browser**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The editor shall provide an interface for browsing and organizing project assets.
@@ -843,7 +843,7 @@ The editor shall provide an interface for browsing and organizing project assets
 **EDT-007 — GameObject Editing**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The editor shall allow users to create, rename, configure, and delete GameObjects.
@@ -853,7 +853,7 @@ The editor shall allow users to create, rename, configure, and delete GameObject
 **EDT-008 — Component Editing**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The editor shall allow users to add, remove, and configure components.
@@ -863,7 +863,7 @@ The editor shall allow users to add, remove, and configure components.
 **EDT-009 — Transform Manipulation**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The editor shall provide visual tools for manipulating GameObject transforms.
@@ -875,7 +875,7 @@ The editor shall provide visual tools for manipulating GameObject transforms.
 **EDT-010 — Play Mode**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The editor shall allow users to execute the current game or scene directly from the editor.
@@ -885,7 +885,7 @@ The editor shall allow users to execute the current game or scene directly from 
 **EDT-011 — Pause and Resume**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The editor shall allow runtime execution to be paused and resumed.
@@ -895,7 +895,7 @@ The editor shall allow runtime execution to be paused and resumed.
 **EDT-012 — Stop Execution**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The editor shall allow runtime execution to be stopped.
@@ -905,7 +905,7 @@ The editor shall allow runtime execution to be stopped.
 **EDT-013 — Runtime Inspection**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The editor should provide inspection of GameObjects and components during runtime.
@@ -937,7 +937,7 @@ Component properties shall be declared through explicit C++ registration. A sing
 **EDT-016 — Property Editing**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The editor shall allow supported component properties to be modified through appropriate Inspector controls.
@@ -947,7 +947,7 @@ The editor shall allow supported component properties to be modified through app
 **EDT-017 — Property Validation**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The engine shall support validation of editable component properties.
@@ -969,7 +969,7 @@ The editor should support custom Inspector controls for specialized property typ
 **EDT-019 — Undo and Redo**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 Every editor operation that changes a scene, prefab, or project asset setting shall be undoable and redoable.
@@ -979,7 +979,7 @@ Every editor operation that changes a scene, prefab, or project asset setting sh
 **EDT-020 — Project Management**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The editor shall support creating projects, opening projects, and editing project settings.
@@ -989,7 +989,7 @@ The editor shall support creating projects, opening projects, and editing projec
 **EDT-021 — Selection and Duplication**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The editor shall support multi-selection, copy, paste, and duplication of GameObjects, including their children.
@@ -999,7 +999,7 @@ The editor shall support multi-selection, copy, paste, and duplication of GameOb
 **EDT-022 — Snapping**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The transform tools should support snapping to a configurable grid and rotation increment.
@@ -1019,7 +1019,7 @@ The editor should save recovery data periodically and offer to restore it after 
 **EDT-024 — Tilemap Painting**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The editor shall provide tools for painting, erasing, and filling tiles on a tilemap layer.
@@ -1123,7 +1123,7 @@ The engine shall expose controlled bindings for supported engine functionality.
 **SCR-008 — Script Properties**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 Scripts shall be able to expose configurable properties to the editor Inspector.
@@ -1143,7 +1143,7 @@ The engine shall report script errors through the logging and debugging systems,
 **SCR-010 — Script Hot Reloading**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The engine should support reloading scripts without restarting the editor.
@@ -1259,10 +1259,10 @@ The renderer shall combine compatible sprites into shared draw calls without cha
 **REN-035 — Automatic Texture Packing**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
-The engine should pack small images into shared textures on import, without requiring developers to build texture atlases by hand.
+The engine should automatically pack small images into shared textures when they are loaded, without requiring developers to build texture atlases by hand.
 
 *Verification:* 10,000 overlapping sprites using 64 small images in mixed order use fewer than 10 draw calls.
 
@@ -1405,7 +1405,7 @@ The engine shall support tile-based maps in addition to individually placed spri
 **REN-015 — Multiple Tilemap Layers**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The engine should support multiple tilemap layers.
@@ -1637,7 +1637,7 @@ Collision and trigger interactions shall be exposed through engine-level events.
 **PHY-009 — Physics Materials**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The physics system should support configurable material properties such as friction and restitution.
@@ -2227,7 +2227,7 @@ The engine should support optional asset packaging or archives for game distribu
 **RES-011 — Asset Validation**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The engine should detect missing, invalid, or incompatible assets and report meaningful errors.
@@ -2237,7 +2237,7 @@ The engine should detect missing, invalid, or incompatible assets and report mea
 **RES-012 — Asset Import Settings**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 Each imported asset shall have a stable identifier and persistent import settings stored alongside it in the project.
@@ -2247,7 +2247,7 @@ Each imported asset shall have a stable identifier and persistent import setting
 **RES-013 — Reimport on Change**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The editor should detect changed source assets and reimport them without a restart.
@@ -2341,7 +2341,7 @@ The engine shall provide mechanisms for games to persist and restore runtime gam
 **DAT-009 — Format Independence**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The engine's serialization interfaces should be independent of the underlying serialization format.
@@ -2499,7 +2499,7 @@ Merged into PHY-017.
 **DBG-004 — Runtime Statistics**
 
 - Priority: Should
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The editor should display relevant runtime performance statistics.
@@ -2753,7 +2753,7 @@ An error in a gameplay script shall not terminate the editor or the game process
 **NFR-007 — Data Integrity**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 Writing a scene, prefab, or save file shall never leave a partially written file in place of a valid one. Invalid files shall be rejected with an error rather than partially loaded.
@@ -2765,7 +2765,7 @@ Writing a scene, prefab, or save file shall never leave a partially written file
 **NFR-008 — Editor Usability**
 
 - Priority: Must
-- Status: Proposed
+- Status: Confirmed
 - Milestone: M1
 
 The visual editor shall provide an accessible workflow for common game development tasks without requiring users to implement everything through C++.
@@ -2845,9 +2845,9 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-005 | Editor UI framework | Dear ImGui with docking | Confirmed | M1 |
 | DEC-006 | Prefab semantics | Format supports overrides and nesting from the start; overrides in M2, nesting in M3 | Confirmed | M0 |
 | DEC-007 | Component lifecycle | Contract in OBJ-019 | Confirmed | M0 |
-| DEC-008 | Component dependencies | Add missing requirements automatically; refuse unsafe removal | Proposed | M1 |
+| DEC-008 | Component dependencies | Add missing requirements automatically; refuse unsafe removal | Confirmed | M1 |
 | DEC-009 | System scheduling | Frame order in RUN-004 | Confirmed | M0 |
-| DEC-010 | Scene reparenting | Preserve world transform by default | Proposed | M1 |
+| DEC-010 | Scene reparenting | Preserve world transform by default | Confirmed | M1 |
 | DEC-011 | Coordinate convention | World units, with a project-level pixels-per-unit setting | Confirmed | M0 |
 | DEC-012 | Test framework | Catch2 | Confirmed | M0 |
 | DEC-013 | C++ standard | C++20 | Confirmed | M0 |
@@ -2874,6 +2874,18 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-034 | C++ error handling | Result values between modules, with no exceptions crossing a module boundary. Lua is compiled as C++ | Confirmed | M0 |
 | DEC-035 | Script globals | Scripts cannot create or change global variables, and share code through require | Confirmed | M0 |
 | DEC-036 | C++ game modules | Linked at build time, not loaded as plugins | Confirmed | M0 |
+| DEC-037 | Open scenes | The editor has one scene open at a time | Confirmed | M1 |
+| DEC-038 | Editing projects with C++ modules | The game's own CMake project builds an editor that includes its modules. Lua-only games use the standard editor | Confirmed | M1 |
+| DEC-039 | Opening scripts | The system's default program, or a command set in the editor's preferences | Confirmed | M1 |
+| DEC-040 | Texture packing | Small images are packed when loaded, not when imported | Confirmed | M1 |
+| DEC-041 | Script property declaration | An ordered list in the script, so that the Inspector and files keep a fixed order | Confirmed | M1 |
+| DEC-042 | Game code while editing | Game code runs only in play mode. The edited scene is shown without calling lifecycle callbacks, and built-in components must support this from M0 | Confirmed | M0 |
+| DEC-043 | Detecting changed files | The editor compares file sizes and modification times once a second | Confirmed | M1 |
+| DEC-044 | Deleted assets | Moved to a trash folder in the project, and removed for good after 30 days | Confirmed | M1 |
+| DEC-045 | Tileset and animation editing | M1 includes simple editors for both, because SER-004 depends on them | Confirmed | M1 |
+| DEC-046 | Undo history | One history for the project, cleared when another scene is opened | Confirmed | M1 |
+| DEC-047 | Editor windows | Panels dock inside the main window and cannot become separate windows in M1 | Confirmed | M1 |
+| DEC-048 | Renamed layers | The project file keeps the old name as an alias | Confirmed | M1 |
 
 ---
 
@@ -2946,7 +2958,7 @@ The following decisions have been explicitly confirmed:
 | Editor UI framework | Dear ImGui with docking |
 | Reflection | Explicit C++ property registration |
 | Scene and prefab format | JSON, designed for overrides and nesting |
-| Play mode | Runs on a discarded copy of the scene |
+| Play mode | Runs on a discarded copy of the scene. Game code never runs while editing |
 | Script hot reload | Restarts the script, keeping Inspector-exposed properties |
 | Game export | Current platform only at first |
 | Component lifecycle | Callback contract in OBJ-019 |
@@ -2962,11 +2974,18 @@ The following decisions have been explicitly confirmed:
 
 **Important:** The confirmed decisions above establish the project's direction. They do not mean every associated feature has already been fully specified or implemented.
 
-All M0 requirements and decisions are confirmed. Changes to them follow Section 25.3. Requirements for later milestones should be reviewed and confirmed before each milestone starts. DEC-023 must be resolved before M2 verification begins.
+All M0 and M1 requirements and decisions are confirmed. Changes to them follow Section 25.3. Requirements for later milestones should be reviewed and confirmed before each milestone starts. DEC-023 must be resolved before M2 verification begins.
 
 ---
 
 # 27. Revision History
+
+## Version 1.4
+
+- Approved M1. Confirmed its remaining 34 requirements, along with DEC-008 and DEC-010.
+- Added DEC-037 to DEC-048, all confirmed. They settle the points the M1 specifications had left for review. DEC-042 also applies to M0.
+- Changed REN-035 to pack images when they are loaded instead of on import, following DEC-040.
+- Updated the baseline in Section 26 to match.
 
 ## Version 1.3
 

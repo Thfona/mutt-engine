@@ -37,9 +37,19 @@ Text labels are not available until M2, when text rendering arrives.
 
 ## 3. Later milestones
 
-- **Statistics (M1).** Named counters and timers, such as frame time, draw calls, and object count. Modules write them, and Shepherd shows them.
 - **Profiling (M2).** `MUTT_PROFILE_SCOPE("name")` records nested timings. A capture covers a chosen number of frames, with time per phase and per script.
 - **Resource report (M2).** Lists loaded resources with memory use and reference counts, using data from Labrador.
+
+### 3.1 M1: Statistics
+
+```cpp
+MUTT_STAT_COUNT("dalmatian/drawCalls", 1);
+MUTT_STAT_TIME("boxer/step");
+```
+
+Values are collected per frame, and the last 600 frames are kept. M1 provides frame time, time per frame phase, fixed steps, dropped time, draw calls, sprites, texture pages, objects, components, active bodies, and Lua memory. The calls do nothing in release builds.
+
+While playing, only the running game is counted. The editor's own work appears separately, so it does not distort the game's numbers.
 
 ## 4. Tests
 
@@ -54,6 +64,6 @@ Text labels are not available until M2, when text rendering arrives.
 |---|---|
 | DBG-001 | §1 |
 | DBG-002 | §1 and [mutt.md §5.2](mutt.md#52-errors) |
-| DBG-004 | §3, shown by Shepherd |
+| DBG-004 | §3.1, shown by Shepherd |
 | DBG-005 | §3 |
 | DBG-006 | §3 |

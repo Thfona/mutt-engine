@@ -38,9 +38,20 @@ std::unique_ptr<NullPlatform> createNullPlatform();
 - Paths are UTF-8 with forward slashes on every platform.
 - `writeAtomic` writes a temporary file in the same folder, flushes it to disk, then renames it over the target. If the process stops at any point, the old file or the new file is intact.
 - `userDataFolder` returns the platform's folder for the game's saves and logs.
-- `watchFolder` reports changed files in development builds (M1).
 
 SDL provides both parts: `SDL_FlushIO` flushes to disk, and `SDL_RenamePath` replaces the target.
+
+### 3.1 M1: Editor support
+
+| Function | Purpose |
+|---|---|
+| `scanFolder` | Lists files with size and modification time. Labrador uses it to detect changes |
+| `openFileDialog`, `openFolderDialog` | The system's own dialogs. SDL may answer on another thread, so results are passed on as platform events |
+| `openExternally` | Opens a file in its default program |
+| `runCommand` | Starts a program set in the user's preferences, without a shell, so file names cannot run commands |
+| `clipboardText`, `setClipboardText` | System clipboard |
+
+Some Linux systems have no dialog service. If a dialog cannot open, the editor asks for the path in a text field.
 
 ## 4. Tests
 

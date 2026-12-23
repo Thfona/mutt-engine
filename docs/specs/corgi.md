@@ -165,14 +165,46 @@ Both use the same structure. Overrides and nesting are part of version 1, althou
 
 ## 7. Later milestones
 
-- **Component requirements (M1).** Types declare what they need. Adding a component adds its requirements, and removing a required one is refused with the reason.
-- **Reparenting (M1).** Keeps the world transform by default, or the local transform on request.
 - **Prefabs (M2).** Instances store only their overrides. Changing a prefab updates every property that is not overridden.
 - **Persistent objects and background scene loading (M2).** Persistent objects live in a scene of their own that is never unloaded.
 - **Nested prefabs and several loaded scenes (M3).** Loaded scenes share one physics simulation, so their objects can collide.
 
+### 7.1 M1: Component requirements
+
+A type declares what it needs on the same object:
+
+```cpp
+r.component<Animator>("Animator").requires_<SpriteRenderer>();
+```
+
+A script uses `Player.requires = { "Rigidbody" }`.
+
+- Adding a component first adds the missing requirements with default values, including theirs in turn. In the editor this is one undo step.
+- A base type is satisfied by any type derived from it. If it is missing and the base cannot be created itself, the declaration must name a type to add: `requires_<Collider, BoxCollider>()`.
+- Removing a component that another one needs returns an error that names both. Destroying the whole object is always allowed.
+- A circle of requirements is an error at startup.
+- A scene file with a missing requirement still loads. The component is added, with a warning.
+
+`Animator` is the only built-in component with a requirement in M1.
+
+### 7.2 M1: Reparenting
+
+```cpp
+Result<void> setParent(GameObject* parent, Keep keep = Keep::World, int index = -1);
+```
+
+Lua uses `object:setParent(parent, options)`, where `options` can be `{ keepLocal = true, index = 1 }`. Lua counts positions from 1 and C++ from 0. Leaving out the index, or passing -1 in C++, means last.
+
+- The change is immediate. If it makes the object active or inactive, OnEnable or OnDisable runs at once.
+- Keeping the world transform calculates a new local transform. If the new parent has unequal X and Y scale and the object is rotated, an exact result may not exist. The closest one is used, and a warning is logged.
+- Keeping the local transform moves the object in the world. A physics body is then teleported.
+- Moving an object to another scene is part of M3.
+
 ## 8. Tests
 
+- In M1: adding a component adds its requirements, and removing a required one is refused.
+- In M1: world position, rotation, and scale are unchanged after reparenting under a uniformly scaled parent.
+- A world in edit mode draws its objects and calls no lifecycle callbacks.
 - Every OBJ-019 callback fires in the documented order and number, including for inactive objects.
 - An object that destroys itself during its own update is gone by the next frame.
 - Reparenting to a descendant fails. A parent with 1,000 children survives a round trip.
@@ -197,7 +229,7 @@ Both use the same structure. Overrides and nesting are part of version 1, althou
 | OBJ-008 | §1 and [mutt.md §2](mutt.md#2-module-interface) |
 | OBJ-009 | §3 |
 | OBJ-010 | §1 |
-| OBJ-012 | §7 |
+| OBJ-012 | §7.1 |
 | OBJ-013 | §1 |
 | OBJ-014 | §1.1 |
 | OBJ-015 | §4 |
@@ -210,8 +242,8 @@ Both use the same structure. Overrides and nesting are part of version 1, althou
 | SCN-004 | §2 |
 | SCN-005 | §2 |
 | SCN-006 | §2 |
-| SCN-007 | §7 |
-| SCN-008 | §7 |
+| SCN-007 | §7.2 |
+| SCN-008 | §7.2 |
 | SCN-009 | §5 |
 | SCN-010 | §5 |
 | SCN-011 | §5 |

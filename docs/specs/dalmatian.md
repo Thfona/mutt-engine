@@ -108,11 +108,32 @@ These figures are starting estimates. Replace them with measurements once the be
 
 ## 7. Later milestones
 
-- **Texture packing (M1).** Small images are packed into shared textures on import, with borders that stop neighbours bleeding in.
 - **Text (M2).** SDL_ttf shapes UTF-8 text and supplies fallback fonts (DEC-029). Glyphs go through the normal batches.
 - **Camera controls and resolution (M2).** Zoom, rotation, bounds, and smoothing that does not depend on frame rate. The game draws at a reference resolution, then fits the window by letterbox, expand, or integer scaling.
 - **Effects (M3).** Vertical sorting, particles, custom shaders, and point and ambient lights. The editor compiles user shaders on import.
 - **Later.** Camera shake, shadows, normal maps, and post-processing chains.
+
+### 7.1 M1: Texture packing
+
+Small images are copied into shared 2048 × 2048 textures, called pages, when they are loaded (DEC-040). Sprites using different images can then share a draw call. Nothing else changes, because components already refer to a texture and region.
+
+An image is packed if all of these are true:
+
+- It is at most 512 pixels wide and high.
+- Its `wrap` setting is `clamp`.
+- Its `pack` setting is on.
+
+Images with different `filter` settings use separate pages. Each image has a 2-pixel border that repeats its edge, so neighbours never show through.
+
+When an image is unloaded, its space is free again once the whole page is empty. Pages that are less than half full are repacked after a scene change. A reloaded image of the same size is replaced in place, and otherwise gets a new space.
+
+### 7.2 M1: Drawing for the editor
+
+```cpp
+void drawWorld(World&, const View&, RenderTarget&);
+```
+
+This draws a world from any view into a texture, which Shepherd uses for its Scene and Game panels. `View` holds a position, height, and rotation, and does not need a `Camera` component. The renderer also reports what was drawn at a given point, front to back, for selecting objects.
 
 ## 8. Tests
 
@@ -122,6 +143,7 @@ These figures are starting estimates. Replace them with measurements once the be
 - Moving the camera does not change world positions.
 - A followed object moving at constant speed stays still on screen at 144 FPS.
 - The benchmark scene meets the frame time target.
+- In M1: 10,000 overlapping sprites using 64 small images in mixed order use fewer than 10 draw calls, and look the same as without packing.
 
 ## 9. Requirements owned
 
@@ -150,5 +172,5 @@ These figures are starting estimates. Replace them with measurements once the be
 | REN-032 | §7 |
 | REN-033 | §7 |
 | REN-034 | §7 |
-| REN-035 | §2, §7 |
+| REN-035 | §2, §7.1 |
 | NFR-003 | §6 |

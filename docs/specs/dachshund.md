@@ -67,11 +67,20 @@ Boxer offers a `ChainCollider` interface for this, so Dachshund never uses Box2D
 
 ## 5. Later milestones
 
-- **Several layers (M1)** and painting tools in [Shepherd](shepherd.md).
 - **Tile properties (M2).** Custom values readable from Lua.
 - **Large maps (M2).** A 1,000 × 1,000 map meets the frame rate target. Chunks may need a more compact file format.
 - **Tiled import (M3).** Layers and object properties. Tiled uses Y-down, so rows are flipped.
 - **Later.** Animated and isometric tiles.
+
+### 5.1 M1: Several layers
+
+A map with several layers is a parent GameObject with one child per layer, each with its own `Tilemap`. This needs no new component or file format. Each layer has its own tileset, drawing layer, order, and collision layer, and can be switched off like any object. **Add tile layer** in the editor creates the next child with matching cell size.
+
+### 5.2 M1: Editing support
+
+- `setTiles` changes many cells at once and rebuilds outlines once.
+- `cellsInLine`, `cellsInRect`, and `connectedCells` provide the shapes for the [tile tools](shepherd.md#46-tiles).
+- When a tileset's collision data changes, every tilemap using it rebuilds its outlines.
 
 ## 6. Tests
 
@@ -80,13 +89,14 @@ Boxer offers a `ChainCollider` interface for this, so Dachshund never uses Box2D
 - A character and a sliding box cross 100 adjacent tiles at constant speed with no unexpected contacts, including across chunk borders.
 - Outlines are correct for a single tile, an L shape, a ring with a hole, and tiles touching at a corner.
 - Changing a tile updates collision before the next step.
+- In M1: background, main, and foreground layers draw in order.
 
 ## 7. Requirements owned
 
 | Requirement | Where |
 |---|---|
 | REN-014 | §2, §3 |
-| REN-015 | §2, §5 |
+| REN-015 | §2, §5.1 |
 | REN-016 | §1 |
 | REN-017 | §5 |
 | REN-018 | §5 |

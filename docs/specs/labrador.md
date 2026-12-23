@@ -111,12 +111,37 @@ void DalmatianModule::registerLoaders(labrador::AssetManager& assets) {
 
 ## 4. Later milestones
 
-- **Import and reimport (M1).** Imported results are cached in a `.mutt-cache` folder, keyed by the source file's hash and settings. Changed files are reimported and swapped in behind existing references.
 - **Background loading (M2).** `loadAsync` reports progress and completion.
 - **Archives (M2).** `res://` can read from an archive written by [Bernard](bernard.md), with no change to game code.
 - **Save files (M2).** `SaveStore` writes a `Value` to `user://saves/<name>.save` using an atomic write. It carries both the engine's format version and the game's own version number. Lua uses it as `Save.write` and `Save.read`.
 
 Atomic writing itself is available from M0 through Newfoundland. NFR-007 requires it for scenes in M1.
+
+### 4.1 M1: Import and reimport
+
+**Settings.** A loader can name a registered struct for its settings, which the Inspector then shows.
+
+| Texture setting | Default | Meaning |
+|---|---|---|
+| `filter` | `nearest` | `nearest` or `linear` |
+| `wrap` | `clamp` | `clamp` or `repeat` |
+| `pack` | `true` | Allow [texture packing](dalmatian.md#71-m1-texture-packing) |
+
+**Cache.** A loader can offer a slower `import` step that turns a source file into a form that loads faster. Results are stored in `.mutt-cache/imported`, keyed by the source file's hash, its settings, and the loader's version. The cache can be deleted at any time. No M1 asset needs this step, but audio and custom shaders will.
+
+**Detecting changes.** SDL has no way to watch folders, so Shepherd compares file sizes and modification times once a second, and at once when its window gains focus (DEC-043). A file is processed when it has not changed between two checks, so half-written files are not read.
+
+| Change on disk | Response |
+|---|---|
+| Source or `.meta` file changed | Reload the asset |
+| New file | Create its `.meta` file and add it to the index |
+| File and `.meta` moved together | Update the path. References keep working |
+| File removed | References show the placeholder, and a warning lists what used it |
+| `.meta` without its source file | Warning. It is kept, in case the file returns |
+
+**Replacing a loaded asset.** Existing references see the new version from the start of the next frame. Anything built from the old one, such as tile outlines, is told to rebuild. If the new version fails to load, the old one stays, and the error is logged.
+
+**Checking a project.** When a project opens, every reference in its scenes and assets is checked. Missing assets are logged with the file that refers to them.
 
 ## 5. Tests
 
@@ -129,6 +154,8 @@ Atomic writing itself is available from M0 through Newfoundland. NFR-007 require
 - A changed file is picked up the next time the game runs.
 - A release build runs a project from its saved index, and fails with a clear message when there is none.
 - A module outside the engine can add a loader for a new file type.
+- In M1: a changed texture setting is saved and applied. An image saved by another program appears in the open scene.
+- In M1: a reload that fails keeps the old version. A file still being written is not read.
 
 ## 6. Requirements owned
 
@@ -144,8 +171,8 @@ Atomic writing itself is available from M0 through Newfoundland. NFR-007 require
 | RES-007 | §2 |
 | RES-008 | §1 |
 | RES-009 | §1, §4 |
-| RES-011 | §3. The placeholder and error message are ready in M0 |
-| RES-012 | §2, §4 |
-| RES-013 | §4 |
+| RES-011 | §3, §4.1. The placeholder and error message are ready in M0 |
+| RES-012 | §2, §4.1 |
+| RES-013 | §4.1 |
 | DAT-008 | §4 |
 | NFR-007 | §4 and [newfoundland.md §3](newfoundland.md#3-files) |

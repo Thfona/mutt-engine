@@ -6,7 +6,7 @@ These specs describe how the engine will meet the requirements in the [SRS](../2
 |---|---|
 | [mutt.md](mutt.md) | Architecture: dependencies, frame order, threading, conventions, build |
 | The module specs below | What each module does and how it behaves |
-| [lua-api.md](lua-api.md) | Every function and property available to scripts in M0 |
+| [lua-api.md](lua-api.md) | Every function and property available to scripts in M0, and what M1 adds |
 | [traceability.md](traceability.md) | Which module owns each requirement |
 
 ## The pack
@@ -38,14 +38,15 @@ These specs describe how the engine will meet the requirements in the [SRS](../2
 
 ## How firm each spec is
 
-The SRS approves M0 and leaves later milestones in draft. The specs follow that:
+The SRS approves M0 and M1, and leaves later milestones in draft. The specs follow that:
 
 - **M0 behaviour** is specified in enough detail to implement.
-- **M1 to M3 behaviour** appears under "Later milestones" as direction. It should be detailed when its requirements are confirmed.
+- **M1 behaviour** is specified in the same detail, under "Later milestones" in each module and throughout [shepherd.md](shepherd.md).
+- **M2 and M3 behaviour** appears as direction only. It should be detailed when its requirements are confirmed.
 
 ## Decisions behind these specs
 
-These points were open when the specs were first written. All are now confirmed in the SRS Decisions Register, which holds the official wording. This table explains the reasons.
+These points were open when the specs for each milestone were first written. All are now confirmed in the SRS Decisions Register, which holds the official wording. This table explains the reasons.
 
 | Decision | Question | Answer | Reason |
 |---|---|---|---|
@@ -62,6 +63,18 @@ These points were open when the specs were first written. All are now confirmed 
 | DEC-034 | How are errors handled in C++? | Result values between modules, with no exceptions crossing a module boundary. Lua is compiled as C++. | Lua errors then unwind C++ code safely instead of jumping over destructors. |
 | DEC-035 | Can scripts create global variables? | No, assigning one is an error | Catches misspelled variable names. Scripts share code through `require`. |
 | DEC-036 | How are C++ game modules added? | Linked at build time, not loaded as plugins | Avoids a stable binary interface. Lua-only games need no C++ compiler. |
+| DEC-037 | How many scenes can be open at once? | One | Tabs add complexity to undo, play mode, and selection. They can be added later. |
+| DEC-038 | How are projects with C++ modules edited? | Each such game builds its own copy of the editor | Follows from DEC-036. One CMake function creates it. Lua-only games use the standard editor. |
+| DEC-039 | What opens scripts? | The system's default program, or a command set in preferences | Works with any text editor. SCP-003 rules out a built-in one. |
+| DEC-040 | When are textures packed? | When loaded, not when imported | Only images in use take memory, and changing one does not rebuild files. REN-035 was reworded to match. |
+| DEC-041 | How do scripts declare properties? | As an ordered list | Lua does not keep the order of named keys, so the Inspector's order would change at random. |
+| DEC-042 | Does the editor run game code while editing? | No. Only while playing | Prevents scripts from changing or breaking the scene being edited. It also sets [rules for built-in components in M0](mutt.md#23-edit-mode). |
+| DEC-043 | How are changed files noticed? | By checking once a second | SDL cannot watch folders. This works the same on every platform. |
+| DEC-044 | What happens to deleted assets? | They move to a trash folder in the project for 30 days | Makes deletion undoable. |
+| DEC-045 | Does M1 include tileset and animation editing? | Yes, in simple form | No requirement names them, but SER-004 needs a level built using only the editor and scripts, which is impossible without them. |
+| DEC-046 | How is undo history organized? | One history, cleared when another scene opens | Undo always reverses the last thing done. |
+| DEC-047 | Can panels move to separate windows? | Not in M1 | Docking inside one window meets TEC-010. Extra windows need testing on each platform. |
+| DEC-048 | What happens when a layer is renamed? | The old name is kept as an alias | Avoids rewriting every scene file, and can be undone. |
 
 A later choice that the SRS does not cover should be raised here first, then added to the register once it is accepted.
 
