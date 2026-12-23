@@ -8,6 +8,9 @@
 #include <vector>
 
 #include "mutt/dalmatian/view.h"
+#include "mutt/basset/clip_player.h"
+#include "mutt/dalmatian/render_list.h"
+#include "mutt/dalmatian/text.h"
 #include "mutt/shepherd/asset_data.h"
 #include "mutt/shepherd/canvas_tools.h"
 #include "mutt/shepherd/inspection.h"
@@ -60,7 +63,7 @@ public:
     void askToDelete(Session& session);
 
 private:
-    enum class Task { Folder, Scene, Script, Tileset, Clip, Rename };
+    enum class Task { Folder, Scene, Script, Tileset, Clip, States, Rename };
 
     void ask(Session& session, Task task);
     Result<std::string> finishTask(Session& session);
@@ -96,6 +99,7 @@ private:
     const char* opening_ = nullptr;
     Task task_ = Task::Folder;
     std::string name_;
+    // Or the clip of the first animation state.
     std::string image_;
     std::string imageSearch_;
     int size_[2] = {32, 32};
@@ -127,6 +131,8 @@ private:
     bool layers(Session& session, collie::Object& data, bool ordered, std::size_t most);
     bool interactions(collie::Object& data);
     bool inputPage(Session& session, collie::Object& data);
+    bool contexts(Session& session, collie::Object& data);
+    bool audioPage(Session& session, collie::Object& data);
     bool action(const std::string& name, collie::Object& data);
     bool inputChoice(const char* id, std::string& input, vizsla::ActionType type);
 
@@ -135,6 +141,7 @@ private:
     ImGuiID renaming_ = 0;
     std::string newName_;
     std::string search_;
+    std::string context_ = "default";  // whose actions are shown
     std::optional<Recording> recording_;
     bool openRecording_ = false;
 };
@@ -147,10 +154,43 @@ public:
     bool open = false;
 };
 
+// Lets the user hear sounds and see fonts. See docs/specs/shepherd.md §9.5.
+class AssetPreview {
+public:
+    AssetPreview(const newfoundland::Platform& platform, dalmatian::GpuDevice& gpu);
+    ~AssetPreview();
+    AssetPreview(const AssetPreview&) = delete;
+    AssetPreview& operator=(const AssetPreview&) = delete;
+
+    void drawSound(Session& session, const std::string& path);
+    void drawFont(Session& session, const TextureLookup& textures, const std::string& path);
+    // From this time, in seconds.
+    void play(Session& session, const std::string& path, double from = 0.0);
+    bool isPlaying(const std::string& path) const { return player_.isPlaying() && playing_ == path; }
+    void update(double seconds);
+    // Draws the sample text of a font that is shown. Between beginFrame and endFrame of the device only.
+    Result<void> render(Session& session);
+    // Lets go of the assets of a project.
+    void clear();
+
+private:
+    dalmatian::GpuDevice& gpu_;
+    basset::ClipPlayer player_;
+    std::string playing_;
+    std::string sample_;
+    // The same text in three sizes.
+    std::array<dalmatian::TextBlock, 3> lines_;
+    dalmatian::RenderList list_;
+    dalmatian::TextureId texture_ = dalmatian::TextureId::None;
+    dalmatian::PixelSize size_;
+    float pixelsPerPoint_ = 1.0f;
+    bool drawsFont_ = false;
+};
+
 // See docs/specs/shepherd.md §4.4.
 class InspectorPanel {
 public:
-    void draw(Session& session, const TextureLookup& textures);
+    void draw(Session& session, const TextureLookup& textures, AssetPreview& preview);
 
 private:
     void drawObjects(Session& session, const std::vector<Id64>& objects);
@@ -165,7 +205,7 @@ private:
     // The entries of that menu.
     void prefabItems(Session& session, const std::vector<const corgi::PrefabDifference*>& differences);
     void drawInstance(Session& session, const corgi::GameObject& object);
-    void drawAssets(Session& session, const TextureLookup& textures);
+    void drawAssets(Session& session, const TextureLookup& textures, AssetPreview& preview);
 
     PropertyDrawer controls_;
     std::string search_;
@@ -321,6 +361,26 @@ private:
     std::optional<std::size_t> corner_;
 };
 
+// The lists of a file with animation states. See docs/specs/shepherd.md §9.5.
+class StatesEditor {
+public:
+    void draw(Session& session, const std::string& path);
+
+private:
+    void parameters(Session& session, StatesData& data);
+    void states(Session& session, StatesData& data);
+    void transitions(StatesData& data);
+    // Returns whether it changed.
+    bool condition(const StatesData& data, poodle::AnimationStates::Condition& condition);
+
+    std::string path_;
+    labrador::AssetRef<poodle::AnimationStates> loaded_;
+    std::uint32_t version_ = 0;
+    StatesData data_{};
+    std::string search_;
+    const char* change_ = nullptr;  // the name of the command, if there is one in this frame
+};
+
 // Edits animation clips. See docs/specs/shepherd.md §4.7.
 class AnimationPanel {
 public:
@@ -331,6 +391,7 @@ public:
     void deleteFrames(Session& session);
 
 private:
+    bool showsStates(Session& session) const;
     bool load(Session& session);
     void change(Session& session, const std::string& name, ClipData data) const;
     void settings(Session& session);
@@ -340,8 +401,11 @@ private:
     void insert(Session& session, const Rect& region, std::size_t place) const;
     void drop(Session& session, std::size_t place);
 
+    // Or a file with states.
     std::string clip_;
     std::string search_;
+    StatesEditor states_;
+    std::string event_;
     labrador::AssetRef<poodle::Clip> loaded_;
     std::uint32_t loadedVersion_ = 0;
     ClipData data_{};

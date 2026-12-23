@@ -59,6 +59,7 @@ add_custom_target(mutt_shepherd_resources DEPENDS "${MUTT_INTERFACE_FONT_HEADER}
 # The panels. They only show state and send commands.
 set(MUTT_SHEPHERD_UI_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/animation_panel.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/asset_preview.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/assets_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/editor.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/game_panel.cpp"
@@ -72,6 +73,7 @@ set(MUTT_SHEPHERD_UI_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/session.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/settings_windows.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/start_screen.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/states_editor.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/stats_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/tiles_panel.cpp")
 
@@ -135,6 +137,7 @@ if(MUTT_BUILD_TESTS)
       tests/ui_asset_tests.cpp
       tests/ui_canvas_tests.cpp
       tests/ui_control_tests.cpp
+      tests/ui_media_tests.cpp
       tests/ui_prefab_tests.cpp
       tests/ui_tile_tests.cpp
       tests/ui_tests.cpp
@@ -155,6 +158,7 @@ if(MUTT_BUILD_TESTS)
   target_compile_definitions(mutt_shepherd_ui_tests PRIVATE
     MUTT_ENGINE_FONT="${PROJECT_SOURCE_DIR}/modules/dalmatian/resources/Anta-Regular.ttf")
   target_compile_definitions(mutt_shepherd_picture_tests PRIVATE
+    MUTT_ENGINE_FONT="${PROJECT_SOURCE_DIR}/modules/dalmatian/resources/Anta-Regular.ttf"
     MUTT_TUTORIAL_FOLDER="${PROJECT_SOURCE_DIR}/docs/tutorial"
     MUTT_OUTPUT_FOLDER="${CMAKE_BINARY_DIR}/test-output")
 endif()

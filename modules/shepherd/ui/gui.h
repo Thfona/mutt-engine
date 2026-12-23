@@ -83,6 +83,11 @@ void drawGlyph(ImDrawList& list, Glyph glyph, ImVec2 center, float radius, ImU32
 // A text field that reports every change, so that nothing is lost when the user clicks somewhere else.
 bool textField(const char* label, std::string& text, bool multiline = false, const char* hint = nullptr);
 
+// These report a change once the user has finished it, for values that others refer to or that are written to a file at
+// once. Escape gives it up.
+bool finishedText(const char* label, const std::string& text, std::string& changed, const char* hint = nullptr);
+bool finishedNumber(const char* label, double& number, const char* format = "%.3g");
+
 bool beginCombo(const char* label, const char* shown, ImGuiComboFlags flags = 0);
 
 // The search box at the top of a list of choices. It is emptied and gets the keyboard when the list opens.

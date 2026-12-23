@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <initializer_list>
 #include <utility>
 
 #include "panels.h"
@@ -35,6 +36,10 @@ void AnimationPanel::show(std::string clip) {
         selected_.clear();
         time_ = 0.0;
     }
+}
+
+bool AnimationPanel::showsStates(Session& session) const {
+    return session.engine().assets().typeOf(clip_) == poodle::AnimationStates::assetTypeName;
 }
 
 bool AnimationPanel::load(Session& session) {
@@ -86,28 +91,34 @@ void AnimationPanel::deleteFrames(Session& session) {
 
 void AnimationPanel::settings(Session& session) {
     labrador::AssetManager& assets = session.engine().assets();
-    const auto combo = [&](const char* id, const std::string& shown, const char* hint, const char* type,
-                           const auto& choose) {
+    const auto combo = [&](const char* id, const std::string& shown, const char* hint,
+                           std::initializer_list<const char*> types, const auto& choose) {
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
         if (beginCombo(id, shown.empty() ? hint : shown.c_str(), ImGuiComboFlags_HeightLarge)) {
             searchBox(search_);
-            for (const labrador::AssetEntry* entry : assets.entriesOfType(type)) {
-                if (matchesSearch(entry->path, search_) &&
-                    ImGui::Selectable(entry->path.c_str(), entry->path == shown)) {
-                    choose(entry->path);
+            for (const char* type : types) {
+                for (const labrador::AssetEntry* entry : assets.entriesOfType(type)) {
+                    if (matchesSearch(entry->path, search_) &&
+                        ImGui::Selectable(entry->path.c_str(), entry->path == shown)) {
+                        choose(entry->path);
+                    }
                 }
             }
             ImGui::EndCombo();
         }
     };
-    combo("##clip", clip_, "Choose a clip", poodle::Clip::assetTypeName, [&](const std::string& path) { show(path); });
-    ImGui::SetItemTooltip("The clip");
+    combo("##clip", clip_, "Choose a clip", {poodle::Clip::assetTypeName, poodle::AnimationStates::assetTypeName},
+          [&](const std::string& path) { show(path); });
+    ImGui::SetItemTooltip("The clip, or the animation states");
+    if (showsStates(session)) {
+        return;
+    }
     if (!load(session)) {
         ImGui::TextWrapped("%s", clip_.empty() ? "Create clips in the Assets panel." : "This clip could not be loaded.");
         return;
     }
     ImGui::SameLine();
-    combo("##image", loaded_->texture().path(), "Choose an image", dalmatian::Texture::assetTypeName,
+    combo("##image", loaded_->texture().path(), "Choose an image", {dalmatian::Texture::assetTypeName},
           [&](const std::string& path) {
               if (const auto reference = referenceTo(session.document(), path)) {
                   ClipData data = data_;
@@ -150,13 +161,25 @@ void AnimationPanel::settings(Session& session) {
         change(session, "Change Loop", std::move(data));
     }
     ImGui::SetItemTooltip("Whether the clip starts again in the game");
+    if (!selected_.empty()) {
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 9.0f);
+        if (finishedText("##event", data_.frames[selected_.front()].event, event_, "Event")) {
+            ClipData data = data_;
+            for (const std::size_t i : selected_) {
+                data.frames[i].event = event_;
+            }
+            change(session, "Change Event", std::move(data));
+        }
+        ImGui::SetItemTooltip("Scripts receive AnimationEvent with this name when a selected frame begins");
+    }
 }
 
 void AnimationPanel::insert(Session& session, const Rect& region, std::size_t place) const {
     ClipData data = data_;
     place = std::min(place, data.frames.size());
     const double duration = data.frames[place == 0 ? 0 : place - 1].duration;
-    data.frames.insert(data.frames.begin() + static_cast<std::ptrdiff_t>(place), {region, duration});
+    data.frames.insert(data.frames.begin() + static_cast<std::ptrdiff_t>(place), {region, duration, {}});
     change(session, "Add Frame", std::move(data));
 }
 
@@ -291,7 +314,17 @@ void AnimationPanel::timeline(Session& session, const TextureLookup& textures) {
         list.AddRect(low, high, marked ? Colors::selection : i == shown ? Colors::active
                                                                        : ImGui::GetColorU32(ImGuiCol_Border),
                      0.0f, marked ? 2.0f : 1.0f);
-        ImGui::TextDisabled("%.3f s", frame.duration);
+        if (frame.event.empty()) {
+            ImGui::TextDisabled("%.3f s", frame.duration);
+        } else {
+            const ImVec2 text = ImGui::GetCursorScreenPos();
+            const ImVec2 end{low.x + side, text.y + ImGui::GetTextLineHeight()};
+            ImGui::PushClipRect(text, end, true);
+            list.AddText(text, Colors::prefab, frame.event.c_str());
+            ImGui::PopClipRect();
+            ImGui::Dummy({side, ImGui::GetTextLineHeight()});
+            ImGui::SetItemTooltip("%s, %.3f s", frame.event.c_str(), frame.duration);
+        }
         ImGui::EndGroup();
         ImGui::SameLine();
     }
@@ -344,7 +377,9 @@ void AnimationPanel::draw(Session& session, const TextureLookup& textures, doubl
     if (ImGui::Begin("Animation")) {
         focused_ = ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows);
         settings(session);
-        if (loaded_ && loadedVersion_ != 0 && !data_.frames.empty()) {
+        if (showsStates(session)) {
+            states_.draw(session, clip_);
+        } else if (loaded_ && loadedVersion_ != 0 && !data_.frames.empty()) {
             const float unit = ImGui::GetFontSize();
             ImGui::BeginChild("Parts", {unit * 16.0f, 0}, ImGuiChildFlags_Borders | ImGuiChildFlags_ResizeX,
                               ImGuiWindowFlags_HorizontalScrollbar);

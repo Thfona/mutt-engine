@@ -35,6 +35,7 @@ Editor::Editor(newfoundland::Platform& platform, newfoundland::WindowId window, 
       options_(std::move(options)),
       start_(platform, window),
       scene_(gpu),
+      preview_(platform, gpu),
       game_(gpu) {
     beagle::logger().addSink(log_);
     recent_.load(platform_.files(), options_.userFolder);
@@ -80,6 +81,7 @@ void Editor::closeProject() {
         assetsPanel_ = {};  // it holds images of the project
         tilesPanel_ = {};
         animationPanel_ = {};
+        preview_.clear();
         projectSettings_ = {};
         // Until the user has decided about them, the copies of the last session stay.
         if (recovery_ && !recovered_) {
@@ -255,7 +257,9 @@ void Editor::openAsset(const Session::OpenRequest& request) {
     } else if (type == dachshund::Tileset::assetTypeName) {
         tilesPanel_.show(request.path);
         ImGui::SetWindowFocus("Tiles");
-    } else if (type == poodle::Clip::assetTypeName) {
+    } else if (type == basset::AudioClip::assetTypeName) {
+        preview_.play(*session_, request.path);
+    } else if (type == poodle::Clip::assetTypeName || type == poodle::AnimationStates::assetTypeName) {
         animationPanel_.show(request.path);
         ImGui::SetWindowFocus("Animation");
     }
@@ -523,7 +527,7 @@ void Editor::update() {
             arranging_ = 3;
         }
         hierarchy_.draw(*session_);
-        inspector_.draw(*session_, options_.textures);
+        inspector_.draw(*session_, options_.textures, preview_);
         tilesPanel_.draw(*session_, options_.textures, !game_.isFocused() && !openDialog_);
         scene_.draw(*session_, options_.textures);
         game_.draw(*session_, options_.textures);
@@ -531,6 +535,7 @@ void Editor::update() {
         logPanel_.draw(*session_, *log_);
         const std::uint64_t now = platform_.ticksNs();
         const double elapsed = static_cast<double>(now - std::exchange(lastFrame_, now)) * 1e-9;
+        preview_.update(elapsed);
         animationPanel_.draw(*session_, options_.textures, std::min(elapsed, 0.25));
         statsPanel_.draw(*session_, statistics_);
         // Dear ImGui makes the tabs over the next frames. It would show and use the ones that were drawn last.
@@ -575,6 +580,9 @@ void Editor::render() {
     MUTT_STAT_TIME("shepherd/frame");
     if (session_) {
         game_.render(*session_);
+        if (const auto drawn = preview_.render(*session_); !drawn) {
+            beagle::logger().writeRepeating("shepherd.preview", beagle::Severity::Error, "shepherd", drawn.error().text());
+        }
         if (const auto drawn = scene_.render(*session_); !drawn) {
             beagle::logger().writeRepeating("shepherd.draw", beagle::Severity::Error, "shepherd", drawn.error().text());
         }

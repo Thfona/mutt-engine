@@ -87,7 +87,8 @@ void AssetsPanel::ask(Session& session, Task task) {
     problem_.clear();
     image_.clear();
     const auto& selected = session.selectedAssets;
-    if (selected.size() == 1 && session.engine().assets().typeOf(selected.front()) == "Texture") {
+    const char* source = task == Task::States ? poodle::Clip::assetTypeName : dalmatian::Texture::assetTypeName;
+    if (selected.size() == 1 && session.engine().assets().typeOf(selected.front()) == source) {
         image_ = selected.front();
     }
     const std::string picture = nameOf(image_).substr(0, nameOf(image_).rfind('.'));
@@ -97,6 +98,7 @@ void AssetsPanel::ask(Session& session, Task task) {
         case Task::Script: name_ = "script"; break;
         case Task::Tileset: name_ = image_.empty() ? "tiles" : picture; break;
         case Task::Clip: name_ = image_.empty() ? "clip" : picture; break;
+        case Task::States: name_ = image_.empty() ? "states" : picture; break;
         case Task::Rename: name_ = selected.empty() ? "" : nameOf(selected.front()); break;
     }
     opening_ = nameTitle;
@@ -125,6 +127,7 @@ Result<std::string> AssetsPanel::finishTask(Session& session) {
         case Task::Script: return createScript(document, folder_, name_);
         case Task::Tileset: return createTileset(document, folder_, name_, image_, {size_[0], size_[1]});
         case Task::Clip: return createClip(document, folder_, name_, image_, {size_[0], size_[1]});
+        case Task::States: return createStates(document, folder_, name_, image_);
         case Task::Rename: break;
     }
     if (session.selectedAssets.empty()) {
@@ -148,7 +151,8 @@ void AssetsPanel::createMenu(Session& session) {
                                                   {"Scene", Task::Scene},
                                                   {"Script", Task::Script},
                                                   {"Tileset", Task::Tileset},
-                                                  {"Animation clip", Task::Clip}};
+                                                  {"Animation clip", Task::Clip},
+                                                  {"Animation states", Task::States}};
     for (const auto& [label, task] : items) {
         if (ImGui::MenuItem(label)) {
             ask(session, task);
@@ -157,7 +161,8 @@ void AssetsPanel::createMenu(Session& session) {
 }
 
 void AssetsPanel::fileMenu(Session& session, const std::string& path) {
-    if (ImGui::MenuItem("Open")) {
+    const std::string type = session.engine().assets().typeOf(path);
+    if (ImGui::MenuItem(type == basset::AudioClip::assetTypeName ? "Play" : "Open")) {
         open(session, path);
     }
     if (ImGui::MenuItem("Rename...", "F2", false, session.selectedAssets.size() == 1)) {
@@ -418,6 +423,7 @@ void AssetsPanel::nameDialog(Session& session) {
         return;
     }
     const bool cuts = task_ == Task::Tileset || task_ == Task::Clip;
+    const bool usesClip = task_ == Task::States;
     const float width = ImGui::GetFontSize() * 22.0f;
     ImGui::TextUnformatted(task_ == Task::Rename ? "New name" : "Name");
     if (ImGui::IsWindowAppearing()) {
@@ -426,12 +432,13 @@ void AssetsPanel::nameDialog(Session& session) {
     ImGui::SetNextItemWidth(width);
     const bool entered = ImGui::InputText("##name", &name_,
                                           ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
-    if (cuts) {
-        ImGui::TextUnformatted("Image");
+    if (cuts || usesClip) {
+        ImGui::TextUnformatted(usesClip ? "Clip of the first state" : "Image");
         ImGui::SetNextItemWidth(width);
         if (beginCombo("##image", image_.empty() ? "None" : image_.c_str(), ImGuiComboFlags_HeightLarge)) {
             searchBox(imageSearch_);
-            for (const labrador::AssetEntry* entry : session.engine().assets().entriesOfType("Texture")) {
+            const char* type = usesClip ? poodle::Clip::assetTypeName : dalmatian::Texture::assetTypeName;
+            for (const labrador::AssetEntry* entry : session.engine().assets().entriesOfType(type)) {
                 if (matchesSearch(entry->path, imageSearch_) &&
                     ImGui::Selectable(entry->path.c_str(), entry->path == image_)) {
                     image_ = entry->path;
@@ -439,6 +446,8 @@ void AssetsPanel::nameDialog(Session& session) {
             }
             ImGui::EndCombo();
         }
+    }
+    if (cuts) {
         ImGui::TextUnformatted(task_ == Task::Tileset ? "Size of a tile, in pixels" : "Size of a frame, in pixels");
         ImGui::SetNextItemWidth(width);
         ImGui::InputInt2("##size", size_);

@@ -429,7 +429,7 @@ void InspectorPanel::drawAddComponent(Session& session, const std::vector<Id64>&
     ImGui::EndPopup();
 }
 
-void InspectorPanel::drawAssets(Session& session, const TextureLookup& textures) {
+void InspectorPanel::drawAssets(Session& session, const TextureLookup& textures, AssetPreview& preview) {
     if (session.selectedAssets.size() > 1) {
         ImGui::TextDisabled("%d files", static_cast<int>(session.selectedAssets.size()));
         return;
@@ -453,6 +453,11 @@ void InspectorPanel::drawAssets(Session& session, const TextureLookup& textures)
             ImGui::TextColored(Colors::error, "This file could not be loaded.");
         }
     }
+    if (type == basset::AudioClip::assetTypeName) {
+        preview.drawSound(session, path);
+    } else if (type == dalmatian::Font::assetTypeName) {
+        preview.drawFont(session, textures, path);
+    }
     const labrador::AssetEntry* entry = assets.index().find(path);
     const collie::TypeInfo* settings = session.engine().registry().findByName(assets.settingsTypeOf(path));
     if (entry && settings) {
@@ -468,12 +473,12 @@ void InspectorPanel::drawAssets(Session& session, const TextureLookup& textures)
     ImGui::PopID();
 }
 
-void InspectorPanel::draw(Session& session, const TextureLookup& textures) {
+void InspectorPanel::draw(Session& session, const TextureLookup& textures, AssetPreview& preview) {
     controls_.setTextures(&textures);
     if (ImGui::Begin("Inspector")) {
         const std::vector<Id64> objects = session.selection.existing(session.objects());
         if (objects.empty() && !session.selectedAssets.empty()) {
-            drawAssets(session, textures);
+            drawAssets(session, textures, preview);
         } else if (objects.empty()) {
             ImGui::TextDisabled("Nothing is selected.");
         } else {

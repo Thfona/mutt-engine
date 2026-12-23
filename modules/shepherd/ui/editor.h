@@ -42,6 +42,7 @@ public:
     // nullptr on the start screen.
     Session* session() const { return session_.get(); }
     ScenePanel& scenePanel() { return scene_; }
+    AssetPreview& assetPreview() { return preview_; }
     GamePanel& gamePanel() { return game_; }
     const Notices& notices() const { return notices_; }
     // Called before the editor is destroyed without having finished. Unsaved work is then offered at the next start.
@@ -110,6 +111,7 @@ private:
     std::vector<std::string> unsavedBefore_;
     HierarchyPanel hierarchy_;
     ScenePanel scene_;
+    AssetPreview preview_;
     GamePanel game_;
     LogPanel logPanel_;
     AssetsPanel assetsPanel_;

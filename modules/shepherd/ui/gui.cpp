@@ -141,6 +141,26 @@ bool textField(const char* label, std::string& text, bool multiline, const char*
     return ImGui::InputTextWithHint(label, hint ? hint : "", &text, ImGuiInputTextFlags_AutoSelectAll);
 }
 
+bool finishedText(const char* label, const std::string& text, std::string& changed, const char* hint) {
+    std::string shown = text;
+    ImGui::InputTextWithHint(label, hint ? hint : "", &shown, ImGuiInputTextFlags_AutoSelectAll);
+    if (!ImGui::IsItemDeactivatedAfterEdit() || shown == text) {
+        return false;
+    }
+    changed = std::move(shown);
+    return true;
+}
+
+bool finishedNumber(const char* label, double& number, const char* format) {
+    double shown = number;
+    ImGui::InputDouble(label, &shown, 0.0, 0.0, format, ImGuiInputTextFlags_AutoSelectAll);
+    if (!ImGui::IsItemDeactivatedAfterEdit() || shown == number || !std::isfinite(shown)) {
+        return false;
+    }
+    number = shown;
+    return true;
+}
+
 bool dialogButton(const char* label, bool enabled) {
     ImGui::BeginDisabled(!enabled);
     const bool pressed = ImGui::Button(label, {std::max(ImGui::GetFontSize() * 6.0f, 0.0f), 0.0f});
