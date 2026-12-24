@@ -107,6 +107,7 @@ void DalmatianModule::registerLoaders(labrador::AssetManager& assets) {
 | Font | Dalmatian. In M0 and M1, Labrador only checked the header and kept the bytes (DEC-028) | M0 |
 | Audio | Basset | M2 |
 | Prefab | Corgi | M2 |
+| Shader, shader include, material | Dalmatian | M3 |
 
 **Failures.** The error names the asset, the reason, and the requester. A missing texture is replaced by a magenta checkerboard. Other types return an empty reference.
 
@@ -124,7 +125,9 @@ Atomic writing itself is available from M0 through Newfoundland. NFR-007 require
 | `wrap` | `clamp` | `clamp` or `repeat` |
 | `pack` | `true` | Allow [texture packing](dalmatian.md#71-m1-texture-packing) |
 
-**Cache.** A loader can offer a slower `import` step that turns a source file into a form that loads faster. Results are stored in `.mutt-cache/imported`, keyed by the source file's hash, its settings, and the loader's version. The cache can be deleted at any time. No M1 asset needs this step, so it is built with the first one that does, which is audio or custom shaders.
+**Cache.** A loader can offer a slower `import` step that turns a source file into a form that loads faster. No asset of M1 or M2 needs this step, so it was built in M3 for [custom shaders](dalmatian.md#710-m3-shader-import). `.mutt-cache/imported` has one file for each asset, which also contains the hashes of the source file and its settings, and the loader's version. If one of them is different, the asset is imported again and the file is replaced, so the cache does not grow with every change. The same holds for every other file that the import has read, even one that it looked for and did not find. When such a file changes or appears, the asset is loaded again. The cache can be deleted at any time.
+
+An exported game gets the result of the import in place of the source file, and the loader can make it smaller first. A loader can also say that its assets are not needed in games, because only other assets read them.
 
 **Detecting changes.** SDL has no way to watch folders, so Shepherd compares file sizes and modification times once a second, and at once when its window gains focus (DEC-043). A file is processed when it has not changed between two checks, so half-written files are not read. When a file has changed, its `.meta` file is read again as well, because `.meta` files that were made together can have the same size and time. The folder is read on another thread, because listing thousands of files takes longer than a frame. Everything else happens on the main thread, between frames.
 

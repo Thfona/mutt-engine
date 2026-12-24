@@ -106,7 +106,7 @@ TEST_CASE("a tile in each orientation is drawn, and survives a round trip") {
 
     dalmatian::RenderList list;
     tiles.frame();
-    copy.draw(Affine2{}, {-100, -100, 200, 200}, {}, list);
+    copy.draw(tiles.renderer(), Affine2{}, {-100, -100, 200, 200}, {}, list);
     REQUIRE(list.instances().size() == 8);
     for (std::size_t x = 0; x < 8; ++x) {
         CAPTURE(x);
@@ -274,7 +274,7 @@ TEST_CASE("a tilemap takes over a tileset and an image that were changed on disk
     const auto drawn = [&] {
         tiles.frame();
         dalmatian::RenderList list;
-        map.draw(Affine2{}, {-100, -100, 200, 200}, {}, list);
+        map.draw(tiles.renderer(), Affine2{}, {-100, -100, 200, 200}, {}, list);
         REQUIRE(list.instances().size() == 2);
         return tiles.pixelOf(map, list.instances()[1]);
     };

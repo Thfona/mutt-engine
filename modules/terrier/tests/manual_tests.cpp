@@ -45,12 +45,12 @@ std::vector<Example> readExamples() {
                 examples.back().code += text + "\n";
             } else if (inside) {
                 inside = false;
-            } else if (text == "```lua") {
+            } else if (text == "```lua" || text == "```hlsl" || text == "```json") {
                 inside = true;
                 examples.push_back({page.filename().string(), line, {}, {}});
                 // Such as "This is `scripts/score.lua`:"
                 std::smatch found;
-                if (std::regex_search(before, found, std::regex("This is `(scripts/[a-z_]+\\.lua)`"))) {
+                if (std::regex_search(before, found, std::regex("This is `([a-z]+/[a-z_]+\\.[a-z]+)`"))) {
                     examples.back().file = found[1];
                 }
             } else if (!text.empty()) {
@@ -88,13 +88,18 @@ TEST_CASE("every Lua example of the manual runs without a problem") {
     REQUIRE(examples.size() >= 25);
     for (const Example& example : examples) {
         INFO(example.page << ":" << example.line);
+        if (!example.file.empty() && !example.file.ends_with(".lua")) {
+            continue;  // used by the scripts of its page
+        }
         // The scripts of the sample have some of the same names.
         HeadlessOptions options;
         options.copyOf = std::string(MUTT_SAMPLES_FOLDER) + "/good_boy";
         HeadlessEngine engine(std::move(options));
         for (const Example& shared : examples) {
             if (!shared.file.empty() && shared.page == example.page) {
-                write(engine.projectFolder() + "/" + shared.file, shared.code);
+                const std::string path = engine.projectFolder() + "/" + shared.file;
+                REQUIRE(engine.platform().files().createFolder(path.substr(0, path.rfind('/'))).ok());
+                write(path, shared.code);
             }
         }
         const std::string name = example.file.empty() ? "scripts/example.lua" : example.file;

@@ -45,6 +45,8 @@ private:
     bool loading_ = false;
     std::shared_ptr<void> object_;
     std::vector<std::shared_ptr<AssetSlot>> dependencies_;
+    // Other files that it was imported from.
+    std::vector<std::string> sources_;
     // What it refers to without loading it. See AssetReferences.
     std::vector<collie::AssetReference> contents_;
 };

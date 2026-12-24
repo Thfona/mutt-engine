@@ -1,11 +1,15 @@
 #include "mutt/shepherd/asset_data.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <format>
 #include <span>
+#include <type_traits>
 
+#include "mutt/dalmatian/material.h"
+#include "mutt/engine/engine.h"
 #include "mutt/shepherd/asset_commands.h"
 
 namespace mutt::shepherd {
@@ -35,7 +39,12 @@ Value referenceValue(const collie::AssetReference& reference) {
 
 template <class Loader>
 auto decode(const std::string& text) {
-    return Loader().decode(std::as_bytes(std::span(text)), Value());
+    if constexpr (std::is_default_constructible_v<Loader>) {
+        return Loader().decode(std::as_bytes(std::span(text)), Value());
+    } else {
+        dalmatian::NullGpuDevice gpu;  // only needed for what comes after reading
+        return Loader(gpu).decode(std::as_bytes(std::span(text)), Value());
+    }
 }
 
 // Refuses content that the engine would not load.
@@ -415,6 +424,152 @@ Result<void> removeState(StatesData& data, std::size_t removed) {
     }
     data.start = data.start == removed ? 0 : data.start - (data.start > removed ? 1 : 0);
     return {};
+}
+
+// --- Materials ---------------------------------------------------------------------------------------------------
+
+namespace {
+
+using collie::PropertyType;
+
+const collie::TypeInfo& blendType() {
+    static const collie::TypeInfo type = [] {
+        collie::TypeInfo made;
+        made.name = "Blend";
+        made.kind = collie::TypeKind::Enum;
+        made.enumerators = {{"normal", 0}, {"add", 1}};
+        return made;
+    }();
+    return type;
+}
+
+bool soundsLikeColor(std::string name) {
+    std::ranges::transform(name, name.begin(), [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; });
+    return name.find("color") != std::string::npos || name.find("colour") != std::string::npos;
+}
+
+// A shader does not say what its numbers mean, so the file and the name decide what is a colour.
+collie::Property propertyFor(const dalmatian::ShaderValue& input, const Value* stored) {
+    collie::Property property;
+    property.name = "values." + input.name;
+    property.label = collie::labelFor(input.name);
+    const bool isColor = input.components >= 3 && (stored ? stored->asString() != nullptr : soundsLikeColor(input.name));
+    if (isColor) {
+        // Without a colour, all numbers are 0. This is not black, because its alpha is 0 as well.
+        property.type = {.kind = collie::Kind::Color, .optional = true};
+    } else if (input.components == 1) {
+        property.type = {.kind = collie::Kind::Float};
+        property.defaultValue = 0.0;
+    } else if (input.components == 2) {
+        property.type = {.kind = collie::Kind::Vec2};
+        property.defaultValue = Vec2{};
+    } else {
+        const auto count = static_cast<std::size_t>(input.components);
+        property.type = {.kind = collie::Kind::Array};
+        property.type.element = std::make_shared<const PropertyType>(PropertyType{.kind = collie::Kind::Float});
+        property.type.parts = {"X", "Y", "Z", "W"};
+        property.type.parts.resize(count);
+        property.defaultValue = collie::VarList(count, collie::Var(0.0));
+    }
+    return property;
+}
+
+collie::Property assetProperty(std::string name, std::string label, const char* type) {
+    collie::Property property;
+    property.name = std::move(name);
+    property.label = std::move(label);
+    property.type = {.kind = collie::Kind::Asset, .assetType = type};
+    return property;
+}
+
+constexpr std::array groups{"values", "textures"};
+
+}  // namespace
+
+Result<MaterialForm> readMaterial(const Document& document, const std::string& path) {
+    MUTT_TRY_ASSIGN(const std::string text, readFile(document, path));
+    MUTT_TRY_ASSIGN(const Object file, entriesOf(text));
+    MUTT_TRY_ASSIGN(const auto decoded, decode<dalmatian::MaterialLoader>(text));
+    MaterialForm form;
+    for (const char* name : {"shader", "blend"}) {
+        if (const Value* value = file.find(name)) {
+            form.data.set(name, *value);
+        }
+    }
+    for (const char* group : groups) {
+        const Value* value = file.find(group);
+        if (const Object* entries = value ? value->asObject() : nullptr) {
+            for (const auto& [name, entry] : *entries) {
+                form.data.set(std::format("{}.{}", group, name), entry);
+            }
+        }
+    }
+    form.type.name = "Material";
+    form.type.properties.push_back(assetProperty("shader", "Shader", dalmatian::Shader::assetTypeName));
+    collie::Property blend;
+    blend.name = "blend";
+    blend.label = "Blend";
+    blend.tooltip = "Whether it covers what is behind, or adds its light to it";
+    blend.type = {.kind = collie::Kind::Enum, .type = &blendType()};
+    blend.defaultValue = std::string("normal");
+    form.type.properties.push_back(std::move(blend));
+    const auto shader = document.engine().assets().load<dalmatian::Shader>(decoded.shader, "the editor");
+    if (shader) {
+        form.hasInputs = true;
+        for (const dalmatian::ShaderValue& input : shader->inputs().values) {
+            form.type.properties.push_back(propertyFor(input, form.data.find("values." + input.name)));
+        }
+        for (const std::string& name : shader->inputs().textures) {
+            form.type.properties.push_back(
+                assetProperty("textures." + name, collie::labelFor(name), dalmatian::Texture::assetTypeName));
+        }
+    }
+    return form;
+}
+
+Result<void> changeMaterial(Document& document, const std::string& path, const Object& data) {
+    MUTT_TRY_ASSIGN(const std::string before, readFile(document, path));
+    MUTT_TRY_ASSIGN(Object file, entriesOf(before));
+    const Value* shader = data.find("shader");
+    if (!shader || shader->isNull()) {
+        return Error(ErrorCode::InvalidArgument, "a material needs a shader");
+    }
+    // Compared by what they refer to, because a file can leave out the ID.
+    MUTT_TRY_ASSIGN(const collie::AssetReference reference, collie::readAssetReference(*shader));
+    dalmatian::ShaderInputs inputs;
+    bool isOther = false;
+    if (const Value* old = file.find("shader"); !old || *old != *shader) {
+        if (const auto loaded = document.engine().assets().load<dalmatian::Shader>(reference, "the editor")) {
+            inputs = loaded->inputs();
+            isOther = true;
+        }
+    }
+    file.set("shader", *shader);
+    if (const Value* blend = data.find("blend")) {
+        file.set("blend", *blend);
+    } else {
+        file.erase("blend");
+    }
+    for (const std::string group : groups) {
+        Object entries;
+        for (const auto& [key, value] : data) {
+            if (!key.starts_with(group + ".")) {
+                continue;
+            }
+            const std::string name = key.substr(group.size() + 1);
+            const bool known = group == "values" ? inputs.find(name) != nullptr
+                                                 : std::ranges::find(inputs.textures, name) != inputs.textures.end();
+            if (!isOther || known) {
+                entries.set(name, value);
+            }
+        }
+        if (entries.empty()) {
+            file.erase(group);
+        } else {
+            file.set(group, std::move(entries));
+        }
+    }
+    return writeFile<dalmatian::MaterialLoader>(document, path, "Change " + nameOf(path), before, std::move(file));
 }
 
 }  // namespace mutt::shepherd

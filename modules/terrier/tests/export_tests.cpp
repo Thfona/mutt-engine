@@ -9,6 +9,9 @@
 
 #include "mutt/bernard/export.h"
 #include "mutt/corgi/game_object.h"
+#include "mutt/dalmatian/image.h"
+#include "mutt/dalmatian/material.h"
+#include "mutt/dalmatian/sprite_renderer.h"
 #include "mutt/newfoundland/process.h"
 #include "mutt/terrier/headless_engine.h"
 
@@ -224,4 +227,57 @@ TEST_CASE("an export waits for a program that has a file of the earlier one open
         return true;
     });
     CHECK(result.ok());
+}
+
+namespace {
+
+HeadlessOptions gameWithShaders(const std::string& shade) {
+    const dalmatian::Image image{{4, 4}, std::vector<std::byte>(std::size_t{4} * 4 * 4, std::byte{255})};
+    const auto png = dalmatian::encodePng(image);
+    REQUIRE(png.ok());
+    HeadlessOptions options = smallGame();
+    options.files["a.png"] = std::string(reinterpret_cast<const char*>(png->data()), png->size());
+    options.files["common.hlsli"] = "float strength;\n";
+    options.files["glow.hlsl"] = "#include \"mutt/sprite.hlsli\"\n#include \"common.hlsli\"\n" + shade;
+    options.files["glow.material"] =
+        R"({"format": "mutt.material", "version": 1, "shader": {"path": "res://glow.hlsl"}, "values": {"strength": 2}})";
+    options.files["a.scene"] = R"({"format": "mutt.scene", "version": 1, "objects": [
+        {"id": "0000000000000001", "name": "Dog", "components": [
+          {"id": "0000000000000002", "type": "SpriteRenderer", "properties": {
+            "sprite": {"path": "res://a.png"}, "material": {"path": "res://glow.material"}}}]}]})";
+    return options;
+}
+
+}  // namespace
+
+TEST_CASE("an exported game contains its shaders compiled, and not their text") {
+    Exports exports(gameWithShaders("float4 shade(Sprite sprite) { return sprite.tint * strength; }\n"));
+    const bool archive = GENERATE(true, false);
+
+    const auto result = exports.make(archive);
+
+    REQUIRE(result.ok());
+    REQUIRE(exports.files.removeAll(exports.engine.projectFolder()).ok());
+    if (!archive) {
+        CHECK(exports.text("glow.hlsl").find("sprite.tint") == std::string::npos);
+        CHECK_FALSE(exports.files.isFile(exports.out + "/common.hlsli"));
+    }
+    HeadlessEngine game({.projectFolder = exports.out});
+    game.loadScene("res://a.scene");
+    game.run(2);
+    CHECK(game.log().errorCount() == 0);
+    const auto* sprite = game.find("Dog")->getComponent<dalmatian::SpriteRenderer>();
+    REQUIRE(sprite->material());
+    REQUIRE(sprite->material()->shader());
+    CHECK(sprite->material()->shader()->inputs().values.at(0).name == "strength");
+}
+
+TEST_CASE("a mistake in a shader stops the export, which names the line") {
+    Exports exports(gameWithShaders("float4 shade(Sprite sprite) { return strenght; }\n"));
+
+    const auto plan = bernard::planExport(exports.engine.engine().assets());
+
+    REQUIRE_FALSE(plan.ok());
+    INFO(plan.error().text());
+    CHECK(plan.error().text().find("res://glow.hlsl:3:") != std::string::npos);
 }

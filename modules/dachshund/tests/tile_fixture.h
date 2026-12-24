@@ -145,6 +145,9 @@ struct Tiles {
             run(Phase::PhysicsEvents);
         }
     }
+    const dalmatian::Renderer2D& renderer() const {
+        return world->service<dalmatian::RenderingService>()->renderer();
+    }
     void frame() {
         for (const Phase phase : {Phase::Start, Phase::Structure, Phase::Camera, Phase::Render}) {
             run(phase);

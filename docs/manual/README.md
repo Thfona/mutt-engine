@@ -8,6 +8,7 @@ How to make a 2D game with Mutt. If you are new, start with [your first game](..
 | [Scripting](scripting.md) | Lua scripts, properties, events, and waiting |
 | [Scenes and prefabs](scenes.md) | Creating objects, changing scenes, and pausing |
 | [Sprites, cameras, and text](sprites.md) | Everything that is drawn in the world |
+| [Shaders and effects](shaders.md) | Images and pictures that change in ways of your own |
 | [Animation](animation.md) | Clips, states, and events |
 | [Tilemaps](tilemaps.md) | Painting levels, collision, slopes, tile properties, paths for enemies, and maps from Tiled |
 | [Physics](physics.md) | Bodies, characters, triggers, and queries |

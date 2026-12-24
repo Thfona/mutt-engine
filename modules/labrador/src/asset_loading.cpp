@@ -4,6 +4,7 @@
 
 #include "mutt/beagle/log.h"
 #include "mutt/labrador/asset_manager.h"
+#include "mutt/newfoundland/thread.h"
 
 // Loading in the background. See docs/specs/labrador.md §4.2.
 
@@ -19,8 +20,9 @@ struct AssetManager::Loading {
     std::uint64_t bytes = 0;
     Stage stage = Stage::Reading;
     Job<std::vector<std::byte>> read;
-    Job<Decoded> decode;
+    Job<ReadAsset> decode;
     std::optional<Result<Decoded>> decoded;
+    std::vector<std::string> sources;
     std::vector<LoadingPointer> needs;  // that finalize asks for
     bool contentsWanted = false;        // something asked for the asset itself
     bool contentsFollowed = false;
@@ -28,6 +30,14 @@ struct AssetManager::Loading {
     std::string error;
 
     bool isDone() const { return stage == Stage::Done; }
+    void take(Result<ReadAsset> result) {
+        if (result) {
+            sources = std::move(result->sources);
+            decoded.emplace(std::move(result->decoded));
+        } else {
+            decoded.emplace(std::move(result).error());
+        }
+    }
     void cancel() {
         read.cancel();
         decode.cancel();
@@ -129,7 +139,13 @@ void AssetManager::startReading(Loading& item) {
         }
     }
     item.stage = Loading::Stage::Reading;
-    item.read = jobs_->submit(Priority::Normal, [this, path](JobContext&) { return readFile(path); }, JobKind::Disk);
+    item.read = jobs_->submit(
+        Priority::Normal,
+        [this, path](JobContext&) {
+            const newfoundland::ThreadCleanup cleanup;
+            return readFile(path);
+        },
+        JobKind::Disk);
 }
 
 void AssetManager::addTo(AssetLoad& load, const LoadingPointer& item) {
@@ -183,11 +199,14 @@ void AssetManager::advance(const LoadingPointer& item) {
         item->stage = Loading::Stage::Decoding;
         item->decode = jobs_->submit(
             Priority::Normal,
-            [decode = loader->decode, settings = item->entry.settings,
-             data = std::move(bytes).value()](JobContext&) { return decode(data, settings); });
+            [this, loader, entry = item->entry, data = std::move(bytes).value()](JobContext&) {
+                // Importing uses files as well.
+                const newfoundland::ThreadCleanup cleanup;
+                return Result<ReadAsset>(readAsset(*loader, entry, data));
+            });
     }
     if (item->stage == Loading::Stage::Decoding && item->decode.isDone()) {
-        item->decoded.emplace(item->decode.wait());
+        item->take(item->decode.wait());
         item->stage = Loading::Stage::Finishing;
         follow(item, item->contentsWanted);
     }
@@ -209,10 +228,11 @@ std::shared_ptr<AssetSlot> AssetManager::finishLoading(Loading& item) {
             if (!loader) {
                 return Error(ErrorCode::Unsupported, "no loader reads this kind of file");
             }
-            item.decoded.emplace(loader->decode(bytes, item.entry.settings));
+            item.take(readAsset(*loader, item.entry, bytes));
         } else if (item.stage == Loading::Stage::Decoding) {
-            item.decoded.emplace(item.decode.wait());
+            item.take(item.decode.wait());
         }
+        slot.sources_ = std::move(item.sources);
         auto result = finishInto(slot, std::move(*item.decoded), *this);
         if (!result) {
             item.error = std::format("could not load {}: {}", item.entry.path, result.error().text());
@@ -364,7 +384,10 @@ void AssetManager::restartLoading(const std::unordered_map<std::string, std::str
             item->stage = Loading::Stage::Done;
             return true;
         }
-        const bool same = isSame(item->entry, *entry) && entry->path == item->entry.path;
+        // What is being imported can be made of other files, which could be what has changed.
+        const ErasedLoader* loader = findLoader(entry->importer);
+        const bool same = isSame(item->entry, *entry) && entry->path == item->entry.path &&
+                          (!loader || loader->import.version == 0);
         item->entry = *entry;
         if (!same) {
             item->cancel();

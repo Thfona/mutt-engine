@@ -23,6 +23,7 @@
 #include "mutt/labrador/asset.h"
 #include "mutt/labrador/asset_index.h"
 #include "mutt/labrador/asset_load.h"
+#include "mutt/labrador/import.h"
 #include "mutt/labrador/virtual_path.h"
 
 // Loads, shares, and unloads assets. See docs/specs/labrador.md §3.
@@ -93,6 +94,19 @@ public:
     using Decoded = typename T::Decoded;
 
     virtual ~AssetLoader() = default;
+
+    // For a file that takes long to prepare: import turns it into something else, which decode then reads in its place.
+    // The result is kept until the file, its settings, or this number changes. 0 means that decode reads the file.
+    virtual int importVersion() const { return 0; }
+    // Any thread. Must not touch shared state.
+    virtual Result<std::vector<std::byte>> import(std::span<const std::byte>, const collie::Value&, ImportContext&) {
+        return Error(ErrorCode::Unsupported, "nothing imports this kind of file");
+    }
+    // What an exported game for this system needs of an imported file.
+    virtual Result<std::vector<std::byte>> forGames(std::vector<std::byte> imported) { return imported; }
+    // False for files that only other files are made of. Games are exported without them.
+    virtual bool belongsInGames() const { return true; }
+
     // Must not touch shared state.
     virtual Result<Decoded> decode(std::span<const std::byte> bytes, const collie::Value& settings) = 0;
     // Also without shared state. What finalize will load, so that this happens in the background too.
@@ -148,10 +162,15 @@ public:
     // The importer is the name written in .meta files. Extensions are in lower case, with a dot.
     template <class T>
     void addLoader(std::string importer, std::vector<std::string> extensions, std::unique_ptr<AssetLoader<T>> loader) {
-        addErasedLoader({std::move(importer), T::assetTypeName, std::move(extensions), eraseDecode<T>(loader.get()),
-                         [raw = loader.get()] { return std::static_pointer_cast<void>(raw->placeholder()); },
-                         [raw = loader.get()] { raw->collected(); }, measure<T>,
-                         std::shared_ptr<void>(std::move(loader))});
+        AssetLoader<T>* raw = loader.get();
+        ErasedImport import{raw->importVersion(),
+                            [raw](std::span<const std::byte> bytes, const collie::Value& settings,
+                                  ImportContext& context) { return raw->import(bytes, settings, context); },
+                            [raw](std::vector<std::byte> bytes) { return raw->forGames(std::move(bytes)); }};
+        addErasedLoader({std::move(importer), T::assetTypeName, std::move(extensions), eraseDecode<T>(raw),
+                         [raw] { return std::static_pointer_cast<void>(raw->placeholder()); },
+                         [raw] { raw->collected(); }, measure<T>, std::shared_ptr<void>(std::move(loader)),
+                         std::move(import), raw->belongsInGames()});
     }
     // The same, for assets with import settings. They are described by a registered struct, such as "TextureSettings".
     template <class T>
@@ -190,6 +209,12 @@ public:
     FileChanges refresh();
     // Writes the import settings of an asset into its .meta file and loads it again.
     Result<FileChanges> writeSettings(const std::string& path, collie::Object settings);
+
+    // The form in which an exported game has an asset that is imported, or nothing if the game has the file itself.
+    // This can take a while.
+    Result<std::optional<std::vector<std::byte>>> importForGame(const std::string& path) const;
+    // Whether exported games contain an asset.
+    bool belongsInGames(std::string_view path) const;
 
     // Every asset of a type, such as "Texture", sorted by path.
     std::vector<const AssetEntry*> entriesOfType(std::string_view typeName) const;
@@ -258,6 +283,17 @@ private:
         AssetReferences references;
     };
     using Decode = std::function<Result<Decoded>(std::span<const std::byte>, const collie::Value&)>;
+    struct ErasedImport {
+        int version = 0;
+        std::function<Result<std::vector<std::byte>>(std::span<const std::byte>, const collie::Value&, ImportContext&)>
+            import;
+        std::function<Result<std::vector<std::byte>>(std::vector<std::byte>)> forGames;
+    };
+    // What came of a file.
+    struct ReadAsset {
+        Result<Decoded> decoded;
+        std::vector<std::string> sources{};  // other files that it was imported from, also if that failed
+    };
     struct ErasedLoader {
         std::string importer;
         std::string typeName;
@@ -267,6 +303,8 @@ private:
         std::function<void()> collected;
         AssetMemory (*memory)(const void*);
         std::shared_ptr<void> owner;
+        ErasedImport import;
+        bool belongsInGames = true;
         std::string settingsType{};
     };
 
@@ -301,6 +339,13 @@ private:
     Handle<AssetSlot> findHandle(const AssetSlot* slot) const;
     Result<void> loadInto(AssetSlot& slot, const AssetEntry& entry);
     static Result<void> finishInto(AssetSlot& slot, Result<Decoded> decoded, AssetManager& manager);
+    // The next three can run on any thread, because they change nothing but the cache.
+    ReadAsset readAsset(const ErasedLoader& loader, const AssetEntry& entry, std::span<const std::byte> bytes) const;
+    // The result of the import step, from the cache if possible. Names the other files that it was made of.
+    Result<std::vector<std::byte>> importAsset(const ErasedLoader& loader, const AssetEntry& entry,
+                                               std::span<const std::byte> bytes,
+                                               std::vector<std::string>& sources) const;
+    bool isCurrent(const std::map<std::string, std::string>& hashes) const;
     // A new slot for an asset that has a file. The function fills it.
     std::shared_ptr<AssetSlot> addSlot(const AssetEntry& entry, std::string_view typeName, std::string_view requester,
                                        const std::function<Result<void>(AssetSlot&)>& fill);

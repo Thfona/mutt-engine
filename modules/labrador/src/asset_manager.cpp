@@ -252,7 +252,9 @@ Result<void> AssetManager::loadInto(AssetSlot& slot, const AssetEntry& entry) {
         return Error(ErrorCode::Unsupported, "no loader reads this kind of file");
     }
     MUTT_TRY_ASSIGN(const std::vector<std::byte> bytes, readFile(entry.path));
-    return finishInto(slot, loader->decode(bytes, entry.settings), *this);
+    ReadAsset read = readAsset(*loader, entry, bytes);
+    slot.sources_ = std::move(read.sources);
+    return finishInto(slot, std::move(read.decoded), *this);
 }
 
 Result<void> AssetManager::finishInto(AssetSlot& slot, Result<Decoded> decoded, AssetManager& manager) {
@@ -484,6 +486,9 @@ FileChanges AssetManager::apply(ProjectListing listing) {
     });
     std::unordered_set<AssetSlot*> outdated;
     byPath_.clear();
+    const auto sourceChanged = [&](const std::string& path) {
+        return path.starts_with("res://") && stamp(filesBefore, path) != stamp(listing_, path);
+    };
     slots_.forEach([&](Handle<AssetSlot> handle, const std::shared_ptr<AssetSlot>& slot) {
         if (slot->path_.starts_with("engine://") && slot->found_) {
             byPath_.emplace(slot->path_, handle);
@@ -520,7 +525,7 @@ FileChanges AssetManager::apply(ProjectListing listing) {
         }
         slot->path_ = entry->path;
         slot->id_ = entry->id;
-        if (!old || !isSame(*old, *entry)) {
+        if (!old || !isSame(*old, *entry) || std::ranges::any_of(slot->sources_, sourceChanged)) {
             outdated.insert(slot.get());
         }
         byPath_.emplace(slot->path_, handle);

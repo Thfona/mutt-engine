@@ -5,10 +5,12 @@
 #include <utility>
 
 #include "mutt/collie/registry.h"
+#include "mutt/dalmatian/material.h"
 #include "mutt/dalmatian/texture.h"
 #include "mutt/engine/engine.h"
 #include "mutt/labrador/asset_manager.h"
 #include "mutt/shepherd/asset_commands.h"
+#include "mutt/shepherd/asset_data.h"
 #include "panels.h"
 
 namespace mutt::shepherd::ui {
@@ -38,6 +40,11 @@ std::vector<const PrefabDifference*> InspectorPanel::differencesOf(Session& sess
         }
     }
     return result;
+}
+
+bool isCode(std::string_view assetType) {
+    return assetType == "Script" || assetType == dalmatian::Shader::assetTypeName ||
+           assetType == dalmatian::ShaderInclude::assetTypeName;
 }
 
 namespace {
@@ -460,6 +467,29 @@ void InspectorPanel::drawAddComponent(Session& session, const std::vector<Id64>&
     ImGui::EndPopup();
 }
 
+void InspectorPanel::drawMaterial(Session& session, const std::string& path) {
+    auto form = readMaterial(session.document(), path);
+    if (!form) {
+        ImGui::PushTextWrapPos();
+        ImGui::TextColored(Colors::error, "%s", form.error().text().c_str());
+        ImGui::PopTextWrapPos();
+        return;
+    }
+    if (const collie::Object* changed = session.changedData(path)) {
+        form->data = *changed;
+    }
+    if (controls_.drawData(session, form->type, form->data)) {
+        session.changeData(path, std::move(form->data), [&session, path](const collie::Object& finished) {
+            return changeMaterial(session.document(), path, finished);
+        });
+    }
+    if (!form->hasInputs) {
+        ImGui::PushTextWrapPos();
+        ImGui::TextColored(Colors::error, "The shader could not be loaded. The Log says why.");
+        ImGui::PopTextWrapPos();
+    }
+}
+
 void InspectorPanel::drawAssets(Session& session, const TextureLookup& textures, AssetPreview& preview) {
     if (session.selectedAssets.size() > 1) {
         ImGui::TextDisabled("%d files", static_cast<int>(session.selectedAssets.size()));
@@ -488,6 +518,8 @@ void InspectorPanel::drawAssets(Session& session, const TextureLookup& textures,
         preview.drawSound(session, path);
     } else if (type == dalmatian::Font::assetTypeName) {
         preview.drawFont(session, textures, path);
+    } else if (type == dalmatian::MaterialAsset::assetTypeName) {
+        drawMaterial(session, path);
     }
     const labrador::AssetEntry* entry = assets.index().find(path);
     const collie::TypeInfo* settings = session.engine().registry().findByName(assets.settingsTypeOf(path));

@@ -75,7 +75,8 @@ public:
     void fileChosen(const newfoundland::FileChosenEvent& event);
 
 private:
-    enum class Task { Folder, Scene, Script, Tileset, Clip, States, Rename };
+    enum class Task { Folder, Scene, Script, Tileset, Clip, States, Shader, Effect, Material, Rename };
+    static const char* sourceType(Task task);
 
     void ask(Session& session, Task task);
     Result<std::string> finishTask(Session& session);
@@ -117,7 +118,7 @@ private:
     const char* opening_ = nullptr;
     Task task_ = Task::Folder;
     std::string name_;
-    // Or the clip of the first animation state.
+    // Or the clip of the first animation state, or the shader of a material.
     std::string image_;
     std::string imageSearch_;
     int size_[2] = {32, 32};
@@ -233,6 +234,9 @@ private:
 };
 
 // See docs/specs/shepherd.md §4.4.
+// Whether a type of asset is text that is written in another program.
+bool isCode(std::string_view assetType);
+
 class InspectorPanel {
 public:
     void draw(Session& session, const TextureLookup& textures, AssetPreview& preview);
@@ -251,6 +255,7 @@ private:
     void prefabItems(Session& session, const std::vector<const corgi::PrefabDifference*>& differences);
     void drawInstance(Session& session, const corgi::GameObject& object);
     void drawAssets(Session& session, const TextureLookup& textures, AssetPreview& preview);
+    void drawMaterial(Session& session, const std::string& path);
 
     PropertyDrawer controls_;
     std::string search_;

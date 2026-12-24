@@ -79,6 +79,8 @@ LogHistory::Counts LogHistory::counts() const {
 }
 
 std::optional<AssetPlace> assetNamedIn(const labrador::AssetIndex& index, std::string_view text) {
+    // A message about a mistake can name the file that uses the wrong one first. The one with a line is meant.
+    std::optional<AssetPlace> first;
     for (auto start = text.find("res://"); start != std::string_view::npos; start = text.find("res://", start + 1)) {
         // Names can contain spaces, so the longest that exists is meant.
         const std::string_view rest = text.substr(start, text.find('\n', start) - start);
@@ -90,10 +92,16 @@ std::optional<AssetPlace> assetNamedIn(const labrador::AssetIndex& index, std::s
             if (const std::string_view after = rest.substr(length); after.starts_with(':')) {
                 std::from_chars(after.data() + 1, after.data() + after.size(), place.line);
             }
-            return place;
+            if (place.line > 0) {
+                return place;
+            }
+            if (!first) {
+                first = std::move(place);
+            }
+            break;
         }
     }
-    return std::nullopt;
+    return first;
 }
 
 Id64 objectNamedIn(const SceneObjects& scene, std::string_view text) {

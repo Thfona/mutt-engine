@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "mutt/collie/registry.h"
 #include "mutt/dachshund/tileset.h"
 #include "mutt/poodle/clip.h"
 #include "mutt/poodle/states.h"
@@ -70,5 +71,19 @@ Result<void> removeParameter(StatesData& data, std::size_t parameter);
 void setParameterKind(StatesData& data, std::size_t parameter, poodle::AnimationStates::Parameter::Kind kind);
 // Together with its transitions. The last state has to stay.
 Result<void> removeState(StatesData& data, std::size_t state);
+
+// --- Materials ---
+
+// A material as a list of properties, for the controls of the Inspector: "shader", "blend", and for each input of the
+// shader one such as "values.amount" or "textures.noise". Those that are missing have their default.
+struct MaterialForm {
+    collie::TypeInfo type;
+    collie::Object data;
+    // Whether the inputs of the shader are known. They are not if it has a mistake.
+    bool hasInputs = false;
+};
+Result<MaterialForm> readMaterial(const Document& document, const std::string& path);
+// With another shader, the values and textures that it does not have are left out.
+Result<void> changeMaterial(Document& document, const std::string& path, const collie::Object& data);
 
 }  // namespace mutt::shepherd

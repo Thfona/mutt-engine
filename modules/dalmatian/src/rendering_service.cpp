@@ -32,9 +32,11 @@ public:
             if (!context.visible.overlaps(matrix.transformBounds(local))) {
                 return;
             }
+            Material material = Material::of(*texture);
+            sprite.materialChoice().apply(material, service_.renderer());
             list.add(service_.sortKey(sprite.layerName(), sprite, sprite.order(),
                                       matrix.transformPoint(sprite.sortOffset()), context.alpha),
-                     Material::of(*texture),
+                     material,
                      makeSprite(matrix, local, sprite.usedRegion(), *texture, sprite.tint(), sprite.flipX(),
                                 sprite.flipY()));
         });
@@ -61,7 +63,7 @@ public:
             const SortKey key = service_.sortKey(text.layerName(), text, text.order(),
                                                  matrix.transformPoint(text.sortOffset()), context.alpha);
             if (context.unitPixels > 0.0f) {
-                text.draw(service_.fonts(), key, matrix, context.unitPixels, list);
+                text.draw(service_.fonts(), service_.renderer(), key, matrix, context.unitPixels, list);
             } else {
                 // The box is easier to click than single letters.
                 list.add(key, {}, {matrix.xAxis * local.width, matrix.yAxis * local.height,
@@ -141,6 +143,7 @@ RenderingService::~RenderingService() {
     if (small_ != TextureId::None) {
         renderer_.gpu().destroyTexture(small_);
     }
+    forgetEffectTextures();
 }
 
 Result<RenderingSettings> readRenderingSettings(const collie::TypeRegistry& registry, const collie::Value& section,
@@ -317,6 +320,7 @@ std::vector<Handle<corgi::GameObject>> RenderingService::drawnIn(const Rect& are
 Result<void> RenderingService::draw(const View& view, const RenderTarget& target, std::optional<Color> background,
                                     float alpha) {
     fonts_.closeUnused();
+    renderer_.setTime(time_);
     collect({view.bounds(target.size), alpha, static_cast<float>(target.size.height) / view.height});
     MUTT_TRY(renderer_.draw(list_, view, target, background));
     MUTT_TRY(renderer_.drawLines(world_.debugDraw().lines(), view, target));
@@ -377,6 +381,51 @@ Result<void> RenderingService::preparePicture(Color background) {
     return {};
 }
 
+void RenderingService::forgetEffectTextures() {
+    for (TextureId& texture : effectTextures_) {
+        if (texture != TextureId::None) {
+            renderer_.gpu().destroyTexture(std::exchange(texture, TextureId::None));
+        }
+    }
+}
+
+std::vector<const MaterialAsset*> RenderingService::usableEffects(const Camera& camera) const {
+    std::vector<const MaterialAsset*> effects;
+    for (const auto& effect : camera.effects()) {
+        const Shader* shader = effect ? effect->shader() : nullptr;
+        if (shader && shader->inputs().kind == ShaderKind::Screen) {
+            effects.push_back(effect.get());
+        } else if (shader) {
+            beagle::logger().writeRepeating("dalmatian.effect." + effect.path(), beagle::Severity::Error, "dalmatian",
+                                            effect.path() + " is made for sprites, so it is no full-screen effect");
+        }
+    }
+    return effects;
+}
+
+Result<void> RenderingService::drawWithEffects(const std::vector<const MaterialAsset*>& effects, Color background,
+                                               float alpha) {
+    if (effectSize_ != picture_->size) {
+        forgetEffectTextures();
+        effectSize_ = picture_->size;
+    }
+    // The picture goes back and forth between two textures, and the last effect draws it where it belongs.
+    for (std::size_t i = 0; i < std::min<std::size_t>(effects.size(), effectTextures_.size()); ++i) {
+        if (effectTextures_[i] == TextureId::None) {
+            MUTT_TRY_ASSIGN(effectTextures_[i], renderer_.gpu().createTexture({.size = effectSize_, .target = true}));
+        }
+    }
+    MUTT_TRY(draw(*view_, {effectTextures_[0], effectSize_}, background, alpha));
+    for (std::size_t i = 0; i < effects.size(); ++i) {
+        const bool isLast = i + 1 == effects.size();
+        const RenderTarget target =
+            isLast ? *picture_ : RenderTarget{effectTextures_[(i + 1) % effectTextures_.size()], effectSize_};
+        MUTT_TRY(renderer_.apply(effects[i]->shader()->program(), effects[i]->use(),
+                                 effectTextures_[i % effectTextures_.size()], target));
+    }
+    return {};
+}
+
 Result<void> RenderingService::drawWorld(float alpha) {
     const Camera* camera = Camera::find(world_);
     if (!camera && !warnedAboutCamera_) {
@@ -390,6 +439,12 @@ Result<void> RenderingService::drawWorld(float alpha) {
         picture_.reset();
         return prepared;
     }
+    if (camera) {
+        if (const auto effects = usableEffects(*camera); !effects.empty()) {
+            return drawWithEffects(effects, background, alpha);
+        }
+    }
+    forgetEffectTextures();
     const bool isFilled = layout_->hasBars() && !layout_->pixelUnits;
     const std::optional<Color> clear = isFilled ? std::nullopt : std::optional(background);
     return camera ? draw(*view_, *picture_, clear, alpha) : renderer_.draw(RenderList(), *view_, *picture_, clear);

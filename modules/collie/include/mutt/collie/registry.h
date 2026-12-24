@@ -43,6 +43,7 @@ enum class Kind {
     Raw,   // a Value that is stored as it is
     Any,   // any Var, used by events that scripts define
     Data,  // a PlainData, which only passes between scripts and the engine
+    Plain,  // a PlainValue, the same with single values
 };
 
 struct PropertyType {
@@ -251,6 +252,17 @@ struct TypeTraits<PlainData> {
     static PropertyType describe(const TypeRegistry&) { return {.kind = Kind::Data}; }
     static Var toVar(const TypeRegistry&, const PlainData& data) { return data.value; }
     static Result<PlainData> fromVar(const TypeRegistry&, const Var& var) { return PlainData{var}; }
+};
+
+// Such a table, or a single value.
+struct PlainValue {
+    Var value;
+};
+template <>
+struct TypeTraits<PlainValue> {
+    static PropertyType describe(const TypeRegistry&) { return {.kind = Kind::Plain}; }
+    static Var toVar(const TypeRegistry&, const PlainValue& plain) { return plain.value; }
+    static Result<PlainValue> fromVar(const TypeRegistry&, const Var& var) { return PlainValue{var}; }
 };
 
 template <class T, Kind K>

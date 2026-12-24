@@ -6,6 +6,9 @@
 
 #include "image_compare.h"
 #include "mutt/corgi/game_object.h"
+#include "mutt/dalmatian/camera.h"
+#include "mutt/dalmatian/material.h"
+#include "mutt/dalmatian/sprite_renderer.h"
 #include "mutt/papillon/elements.h"
 #include "mutt/papillon/ui_service.h"
 
@@ -419,4 +422,62 @@ TEST_CASE("buttons show their state") {
     }
     copy(ui.draw(), 4, 0, part.height);
     CHECK(compareWithReference(all, "ui_buttons") == "");
+}
+
+TEST_CASE("materials and full-screen effects look right, and leave the UI alone") {
+    UiScene ui({320, 200});
+    const auto write = [&](const std::string& name, const std::string& text) {
+        const std::string path = ui.engine->projectFolder() + "/" + name;
+        REQUIRE(ui.engine->platform().files().writeAtomic(path, std::string_view(text)).ok());
+    };
+    write("outline.hlsl", R"(#include "mutt/sprite.hlsli"
+float4 color;
+float4 shade(Sprite sprite) {
+    // The colour appears where the image is transparent, but a neighbour is not.
+    const float4 own = sampleSprite(sprite.uv);
+    const float around = max(max(sampleSprite(sprite.uv + float2(sprite.texel.x, 0)).a,
+                                 sampleSprite(sprite.uv - float2(sprite.texel.x, 0)).a),
+                             max(sampleSprite(sprite.uv + float2(0, sprite.texel.y)).a,
+                                 sampleSprite(sprite.uv - float2(0, sprite.texel.y)).a));
+    return own + color * (1 - own.a) * around;
+}
+)");
+    write("outline.material", R"({"format": "mutt.material", "version": 1, "shader": {"path": "res://outline.hlsl"},
+        "values": {"color": "#FF40FF"}})");
+    write("shift.hlsl", R"(#include "mutt/screen.hlsli"
+float pixels;
+float4 shade(float2 uv) {
+    // Every second band of 20 pixels is moved to the side, and grey.
+    const bool odd = fmod(floor(uv.y * screenSize.y / 20), 2) == 1;
+    const float4 color = sampleScreen(uv + float2(odd ? pixels / screenSize.x : 0, 0));
+    return odd ? float4(color.ggg, color.a) : color;
+}
+)");
+    write("shift.material", R"({"format": "mutt.material", "version": 1, "shader": {"path": "res://shift.hlsl"},
+        "values": {"pixels": 10}})");
+    labrador::AssetManager& assets = ui.engine->world().assets();
+    assets.refresh();
+    const auto outline = assets.load<MaterialAsset>("res://outline.material");
+    // 20 pixels for each unit, so 64 for the arrow and its square, and 2 for each pixel of the image.
+    for (int i = 0; i < 3; ++i) {
+        auto& object = *ui.engine->world().scene().createObject("Sprite");
+        object.transform().setPosition({static_cast<float>(i) * 5 - 5, 1});
+        object.transform().setScale({3.2f, 3.2f});
+        auto& sprite = *object.addComponent<SpriteRenderer>();
+        sprite.setSprite(assets.load<Texture>("res://image.png"));
+        if (i > 0) {
+            sprite.setMaterial(outline);
+        }
+        if (i == 2) {
+            REQUIRE(sprite.setValue("color", Color{0.2f, 1, 0.2f, 1}).ok());
+        }
+    }
+    ui.engine->world().each<Camera>([&](Camera& camera) {
+        camera.setHeight(10);
+        camera.setEffects({assets.load<MaterialAsset>("res://shift.material")});
+    });
+    auto& image = ui.image({10, 140, 64, 32}, "res://image.png");
+    image.setMaterial(outline);
+    ui.image({90, 140, 64, 32}, "res://image.png");
+    CHECK(compareWithReference(ui.draw(), "materials") == "");
 }

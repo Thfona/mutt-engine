@@ -113,7 +113,7 @@ Positions and sizes are checked when the archive is opened. A shortened or damag
 
 ### 4.3 M3: Shaders
 
-An export contains the compiled form of each shader that a used material names, as described in [dalmatian.md §7.10](dalmatian.md#710-m3-shader-import), in place of its source. `bernard` compiles what is not in the cache yet, and a mistake in a shader stops the export with its file and line.
+An export contains the compiled form of each shader that a used material names, as described in [dalmatian.md §7.10](dalmatian.md#710-m3-shader-import), in place of its source. `bernard` compiles what is not in the cache yet, and a mistake in a shader stops the export with its file and line. Files that only shaders include are neither exported nor listed as left out.
 
 ## 5. Licences
 

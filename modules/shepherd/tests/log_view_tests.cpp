@@ -75,5 +75,7 @@ TEST_CASE("a message leads to the file and line that it names") {
     CHECK(assetNamedIn(index, "res://my script.lua:12: attempt to index nil") == AssetPlace{"res://my script.lua", 12});
     CHECK(assetNamedIn(index, "res://missing.png, used by res://my script.lua.lua") ==
           AssetPlace{"res://my script.lua.lua", 0});
+    CHECK(assetNamedIn(index, "res://my script.lua.lua cannot be read: res://my script.lua:3:7: error") ==
+          AssetPlace{"res://my script.lua", 3});
     CHECK_FALSE(assetNamedIn(index, "nothing at res://missing.png"));
 }

@@ -269,3 +269,36 @@ TEST_CASE("the Stats panel lists what is loaded, and selects an asset that is cl
     ui.frames(2);
     CHECK(ui.session().selectedAssets == std::vector<std::string>{"res://square.png"});
 }
+
+TEST_CASE("a shader and a material are created, set in the Inspector, and used by a sprite") {
+    MediaUi ui;
+    ui.click("+", "Assets");
+    ui.click("Shader for sprites");
+    ui.click("Create", "Name of the file");
+    ui.frames(3);
+    ui.click("shader.hlsl", "Files");
+    ui.click("+", "Assets");
+    ui.click("Material");
+    ui.click("Create", "Name of the file");
+    ui.frames(3);
+    const char* path = "res://shader.material";
+    REQUIRE(ui.session().selectedAssets == std::vector<std::string>{path});
+
+    ui.choose("##choice", "add", "Inspector");
+    const auto value = [&](const char* name) {
+        const auto form = readMaterial(ui.document(), path);
+        REQUIRE(form.ok());
+        const collie::Value* found = form->data.find(name);
+        return found ? collie::write(*found).value() : std::string();
+    };
+    CHECK(value("blend").find("add") != std::string::npos);
+    ui.click("##present", "Inspector");
+    ui.frames(3);
+    CHECK(value("values.color").find("#FFFFFFFF") != std::string::npos);
+    ui.key(ctrl | ImGuiKey_Z);
+    ui.frames(2);
+    CHECK(value("values.color").empty());
+    CHECK(value("blend").find("add") != std::string::npos);
+    CHECK(ui.problems() == 0);
+    CHECK(ui.log().errorCount() == 0);
+}

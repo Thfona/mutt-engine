@@ -53,6 +53,8 @@ struct Material {
     Blend blend = Blend::Alpha;
     // None is the engine's own sprite shader.
     ProgramId program = ProgramId::None;
+    // What that program reads. Must exist until the list has been drawn. Only the same object is the same material.
+    const ShaderUse* use = nullptr;
     friend bool operator==(const Material&, const Material&) = default;
 
     static Material of(const Texture& texture) { return {texture.place().texture, texture.filter(), texture.wrap()}; }

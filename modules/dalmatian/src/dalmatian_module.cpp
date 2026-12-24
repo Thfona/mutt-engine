@@ -44,7 +44,9 @@ public:
     explicit RenderSystem(std::weak_ptr<TexturePacker> packer) : packer_(std::move(packer)) {}
     Phase phase() const override { return Phase::Render; }
     void run(corgi::World& world, const corgi::FrameTime& time) override {
-        world.service<RenderingService>()->drawToWindow(time.alpha);
+        auto& rendering = *world.service<RenderingService>();
+        rendering.addTime(time.delta);
+        rendering.drawToWindow(time.alpha);
         if (const auto packer = packer_.lock()) {
             MUTT_STAT_LEVEL("dalmatian/texturePages", packer->pageCount());
         }
@@ -133,7 +135,17 @@ void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
         .property("order", &SpriteRenderer::order, &SpriteRenderer::setOrder,
                   Attr::tooltip("Higher values are drawn on top within a layer"))
         .property("sortOffset", &SpriteRenderer::sortOffset, &SpriteRenderer::setSortOffset,
-                  Attr::tooltip("From the position to the foot, in a layer that is sorted by height"));
+                  Attr::tooltip("From the position to the foot, in a layer that is sorted by height"))
+        .property("material", &SpriteRenderer::material, &SpriteRenderer::setMaterial,
+                  Attr::tooltip("Draws with a shader of the project"))
+        .method("setValue",
+                [](SpriteRenderer& component, const std::string& name, const collie::PlainValue& value) {
+                    return component.setValue(name, value.value);
+                },
+                {"name", "value"},
+                "Changes a value of the material for this component only: a number, a Vec2, a Color, or a list of up to "
+                "four numbers.")
+        .method("clearValues", &SpriteRenderer::clearValues, {}, "Goes back to the values of the material.");
 
     registry.enum_<TextAlign>("TextAlign")
         .description("The side on which the lines of a text are even.")
@@ -158,7 +170,17 @@ void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
         .property("order", &TextRenderer::order, &TextRenderer::setOrder,
                   Attr::tooltip("Higher values are drawn on top within a layer"))
         .property("sortOffset", &TextRenderer::sortOffset, &TextRenderer::setSortOffset,
-                  Attr::tooltip("From the position to the foot, in a layer that is sorted by height"));
+                  Attr::tooltip("From the position to the foot, in a layer that is sorted by height"))
+        .property("material", &TextRenderer::material, &TextRenderer::setMaterial,
+                  Attr::tooltip("Draws with a shader of the project"))
+        .method("setValue",
+                [](TextRenderer& component, const std::string& name, const collie::PlainValue& value) {
+                    return component.setValue(name, value.value);
+                },
+                {"name", "value"},
+                "Changes a value of the material for this component only: a number, a Vec2, a Color, or a list of up to "
+                "four numbers.")
+        .method("clearValues", &TextRenderer::clearValues, {}, "Goes back to the values of the material.");
 
     registry.component<SortGroup>("SortGroup")
         .category("Rendering")
@@ -188,6 +210,8 @@ void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
                   Attr::tooltip("Size of the area in which the target moves without moving the camera"))
         .property("bounds", &Camera::bounds, &Camera::setBounds,
                   Attr::tooltip("The view stays inside this area of the world. No limit if empty"))
+        .property("effects", &Camera::effects, &Camera::setEffects,
+                  Attr::tooltip("Materials that change the whole picture of the world, in this order"))
         .method("snap", &Camera::snap, {}, "Jumps to the target instead of moving there smoothly.");
 
     registry.service<ScreenService>("Screen")
@@ -208,6 +232,9 @@ void DalmatianModule::registerLoaders(labrador::AssetManager& assets) {
     assets.addLoader<Texture>("texture", {".png"}, std::move(loader), "TextureSettings");
     assets.addLoader<Font>("font", {".ttf", ".otf"}, std::make_unique<FontLoader>(fontLibrary_, *registry_),
                            "FontSettings");
+    assets.addLoader<Shader>("shader", {".hlsl"}, std::make_unique<ShaderLoader>(gpu_, assets.files()));
+    assets.addLoader<ShaderInclude>("shaderInclude", {".hlsli"}, std::make_unique<ShaderIncludeLoader>());
+    assets.addLoader<MaterialAsset>("material", {".material"}, std::make_unique<MaterialLoader>(gpu_));
     assets_ = &assets;
 }
 

@@ -142,7 +142,17 @@ void PapillonModule::registerTypes(collie::TypeRegistry& registry) {
         .property("fill", &UIImage::fill, &UIImage::setFill, Attr::min(0), Attr::max(1),
                   Attr::tooltip("How much of the image is drawn, for example for a health bar"))
         .property("fillDirection", &UIImage::fillDirection, &UIImage::setFillDirection,
-                  Attr::tooltip("The direction in which it grows"));
+                  Attr::tooltip("The direction in which it grows"))
+        .property("material", &UIImage::material, &UIImage::setMaterial,
+                  Attr::tooltip("Draws with a shader of the project"))
+        .method("setValue",
+                [](UIImage& component, const std::string& name, const collie::PlainValue& value) {
+                    return component.setValue(name, value.value);
+                },
+                {"name", "value"},
+                "Changes a value of the material for this component only: a number, a Vec2, a Color, or a list of up to "
+                "four numbers.")
+        .method("clearValues", &UIImage::clearValues, {}, "Goes back to the values of the material.");
 
     registry.component<UIText>("UIText")
         .category("UI")

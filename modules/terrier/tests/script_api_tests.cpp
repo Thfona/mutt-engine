@@ -909,3 +909,49 @@ TEST_CASE("scripts change the window and the cursor") {
         return Test)lua");
     game.finish(3);
 }
+
+TEST_CASE("scripts change the materials and the effects of a game") {
+    HeadlessOptions options = Game::options(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            local glow = "res://glow.material"
+            for _, name in ipairs({ "SpriteRenderer", "TextRenderer", "UIImage", "Tilemap" }) do
+                local component = self.gameObject:addComponent(name)
+                assert(component.material == nil)
+                assert(not pcall(component.setValue, component, "strength", 1))
+                component.material = glow
+                assert(component.material == glow, name)
+                component:setValue("strength", 0.5)
+                component:setValue("offset", Vec2(1, 2))
+                component:setValue("color", Color("#FF0000FF"))
+                component:setValue("color", { 1, 0, 0, 1 })
+                local ok, message = pcall(component.setValue, component, "strenght", 1)
+                assert(not ok and message:find("strenght", 1, true), message)
+                assert(not pcall(component.setValue, component, "strength", Vec2(1, 2)))
+                component:clearValues()
+            end
+            local camera = Scene.find("Camera"):getComponent("Camera")
+            assert(#camera.effects == 0)
+            camera.effects = { "res://wave.material" }
+            assert(#camera.effects == 1)
+            print("done")
+        end
+        return Test)lua");
+    options.files["glow.hlsl"] = "#include \"mutt/sprite.hlsli\"\nfloat strength;\nfloat2 offset;\nfloat4 color;\n"
+                                 "float4 shade(Sprite sprite) { return color * strength + offset.x; }\n";
+    options.files["glow.material"] = R"({"format": "mutt.material", "version": 1, "shader": {"path": "res://glow.hlsl"}})";
+    options.files["wave.hlsl"] =
+        "#include \"mutt/screen.hlsli\"\nfloat4 shade(float2 uv) { return sampleScreen(uv + sin(time)); }\n";
+    options.files["wave.material"] = R"({"format": "mutt.material", "version": 1, "shader": {"path": "res://wave.hlsl"}})";
+    HeadlessEngine engine(std::move(options));
+    engine.loadScene("res://test.scene");
+
+    engine.run(5);
+
+    CHECK(engine.log().contains("done"));
+    for (const auto& message : engine.log().messages()) {
+        if (message.severity >= beagle::Severity::Warning) {
+            FAIL_CHECK(message.text);
+        }
+    }
+}

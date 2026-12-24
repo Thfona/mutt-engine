@@ -204,7 +204,10 @@ private:
     Result<void> writePack() const {
         std::vector<labrador::ArchiveSource> sources{{"project.mutt", "", plan_.projectText}};
         for (const std::string& file : plan_.files) {
-            sources.push_back({file, source(file)});
+            const auto imported = plan_.imported.find(file);
+            sources.push_back(imported != plan_.imported.end()
+                                  ? labrador::ArchiveSource{file, "", imported->second}
+                                  : labrador::ArchiveSource{file, source(file)});
         }
         return labrador::writeArchive(files_, joinPath(work_, labrador::Archive::fileName), sources, plan_.index,
                                       [this](std::size_t file) { return reportFile(file).ok(); });
@@ -216,7 +219,9 @@ private:
             MUTT_TRY(reportFile(i));
             const std::string path = joinPath(work_, plan_.files[i]);
             MUTT_TRY(files_.createFolder(path.substr(0, path.rfind('/'))));
-            MUTT_TRY(files_.copy(source(plan_.files[i]), path));
+            const auto imported = plan_.imported.find(plan_.files[i]);
+            MUTT_TRY(imported != plan_.imported.end() ? files_.writeAtomic(path, std::string_view(imported->second))
+                                                      : files_.copy(source(plan_.files[i]), path));
         }
         return plan_.index.save(files_, work_);
     }

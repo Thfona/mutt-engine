@@ -656,6 +656,48 @@ Result<std::string> createStates(Document& document, const std::string& folder, 
     return createFile(document, folder, withExtension(std::move(name), ".states"), std::move(content));
 }
 
+Result<std::string> createShader(Document& document, const std::string& folder, std::string name,
+                                 dalmatian::ShaderKind kind) {
+    const std::string text = kind == dalmatian::ShaderKind::Sprite ? R"(#include "mutt/sprite.hlsli"
+
+// Materials set these.
+float4 color;
+float amount;
+
+// Returns the colour of one pixel, with premultiplied alpha.
+float4 shade(Sprite sprite) {
+    float4 image = sampleSprite(sprite.uv) * sprite.tint;
+    return lerp(image, color * image.a, amount);
+}
+)"
+                                                                   : R"(#include "mutt/screen.hlsli"
+
+// Materials set these.
+float4 color;
+float amount;
+
+// Returns the colour of one pixel. uv is its position in the picture, from 0 to 1.
+float4 shade(float2 uv) {
+    return lerp(sampleScreen(uv), color, amount);
+}
+)";
+    return create(document, folder, withExtension(std::move(name), ".hlsl"), &text);
+}
+
+Result<std::string> createMaterial(Document& document, const std::string& folder, std::string name,
+                                   const std::string& shader) {
+    if (document.engine().assets().typeOf(shader) != dalmatian::Shader::assetTypeName) {
+        return Error(ErrorCode::InvalidArgument, "choose a shader");
+    }
+    MUTT_TRY_ASSIGN(const collie::AssetReference reference, referenceTo(document, shader));
+    Object entry;
+    entry.set("$asset", reference.id.toString());
+    entry.set("path", reference.path);
+    Object content = collie::makeFile("mutt.material", 1);
+    content.set("shader", std::move(entry));
+    return createFile(document, folder, withExtension(std::move(name), ".material"), std::move(content));
+}
+
 Result<Imported> importFiles(Document& document, std::span<const std::string> outside, const std::string& folder) {
     const newfoundland::FileSystem& files = filesOf(document);
     Imported result;

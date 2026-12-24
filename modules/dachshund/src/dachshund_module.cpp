@@ -21,7 +21,7 @@ public:
         world.each<Tilemap>([&](Tilemap& tilemap) {
             tilemap.updateTileset();
             const Affine2 matrix = tilemap.transform().renderMatrix(context.alpha);
-            tilemap.draw(matrix, context.visible,
+            tilemap.draw(service_.renderer(), matrix, context.visible,
                          service_.sortKey(tilemap.renderLayerName(), tilemap, tilemap.order(),
                                           matrix.transformPoint(tilemap.sortOffset()), context.alpha),
                          list);
@@ -130,6 +130,16 @@ void DachshundModule::registerTypes(collie::TypeRegistry& registry) {
                   Attr::tooltip("Higher values are drawn on top within a layer"))
         .property("sortOffset", &Tilemap::sortOffset, &Tilemap::setSortOffset,
                   Attr::tooltip("From the bottom of each row to its foot, in a layer that is sorted by height"))
+        .property("material", &Tilemap::material, &Tilemap::setMaterial,
+                  Attr::tooltip("Draws with a shader of the project"))
+        .method("setValue",
+                [](Tilemap& component, const std::string& name, const collie::PlainValue& value) {
+                    return component.setValue(name, value.value);
+                },
+                {"name", "value"},
+                "Changes a value of the material for this component only: a number, a Vec2, a Color, or a list of up to "
+                "four numbers.")
+        .method("clearValues", &Tilemap::clearValues, {}, "Goes back to the values of the material.")
         .property("opacity", &Tilemap::opacity, &Tilemap::setOpacity, Attr::min(0), Attr::max(1),
                   Attr::tooltip("0 hides the tiles, which stay solid"))
         .property("solid", &Tilemap::isSolid, &Tilemap::setSolid,

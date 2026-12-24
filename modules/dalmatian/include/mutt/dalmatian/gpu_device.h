@@ -26,7 +26,7 @@ enum class TextureFormat : std::uint8_t { Rgba8, Bgra8, Rgba16Float };
 enum class Filter : std::uint8_t { Nearest, Linear };
 enum class Wrap : std::uint8_t { Clamp, Repeat };
 // Colours are premultiplied.
-enum class Blend : std::uint8_t { None, Alpha };
+enum class Blend : std::uint8_t { None, Alpha, Add };
 enum class Topology : std::uint8_t { TriangleStrip, Lines };
 
 struct TextureDesc {
@@ -74,6 +74,19 @@ struct RenderTarget {
     friend bool operator==(const RenderTarget&, const RenderTarget&) = default;
 };
 
+// What the shader of a game reads besides the image that is drawn.
+struct ShaderTexture {
+    TextureId texture = TextureId::None;
+    Filter filter = Filter::Nearest;
+    Wrap wrap = Wrap::Clamp;
+    friend bool operator==(const ShaderTexture&, const ShaderTexture&) = default;
+};
+struct ShaderUse {
+    std::vector<std::byte> values{};
+    std::vector<ShaderTexture> textures{};
+    friend bool operator==(const ShaderUse&, const ShaderUse&) = default;
+};
+
 struct DrawCall {
     ProgramId program = ProgramId::None;
     Blend blend = Blend::Alpha;
@@ -84,6 +97,8 @@ struct DrawCall {
     // Elements of the pass's vertex data.
     std::uint32_t first = 0;
     std::uint32_t count = 0;
+    // For the shader of a game. Must exist until the pass has been submitted.
+    const ShaderUse* use = nullptr;
 };
 
 // Everything that is drawn to one target in one go.
@@ -94,6 +109,8 @@ struct Pass {
     std::span<const std::byte> uniforms;
     std::span<const std::byte> vertices;
     std::span<const DrawCall> draws;
+    // For the shaders of a game: what is the same for the whole pass.
+    std::span<const std::byte> frame{};
 };
 
 class GpuDevice {
@@ -104,6 +121,8 @@ public:
     // Replaces an area with rows of pixels from the top down, in the format of the texture.
     virtual Result<void> updateTexture(TextureId texture, int x, int y, PixelSize size,
                                        std::span<const std::byte> pixels) = 0;
+    // Copies an area to the top left of another texture with the same format. Not during a frame that draws to the source.
+    virtual Result<void> copyTexture(TextureId from, int x, int y, PixelSize size, TextureId to) = 0;
     virtual void destroyTexture(TextureId texture) = 0;
     // Waits until the texture is drawn. For tests and tools.
     virtual Result<std::vector<std::byte>> readTexture(TextureId texture) = 0;
@@ -132,11 +151,14 @@ public:
         std::vector<std::byte> uniforms;
         std::vector<std::byte> vertices;
         std::vector<DrawCall> draws;
+        std::vector<ShaderUse> uses;  // of the draw calls with one, in the same order
+        std::vector<std::byte> frame;
     };
 
     Result<TextureId> createTexture(const TextureDesc& desc) override;
     Result<void> updateTexture(TextureId texture, int x, int y, PixelSize size,
                                std::span<const std::byte> pixels) override;
+    Result<void> copyTexture(TextureId from, int x, int y, PixelSize size, TextureId to) override;
     void destroyTexture(TextureId texture) override;
     // Returns the pixels from updateTexture, because nothing is drawn.
     Result<std::vector<std::byte>> readTexture(TextureId texture) override;

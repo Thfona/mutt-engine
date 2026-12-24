@@ -12,6 +12,25 @@ Texture::~Texture() {
     if (!packed_) {
         gpu_->destroyTexture(own_.texture);
     }
+    if (whole_ != TextureId::None) {
+        gpu_->destroyTexture(whole_);
+    }
+}
+
+Result<TextureId> Texture::whole() const {
+    if (!packed_) {
+        return own_.texture;
+    }
+    if (whole_ == TextureId::None) {
+        MUTT_TRY_ASSIGN(const TextureId texture, gpu_->createTexture({.size = size_}));
+        const TexturePlace& at = place();
+        if (auto copied = gpu_->copyTexture(at.texture, at.x, at.y, size_, texture); !copied) {
+            gpu_->destroyTexture(texture);
+            return std::move(copied).error();
+        }
+        whole_ = texture;
+    }
+    return whole_;
 }
 
 Rect Texture::textureArea(const Rect& region) const {
@@ -97,10 +116,10 @@ Result<std::unique_ptr<Texture>> TextureLoader::finalize(Texture::Decoded decode
     if (before && before->packed_ && before->packed_->size() == decoded.image.size &&
         before->packed_->filter() == settings.filter) {
         MUTT_TRY(before->packed_->replace(decoded.image));
-        return std::make_unique<Texture>(before->packed_, settings);
+        return std::make_unique<Texture>(gpu_, before->packed_, settings);
     }
     MUTT_TRY_ASSIGN(auto packed, packer_->add(decoded.image, settings.filter));
-    return std::make_unique<Texture>(std::move(packed), settings);
+    return std::make_unique<Texture>(gpu_, std::move(packed), settings);
 }
 
 void TextureLoader::collected() {

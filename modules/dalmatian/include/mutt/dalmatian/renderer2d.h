@@ -27,6 +27,11 @@ public:
     // For materials that show only the shape of an image, in the colour of the tint.
     ProgramId silhouettes() const { return silhouettes_; }
 
+    // For something whose material cannot be used.
+    ProgramId missingMaterial() const { return missing_; }
+    // For shaders of a game, in seconds.
+    void setTime(double seconds) { time_ = seconds; }
+
     // The list must be sorted. Between beginFrame and endFrame of the device only.
     Result<void> draw(const RenderList& list, const View& view, const RenderTarget& target,
                       std::optional<Color> clear);
@@ -39,18 +44,32 @@ public:
     // Shows a texture in the area of a target, and clears the rest of it.
     Result<void> show(TextureId texture, Filter filter, const RenderTarget& target, Color outside);
 
+    // Draws a whole texture with a full-screen effect in the area of a target, and keeps the rest of it.
+    Result<void> apply(ProgramId effect, const ShaderUse& use, TextureId texture, const RenderTarget& target);
+
     // Since the last reset.
     const RenderStatistics& statistics() const { return statistics_; }
     void resetStatistics() { statistics_ = {}; }
 
 private:
+    struct FrameValues {
+        float width = 0.0f;
+        float height = 0.0f;
+        float time = 0.0f;
+        float zero = 0.0f;  // which the compiler of the shaders cannot know
+    };
     explicit Renderer2D(GpuDevice& gpu) : gpu_(gpu) {}
+    FrameValues frameFor(PixelSize target) const;
+    // One sprite that covers the area of a target.
+    Result<void> cover(DrawCall draw, const RenderTarget& target, std::optional<Color> outside);
 
     GpuDevice& gpu_;
     ProgramId sprites_ = ProgramId::None;
     ProgramId silhouettes_ = ProgramId::None;
+    ProgramId missing_ = ProgramId::None;
     ProgramId lines_ = ProgramId::None;
     ProgramId solid_ = ProgramId::None;
+    double time_ = 0.0;
     RenderStatistics statistics_;
     std::vector<SpriteInstance> instances_;
     std::vector<DrawCall> draws_;

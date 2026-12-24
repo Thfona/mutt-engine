@@ -18,6 +18,8 @@
 
 namespace mutt::dalmatian {
 
+class Camera;
+
 // The "rendering" section of the project file.
 struct RenderingSettings {
     float pixelsPerUnit = 32.0f;
@@ -91,6 +93,8 @@ public:
     // Without a target, this starts a frame and draws the world from its camera to the window. With one, it draws there,
     // and whoever set it begins and ends the frame.
     void drawToWindow(float alpha);
+    // The game's time goes on, for shaders.
+    void addTime(float seconds) { time_ += static_cast<double>(seconds); }
     void finish();
     // The picture of the game in this frame, without the bars. Empty if nothing can be drawn. Modules that draw after the
     // world use it.
@@ -106,6 +110,10 @@ private:
     void findVerticalLayers();
     Result<void> drawLabels(const View& view, const RenderTarget& target);
     Result<void> drawWorld(float alpha);
+    // Those of the camera that can be used.
+    std::vector<const MaterialAsset*> usableEffects(const Camera& camera) const;
+    Result<void> drawWithEffects(const std::vector<const MaterialAsset*>& effects, Color background, float alpha);
+    void forgetEffectTextures();
     // Chooses where the picture is drawn, and the bars around it.
     Result<void> preparePicture(Color background);
     // Creation indices of components, which say what drew an item.
@@ -127,6 +135,10 @@ private:
     // Holds the picture in integer mode.
     TextureId small_ = TextureId::None;
     PixelSize smallSize_;
+    // The picture between two effects.
+    std::array<TextureId, 2> effectTextures_{};
+    PixelSize effectSize_;
+    double time_ = 0.0;
     std::optional<ScreenLayout> layout_;
     bool inFrame_ = false;
     std::optional<View> view_;
