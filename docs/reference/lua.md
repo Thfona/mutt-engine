@@ -182,6 +182,14 @@ One of the scenes that are loaded, or were.
 | `object:roots()` | list of GameObject | Its objects at the top level, in order, without persistent ones. |
 | `object:unload()` | nothing | Destroys its objects in step 6 of the frame. The last scene cannot be unloaded. |
 
+### PathRequest
+
+A search for a path that is going on.
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `object:cancel()` | nothing | Ends the search. Its function is not called. |
+
 ### SceneLoad
 
 A scene that is loaded in the background.
@@ -366,6 +374,22 @@ What an imported map says about an object: an area, a line, or a place, with val
 | Function | Returns | Meaning |
 |---|---|---|
 | `component:get(name: string)` | any | A value that the map gives to this object, or nil. |
+
+### NavGrid
+
+Finds paths across the tilemaps of its object and everything below it.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `diagonal` | boolean | Allows diagonal steps, which cost 1.41 times as much |
+| `costProperty` | string | The tile property that says how much a step onto the tile costs. 1 without it |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `component:findPath(from: Vec2, to: Vec2, onPath: function, options: FindPathOptions or nil)` | PathRequest | Searches a path in the background, and calls the function with a NavPath in a later frame, or with nil if there is none. |
+| `component:waitForPath(from: Vec2, to: Vec2, options: FindPathOptions or nil)` | NavPath or nil | The same in a task, which waits for the path. |
+| `component:isPathClear(path: NavPath, options: PathUnit or nil)` | boolean | Whether every step of a path is still free. |
+| `component:costAt(position: Vec2)` | number or nil | The cost of a step onto the tile at a world position, or nil if it is blocked. |
 
 ### PolygonCollider
 
@@ -827,6 +851,14 @@ Sent to the object of a UIButton when the pointer moved onto it. Focused is sent
 |---|---|---|
 | `button` | Component | The UIButton |
 
+### NavChanged
+
+Sent to the object of a NavGrid when changed tiles make a difference for paths, once per frame.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `area` | Rect | The world area around the changed tiles |
+
 ### SoundFinished
 
 Sent to the object of an AudioSource when its sound has ended by itself.
@@ -902,6 +934,34 @@ A value that a map gives to one of its objects. Read it with get.
 | `flag` | boolean or nil | Only for true and false |
 | `color` | Color or nil | Only for colours |
 | `object` | GameObject | Only for references to other objects |
+
+### FindPathOptions
+
+How NavGrid searches a path.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `size` | integer | How many tiles the unit is wide and high. 1 by default |
+| `nearest` | boolean | Whether a target that cannot be reached is replaced by the nearest place that can |
+| `maxCost` | number or nil | Gives up beyond this cost |
+
+### NavPath
+
+A path that NavGrid has found.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `points` | list of Vec2 | World positions, from the start to the end. Those in a straight line are left out |
+| `cost` | number | The sum of the costs of all steps |
+| `complete` | boolean | False if it only leads near the target |
+
+### PathUnit
+
+Who follows a path.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `size` | integer | How many tiles the unit is wide and high. 1 by default |
 
 ### TileOrientation
 

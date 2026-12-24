@@ -69,6 +69,58 @@ end
 return Warnings
 ```
 
+## Finding a way
+
+A **Nav Grid** component finds paths around everything that is solid. Add it to the object with the tilemap, or to the parent if the level has several layers. All of them must have cells of the same size.
+
+Searching can take longer than a frame, so the path arrives later. In a task, `waitForPath` waits for it. This script follows the player:
+
+```lua
+local Follower = {}
+
+Follower.properties = {
+    { "speed", 3, min = 0 },
+}
+
+function Follower:OnStart()
+    local ground = Scene.find("Ground")
+    self.grid = ground:getComponent("NavGrid") or ground:addComponent("NavGrid")
+    self.target = Scene.find("Player")
+    self:start(self.follow)
+end
+
+function Follower:follow()
+    while self.target and self.target:isValid() do
+        local path = self.grid:waitForPath(self.transform.worldPosition, self.target.transform.worldPosition, { nearest = true })
+        self.points, self.next = path and path.points, 2
+        Wait.seconds(0.5)
+    end
+end
+
+function Follower:OnUpdate(dt)
+    local point = self.points and self.points[self.next]
+    if not point then
+        return
+    end
+    local way = point - self.transform.position
+    local step = self.speed * dt
+    if way:length() <= step then
+        self.transform.position = point
+        self.next = self.next + 1
+    else
+        self.transform.position = self.transform.position + way:normalized() * step
+    end
+end
+
+return Follower
+```
+
+- `findPath` does the same with a function, for scripts without a task.
+- The tile property `cost` makes a tile expensive, such as 4 for mud. Paths go around it if that is cheaper.
+- `{ size = 2 }` searches for a unit that is two tiles wide and high.
+- When a tile changes, the object with the grid receives the event `NavChanged`. `grid:isPathClear(path)` says whether a path can still be used.
+- F3 shows the grid while the game runs from the editor or a development build.
+
 ## Maps from Tiled
 
 The [Tiled](https://www.mapeditor.org) map editor can make maps for Mutt. Save the map as a **JSON map file** (`.tmj`), and its tilesets as `.tsj`.

@@ -3,7 +3,6 @@
 #include <utility>
 
 #include "mutt/corgi/world.h"
-#include "mutt/labrador/asset_manager.h"
 
 namespace mutt::bloodhound {
 namespace {
@@ -74,7 +73,7 @@ void NavService::start(Pending& pending, NavGrid& grid) {
         return;
     }
     const Cell to = NavMap::cellUnder(grid.frame().toCells(pending.search.to), options.size);
-    pending.job = world_.assets().jobs().submit(
+    pending.job = world_.jobs().submit(
         Priority::Normal,
         [map = pending.map, start = *from, to,
          search = SearchOptions{options.size, grid.diagonal(), options.nearest, options.maxCost}](

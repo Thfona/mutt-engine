@@ -79,6 +79,8 @@ public:
 
     const collie::TypeRegistry& registry() const { return registry_; }
     labrador::AssetManager& assets() const { return assets_; }
+    // For calculations in the background.
+    JobSystem& jobs() const;
     // In edit mode, no lifecycle callback is ever called (DEC-042).
     bool isEditMode() const { return mode_ == WorldMode::Edit; }
 

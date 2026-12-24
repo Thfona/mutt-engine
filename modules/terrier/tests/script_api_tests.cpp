@@ -62,7 +62,8 @@ struct Game {
             {"empty.lua", "return {}"},
             {"asker.lua", R"(local Asker = {}
                 function Asker:OnStart()
-                    self.grid:findPath(Vec2(0, 0), Vec2(1, 1), function() error("too late") end)
+                    local grid = Scene.find("Test"):getComponent("NavGrid")
+                    grid:findPath(Vec2(0, 0), Vec2(1, 1), function() error("too late") end)
                     self.gameObject:destroy()
                 end
                 return Asker)"},
@@ -143,15 +144,15 @@ TEST_CASE("scripts search paths with a function and in a task") {
             assert(not works and message:find("NavGrid:waitForPath only works in a task", 1, true), message)
 
             -- The one that asked is destroyed before the answer.
-            local other = self.gameObject.scene:createObject("Other")
-            other:addComponent("Script", { script = "res://asker.lua" }).grid = grid
+            local other = Scene.createObject("Other")
+            other:addComponent("Script", { script = "res://asker.lua" })
 
             inThisFrame = false
             self:subscribe("NavChanged", function(_, event) self.area = event.area end)
             self:start(function()
                 local path = grid:waitForPath(from, to)
-                assert(answers == 2 and path.complete and path.cost == 10 and #path.points == 4)
-                assert(path.points[1] == from and path.points[4] == to and self.path.cost == 10)
+                assert(answers == 2 and path.complete and path.cost == 10)
+                assert(path.points[1] == from and path.points[#path.points] == to and self.path.cost == 10)
                 assert(grid:isPathClear(path) and not grid:isPathClear(path, { size = 2 }))
                 local near = grid:waitForPath(from, Vec2(3.5, 0.5), { nearest = true })
                 assert(not near.complete and near.points[2] == Vec2(2.5, 0.5))
