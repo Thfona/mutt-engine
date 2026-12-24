@@ -86,6 +86,23 @@ It uses the same kind of assets as the M0 sample: original pixel art and sounds 
 
 The scenes and prefabs are written by `tools/make_scenes.py` from pictures of the levels, like those of the M0 sample. They are ordinary files that the editor opens and changes. The first dog, its house, and most tiles are those of the M0 sample. `make_sounds.py` needs `ffmpeg` to write the music as Ogg Vorbis.
 
+### 3.3 M3: Night Watch
+
+`samples/night_watch` is a small role-playing game seen from above, and the M3 exit test (DEC-081). A sheepdog looks for five lost sheep at night and leads them home, past wolves.
+
+| Part | Uses |
+|---|---|
+| The farm and the forest, two maps in Tiled's format | Tiled import, flipped tiles, several tilesets |
+| The house, which is loaded in addition to the farm | Several scenes |
+| Trees and fences | Vertical sorting, nested prefabs |
+| Lantern, moon, and windows | Lighting |
+| Wolves that follow the dog, sheep that follow its trail, and mud that slows both | Pathfinding with costs, `NavChanged` when a bridge falls |
+| Owls and a stream | Positional audio |
+| Dust, fireflies, and a flash when the dog is hurt | Particles, custom shaders |
+| The name of the dog, and two languages | Text field, language tables |
+
+Like Good Boy, it has original art and sound, runs from start to finish in a test, and is exported in every CI run. Together, the two games show that the engine is not made for one kind of game (SER-003).
+
 ## 4. Tests
 
 - Whippet builds and runs with Shepherd excluded.

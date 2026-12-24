@@ -5,7 +5,7 @@
 |---|---|
 | Document | Software Requirements Specification |
 | Project | 2D Game Engine |
-| Version | 1.10 |
+| Version | 1.11 |
 | Status | Approved for M0 to M3 |
 | Last updated | December 23, 2026 |
 | Target platforms | Windows, Linux |
@@ -2893,6 +2893,14 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-071 | Several tilesets in one layer | A tileset can combine other tilesets, and a tilemap keeps exactly one | Confirmed | M3 |
 | DEC-072 | Pathfinding for larger units | Square units of any whole number of tiles | Confirmed | M3 |
 | DEC-073 | Paths when tiles change | The grid updates, existing paths do not, and scripts are notified | Confirmed | M3 |
+| DEC-074 | Vertical sorting | Switched on for each layer in the project file | Confirmed | M3 |
+| DEC-075 | Particles | Calculated on the processor, with settings on the component | Confirmed | M3 |
+| DEC-076 | Custom shaders | Pixel shaders in HLSL, used through material files | Confirmed | M3 |
+| DEC-077 | Shadows and normal maps | Not part of 2D lighting in M3 | Confirmed | M3 |
+| DEC-078 | Tiled file types | Only the JSON format, `.tmj` and `.tsj` | Confirmed | M3 |
+| DEC-079 | Result of a Tiled import | A prefab and tilesets, which importing again updates | Confirmed | M3 |
+| DEC-080 | Language tables | One file per language, with values to insert and without rules for plurals | Confirmed | M3 |
+| DEC-081 | M3 sample game | Night Watch, a small role-playing game about a sheepdog at night | Confirmed | M3 |
 
 ---
 
@@ -2987,6 +2995,10 @@ All requirements are confirmed, and so are their decisions. Changes to them foll
 ---
 
 # 27. Revision History
+
+## Version 1.11
+
+- Added DEC-074 to DEC-081, all confirmed. They settle the points the M3 specifications had left for review.
 
 ## Version 1.10
 

@@ -111,6 +111,10 @@ Files are not compressed, because PNG and Ogg already are and the rest is small.
 
 Positions and sizes are checked when the archive is opened. A shortened or damaged archive gives a clear error.
 
+### 4.3 M3: Shaders
+
+An export contains the compiled form of each shader that a used material names, as described in [dalmatian.md §7.10](dalmatian.md#710-m3-shader-import), in place of its source. `bernard` compiles what is not in the cache yet, and a mistake in a shader stops the export with its file and line.
+
 ## 5. Licences
 
 The export contains `licenses/THIRD_PARTY_NOTICES.txt`, with the licence text of every library in the game. The list comes from one file in the engine's repository, `third_party/licenses.json`. Configuring the build fails if a dependency is missing from it, or if its source in the list is another one than the pinned one. An update of a library is therefore a reason to look at its licence again. The texts are in `third_party/licenses`.

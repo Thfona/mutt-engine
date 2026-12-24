@@ -38,12 +38,12 @@ These specs describe how the engine will meet the requirements in the [SRS](../2
 
 ## How firm each spec is
 
-The SRS approves M0 to M3. The specs are detailed as far as M2:
+The SRS approves M0 to M3. The specs are detailed for all of them:
 
 - **M0 behaviour** is specified in enough detail to implement.
 - **M1 behaviour** is specified in the same detail, under "Later milestones" in each module and throughout [shepherd.md](shepherd.md).
 - **M2 behaviour** is specified in the same detail.
-- **M3 behaviour** appears mostly as direction. Its requirements are confirmed, and it should be detailed before M3 starts. They were checked against the M0 specs, and [mutt.md §8.1](mutt.md#81-m0) lists the rules that came from this.
+- **M3 behaviour** is specified in the same detail. Its requirements were checked against the M0 specs, and [mutt.md §8.1](mutt.md#81-m0) lists the rules that came from this.
 
 ## Needed before M2 can finish
 
@@ -105,6 +105,14 @@ These points were open when the specs for each milestone were first written. All
 | DEC-071 | How can one layer use several tilesets? | A tileset can combine other tilesets | A `Tilemap` keeps exactly one tileset. Splitting a layer into one `Tilemap` per tileset would create collision seams where they meet. |
 | DEC-072 | Does pathfinding support units larger than one tile? | Yes, square units of any whole size | One extra number per cell makes it cheap. Adding it later would mean rebuilding the grid. |
 | DEC-073 | Do paths update when tiles change? | No. The grid updates, and scripts are told | Updating every path by itself could start hundreds of searches at once, and a path would change while a script is following it. |
+| DEC-074 | How is vertical sorting switched on? | For each layer, in the project file | Ground and roofs should not take part, and a setting on every sprite would be forgotten somewhere. |
+| DEC-075 | Where are particles calculated? | On the processor, with settings on the component | Works on every GPU, can be tested without one, and obeys pauses. 10,000 particles are enough for most 2D games. |
+| DEC-076 | What can a custom shader be? | A pixel shader in HLSL, used through a material file | HLSL is what the engine compiles already. Replacing vertex shaders would break batching and selecting in the editor. |
+| DEC-077 | Do lights cast shadows? | No. No normal maps either | REN-024 asks for point and ambient lights. Shadows need outlines for every object, and can be added later. |
+| DEC-078 | Which Tiled files are read? | Only its JSON format, `.tmj` and `.tsj` | Needs no XML library. Tiled can save maps this way, but its usual format is `.tmx`, so users have to choose it. |
+| DEC-079 | What does an import from Tiled produce? | A prefab and tilesets, which importing again updates | The map can be used like anything else, and changes made in Mutt survive. |
+| DEC-080 | How far do language tables go? | One file for each language with values to insert. No rules for plurals | Rules for plurals differ in every language and need a large table. |
+| DEC-081 | What is the M3 sample game? | Night Watch, a small role-playing game about a sheepdog at night | It uses every M3 feature and is of another kind than Good Boy, as SER-003 asks. |
 
 A later choice that the SRS does not cover should be raised here first, then added to the register once it is accepted.
 

@@ -122,8 +122,6 @@ These figures are starting estimates. Replace them with measurements once the be
 
 ## 7. Later milestones
 
-- **Effects (M3).** Vertical sorting, particles, custom shaders, and point and ambient lights. The editor compiles user shaders on import. The four rules in §1 and the colour rule in §3 prepare for these. Lights multiply the stored colour values.
-
 ### 7.1 M1: Texture packing
 
 Small images are copied into shared 2048 × 2048 textures, called pages, when they are loaded (DEC-040). Sprites using different images can then share a draw call. Nothing else changes, because components already refer to a texture and region.
@@ -232,6 +230,116 @@ The `rendering` section gains:
 
 Images loaded in the background are sent to the GPU in strips of at most 8 MB per frame, so a large texture does not cause a slow frame. The texture is ready once the last strip has arrived. The limit is for all images together. If a texture is needed before that, the rest is sent at once.
 
+### 7.7 M3: Vertical sorting
+
+In a view from above, whatever is lower on the screen is nearer. A layer can sort by this (DEC-074):
+
+```json
+"layers": ["ground", { "name": "world", "sort": "vertical" }, "roofs"]
+```
+
+- Items of such a layer are sorted by `order`, then by the height of their sort point from top to bottom, then by creation order. Other layers stay as they are.
+- `SpriteRenderer`, `TextRenderer`, and `ParticleEmitter` gain `sortOffset`, a `Vec2` in the object's own units, `[0, 0]` by default. The sort point is the object's drawn position plus this offset. For a tree whose pivot is its centre, it is moved to the foot of the trunk.
+- The height is measured in the world, also if the camera is turned.
+- In a sorted layer, each row of a tilemap is an item of its own. Its sort point is the bottom of the row plus the `sortOffset` of the `Tilemap`.
+- `SortGroup` makes a figure of several sprites one item. Everything drawn by its object and descendants shares the group's sort point and `order`, and is sorted normally within the group. Without it, a hat could be sorted apart from its head.
+
+### 7.8 M3: Particles
+
+`ParticleEmitter` moves and draws many small sprites (DEC-075).
+
+| Property | Default | Meaning |
+|---|---|---|
+| `sprite`, `regions` | None, `[]` | Image, and parts of it that each particle picks from at random. Without an image, squares are drawn |
+| `rate` | `10` | Particles per second |
+| `burst` | `0` | Particles that appear at once when it starts |
+| `duration`, `loop` | `1`, `true` | Seconds of emitting, and whether it starts again |
+| `playOnStart` | `true` | |
+| `maxParticles` | `500` | Up to 10,000. No new ones appear while there are as many |
+| `shape`, `shapeSize` | `point`, `[1, 1]` | `point`, `circle`, or `box`, where particles appear |
+| `lifetime`, `speed`, `size`, `rotation`, `spin` | `[1, 1]`, `[1, 1]`, `[0.25, 0.25]`, `[0, 0]`, `[0, 0]` | Lowest and highest value. Each particle picks one between them |
+| `direction`, `spread` | `90`, `30` | Degrees. The middle of the directions, and the whole angle around it |
+| `gravity` | `[0, 0]` | World units per second squared |
+| `drag` | `0` | Part of the speed that is lost per second |
+| `sizeOverLife` | `[1, 1]` | Factor for the size at the beginning and the end |
+| `colors` | `["#FFFFFFFF"]` | Up to 8 colours that a particle passes through at even distances |
+| `space` | `world` | In `local`, particles move along with the object |
+| `blend` | `normal` | `normal` or `add` |
+| `seed` | `0` | 0 picks another one each time |
+| `layer`, `order`, `sortOffset` | As for sprites | All particles of an emitter are one item |
+
+| Lua | Effect |
+|---|---|
+| `emitter:play()`, `emitter:stop()` | Starts and stops emitting. Particles that exist live on |
+| `emitter:emit(count)` | Adds particles at once |
+| `emitter:clear()` | Removes all particles |
+| `emitter:isAlive()` | Whether it still emits or has particles |
+
+- `ParticlesFinished { emitter }` is sent once an emitter without `loop` has no particles left.
+- Particles are calculated on the processor in step 5, with the time of the object, so they obey pauses and `timeScale`. They do not collide.
+- The path of a particle comes from an exact formula of its age, so it is the same at every frame rate. With a `seed`, so is everything else.
+- An emitter outside the view goes on calculating, and is not drawn.
+- The target is 10,000 particles in 1 ms on the reference machine. A benchmark `particles_10k` measures it.
+- Effects are shared as prefabs. There is no file type for particles.
+
+### 7.9 M3: Custom shaders
+
+A game's shader is a `.hlsl` file with one pixel shader. A `.material` file gives it values (DEC-076):
+
+```hlsl
+#include "mutt/sprite.hlsli"
+
+float amount;                      // set by the material
+
+float4 shade(Sprite sprite)
+{
+    float4 color = sampleSprite(sprite.uv) * sprite.tint;
+    return lerp(color, float4(color.aaa, color.a), amount);
+}
+```
+
+```json
+{
+  "format": "mutt.material", "version": 1,
+  "shader": { "path": "res://flash.hlsl" }, "blend": "normal",
+  "values": { "amount": 0.5 }, "textures": { "noise": { "path": "res://noise.png" } }
+}
+```
+
+- **Sprites.** `mutt/sprite.hlsli` calls `shade` for each pixel. `SpriteRenderer`, `Tilemap`, `TextRenderer`, `ParticleEmitter`, and `UIImage` gain `material`.
+- **Full screen.** `mutt/screen.hlsli` offers `sampleScreen(uv)` and `screenSize` in place of the sprite. `Camera` gains `effects`, a list of materials that are applied to the picture of the world in order. The UI is drawn afterwards and is not affected.
+- Both files offer `time`, the game's time in seconds. Colours have premultiplied alpha.
+- `values` are numbers, `Vec2`, `Color`, and lists of up to four numbers. At most 256 bytes and four textures. A texture that a shader uses is not packed, so that its coordinates go from 0 to 1. The sprite itself can be packed, and `sprite.localUv` goes from 0 to 1 across its region.
+- `renderer:setValue("amount", 1)` changes a value for one object, and `renderer:clearValues()` returns to those of the material. Objects with values of their own are draw calls of their own.
+- Sprites with the same material and values are batched like others. Culling and draw order stay the same.
+- The vertex shader cannot be replaced, and there are no compute shaders.
+- If a material cannot be loaded, the object is drawn in magenta.
+
+### 7.10 M3: Shader import
+
+- `.hlsl` files are assets. The files they include are `.hlsli` files in the project, which count as [dependencies](labrador.md#41-m1-import-and-reimport), so changing one compiles every shader that uses it.
+- Compiling is the slower `import` step that Labrador provides. It runs `shadercross`, a program of its own beside the editor, once for each format and once for the list of inputs. All formats are compiled on every system, so a mistake that only one of them reports is found early. The results are kept in the cache.
+- Whippet uses the cache when it runs a project folder, and compiles if `shadercross` is beside it. Otherwise it reports that the shader must be imported in the editor first.
+- The compiler gives the file, line, and column of a mistake. The Log shows them and opens the file there, as it does for scripts. While a shader is broken, the last version that worked stays in use.
+- An exported game contains the compiled shaders in every format that its system can use: DXIL and SPIR-V on Windows, and SPIR-V on Linux. It contains neither the compiler nor the source.
+- The installed engine gains `shadercross` and the two DXC libraries that it needs. Their licences are added to the editor's, and not to those of games.
+
+### 7.11 M3: Lighting
+
+| Component | Properties |
+|---|---|
+| `AmbientLight` | `color` (`#FFFFFFFF`), `intensity` (`1`). With several, the most recently enabled one is used |
+| `PointLight` | `color` (`#FFFFFFFF`), `intensity` (`1`, up to 8), `radius` (`5`), `falloff` (`1`, from 0.1 to 8), `layers` (all) |
+
+- A world without an active light component is drawn as before, at no cost. Otherwise, everything is dark that no light reaches.
+- The lights are added up in a texture of half the size of the picture, with 16-bit floating point values. Drawing multiplies the stored colours by it (DEC-067). A result above white is cut off.
+- The strength at distance `d` is `(1 - (d / radius)²)^falloff`, and 0 beyond the radius.
+- Each layer can opt out with `"lit": false` in the project file, for example for glowing eyes. `layers` of a light names the layers that it reaches. Layers that receive the same lights share one light texture, and at most four different ones are allowed.
+- Lights do not cast shadows, and there are no normal maps (DEC-077).
+- Custom shaders are lit like everything else, after `shade`. Full-screen effects come after lighting.
+- The UI is never lit. The Scene view has a switch that turns lighting off for editing.
+- The target is 100 lights at 1080p in 1 ms of GPU time on the reference machine. Lights outside the view are skipped.
+
 ## 8. Tests
 
 - Reference images cover region, tint, transparency, flipping, layers, and a rotated and scaled child. At most 0.1% of pixels may differ by more than 2 out of 255 in any channel.
@@ -246,6 +354,11 @@ Images loaded in the background are sent to the GPU in strips of at most 8 MB pe
 - In M2: text renders at several sizes with the right alignment and line breaks. A string mixing Latin, Cyrillic, and Japanese uses the fallback fonts.
 - In M2: smoothing follows the same path at 30, 60, and 144 FPS. The view stays inside its bounds at every zoom and rotation.
 - In M2: each resolution mode is correct at 16:9, 16:10, and 21:9. In `integer` mode, every source pixel covers the same number of screen pixels.
+- In M3: a character passes in front of and behind a tree, a row of tiles, and a group, with the same sort point at 30 and 144 FPS.
+- In M3: the same seed gives the same particles at 30, 60, and 144 FPS. An emitter without `loop` finishes, and pausing stops it.
+- In M3: a material changes one sprite and leaves its neighbour, and one effect changes the whole picture but not the UI, compared with reference images.
+- In M3: a broken shader, and a mistake in an included file, report the right file and line. An exported game with shaders runs without the compiler.
+- In M3: three coloured lights over ambient light match a reference image. A scene without lights gives the same picture as before M3.
 - In M1: 10,000 overlapping sprites using 64 small images in mixed order use fewer than 10 draw calls, and look the same as without packing.
 
 ## 9. Requirements owned
@@ -260,16 +373,16 @@ Images loaded in the background are sent to the GPU in strips of at most 8 MB pe
 | REN-006 | §4 |
 | REN-007 | §4 |
 | REN-008 | §4, §7.4 |
-| REN-012 | §7 |
+| REN-012 | §7.8 |
 | REN-013 | §7.3 |
-| REN-023 | §7 |
-| REN-024 | §7 |
+| REN-023 | §7.9 |
+| REN-024 | §7.11 |
 | REN-027 | §1 |
 | REN-028 | §5 |
-| REN-029 | §7 |
+| REN-029 | §7.10 |
 | REN-030 | §3 |
 | REN-031 | §7.5 |
-| REN-032 | §7 |
+| REN-032 | §7.7 |
 | REN-033 | §7.4 |
 | REN-034 | §7.3 |
 | REN-035 | §2, §7.1 |
