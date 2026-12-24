@@ -131,6 +131,11 @@ if(MUTT_BUILD_TESTS)
     LIBRARIES mutt_terrier)
   target_compile_definitions(mutt_shepherd_tests PRIVATE MUTT_SAMPLES_FOLDER="${PROJECT_SOURCE_DIR}/samples"
     MUTT_ENGINE_FONT="${PROJECT_SOURCE_DIR}/modules/dalmatian/resources/Anta-Regular.ttf")
+  # Imports the maps of a sample again after they were changed in Tiled. Review the change like code.
+  add_custom_target(mutt_update_samples
+    COMMAND "${CMAKE_COMMAND}" -E env MUTT_UPDATE_SAMPLES=1
+      $<TARGET_FILE:mutt_shepherd_tests> "the maps of Night Watch are what the import makes of their files from Tiled"
+    USES_TERMINAL)
 endif()
 
 if(MUTT_BUILD_TESTS)

@@ -1,0 +1,47 @@
+{
+  "format": "mutt.prefab",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Bark",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "ParticleEmitter",
+          "properties": {
+            "sprite": {
+              "path": "res://art/dot.png"
+            },
+            "burst": 24,
+            "rate": 0,
+            "loop": false,
+            "duration": 0.1,
+            "lifetime": [0.35, 0.45],
+            "speed": [9, 9.5],
+            "spread": 360,
+            "drag": 0.6,
+            "size": [0.12, 0.2],
+            "colors": [
+              "#FFF0D6C0",
+              "#FFF0D600"
+            ],
+            "layer": "glow"
+          }
+        },
+        {
+          "id": "0000000000000003",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/effect.lua"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

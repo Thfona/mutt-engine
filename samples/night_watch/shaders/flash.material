@@ -1,0 +1,6 @@
+{
+  "format": "mutt.material",
+  "version": 1,
+  "shader": { "path": "res://shaders/flash.hlsl" },
+  "values": { "color": "#FFFFFFFF", "amount": 0 }
+}

@@ -8,6 +8,7 @@
 #include "mutt/corgi/game_object.h"
 #include "mutt/dalmatian/camera.h"
 #include "mutt/dalmatian/material.h"
+#include "mutt/dalmatian/particle_emitter.h"
 #include "mutt/dalmatian/sprite_renderer.h"
 #include "mutt/papillon/elements.h"
 #include "mutt/papillon/ui_service.h"
@@ -259,6 +260,69 @@ TEST_CASE("the menus and levels of Good Boy look right") {
     engine.find("Player")->transform().teleport({38.5f, 6.5f});
     engine.run(60);
     check("good_boy_level3");
+    CHECK(engine.log().errorCount() == 0);
+}
+
+TEST_CASE("the farm, the house, and the forest of Night Watch look right") {
+    basenji::setMainThread();
+    const auto gpu = createOffscreenGpuDevice();
+    REQUIRE(gpu.ok());
+    HeadlessOptions options;
+    options.gpu = gpu->get();
+    options.copyOf = std::string(MUTT_SAMPLES_FOLDER) + "/night_watch";
+    HeadlessEngine engine(std::move(options));
+    // Lets the same particles fly for this many frames each time.
+    const auto fly = [&](int frames) {
+        std::int64_t seed = 0;
+        for (const auto& scene : engine.world().scenes()) {
+            for (const auto& root : scene->roots()) {
+                corgi::forEachInTree(*root, [&seed](corgi::GameObject& object) {
+                    if (auto* emitter = object.getComponent<ParticleEmitter>(); emitter && emitter->playOnStart()) {
+                        emitter->setSeed(++seed);
+                        emitter->clear();
+                        emitter->play();
+                    }
+                });
+            }
+        }
+        engine.run(frames);
+    };
+    const auto check = [&](const char* name) {
+        INFO(name);
+        CHECK(compareWithReference(drawFrame(engine, **gpu, {1280, 720}), name) == "");
+    };
+    const auto press = [&](const char* input) {
+        engine.press(input);
+        engine.run(2);
+        engine.release(input);
+        engine.run(2);
+    };
+    const auto place = [&](Vec2 position) {
+        engine.find("Dog")->transform().teleport(position);
+        engine.run(60);
+    };
+    engine.loadScene("res://scenes/menu.scene");
+    fly(90);
+    check("night_watch_menu");
+    press("key:Enter");
+    engine.run(5);
+    fly(90);
+    check("night_watch_farm");
+    place(engine.find("House door")->transform().worldPosition());
+    fly(60);
+    place({111.5f, 4.4f});  // the farmer begins to talk, and the game waits
+    check("night_watch_house");
+    for (int i = 0; i < 3; ++i) {
+        press("key:Enter");
+    }
+    place({110, 1.4f});
+    place(engine.find("To the forest")->transform().worldPosition());
+    place({21, 21});
+    fly(60);
+    check("night_watch_forest");
+    engine.loadScene("res://scenes/ending.scene");
+    fly(90);
+    check("night_watch_ending");
     CHECK(engine.log().errorCount() == 0);
 }
 

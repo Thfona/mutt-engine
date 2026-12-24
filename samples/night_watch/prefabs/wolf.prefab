@@ -1,0 +1,78 @@
+{
+  "format": "mutt.prefab",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Wolf",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "SpriteRenderer",
+          "properties": {
+            "sprite": {
+              "path": "res://art/wolf.png"
+            },
+            "layer": "world",
+            "region": [0, 0, 32, 32],
+            "sortOffset": [0, -0.45]
+          }
+        },
+        {
+          "id": "0000000000000003",
+          "type": "Animator",
+          "properties": {
+            "clip": {
+              "path": "res://animations/wolf_idle.anim"
+            }
+          }
+        },
+        {
+          "id": "0000000000000004",
+          "type": "AudioSource",
+          "properties": {
+            "clip": {
+              "path": "res://sounds/howl.wav"
+            },
+            "positional": true,
+            "playOnStart": false,
+            "minDistance": 3,
+            "maxDistance": 18
+          }
+        },
+        {
+          "id": "0000000000000005",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/wolf.lua"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000006",
+      "name": "Eyes",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000007",
+          "type": "SpriteRenderer",
+          "properties": {
+            "sprite": {
+              "path": "res://art/eyes.png"
+            },
+            "layer": "glow"
+          }
+        }
+      ]
+    }
+  ]
+}

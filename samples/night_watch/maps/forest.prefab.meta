@@ -1,0 +1,11 @@
+{
+  "format": "mutt.meta",
+  "version": 1,
+  "id": "9546f3d1685d28db96ac2d8f86ca3a49",
+  "importer": "prefab",
+  "settings": {},
+  "origin": {
+    "file": "maps/forest.tmj",
+    "hash": "6ced438c6a79b79e"
+  }
+}

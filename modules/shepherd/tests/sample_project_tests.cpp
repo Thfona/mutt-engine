@@ -9,6 +9,7 @@
 #include "mutt/shepherd/object_commands.h"
 #include "mutt/shepherd/project_files.h"
 #include "mutt/shepherd/project_settings.h"
+#include "mutt/shepherd/tiled_import.h"
 #include "mutt/shepherd/tile_tools.h"
 
 // Rebuilds samples/platformer_editor from an empty project, with the commands that the panels of the editor use.
@@ -296,4 +297,29 @@ TEST_CASE("the sample made in the editor is rebuilt from an empty project by com
         CHECK((other != built.end() && other->second == text));
     }
     CHECK(names.empty());
+}
+
+// Imports the maps again after a change to them or to the import. The target mutt_update_samples keeps the result.
+TEST_CASE("the maps of Night Watch are what the import makes of their files from Tiled") {
+    const std::string sample = MUTT_SAMPLES_FOLDER "/night_watch";
+    const bool update = std::getenv("MUTT_UPDATE_SAMPLES") != nullptr;
+    terrier::HeadlessOptions options;
+    (update ? options.projectFolder : options.copyOf) = sample;
+    HeadlessEditor editor(std::move(options));
+    for (const std::string map : {"farm", "forest"}) {
+        CAPTURE(map);
+        const std::string prefab = "res://maps/" + map + ".prefab";
+        const TiledPlan plan = ok(planTiledImport(editor.document, editor.engine.projectFolder() + "/maps/" + map + ".tmj", prefab));
+        CHECK(plan.warning.empty());
+        if (!update) {
+            CHECK(plan.changed.empty());
+        }
+        const std::size_t steps = editor.document.history().commandCount();
+        ok(importTiledMap(editor.document, plan));
+        if (!update) {
+            CHECK(editor.document.history().commandCount() == steps);  // nothing is different
+        }
+    }
+    CHECK(editor.engine.log().errorCount() == 0);
+    CHECK(editor.engine.log().warningCount() == 0);
 }

@@ -1,0 +1,53 @@
+{
+  "format": "mutt.prefab",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Grove",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": []
+    },
+    {
+      "id": "0000000000000002",
+      "name": "Pine",
+      "transform": {
+        "position": [-1, 0.15]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      },
+      "parent": "0000000000000001"
+    },
+    {
+      "id": "0000000000000003",
+      "name": "Tree",
+      "transform": {
+        "position": [1, -0.1]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": [
+          {
+            "target": [],
+            "component": "0000000000000002",
+            "property": "flipX",
+            "value": true
+          }
+        ],
+        "added": [],
+        "removed": []
+      },
+      "parent": "0000000000000001"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+ "columns": 8,
+ "image": "../art/things.png",
+ "imageheight": 64,
+ "imagewidth": 256,
+ "margin": 0,
+ "name": "things",
+ "spacing": 0,
+ "tilecount": 16,
+ "tiledversion": "1.11.0",
+ "tileheight": 32,
+ "tiles": [
+  {
+   "id": 0,
+   "properties": [
+    {
+     "name": "solid",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "properties": [
+    {
+     "name": "solid",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "properties": [
+    {
+     "name": "solid",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "properties": [
+    {
+     "name": "solid",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "properties": [
+    {
+     "name": "solid",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "tilewidth": 32,
+ "type": "tileset",
+ "version": "1.10"
+}

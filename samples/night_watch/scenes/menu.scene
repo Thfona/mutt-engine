@@ -1,0 +1,635 @@
+{
+  "format": "mutt.scene",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Meadow",
+      "transform": {
+        "position": [-12, -7]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "Tilemap",
+          "properties": {
+            "tileset": {
+              "path": "res://maps/ground.tileset"
+            },
+            "cells": {
+              "0,0": "1 3x0 3x1 3x0 2 4x0 2x1 2x2 1 2x2 2x1 8x-1 2x0 1 2x0 2 2x0 2 0 1 0 2x2 1 0 1 0 1 0 2x1 0 1 8x-1 2x0 2 4x0 2x1 0 2x1 2x0 1 2 4x0 2 0 2 1 8x-1 2x0 2 1 2x0 3x2 0 2 0 5x1 4x0 1 2x2 8x-1 2x1 0 2 0 1 2x0 1 9x0 1 2x0 1 2 1 8x-1 1 0 2x1 0 1 2 2x1 2 1 2x0 2x1 0 4x1 4x2 8x-1 1 0 1 2 1 0 2 2x1 2 1 0 2x1 2 1 2 0 1 0 3x1 0 8x-1 1 4x0 1 0 3x1 0 2x1 0 2 2x0 2 1 0 1 0 1 0 8x-1 0 1 4x0 1 2x2 1 2 0 1 4x0 1 2 2x1 0 2x1 8x-1 2x1 2x0 2x1 0 4x1 0 2x1 0 2 3x0 1 0 1 2 0 8x-1 0 1 2x0 1 2 0 2x1 2x0 6x1 2 1 2 0 2 0 2 8x-1 0 2x1 0 2x1 0 2 0 2x1 2x2 0 2 1 3x0 2 2x1 2 0 8x-1 2 1 2x0 2 0 1 2 0 1 2x0 1 0 1 0 1 2x0 1 2 3x1 8x-1 2 2x0 2 0 1 0 2x1 2 2x0 1 2x0 1 2 0 2 2x0 2x1 2 584x-1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000003",
+      "name": "Grove",
+      "transform": {
+        "position": [-9.5, 1.5]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "0000000000000004",
+      "name": "Grove",
+      "transform": {
+        "position": [-6.5, 3]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "0000000000000005",
+      "name": "Pine",
+      "transform": {
+        "position": [7.5, 3.2]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "0000000000000006",
+      "name": "Pine",
+      "transform": {
+        "position": [10, 1.2]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "0000000000000007",
+      "name": "Doghouse",
+      "transform": {
+        "position": [6, -1.6]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/doghouse.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "0000000000000008",
+      "name": "Dog",
+      "transform": {
+        "position": [4.3, -2]
+      },
+      "components": [
+        {
+          "id": "0000000000000009",
+          "type": "SpriteRenderer",
+          "properties": {
+            "sprite": {
+              "path": "res://art/dog.png"
+            },
+            "layer": "world",
+            "region": [0, 0, 32, 32],
+            "sortOffset": [0, -0.45]
+          }
+        },
+        {
+          "id": "000000000000000a",
+          "type": "Animator",
+          "properties": {
+            "clip": {
+              "path": "res://animations/dog_idle.anim"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000000b",
+      "name": "Lantern",
+      "transform": {
+        "position": [4.9, -1.8]
+      },
+      "components": [
+        {
+          "id": "000000000000000c",
+          "type": "PointLight",
+          "properties": {
+            "color": "#FFC870FF",
+            "radius": 5.5,
+            "intensity": 1.2
+          }
+        },
+        {
+          "id": "000000000000000d",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/flicker.lua"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000000e",
+      "name": "Fireflies",
+      "transform": {
+        "position": [-6, -1]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/fireflies.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "000000000000000f",
+      "name": "Fireflies",
+      "transform": {
+        "position": [7, -3.5]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/fireflies.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "0000000000000010",
+      "name": "Moon",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000011",
+          "type": "AmbientLight",
+          "properties": {
+            "color": "#8FA4E8FF",
+            "intensity": 0.6
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000012",
+      "name": "Camera",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000013",
+          "type": "Camera",
+          "properties": {
+            "height": 11.25,
+            "background": "#10131FFF",
+            "effects": [
+              {
+                "path": "res://shaders/night.material"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000014",
+      "name": "Menu",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000015",
+          "type": "Canvas",
+          "properties": {
+            "order": 0,
+            "modal": true,
+            "firstFocus": {
+              "$object": "0000000000000028"
+            }
+          }
+        },
+        {
+          "id": "0000000000000016",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/menu.lua"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000017",
+      "name": "Title",
+      "parent": "0000000000000014",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000018",
+          "type": "UIRect",
+          "properties": {
+            "vertical": "top",
+            "offset": [0, 40],
+            "size": [1100, 110]
+          }
+        },
+        {
+          "id": "0000000000000019",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#FFF0D6FF",
+            "size": 96
+          }
+        },
+        {
+          "id": "000000000000001a",
+          "type": "LocalizedText",
+          "properties": {
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000001b",
+      "name": "Buttons",
+      "parent": "0000000000000014",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000001c",
+          "type": "UIRect",
+          "properties": {
+            "offset": [0, -70],
+            "size": [340, 420]
+          }
+        },
+        {
+          "id": "000000000000001d",
+          "type": "UIStack",
+          "properties": {
+            "spacing": 14,
+            "fit": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000001e",
+      "name": "Question",
+      "parent": "000000000000001b",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000001f",
+          "type": "UIRect",
+          "properties": {
+            "size": [340, 34]
+          }
+        },
+        {
+          "id": "0000000000000020",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#FFF0D6FF",
+            "size": 24
+          }
+        },
+        {
+          "id": "0000000000000021",
+          "type": "LocalizedText",
+          "properties": {
+            "key": "name.question"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000022",
+      "name": "Name",
+      "parent": "000000000000001b",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000023",
+          "type": "UIRect",
+          "properties": {
+            "size": [340, 52]
+          }
+        },
+        {
+          "id": "0000000000000024",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#FFFFFFFF"
+          }
+        },
+        {
+          "id": "0000000000000025",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#1B2340FF",
+            "size": 26
+          }
+        },
+        {
+          "id": "0000000000000026",
+          "type": "UITextField",
+          "properties": {
+            "maxLength": 12,
+            "caretColor": "#1B2340FF"
+          }
+        },
+        {
+          "id": "0000000000000027",
+          "type": "LocalizedText",
+          "properties": {
+            "key": "name.usual"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000028",
+      "name": "New game",
+      "parent": "000000000000001b",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000029",
+          "type": "UIRect",
+          "properties": {
+            "size": [340, 52]
+          }
+        },
+        {
+          "id": "000000000000002a",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#C8D4F0FF"
+          }
+        },
+        {
+          "id": "000000000000002b",
+          "type": "UIButton",
+          "properties": {
+            "hoverTint": "#FACE4AFF",
+            "focusTint": "#FACE4AFF",
+            "pressedTint": "#CE8A22FF",
+            "disabledTint": "#00000040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000002c",
+      "name": "Label",
+      "parent": "0000000000000028",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000002d",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "000000000000002e",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#1B2340FF",
+            "size": 26
+          }
+        },
+        {
+          "id": "000000000000002f",
+          "type": "LocalizedText",
+          "properties": {
+            "key": "new"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000030",
+      "name": "Continue",
+      "parent": "000000000000001b",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000031",
+          "type": "UIRect",
+          "properties": {
+            "size": [340, 52]
+          }
+        },
+        {
+          "id": "0000000000000032",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#C8D4F0FF"
+          }
+        },
+        {
+          "id": "0000000000000033",
+          "type": "UIButton",
+          "properties": {
+            "hoverTint": "#FACE4AFF",
+            "focusTint": "#FACE4AFF",
+            "pressedTint": "#CE8A22FF",
+            "disabledTint": "#00000040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000034",
+      "name": "Label",
+      "parent": "0000000000000030",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000035",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "0000000000000036",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#1B2340FF",
+            "size": 26
+          }
+        },
+        {
+          "id": "0000000000000037",
+          "type": "LocalizedText",
+          "properties": {
+            "key": "continue"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000038",
+      "name": "Choices",
+      "transform": {
+        "position": [0, 0]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/choices.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      },
+      "parent": "000000000000001b"
+    },
+    {
+      "id": "0000000000000039",
+      "name": "Quit",
+      "parent": "000000000000001b",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000003a",
+          "type": "UIRect",
+          "properties": {
+            "size": [340, 52]
+          }
+        },
+        {
+          "id": "000000000000003b",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#C8D4F0FF"
+          }
+        },
+        {
+          "id": "000000000000003c",
+          "type": "UIButton",
+          "properties": {
+            "hoverTint": "#FACE4AFF",
+            "focusTint": "#FACE4AFF",
+            "pressedTint": "#CE8A22FF",
+            "disabledTint": "#00000040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000003d",
+      "name": "Label",
+      "parent": "0000000000000039",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000003e",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "000000000000003f",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#1B2340FF",
+            "size": 26
+          }
+        },
+        {
+          "id": "0000000000000040",
+          "type": "LocalizedText",
+          "properties": {
+            "key": "quit"
+          }
+        }
+      ]
+    }
+  ]
+}

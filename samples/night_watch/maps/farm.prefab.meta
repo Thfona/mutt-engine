@@ -1,0 +1,11 @@
+{
+  "format": "mutt.meta",
+  "version": 1,
+  "id": "cbd092eced28469fecd42a756481b3d3",
+  "importer": "prefab",
+  "settings": {},
+  "origin": {
+    "file": "maps/farm.tmj",
+    "hash": "2214b0a4c1ed52b6"
+  }
+}

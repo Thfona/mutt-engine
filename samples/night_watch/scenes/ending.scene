@@ -1,0 +1,541 @@
+{
+  "format": "mutt.scene",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Meadow",
+      "transform": {
+        "position": [-12, -7]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "Tilemap",
+          "properties": {
+            "tileset": {
+              "path": "res://maps/ground.tileset"
+            },
+            "cells": {
+              "0,0": "1 3x0 3x1 3x0 2 4x0 2x1 2x2 1 2x2 2x1 8x-1 2x0 1 2x0 2 2x0 2 0 1 0 2x2 1 0 1 0 1 0 2x1 0 1 8x-1 2x0 2 4x0 2x1 0 2x1 2x0 1 2 4x0 2 0 2 1 8x-1 2x0 2 1 2x0 3x2 0 2 0 5x1 4x0 1 2x2 8x-1 2x1 0 2 0 1 2x0 1 9x0 1 2x0 1 2 1 8x-1 1 0 2x1 0 1 2 2x1 2 1 2x0 2x1 0 4x1 4x2 8x-1 1 0 1 2 1 0 2 2x1 2 1 0 2x1 2 1 2 0 1 0 3x1 0 8x-1 1 4x0 1 0 3x1 0 2x1 0 2 2x0 2 1 0 1 0 1 0 8x-1 0 1 4x0 1 2x2 1 2 0 1 4x0 1 2 2x1 0 2x1 8x-1 2x1 2x0 2x1 0 4x1 0 2x1 0 2 3x0 1 0 1 2 0 8x-1 0 1 2x0 1 2 0 2x1 2x0 6x1 2 1 2 0 2 0 2 8x-1 0 2x1 0 2x1 0 2 0 2x1 2x2 0 2 1 3x0 2 2x1 2 0 8x-1 2 1 2x0 2 0 1 2 0 1 2x0 1 0 1 0 1 2x0 1 2 3x1 8x-1 2 2x0 2 0 1 0 2x1 2 2x0 1 2x0 1 2 0 2 2x0 2x1 2 584x-1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000003",
+      "name": "House",
+      "transform": {
+        "position": [-7.8, 0]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/house.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "0000000000000004",
+      "name": "Pine",
+      "transform": {
+        "position": [7.5, 3.2]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "0000000000000005",
+      "name": "Pine",
+      "transform": {
+        "position": [10, 1.2]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "0000000000000006",
+      "name": "Doghouse",
+      "transform": {
+        "position": [6, -1.6]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/doghouse.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "0000000000000007",
+      "name": "Dog",
+      "transform": {
+        "position": [4.3, -2]
+      },
+      "components": [
+        {
+          "id": "0000000000000008",
+          "type": "SpriteRenderer",
+          "properties": {
+            "sprite": {
+              "path": "res://art/dog.png"
+            },
+            "layer": "world",
+            "region": [0, 0, 32, 32],
+            "sortOffset": [0, -0.45]
+          }
+        },
+        {
+          "id": "0000000000000009",
+          "type": "Animator",
+          "properties": {
+            "clip": {
+              "path": "res://animations/dog_idle.anim"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000000a",
+      "name": "Sheep",
+      "transform": {
+        "position": [-3.5, -2.2]
+      },
+      "components": [
+        {
+          "id": "000000000000000b",
+          "type": "SpriteRenderer",
+          "properties": {
+            "sprite": {
+              "path": "res://art/sheep.png"
+            },
+            "layer": "world",
+            "region": [0, 0, 32, 32],
+            "flipX": false,
+            "sortOffset": [0, -0.4]
+          }
+        },
+        {
+          "id": "000000000000000c",
+          "type": "Animator",
+          "properties": {
+            "clip": {
+              "path": "res://animations/sheep_idle.anim"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000000d",
+      "name": "Sheep",
+      "transform": {
+        "position": [-2.3, -3.1]
+      },
+      "components": [
+        {
+          "id": "000000000000000e",
+          "type": "SpriteRenderer",
+          "properties": {
+            "sprite": {
+              "path": "res://art/sheep.png"
+            },
+            "layer": "world",
+            "region": [0, 0, 32, 32],
+            "flipX": false,
+            "sortOffset": [0, -0.4]
+          }
+        },
+        {
+          "id": "000000000000000f",
+          "type": "Animator",
+          "properties": {
+            "clip": {
+              "path": "res://animations/sheep_idle.anim"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000010",
+      "name": "Sheep",
+      "transform": {
+        "position": [-1, -2.4]
+      },
+      "components": [
+        {
+          "id": "0000000000000011",
+          "type": "SpriteRenderer",
+          "properties": {
+            "sprite": {
+              "path": "res://art/sheep.png"
+            },
+            "layer": "world",
+            "region": [0, 0, 32, 32],
+            "flipX": false,
+            "sortOffset": [0, -0.4]
+          }
+        },
+        {
+          "id": "0000000000000012",
+          "type": "Animator",
+          "properties": {
+            "clip": {
+              "path": "res://animations/sheep_idle.anim"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000013",
+      "name": "Sheep",
+      "transform": {
+        "position": [0.4, -3.2]
+      },
+      "components": [
+        {
+          "id": "0000000000000014",
+          "type": "SpriteRenderer",
+          "properties": {
+            "sprite": {
+              "path": "res://art/sheep.png"
+            },
+            "layer": "world",
+            "region": [0, 0, 32, 32],
+            "flipX": false,
+            "sortOffset": [0, -0.4]
+          }
+        },
+        {
+          "id": "0000000000000015",
+          "type": "Animator",
+          "properties": {
+            "clip": {
+              "path": "res://animations/sheep_idle.anim"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000016",
+      "name": "Sheep",
+      "transform": {
+        "position": [2.2, -2.7]
+      },
+      "components": [
+        {
+          "id": "0000000000000017",
+          "type": "SpriteRenderer",
+          "properties": {
+            "sprite": {
+              "path": "res://art/sheep.png"
+            },
+            "layer": "world",
+            "region": [0, 0, 32, 32],
+            "flipX": true,
+            "sortOffset": [0, -0.4]
+          }
+        },
+        {
+          "id": "0000000000000018",
+          "type": "Animator",
+          "properties": {
+            "clip": {
+              "path": "res://animations/sheep_idle.anim"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000019",
+      "name": "Lantern",
+      "transform": {
+        "position": [4.9, -1.8]
+      },
+      "components": [
+        {
+          "id": "000000000000001a",
+          "type": "PointLight",
+          "properties": {
+            "color": "#FFC870FF",
+            "radius": 5.5,
+            "intensity": 1.2
+          }
+        },
+        {
+          "id": "000000000000001b",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/flicker.lua"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000001c",
+      "name": "Fireflies",
+      "transform": {
+        "position": [-6, -1]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/fireflies.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "000000000000001d",
+      "name": "Fireflies",
+      "transform": {
+        "position": [7, -3.5]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/fireflies.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "000000000000001e",
+      "name": "Moon",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000001f",
+          "type": "AmbientLight",
+          "properties": {
+            "color": "#8FA4E8FF",
+            "intensity": 0.6
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000020",
+      "name": "Camera",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000021",
+          "type": "Camera",
+          "properties": {
+            "height": 11.25,
+            "background": "#10131FFF",
+            "effects": [
+              {
+                "path": "res://shaders/night.material"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000022",
+      "name": "Ending",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000023",
+          "type": "Canvas",
+          "properties": {
+            "order": 0,
+            "modal": true,
+            "firstFocus": {
+              "$object": "000000000000002d"
+            }
+          }
+        },
+        {
+          "id": "0000000000000024",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/ending.lua"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000025",
+      "name": "Title",
+      "parent": "0000000000000022",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000026",
+          "type": "UIRect",
+          "properties": {
+            "vertical": "top",
+            "offset": [0, 40],
+            "size": [1200, 80]
+          }
+        },
+        {
+          "id": "0000000000000027",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#FFF0D6FF",
+            "size": 60
+          }
+        },
+        {
+          "id": "0000000000000028",
+          "type": "LocalizedText",
+          "properties": {
+            "key": "ending.title"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000029",
+      "name": "Words",
+      "parent": "0000000000000022",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000002a",
+          "type": "UIRect",
+          "properties": {
+            "vertical": "top",
+            "offset": [0, 124],
+            "size": [1100, 50]
+          }
+        },
+        {
+          "id": "000000000000002b",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#FFF0D6FF",
+            "size": 30
+          }
+        },
+        {
+          "id": "000000000000002c",
+          "type": "LocalizedText",
+          "properties": {
+            "key": "ending.words"
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000002d",
+      "name": "Menu",
+      "parent": "0000000000000022",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000002e",
+          "type": "UIRect",
+          "properties": {
+            "size": [340, 52],
+            "vertical": "bottom",
+            "offset": [0, 36]
+          }
+        },
+        {
+          "id": "000000000000002f",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#C8D4F0FF"
+          }
+        },
+        {
+          "id": "0000000000000030",
+          "type": "UIButton",
+          "properties": {
+            "hoverTint": "#FACE4AFF",
+            "focusTint": "#FACE4AFF",
+            "pressedTint": "#CE8A22FF",
+            "disabledTint": "#00000040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000031",
+      "name": "Label",
+      "parent": "000000000000002d",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000032",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "0000000000000033",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#1B2340FF",
+            "size": 26
+          }
+        },
+        {
+          "id": "0000000000000034",
+          "type": "LocalizedText",
+          "properties": {
+            "key": "menu"
+          }
+        }
+      ]
+    }
+  ]
+}

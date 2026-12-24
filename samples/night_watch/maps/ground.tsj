@@ -1,0 +1,97 @@
+{
+ "columns": 8,
+ "image": "../art/ground.png",
+ "imageheight": 64,
+ "imagewidth": 256,
+ "margin": 0,
+ "name": "ground",
+ "spacing": 0,
+ "tilecount": 16,
+ "tiledversion": "1.11.0",
+ "tileheight": 32,
+ "tiles": [
+  {
+   "id": 7,
+   "properties": [
+    {
+     "name": "cost",
+     "type": "int",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "properties": [
+    {
+     "name": "solid",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "properties": [
+    {
+     "name": "solid",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "properties": [
+    {
+     "name": "solid",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "properties": [
+    {
+     "name": "solid",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "properties": [
+    {
+     "name": "cost",
+     "type": "int",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": 14,
+   "properties": [
+    {
+     "name": "cost",
+     "type": "int",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "properties": [
+    {
+     "name": "cost",
+     "type": "int",
+     "value": 3
+    }
+   ]
+  }
+ ],
+ "tilewidth": 32,
+ "type": "tileset",
+ "version": "1.10"
+}

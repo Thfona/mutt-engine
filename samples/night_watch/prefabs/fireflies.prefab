@@ -1,0 +1,60 @@
+{
+  "format": "mutt.prefab",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Fireflies",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "ParticleEmitter",
+          "properties": {
+            "sprite": {
+              "path": "res://art/dot.png"
+            },
+            "rate": 5,
+            "lifetime": [2, 4],
+            "speed": [0.2, 0.7],
+            "size": [0.08, 0.13],
+            "shape": "circle",
+            "shapeSize": [6, 5],
+            "spread": 360,
+            "gravity": [0, 0.08],
+            "blend": "add",
+            "colors": [
+              "#D8FF6A00",
+              "#D8FF6AFF",
+              "#D8FF6A20",
+              "#D8FF6AFF",
+              "#D8FF6A00"
+            ],
+            "layer": "glow"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000003",
+      "name": "Light",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000004",
+          "type": "PointLight",
+          "properties": {
+            "color": "#B8E05AFF",
+            "radius": 3.5,
+            "intensity": 0.45
+          }
+        }
+      ]
+    }
+  ]
+}

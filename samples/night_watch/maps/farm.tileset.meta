@@ -1,0 +1,11 @@
+{
+  "format": "mutt.meta",
+  "version": 1,
+  "id": "8c58747355d7dc8c2e86607689f88907",
+  "importer": "tileset",
+  "settings": {},
+  "origin": {
+    "file": "maps/farm.tmj",
+    "hash": "5f22dfa6ce9c71fe"
+  }
+}

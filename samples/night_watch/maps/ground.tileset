@@ -1,0 +1,43 @@
+{
+  "format": "mutt.tileset",
+  "version": 1,
+  "texture": {
+    "$asset": "5efdcfab9c9981137e57c8c3b789d49a",
+    "path": "res://art/ground.png"
+  },
+  "tileSize": [32, 32],
+  "tiles": {
+    "7": {
+      "properties": {
+        "cost": 3
+      }
+    },
+    "8": {
+      "collision": "full"
+    },
+    "9": {
+      "collision": "full"
+    },
+    "10": {
+      "collision": "full"
+    },
+    "11": {
+      "collision": "full"
+    },
+    "13": {
+      "properties": {
+        "cost": 3
+      }
+    },
+    "14": {
+      "properties": {
+        "cost": 3
+      }
+    },
+    "15": {
+      "properties": {
+        "cost": 3
+      }
+    }
+  }
+}
