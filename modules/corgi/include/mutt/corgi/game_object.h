@@ -27,6 +27,9 @@ public:
     Id64 fileId() const { return fileId_; }
     World& world() const { return *world_; }
     Scene& scene() const { return *scene_; }
+    // Moves an object of the top level and its descendants to another scene, where it comes last. It is no longer
+    // persistent, because it now belongs to that scene.
+    Result<void> moveToScene(Scene& scene);
 
     const std::string& name() const { return name_; }
     void setName(std::string name) { name_ = std::move(name); }

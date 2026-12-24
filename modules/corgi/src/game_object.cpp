@@ -82,9 +82,6 @@ Result<void> GameObject::setParent(GameObject* parent, Keep keep, int index) {
         return Error(ErrorCode::InvalidArgument,
                      std::format("\"{}\" cannot be placed inside itself or one of its descendants", name_));
     }
-    if (parent && parent->scene_ != scene_) {
-        return Error(ErrorCode::InvalidArgument, "an object cannot be moved to another scene");
-    }
     if (parent && parent->destroyed_ && !destroyed_) {
         return Error(ErrorCode::InvalidArgument, std::format("\"{}\" is being destroyed", parent->name_));
     }
@@ -92,6 +89,9 @@ Result<void> GameObject::setParent(GameObject* parent, Keep keep, int index) {
 
     auto& from = parent_ ? parent_->children_ : scene_->roots_;
     auto& to = parent ? parent->children_ : scene_->roots_;
+    if (parent && parent->scene_ != scene_) {
+        forEachInTree(*this, [&](GameObject& object) { object.scene_ = parent->scene_; });
+    }
     const auto it = std::ranges::find(from, this, &std::unique_ptr<GameObject>::get);
     std::unique_ptr<GameObject> self = std::move(*it);
     from.erase(it);
@@ -127,6 +127,26 @@ Result<void> GameObject::setParent(GameObject* parent, Keep keep, int index) {
     }
     updateActiveInHierarchy();
     world_->refreshRunning(*this);
+    return {};
+}
+
+Result<void> GameObject::moveToScene(Scene& scene) {
+    MUTT_ASSERT_MAIN_THREAD();
+    if (parent_) {
+        return Error(ErrorCode::InvalidArgument,
+                     std::format("\"{}\" is inside another object. Only objects at the top level can be moved", name_));
+    }
+    persistent_ = false;  // it belongs to a scene again
+    if (&scene == scene_) {
+        return {};
+    }
+    auto& from = scene_->roots_;
+    const auto it = std::ranges::find(from, this, &std::unique_ptr<GameObject>::get);
+    std::unique_ptr<GameObject> self = std::move(*it);
+    from.erase(it);
+    forEachInTree(*this, [&](GameObject& object) { object.scene_ = &scene; });
+    scene.roots_.push_back(std::move(self));
+    ++world_->structureRevision_;
     return {};
 }
 

@@ -302,16 +302,20 @@ house:unload()
 | Lua | Effect |
 |---|---|
 | `Scene.load(path, { add = true })` | Loads a scene and keeps the others. The result is a `LoadedScene`, which is valid at once. The objects appear in step 6 |
-| `Scene.loadAsync(path, { add = true })` | The same in the background. `loading.scene` is the `LoadedScene` once it is active |
+| `Scene.loadAsync(path, { add = true })` | The same in the background. `loading.scene` is the `LoadedScene`, also before the objects appear |
 | `scene:unload()` | Destroys its objects in step 6 |
-| `scene.path`, `scene:isLoaded()`, `scene:roots()` | |
+| `scene.path`, `scene:isLoaded()`, `scene:roots()` | `roots` leaves out persistent objects |
+| `scene.error` | Why the scene did not appear, or `nil` |
 | `Scene.loaded()` | All loaded scenes, in the order in which they were loaded |
 | `object.scene` | The scene of an object, or `nil` for a persistent one |
-| `object:moveToScene(scene)` | Only for top-level objects. Descendants go along |
+| `object:moveToScene(scene)` | Only for top-level objects. Descendants go along. A persistent object is no longer persistent, because it belongs to that scene |
 
-- Without `add`, `Scene.load` still replaces every scene, as before.
+- Without `add`, `Scene.load` still replaces every scene, as before. It also cancels scenes that were requested earlier and have not appeared. Those requested after it are added to the new scene.
+- The same holds for `Scene.loadAsync`. A scene that is added in the background after such a change waits for it, unless the change is not activated yet. The result therefore does not depend on which is ready first.
+- A scene that is unloaded before its objects appear never appears.
+- `Scene.find` and `Scene.findAll` search all scenes, in the order in which they were loaded. `Scene.path` and `Scene.reload` mean the main scene, and `reload` replaces all scenes.
 - Scenes share physics, cameras, audio, and input. The camera with the highest `priority` is used, whichever scene it is in.
-- The first scene is the main one. `Scene.instantiate` and `Scene.create` without a parent put objects there, or into the scene given as `scene` in their options. If the main scene is unloaded, the next one takes its place. The last scene cannot be unloaded.
+- The first scene is the main one. `Scene.instantiate` and `Scene.createObject` without a parent put objects there, or into another scene: `scene` in the options of `instantiate`, and the third argument of `createObject`. If the main scene is unloaded, the next one takes its place. The last scene cannot be unloaded.
 - Placing an object below one of another scene moves it to that scene.
 - The same scene can be loaded twice. Each has its own objects, and DEC-056 still prevents a second copy of a persistent one.
 - References between scenes are possible while the game runs, and cannot be saved in files.

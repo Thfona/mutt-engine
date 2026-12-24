@@ -28,4 +28,5 @@ mutt_add_tests(corgi
     tests/scene_file_tests.cpp
     tests/scene_load_tests.cpp
     tests/scene_tests.cpp
+    tests/several_scenes_tests.cpp
     tests/transform_tests.cpp)
