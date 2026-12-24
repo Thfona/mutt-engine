@@ -4,6 +4,7 @@
 
 #include "mutt/beagle/log.h"
 #include "mutt/labrador/asset_manager.h"
+#include "mutt/newfoundland/thread.h"
 
 // Loading in the background. See docs/specs/labrador.md §4.2.
 
@@ -138,7 +139,13 @@ void AssetManager::startReading(Loading& item) {
         }
     }
     item.stage = Loading::Stage::Reading;
-    item.read = jobs_->submit(Priority::Normal, [this, path](JobContext&) { return readFile(path); }, JobKind::Disk);
+    item.read = jobs_->submit(
+        Priority::Normal,
+        [this, path](JobContext&) {
+            const newfoundland::ThreadCleanup cleanup;
+            return readFile(path);
+        },
+        JobKind::Disk);
 }
 
 void AssetManager::addTo(AssetLoad& load, const LoadingPointer& item) {
@@ -193,6 +200,8 @@ void AssetManager::advance(const LoadingPointer& item) {
         item->decode = jobs_->submit(
             Priority::Normal,
             [this, loader, entry = item->entry, data = std::move(bytes).value()](JobContext&) {
+                // Importing uses files as well.
+                const newfoundland::ThreadCleanup cleanup;
                 return Result<ReadAsset>(readAsset(*loader, entry, data));
             });
     }
