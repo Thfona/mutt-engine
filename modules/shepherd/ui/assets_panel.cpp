@@ -113,6 +113,7 @@ void AssetsPanel::ask(Session& session, Task task) {
         case Task::States: name_ = image_.empty() ? "states" : picture; break;
         case Task::Shader: name_ = "shader"; break;
         case Task::Effect: name_ = "effect"; break;
+        case Task::Strings: name_ = "en"; break;
         case Task::Material: name_ = image_.empty() ? "material" : picture; break;
         case Task::Rename: name_ = selected.empty() ? "" : nameOf(selected.front()); break;
     }
@@ -145,6 +146,7 @@ Result<std::string> AssetsPanel::finishTask(Session& session) {
         case Task::States: return createStates(document, folder_, name_, image_);
         case Task::Shader: return createShader(document, folder_, name_, dalmatian::ShaderKind::Sprite);
         case Task::Effect: return createShader(document, folder_, name_, dalmatian::ShaderKind::Screen);
+        case Task::Strings: return createStrings(document, folder_, name_);
         case Task::Material: return createMaterial(document, folder_, name_, image_);
         case Task::Rename: break;
     }
@@ -171,6 +173,7 @@ void AssetsPanel::createMenu(Session& session) {
                                                   {"Tileset", Task::Tileset},
                                                   {"Animation clip", Task::Clip},
                                                   {"Animation states", Task::States},
+                                                  {"String table", Task::Strings},
                                                   {"Material", Task::Material},
                                                   {"Shader for sprites", Task::Shader},
                                                   {"Shader for full-screen effects", Task::Effect}};

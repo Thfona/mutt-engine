@@ -213,3 +213,25 @@ TEST_CASE("audio groups of the project can be renamed, but not the built-in ones
     CHECK_FALSE(renameGroup(audio, "speech", "effects").ok());
     CHECK_FALSE(renameGroup(audio, "speech", "master").ok());
 }
+
+TEST_CASE("languages are added, renamed, and removed, and one of them is always the default") {
+    collie::Object section;
+    CHECK(defaultLanguage(section).empty());
+    REQUIRE(addLanguage(section, {"en", {{}, "res://en.strings"}}).ok());
+    REQUIRE(addLanguage(section, {"de", {{}, "res://de.strings"}}).ok());
+    CHECK_FALSE(addLanguage(section, {"de", {{}, "res://other.strings"}}).ok());
+    CHECK_FALSE(addLanguage(section, {"", {{}, "res://other.strings"}}).ok());
+    CHECK(defaultLanguage(section) == "en");
+
+    REQUIRE(renameLanguage(section, "en", "en-GB").ok());
+    CHECK_FALSE(renameLanguage(section, "en-GB", "de").ok());
+    CHECK(defaultLanguage(section) == "en-GB");
+    REQUIRE(languagesOf(section).size() == 2);
+    CHECK(languagesOf(section)[0].name == "en-GB");
+    CHECK(languagesOf(section)[0].file.path == "res://en.strings");
+
+    removeLanguage(section, "en-GB");
+    CHECK(defaultLanguage(section) == "de");
+    removeLanguage(section, "de");
+    CHECK(section.empty());
+}

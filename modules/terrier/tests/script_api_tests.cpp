@@ -1001,3 +1001,74 @@ TEST_CASE("scripts control particles and lights") {
         return Test)lua");
     game.finish(30);
 }
+
+TEST_CASE("scripts choose the language and fill in a text field") {
+    HeadlessOptions options = Game::options(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            assert(#Text.languages() == 2 and Text.languages()[2] == "de")
+            assert(Text.language() == "en" and Text.get("start") == "Start")
+            assert(Text.get("bones", { count = 3 }) == "3 bones")
+            local menu = Scene.createObject("Menu")
+            menu:addComponent("Canvas")
+            local label = Scene.createObject("Label", menu)
+            label:addComponent("UIText")
+            local localized = label:addComponent("LocalizedText", { key = "bones" })
+            localized:setValues({ count = 1 })
+            World.subscribe(self, "LanguageChanged", function(_, e) print("now " .. e.language) end)
+
+            local object = Scene.createObject("Name", menu)
+            object:addComponent("UIText")
+            local field = object:addComponent("UITextField", { placeholder = "Name", maxLength = 8 })
+            assert(field.text == "" and field.interactable and not field.password)
+            field.text = "Rex"
+            field.caretColor, field.selectionColor = Color("#000000"), Color("#0000FF80")
+            field.up, field.down, field.left, field.right = nil, nil, nil, nil
+            object:subscribe(self, "TextChanged", function(_, e) print("changed " .. e.field.text) end)
+            object:subscribe(self, "TextSubmitted", function(_, e)
+                print("submitted " .. e.field.text)
+                Text.setLanguage("de")
+                self:start(function()
+                    Wait.frame()
+                    assert(label:getComponent("UIText").text == "1 Knochen")
+                    assert(not pcall(Text.setLanguage, "fr"))
+                    print("done")
+                end)
+            end)
+            UI.focus(object)
+        end
+        return Test)lua");
+    const std::string marker = "\"sections\": {";
+    std::string& project = options.files["project.mutt"];
+    project.insert(project.find(marker) + marker.size(),
+                   R"("localization": {"default": "en", "languages": {"en": {"path": "res://en.strings"},
+                                                                      "de": {"path": "res://de.strings"}}},)");
+    options.files["en.strings"] =
+        R"({"format": "mutt.strings", "version": 1, "strings": {"start": "Start", "bones": "{count} bones"}})";
+    options.files["de.strings"] =
+        R"({"format": "mutt.strings", "version": 1, "strings": {"start": "Los", "bones": "{count} Knochen"}})";
+    HeadlessEngine engine(std::move(options));
+    engine.loadScene("res://test.scene");
+    engine.run(3);
+    const auto tapEnter = [&] {
+        engine.press("key:Enter");
+        engine.run(1);
+        engine.release("key:Enter");
+        engine.run(2);
+    };
+    tapEnter();
+    engine.platform().push(newfoundland::TextInputEvent{"!"});
+    engine.run(1);
+    tapEnter();
+    engine.run(3);
+
+    for (const char* expected : {"changed Rex!", "submitted Rex!", "now de", "done"}) {
+        INFO(expected);
+        CHECK(engine.log().contains(expected));
+    }
+    for (const auto& message : engine.log().messages()) {
+        if (message.severity >= beagle::Severity::Warning) {
+            FAIL_CHECK(message.text);
+        }
+    }
+}

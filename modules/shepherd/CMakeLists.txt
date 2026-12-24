@@ -77,6 +77,7 @@ set(MUTT_SHEPHERD_UI_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/settings_windows.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/start_screen.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/states_editor.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/strings_window.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/stats_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/tiles_panel.cpp")
 

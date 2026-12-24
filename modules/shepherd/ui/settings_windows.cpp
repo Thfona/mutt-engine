@@ -20,7 +20,7 @@ using collie::Value;
 using vizsla::ActionType;
 
 constexpr const char* recordTitle = "Press a key";
-constexpr std::array pages{"Project", "Window", "Time", "Rendering", "Resolution", "Physics", "Input", "Audio", "Export"};
+constexpr std::array pages{"Project", "Window", "Time", "Rendering", "Resolution", "Physics", "Input", "Audio", "Languages", "Export"};
 constexpr std::size_t mostCollisionLayers = 32;
 
 // The window section is read before the engine starts, so its description is not in the registry of the engine.
@@ -662,6 +662,88 @@ bool ProjectSettingsWindow::exportPage(Session& session, Object& data) {
     return edited;
 }
 
+bool ProjectSettingsWindow::languagesPage(Session& session, Object& data) {
+    const labrador::AssetManager& assets = session.engine().assets();
+    const float unit = ImGui::GetFontSize();
+    const float gap = ImGui::GetStyle().ItemInnerSpacing.x;
+    // Returns whether another file was chosen.
+    const auto chooseFile = [&](const char* id, std::string& file) {
+        bool changed = false;
+        ImGui::SetNextItemWidth(unit * 20.0f);
+        if (beginCombo(id, file.empty() ? "Choose a string table" : file.c_str())) {
+            const auto entries = assets.entriesOfType(papillon::StringTable::assetTypeName);
+            if (entries.empty()) {
+                ImGui::TextDisabled("Create one with + in the Assets panel");
+            }
+            for (const labrador::AssetEntry* entry : entries) {
+                if (ImGui::Selectable(entry->path.c_str(), entry->path == file)) {
+                    file = entry->path;
+                    changed = true;
+                }
+            }
+            ImGui::EndCombo();
+        }
+        return changed;
+    };
+    const std::string chosen = defaultLanguage(data);
+    for (const Language& language : languagesOf(data)) {
+        ImGui::PushID(language.name.c_str());
+        bool edited = false;
+        if (ImGui::RadioButton("##default", language.name == chosen) && language.name != chosen) {
+            data.set("default", language.name);
+            edited = true;
+        }
+        ImGui::SetItemTooltip("The default language. It is used if the game does not have the one of the player, and for "
+                              "texts that are missing");
+        ImGui::SameLine(0.0f, gap);
+        ImGui::SetNextItemWidth(unit * 6.0f);
+        if (std::string name; nameField("##language", language.name, name)) {
+            edited = session.notices().check(renameLanguage(data, language.name, name)) || edited;
+        }
+        ImGui::SameLine(0.0f, gap);
+        std::string file = currentPath(session.document(), language.file);
+        if (!edited && chooseFile("##file", file)) {
+            if (const auto reference = referenceTo(session.document(), file)) {
+                Object value;
+                value.set("$asset", reference->id.toString());
+                value.set("path", reference->path);
+                objectIn(data, "languages").set(language.name, std::move(value));
+                edited = true;
+            }
+        }
+        ImGui::SameLine(0.0f, gap);
+        if (ImGui::Button("x", {ImGui::GetFrameHeight(), 0})) {
+            removeLanguage(data, language.name);
+            edited = true;
+        }
+        ImGui::SetItemTooltip("Remove. The file stays");
+        ImGui::PopID();
+        if (edited) {
+            return true;  // the rest of the list is out of date
+        }
+    }
+    ImGui::SeparatorText("Add a language");
+    ImGui::SetNextItemWidth(unit * 6.0f);
+    ImGui::InputTextWithHint("##new language", "pt-BR", &language_);
+    ImGui::SetItemTooltip("A short name, as in \"en\" for English, or \"pt-BR\" for Portuguese as in Brazil");
+    ImGui::SameLine(0.0f, gap);
+    chooseFile("##new file", strings_);
+    ImGui::SameLine(0.0f, gap);
+    ImGui::BeginDisabled(language_.empty() || strings_.empty());
+    const bool pressed = ImGui::Button("Add language");
+    ImGui::EndDisabled();
+    if (!pressed) {
+        return false;
+    }
+    const auto reference = referenceTo(session.document(), strings_);
+    if (!reference || !session.notices().check(addLanguage(data, {language_, *reference}))) {
+        return false;
+    }
+    language_.clear();
+    strings_.clear();
+    return true;
+}
+
 void ProjectSettingsWindow::show(std::string_view page) {
     open = true;
     const auto found = std::ranges::find(pages, page);
@@ -728,6 +810,9 @@ void ProjectSettingsWindow::draw(Session& session) {
             section(session, "Audio", "audio", [&](Object& data) { return audioPage(session, data); });
             break;
         case 8:
+            section(session, "Languages", "localization", [&](Object& data) { return languagesPage(session, data); });
+            break;
+        case 9:
             section(session, "Export", "export", [&](Object& data) { return exportPage(session, data); });
             break;
         default:
@@ -736,7 +821,7 @@ void ProjectSettingsWindow::draw(Session& session) {
     }
     ImGui::PopID();
     ImGui::Spacing();
-    ImGui::TextDisabled(page_ == 8 ? "Changes apply to the next export."
+    ImGui::TextDisabled(page_ == 9 ? "Changes apply to the next export."
                                    : "Changes apply the next time the game is played.");
     ImGui::EndChild();
     ImGui::End();

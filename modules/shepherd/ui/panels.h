@@ -15,6 +15,7 @@
 #include "mutt/corgi/resource_report.h"
 #include "mutt/dalmatian/render_list.h"
 #include "mutt/dalmatian/text.h"
+#include "mutt/papillon/localization.h"
 #include "mutt/shepherd/asset_data.h"
 #include "mutt/shepherd/canvas_tools.h"
 #include "mutt/shepherd/export_job.h"
@@ -75,7 +76,7 @@ public:
     void fileChosen(const newfoundland::FileChosenEvent& event);
 
 private:
-    enum class Task { Folder, Scene, Script, Tileset, Clip, States, Shader, Effect, Material, Rename };
+    enum class Task { Folder, Scene, Script, Tileset, Clip, States, Shader, Effect, Material, Strings, Rename };
     static const char* sourceType(Task task);
 
     void ask(Session& session, Task task);
@@ -160,6 +161,7 @@ private:
     bool contexts(Session& session, collie::Object& data);
     bool audioPage(Session& session, collie::Object& data);
     bool exportPage(Session& session, collie::Object& data);
+    bool languagesPage(Session& session, collie::Object& data);
     bool action(const std::string& name, collie::Object& data);
     bool inputChoice(const char* id, std::string& input, vizsla::ActionType type);
 
@@ -171,6 +173,41 @@ private:
     std::string context_ = "default";  // whose actions are shown
     std::optional<Recording> recording_;
     bool openRecording_ = false;
+    // The next language to add.
+    std::string language_;
+    std::string strings_;
+};
+
+// The texts of the game in all its languages. See docs/specs/shepherd.md §9.6.
+class StringsWindow {
+public:
+    void draw(Session& session);
+    // Opens the window with the languages of the project, or with this file if it belongs to none.
+    void show(std::string file);
+    bool open = false;
+
+private:
+    struct Column {
+        std::string name;
+        std::string path;
+        labrador::AssetRef<papillon::StringTable> table;
+    };
+
+    void load(Session& session);
+    void table(Session& session);
+    // The texts are in the order of the columns. nullptr if there is none.
+    float rowHeight(const std::string& key, const std::vector<const std::string*>& texts) const;
+    void row(Session& session, const std::string& key, const std::vector<const std::string*>& texts, float height);
+
+    std::string file_;
+    std::vector<Column> columns_;
+    bool hasLanguages_ = false;
+    std::vector<float> widths_;  // of the columns in the last frame
+    std::string search_;
+    bool onlyMissing_ = false;
+    std::string newKey_;
+    std::string scrollTo_;
+    std::string editing_;  // the key whose text is being written
 };
 
 // Makes a folder with the finished game. See docs/specs/bernard.md §2.

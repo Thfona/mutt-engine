@@ -7,6 +7,7 @@ The UI is made of objects as well. An object with a **Canvas** contains the elem
 | UI Image | A picture or a plain rectangle |
 | UI Text | Text |
 | UI Button | Nothing itself. It makes the UI Image of its object react |
+| UI Text Field | One line that the player can type into |
 | UI Stack | Nothing itself. It arranges the elements inside it in a row or a column |
 
 Choose the canvas in the Hierarchy to edit it in the Scene view, separately from the world.
@@ -76,5 +77,37 @@ end
 
 return Display
 ```
+
+## Text fields
+
+A **UI Text Field** asks the player for a word, such as a name. Put it on an object together with a UI Image for the background and a UI Text, which says how the text looks. The player clicks it, or chooses it with the arrow keys and presses Enter. Enter ends typing, and Escape brings the old text back.
+
+This script belongs to the object of a text field:
+
+```lua
+local NameField = {}
+
+NameField.requires = { "UITextField" }
+
+function NameField:OnCreate()
+    self.field = self.gameObject:getComponent("UITextField")
+    self.field.placeholder = "Name of the dog"
+    self.field.maxLength = 12
+    self:subscribe("TextSubmitted", self.onSubmitted)
+end
+
+function NameField:onSubmitted(event)
+    if event.field.text == "" then
+        event.field.text = "Rex"
+    end
+    Log.info("Hello, " .. event.field.text)
+end
+
+return NameField
+```
+
+**TextChanged** is sent for each letter, for example to turn on a button once there is a name. While the player types, no key reaches the game. Languages such as Japanese are typed with the input method of the system, which works without any setup. The game then needs a [font](sprites.md) that has these characters, under **Fallback fonts** in the project settings.
+
+## Sliders
 
 There is no slider yet. A volume setting can use two buttons and an image with `fill`, as in the options of `samples/good_boy`.

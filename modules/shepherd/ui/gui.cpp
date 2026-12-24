@@ -58,6 +58,15 @@ void setUpGui(float scale) {
             break;
         }
     }
+    // For games in Japanese, Chinese, and Korean.
+    for (const char* path : {"C:/Windows/Fonts/msgothic.ttc", "C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/malgun.ttf",
+                             "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                             "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc"}) {
+        std::error_code ignored;
+        if (std::filesystem::is_regular_file(path, ignored)) {
+            io.Fonts->AddFontFromFileTTF(path, 0.0f, &merge);
+        }
+    }
 }
 
 void boldText(std::string_view text) {

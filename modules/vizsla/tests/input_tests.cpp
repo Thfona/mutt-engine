@@ -512,6 +512,46 @@ TEST_CASE("the filter of the UI keeps the pointer or everything from gameplay") 
     CHECK(press({.uiActive = true, .blockAll = true}) == "accept ");
 }
 
+TEST_CASE("while the player types, keys edit text and press no action") {
+    class Field final : public InputFilter {
+    public:
+        std::string text;
+        std::string keys;
+        Composition composition;
+        Decision decide(const Pointer&) override { return {.uiActive = true, .typing = true}; }
+        void write(const std::string& added) override { text += added; }
+        void compose(const Composition& changed) override { composition = changed; }
+        void edit(const TextKey& key) override {
+            keys += key.kind == TextKey::Kind::Left ? "left" : key.kind == TextKey::Kind::Copy ? "copy" : "other";
+            keys += key.word ? "+word" : "";
+            keys += key.select ? "+select" : "";
+            keys += " ";
+        }
+    };
+    Scene scene(contexts);
+    Field field;
+    scene.input().setFilter(&field);
+    scene.frame();
+
+    scene.platform.push(KeyEvent{Key::Space, true});
+    scene.platform.push(TextInputEvent{" a"});
+    scene.platform.push(KeyEvent{Key::LeftShift, true});
+    scene.platform.push(KeyEvent{Key::LeftCtrl, true});
+    scene.platform.push(KeyEvent{Key::Left, true});
+    scene.platform.push(KeyEvent{Key::LeftShift, false});
+    scene.platform.push(KeyEvent{Key::C, true});
+    // Two characters of three bytes each, of which the second is being chosen.
+    scene.platform.push(TextCompositionEvent{"\xE3\x81\xAF\xE3\x81\xA1", 1, 1});
+    scene.frame();
+
+    CHECK_FALSE(*scene.input().isDown("jump"));
+    CHECK_FALSE(*scene.input().isDown("uiAccept"));
+    CHECK(field.text == " a");
+    CHECK(field.keys == "left+word+select copy+word ");
+    CHECK(field.composition.start == 3);
+    CHECK(field.composition.length == 3);
+}
+
 // --- Changing bindings ---
 
 TEST_CASE("a listener hears the next input, which does nothing else") {

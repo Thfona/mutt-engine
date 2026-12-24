@@ -141,6 +141,8 @@ The context `ui` is built in. It is above all others, and [Papillon](papillon.md
 
 Papillon implements `InputFilter`. After each device event, Vizsla asks it whether the `ui` context is active, whether everything else is blocked, and whether only the mouse buttons and the wheel are blocked. It then updates the actions. The filter must not run scripts, which would see an unfinished frame.
 
+**From M3,** the filter can also say that the player is typing, for the [text field](papillon.md#72-m3-text-field). Until it says otherwise, no key reaches any context. Vizsla gives the filter the text instead, what an input method is composing, and the keys that edit: arrows, Home, End, Backspace, Delete, Enter, Escape, and Ctrl with A, C, X, or V. Those letters are the ones that are printed on the player's keyboard. A key that is held when typing begins or ends must be released before it counts.
+
 ### 4.4 M2: Losing focus
 
 When the window loses focus, everything held is released. In the editor, this also happens when the Game view loses it. Input is ignored until focus returns, and gamepads follow the same rule. Pausing the game is a separate [setting](greyhound.md#51-m2-focus).

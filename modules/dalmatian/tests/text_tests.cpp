@@ -145,6 +145,37 @@ TEST_CASE("long lines are broken between words, and long words where they no lon
     CHECK(block("a", 3.0f).size(scene.fonts()).x == 3.0f);
 }
 
+TEST_CASE("a caret can be between any two visible characters") {
+    Scene scene;
+    const auto offsets = [&](const std::string& text) {
+        TextBlock line = block(text);
+        std::vector<std::size_t> result;
+        float last = -1.0f;
+        for (const TextBlock::Stop& stop : line.stops(scene.fonts(), 24.0f)) {
+            result.push_back(stop.offset);
+            CHECK(stop.x > last);
+            last = stop.x;
+        }
+        return result;
+    };
+    using Offsets = std::vector<std::size_t>;
+    CHECK(offsets("") == Offsets{0});
+    CHECK(offsets("abc") == Offsets{0, 1, 2, 3});
+    CHECK(offsets("a b") == Offsets{0, 1, 2, 3});
+    // Letters that a font may join are still letters of their own.
+    CHECK(offsets("office") == Offsets{0, 1, 2, 3, 4, 5, 6});
+    // An accent of its own belongs to the letter before it.
+    CHECK(offsets("ne\xCC\x81x") == Offsets{0, 1, 4, 5});
+}
+
+TEST_CASE("the last place of a caret is where the text ends") {
+    Scene scene;
+    TextBlock line = block("Good dog");
+    const auto stops = line.stops(scene.fonts(), 24.0f);
+    CHECK(stops.front().x == 0.0f);
+    CHECK(stops.back().x == Approx(line.size(scene.fonts()).x).margin(0.05));
+}
+
 TEST_CASE("lines are aligned to the left, the middle, or the right of the text") {
     Scene scene;
     auto& text = scene.text("i\nwwwwwwww");

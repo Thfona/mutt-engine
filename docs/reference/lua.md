@@ -378,6 +378,18 @@ Base of everything that is solid or a trigger.
 | `friction` | number | How much it slows down what slides on it. 0 is ice. From 0 to 1e+06 |
 | `restitution` | number | How strongly it bounces. 0 does not bounce, and 1 keeps all speed. From 0 to 1 |
 
+### LocalizedText
+
+Shows a text in the language of the player, in the UIText or TextRenderer on the same object.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `key` | string | The key of the text in the files of the languages |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `component:setValues(values: table)` | nothing | Sets what is inserted into the text. With { count = 3 }, {count} becomes 3. |
+
 ### MapObject
 
 What an imported map says about an object: an area, a line, or a place, with values for scripts.
@@ -683,6 +695,24 @@ Draws text in the UI.
 | `wrap` | boolean | Breaks lines at the width of the element |
 | `overflow` | TextOverflow | shrink reduces the size until the text fits |
 
+### UITextField
+
+One line that the player can type into. The UIText on the same object says how it looks. It sends TextChanged and TextSubmitted to its object.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `text` | string | What is in the field |
+| `placeholder` | string | Shown faintly while the field is empty |
+| `maxLength` | integer | The most visible characters that the player can type. 0 is no limit. At least 0 |
+| `password` | boolean | Shows dots, and refuses to copy |
+| `interactable` | boolean | Whether it can be changed now |
+| `caretColor` | Color |  |
+| `selectionColor` | Color |  |
+| `up` | GameObject | The next element upwards. The nearest if empty |
+| `down` | GameObject | The next element downwards. The nearest if empty |
+| `left` | GameObject | The next element to the left. The nearest if empty |
+| `right` | GameObject | The next element to the right. The nearest if empty |
+
 ## Services
 
 ### World
@@ -811,6 +841,17 @@ The camera in use and the window. Positions are pixels from the top left, with Y
 | `Screen.toWorld(point: Vec2)` | Vec2 | The world position of a screen position, as seen in the last frame. |
 | `Screen.fromWorld(point: Vec2)` | Vec2 | The screen position of a world position, as seen in the last frame. |
 
+### Text
+
+Texts in the language of the player. The project settings list the languages.
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `Text.get(key: string, values: table or nil)` | string | The text for a key. With the values { count = 3 }, {count} in the text becomes 3. If the text is missing, this is the one of the default language, or else the key. |
+| `Text.language()` | string | The name of the current language. |
+| `Text.setLanguage(name: string)` | nothing | Changes the language of every visible text. It is not saved, so keep it with Save if the player chose it. |
+| `Text.languages()` | list of string | The names of all languages, in the order of the project. |
+
 ### Time
 
 The time of the game. Units are seconds.
@@ -834,7 +875,7 @@ The focus of menus, for players without a pointer.
 
 | Function | Returns | Meaning |
 |---|---|---|
-| `UI.focus(object: GameObject)` | nothing | Puts the UIButton of an object in focus. |
+| `UI.focus(object: GameObject)` | nothing | Puts the UIButton or UITextField of an object in focus. |
 | `UI.focused()` | GameObject | The object that is in focus, or nil. |
 | `UI.clearFocus()` | nothing | Takes the focus away, so that all keys work in the game again. |
 
@@ -918,11 +959,11 @@ Sent on the world channel when the window gets or loses the focus.
 
 ### Focused
 
-Sent to the object of a UIButton when it came into focus, in any way.
+Sent to the object of a UIButton or UITextField when it came into focus, in any way.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `button` | Component | The UIButton |
+| `button` | Component | The UIButton or UITextField |
 
 ### GamepadConnected
 
@@ -942,11 +983,19 @@ Sent on the world channel when a gamepad was removed.
 
 ### Hovered
 
-Sent to the object of a UIButton when the pointer moved onto it. Focused is sent as well, unless the button was in focus already.
+Sent to the object of a UIButton or UITextField when the pointer moved onto it. Focused is sent as well, unless it was in focus already.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `button` | Component | The UIButton |
+| `button` | Component | The UIButton or UITextField |
+
+### LanguageChanged
+
+Sent on the world channel when Text.setLanguage chose another language.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `language` | string | The name of the new language |
 
 ### NavChanged
 
@@ -972,6 +1021,22 @@ Sent to the object of an AudioSource when its sound has ended by itself.
 |---|---|---|
 | `source` | Component | The AudioSource |
 | `clip` | AudioClip path | The sound that has ended |
+
+### TextChanged
+
+Sent to the object of a UITextField for each change that the player makes.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `field` | Component | The UITextField |
+
+### TextSubmitted
+
+Sent to the object of a UITextField when the player presses Enter in it.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `field` | Component | The UITextField |
 
 ### TriggerBegin
 

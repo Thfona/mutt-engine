@@ -66,6 +66,11 @@ void SdlGui::beginFrame() {
     ImGui_ImplSDLGPU3_NewFrame();
     if (hasWindow_) {
         ImGui_ImplSDL3_NewFrame();
+        // A running game may have ended the text input, which it shares with the fields of the editor.
+        SDL_Window* window = ImGui::GetIO().WantTextInput ? SDL_GetKeyboardFocus() : nullptr;
+        if (window && !SDL_TextInputActive(window)) {
+            SDL_StartTextInput(window);
+        }
     }
 }
 
