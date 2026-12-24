@@ -290,6 +290,7 @@ void ScenePanel::drawCanvasOverlay(Session& session, ImDrawList& list) {
     }
     const auto hovered = session.drag || mouse_ != Mouse::None || !ImGui::IsItemHovered()
                              ? std::nullopt : sideAt(*element, handleSize(), toWorld(ImGui::GetMousePos()));
+    const AreaHandle side = hovered.value_or(AreaHandle{});
     const float half = ImGui::GetFontSize() * 0.25f;
     for (int y = -1; y <= 1; ++y) {
         for (int x = -1; x <= 1; ++x) {
@@ -297,7 +298,7 @@ void ScenePanel::drawCanvasOverlay(Session& session, ImDrawList& list) {
                 const ImVec2 at = toWindow(element->matrix.transformPoint(
                     {element->size.x * 0.5f * static_cast<float>(x), element->size.y * 0.5f * static_cast<float>(y)}));
                 list.AddRectFilled({at.x - half, at.y - half}, {at.x + half, at.y + half},
-                                   hovered == AreaHandle{x, y} ? Colors::active : Colors::both);
+                                   hovered && side == AreaHandle{x, y} ? Colors::active : Colors::both);
             }
         }
     }
