@@ -48,7 +48,8 @@ HeadlessEngine::HeadlessEngine(HeadlessOptions options) : folder_(options.projec
     }
 
     EngineOptions engineOptions;
-    engineOptions.project = orThrow(loadProject(files, folder_));
+    const std::string archive = joinPath(folder_, labrador::Archive::fileName);
+    engineOptions.project = orThrow(files.isFile(archive) ? loadPackedProject(files, archive) : loadProject(files, folder_));
     engineOptions.userFolder = temporary_ + "/user";
     // Tests write their files just before, so there is never a saved index, not even in a release build.
     engineOptions.indexSource = labrador::IndexSource::Scan;

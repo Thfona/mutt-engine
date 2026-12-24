@@ -23,5 +23,12 @@ target_link_libraries(bernard PRIVATE mutt_bernard mutt_engine mutt_compiler)
 if(MUTT_BUILD_TESTS)
   mutt_add_tests(bernard
     SOURCES
-      tests/plan_tests.cpp)
+      tests/plan_tests.cpp
+      tests/program_file_tests.cpp)
+  target_include_directories(mutt_bernard_tests PRIVATE src)
+  target_compile_definitions(mutt_bernard_tests PRIVATE MUTT_WHIPPET="$<TARGET_FILE:whippet>")
+  add_dependencies(mutt_bernard_tests whippet)
+  if(WIN32)
+    target_link_libraries(mutt_bernard_tests PRIVATE version)
+  endif()
 endif()

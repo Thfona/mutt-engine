@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
 #include <memory>
 
@@ -181,4 +182,24 @@ TEST_CASE("the program is named after the game") {
     CHECK(programFileName("What? A: Dog.") == "what-a-dog");
     CHECK(programFileName("...") == "game");
 #endif
+}
+
+TEST_CASE("a release build that is missing or older than its code is refused, with the command that builds it") {
+    Project project;
+    project.write("code/a.cpp", "1");
+    project.write("code/readme.txt", "1");
+    const GameProgram program{project.root + "/game/program", {project.root + "/game/code"}, "build it"};
+    CHECK(checkProgram(project.files, program).error().text().find("build it") != std::string::npos);
+
+    project.write("program", "1");
+    const auto now = std::filesystem::file_time_type::clock::now();
+    std::filesystem::last_write_time(program.path, now);
+    std::filesystem::last_write_time(project.root + "/game/code/a.cpp", now - std::chrono::hours(1));
+    std::filesystem::last_write_time(project.root + "/game/code/readme.txt", now + std::chrono::hours(1));
+    CHECK(checkProgram(project.files, program).ok());
+
+    std::filesystem::last_write_time(project.root + "/game/code/a.cpp", now + std::chrono::hours(1));
+    const auto old = checkProgram(project.files, program);
+    REQUIRE_FALSE(old.ok());
+    CHECK(old.error().text().find("a.cpp") != std::string::npos);
 }

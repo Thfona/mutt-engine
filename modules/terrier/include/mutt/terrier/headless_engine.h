@@ -16,7 +16,7 @@
 namespace mutt::terrier {
 
 struct HeadlessOptions {
-    // Runs this project. It is not changed, apart from missing .meta files and the asset index.
+    // Runs this project, or an exported game. It is not changed, apart from missing .meta files and the asset index.
     std::string projectFolder{};
     // Copies this project to a temporary folder first, so that tests can share it.
     std::string copyOf{};

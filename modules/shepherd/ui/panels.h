@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_set>
@@ -15,6 +16,7 @@
 #include "mutt/dalmatian/text.h"
 #include "mutt/shepherd/asset_data.h"
 #include "mutt/shepherd/canvas_tools.h"
+#include "mutt/shepherd/export_job.h"
 #include "mutt/shepherd/inspection.h"
 #include "mutt/shepherd/log_view.h"
 #include "mutt/shepherd/preferences.h"

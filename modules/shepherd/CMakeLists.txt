@@ -139,6 +139,7 @@ if(MUTT_BUILD_TESTS)
       tests/ui_asset_tests.cpp
       tests/ui_canvas_tests.cpp
       tests/ui_control_tests.cpp
+      tests/ui_export_tests.cpp
       tests/ui_media_tests.cpp
       tests/ui_prefab_tests.cpp
       tests/ui_tile_tests.cpp
@@ -157,7 +158,9 @@ if(MUTT_BUILD_TESTS)
     target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/resources")
     add_dependencies(${target} mutt_shepherd_resources)
   endforeach()
+  add_dependencies(mutt_shepherd_ui_tests whippet)
   target_compile_definitions(mutt_shepherd_ui_tests PRIVATE
+    MUTT_WHIPPET="$<TARGET_FILE:whippet>"
     MUTT_ENGINE_FONT="${PROJECT_SOURCE_DIR}/modules/dalmatian/resources/Anta-Regular.ttf")
   target_compile_definitions(mutt_shepherd_picture_tests PRIVATE
     MUTT_ENGINE_FONT="${PROJECT_SOURCE_DIR}/modules/dalmatian/resources/Anta-Regular.ttf"

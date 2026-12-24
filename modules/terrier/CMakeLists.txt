@@ -17,6 +17,13 @@ mutt_add_tests(terrier
 target_compile_definitions(mutt_terrier_tests PRIVATE
   MUTT_SOURCE_FOLDER="${PROJECT_SOURCE_DIR}"
   MUTT_SAMPLES_FOLDER="${PROJECT_SOURCE_DIR}/samples")
+if(TARGET mutt_bernard)
+  target_sources(mutt_terrier_tests PRIVATE tests/export_tests.cpp)
+  target_link_libraries(mutt_terrier_tests PRIVATE mutt_bernard)
+  target_compile_definitions(mutt_terrier_tests PRIVATE
+    MUTT_WHIPPET="$<TARGET_FILE:whippet>" MUTT_BERNARD="$<TARGET_FILE:bernard>")
+  add_dependencies(mutt_terrier_tests whippet bernard)
+endif()
 add_custom_target(mutt_update_reference
   COMMAND "${CMAKE_COMMAND}" -E env MUTT_UPDATE_REFERENCE=1
     $<TARGET_FILE:mutt_terrier_tests> "the scripting reference in the repository matches the engine"
