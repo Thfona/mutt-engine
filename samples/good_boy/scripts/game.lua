@@ -58,10 +58,13 @@ function game.changed()
     World.emit("StatusChanged", { health = game.health, bones = game.bones })
 end
 
--- The volumes that the player has chosen. The first call uses them.
+-- What the player has chosen in the options. The first call uses it.
 function game.settings()
     if not settings then
         settings = Save.read("settings") or { music = Audio.volume("music"), effects = Audio.volume("effects") }
+        if settings.fullscreen == nil then -- also in saves of older versions
+            settings.fullscreen = Window.isFullscreen()
+        end
         game.applySettings()
     end
     return settings
@@ -71,6 +74,7 @@ function game.applySettings()
     Audio.setVolume("music", settings.music)
     Audio.setVolume("effects", settings.effects)
     Audio.setVolume("ui", settings.effects)
+    Window.setFullscreen(settings.fullscreen)
 end
 
 function game.saveSettings()

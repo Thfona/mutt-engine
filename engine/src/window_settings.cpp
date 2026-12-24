@@ -13,11 +13,14 @@ void registerWindowSettings(collie::TypeRegistry& registry) {
         .property("height", &WindowSettings::height, Attr::min(1), Attr::max(16384))
         .property("resizable", &WindowSettings::resizable, Attr::tooltip("The player can resize the window"))
         .property("fullscreen", &WindowSettings::fullscreen, Attr::tooltip("Fills the screen without a border"))
-        .property("vsync", &WindowSettings::vsync, Attr::tooltip("Waits for the display, which avoids tearing"));
+        .property("vsync", &WindowSettings::vsync, Attr::tooltip("Waits for the display, which avoids tearing"))
+        .property("cursor", &WindowSettings::cursor,
+                  Attr::tooltip("When the mouse cursor is shown. With autoHide, it is hidden while the mouse is not used"));
 }
 
 Result<WindowSettings> readWindowSettings(const Project& project) {
     collie::TypeRegistry registry;
+    greyhound::registerCursorMode(registry);
     registerWindowSettings(registry);
     MUTT_TRY(registry.finish());
     MUTT_TRY_ASSIGN(WindowSettings settings,

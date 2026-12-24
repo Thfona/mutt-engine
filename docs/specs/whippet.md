@@ -76,7 +76,7 @@ From M2, the release build on Windows does not open a console window. It still w
 
 | Part | Shows |
 |---|---|
-| Main menu, options, and pause menu | UI, gamepad navigation, rebinding, volume |
+| Main menu, options, and pause menu | UI, gamepad navigation, rebinding, volume, and from M3 the full screen and a cursor that is hidden in the levels |
 | Three short levels | Slopes, one-way and moving platforms, prefabs, camera bounds, tile properties |
 | In-game display | Text, images, and a health bar |
 | Music and sound effects | Crossfades, groups, streaming |

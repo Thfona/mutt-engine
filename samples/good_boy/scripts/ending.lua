@@ -5,6 +5,7 @@ local game = require("scripts.game")
 local Ending = {}
 
 function Ending:OnCreate()
+    Window.setCursor("visible")
     Audio.playMusic("res://music/menu.ogg", { fade = 1.5 })
     local bones = 0
     for _, best in ipairs(game.progress().best) do

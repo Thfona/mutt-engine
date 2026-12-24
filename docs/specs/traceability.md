@@ -19,7 +19,7 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 | [Husky](husky.md) | 13 | 3 | 1 | 0 | 17 |
 | [Dachshund](dachshund.md) | 4 | 1 | 2 | 1 | 8 |
 | [Poodle](poodle.md) | 3 | 0 | 2 | 0 | 5 |
-| [Greyhound](greyhound.md) | 7 | 0 | 2 | 0 | 9 |
+| [Greyhound](greyhound.md) | 7 | 0 | 2 | 2 | 11 |
 | [Basset](basset.md) | 0 | 0 | 9 | 1 | 10 |
 | [Papillon](papillon.md) | 0 | 0 | 8 | 2 | 10 |
 | [Bloodhound](bloodhound.md) | 0 | 0 | 0 | 2 | 2 |
@@ -27,7 +27,7 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 | [Whippet](whippet.md) | 1 | 0 | 0 | 0 | 1 |
 | [Shepherd](shepherd.md) | 0 | 23 | 3 | 1 | 27 |
 | [Terrier](terrier.md) | 6 | 0 | 0 | 0 | 6 |
-| **Total** | 128 | 39 | 62 | 15 | 244 |
+| **Total** | 128 | 39 | 62 | 17 | 246 |
 
 ## M0
 
@@ -292,6 +292,8 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 | NAV-001* | Grid Pathfinding | [Bloodhound](bloodhound.md) |
 | NAV-002* | Pathfinding from Scripts | [Bloodhound](bloodhound.md) |
 | EDT-027* | Drop to Ground | [Shepherd](shepherd.md) |
+| RUN-008* | Fullscreen Switching | [Greyhound](greyhound.md) |
+| RUN-009* | Cursor Visibility | [Greyhound](greyhound.md) |
 
 ## Retired requirements
 

@@ -760,3 +760,22 @@ TEST_CASE("scripts save tables and read them again") {
         return Test)lua");
     game.finish(3);
 }
+
+TEST_CASE("scripts change the window and the cursor") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            assert(Window.cursor() == "visible" and not Window.isFullscreen())
+            Window.setCursor("autoHide")
+            assert(Window.cursor() == "autoHide")
+            assert(not pcall(Window.setCursor, "gone"))
+            Window.setFullscreen(true)
+            assert(Window.isFullscreen())
+            Window.setFullscreen(false)
+            assert(not Window.isFullscreen())
+            Window.setCursor("hidden")
+            print("done")
+        end
+        return Test)lua");
+    game.finish(3);
+}

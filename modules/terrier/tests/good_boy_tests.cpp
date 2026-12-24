@@ -190,7 +190,26 @@ TEST_CASE("Good Boy can be completed from the menu to the ending, and remembers 
     player.noProblems();
 }
 
-TEST_CASE("Good Boy keeps the volume and the keys that the player has chosen") {
+TEST_CASE("Good Boy hides the cursor in a level, and shows it in its menus") {
+    Player player;
+    CHECK(player.game->platform().isCursorVisible());
+    player.press("key:Enter");
+    player.game->run(5);
+    REQUIRE(player.scene() == "res://scenes/level1.scene");
+    CHECK_FALSE(player.game->platform().isCursorVisible());
+    player.press("key:Escape");
+    CHECK(player.game->platform().isCursorVisible());
+    player.choose("Resume");
+    CHECK_FALSE(player.game->platform().isCursorVisible());
+    player.press("key:Escape");
+    player.choose("Menu");
+    player.game->run(5);
+    REQUIRE(player.scene() == "res://scenes/menu.scene");
+    CHECK(player.game->platform().isCursorVisible());
+    player.noProblems();
+}
+
+TEST_CASE("Good Boy keeps the volume, the screen, and the keys that the player has chosen") {
     Player player;
     const auto open = [&] {
         player.choose("Options");
@@ -200,7 +219,12 @@ TEST_CASE("Good Boy keeps the volume and the keys that the player has chosen") {
     player.press("key:Enter");  // less music
     player.press("key:Enter");
     CHECK(player.game->world().service<basset::AudioService>()->volume("music").value() == Catch::Approx(0.4));
-    for (int i = 0; i < 4; ++i) {
+    player.press("key:Down");
+    player.press("key:Down");
+    CHECK(player.focused()->name() == "Switch");
+    player.press("key:Enter");
+    CHECK(player.game->platform().isFullscreen(newfoundland::WindowId::None));
+    for (int i = 0; i < 3; ++i) {
         player.press("key:Down");  // to the key for a jump
     }
     player.press("key:Enter");
@@ -211,6 +235,7 @@ TEST_CASE("Good Boy keeps the volume and the keys that the player has chosen") {
     CHECK(player.focused()->name() == "Options");
 
     player.start();
+    CHECK(player.game->platform().isFullscreen(newfoundland::WindowId::None));
     CHECK(player.game->world().service<basset::AudioService>()->volume("music").value() == Catch::Approx(0.4));
     CHECK(player.game->world().service<vizsla::InputService>()->bindings("jump").value()[0].binding == "key:K");
     open();
@@ -249,8 +274,8 @@ TEST_CASE("the pause menu of Good Boy stops the level, and every button can be r
             player.press(direction);
         }
     }
-    CHECK(rows == std::set<std::string>{"Music/Less", "Music/More", "Effects/Less", "Effects/More", "Left/Key", "Right/Key",
-                                        "Jump/Key", "Pad jump/Key", "Panel/Reset", "Panel/Back"});
+    CHECK(rows == std::set<std::string>{"Music/Less", "Music/More", "Effects/Less", "Effects/More", "Fullscreen/Switch",
+                                        "Left/Key", "Right/Key", "Jump/Key", "Pad jump/Key", "Panel/Reset", "Panel/Back"});
     player.press("pad:East");
     CHECK(player.focused()->name() == "Options");
     player.press("pad:East");

@@ -269,6 +269,7 @@ Each module reads the section named by `projectSection`. Unknown sections are ke
 | `resizable` | `true` | The player can resize the window |
 | `fullscreen` | `false` | Borderless fullscreen on the current display |
 | `vsync` | `true` | Wait for the display. If the system cannot turn it off, a warning is logged |
+| `cursor`, from M3 | `visible` | `visible`, `hidden`, or `autoHide`, see [greyhound.md §5.3](greyhound.md#53-m3-window-and-cursor) |
 
 Fitting the game to different window shapes is described in [dalmatian.md §7.5](dalmatian.md#75-m2-game-resolution). Without a resolution, the camera shows more or less of the world horizontally.
 
@@ -441,7 +442,7 @@ Undo is built first on purpose. Adding it after the panels exist would mean rewr
 
 | Stage | Work | Result |
 |---|---|---|
-| 1 | Several loaded scenes, nested prefabs, and both in the editor. Drop to ground | Larger games can be put together from parts |
+| 1 | Several loaded scenes, nested prefabs, and both in the editor. Drop to ground. Hiding the cursor and switching to the full screen | Larger games can be put together from parts |
 | 2 | Vertical sorting, flipped tiles, combined tilesets, Tiled import | A map from Tiled is a level of the game |
 | 3 | Pathfinding, positional audio | Characters find their way, and are heard |
 | 4 | Shader import, materials, full-screen effects, particles, lighting. Compile a shader from the editor on both systems first | The night looks like one |

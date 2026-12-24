@@ -73,6 +73,11 @@ void GamePanel::draw(Session& session, const TextureLookup& textures) {
             ImDrawList& list = *ImGui::GetWindowDrawList();
             if (session.game()) {
                 focused_ = ImGui::IsWindowFocused();
+                // While the game is suspended, the mouse belongs to the editor.
+                if (hovered_ && focused_ && !session.game()->isSuspended() &&
+                    !session.gamePlatform().isCursorVisible()) {
+                    ImGui::SetMouseCursor(ImGuiMouseCursor_None);
+                }
                 list.AddRectFilled(origin, {origin.x + area.x, origin.y + area.y}, IM_COL32(0, 0, 0, 255));
                 if (texture_ != dalmatian::TextureId::None) {
                     if (const ImTextureID image = textures(texture_); image != ImTextureID_Invalid) {

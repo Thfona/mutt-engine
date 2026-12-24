@@ -27,6 +27,7 @@ constexpr std::size_t mostCollisionLayers = 32;
 const collie::TypeInfo* windowSettings() {
     static const auto registry = [] {
         auto created = std::make_unique<collie::TypeRegistry>();
+        greyhound::registerCursorMode(*created);
         registerWindowSettings(*created);
         const auto finished = created->finish();
         MUTT_ASSERT_MSG(finished.ok(), "the window settings are not described correctly");

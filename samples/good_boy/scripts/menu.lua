@@ -10,6 +10,7 @@ Menu.properties = {
 
 function Menu:OnCreate()
     game.settings()
+    Window.setCursor("visible")
     Audio.playMusic("res://music/menu.ogg", { fade = 1 })
     local goOn = buttons.connect(self, "Continue", function()
         Scene.load(game.levels[game.progress().level])

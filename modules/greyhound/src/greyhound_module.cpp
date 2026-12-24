@@ -1,6 +1,7 @@
 #include "mutt/greyhound/greyhound_module.h"
 
 #include "mutt/collie/serialize.h"
+#include "mutt/greyhound/window_service.h"
 
 namespace mutt::greyhound {
 
@@ -37,6 +38,17 @@ void GreyhoundModule::registerTypes(collie::TypeRegistry& registry) {
         .description("The running game.")
         .method("quit", &GameService::quit, {},
                 "Ends the game after the current frame. In the editor, it stops play mode.");
+
+    registerCursorMode(registry);
+    registry.service<WindowService>("Window")
+        .description("The window of the game.")
+        .method("setFullscreen", &WindowService::setFullscreen, {"fullscreen"},
+                "Fills the screen, or goes back to a window. In the editor, it only writes a message.")
+        .method("isFullscreen", &WindowService::isFullscreen, {}, "Whether the game fills the screen.")
+        .method("setCursor", &WindowService::setCursor, {"mode"},
+                "Shows or hides the mouse cursor from the next frame: \"visible\", \"hidden\", or \"autoHide\", which "
+                "hides it while the mouse is not used.")
+        .method("cursor", &WindowService::cursor, {}, "When the mouse cursor is shown, as in setCursor.");
 }
 
 Result<void> GreyhoundModule::configure(const collie::Value& section) {

@@ -117,6 +117,7 @@ private:
                 return Failure{NoDisplay, std::move(opened).error()};
             }
             options.gpu = gpu_.get();
+            options.window = window_;
         }
 
         options.project = std::move(project).value();
