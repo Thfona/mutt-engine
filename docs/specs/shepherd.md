@@ -343,6 +343,7 @@ Copying places JSON text on the system clipboard, using the scene's object forma
 | Delete | Delete selection |
 | Ctrl+N, Ctrl+O | New scene, open scene |
 | Ctrl+P | Find an asset by name |
+| End | Drop to ground, from M3 |
 
 Single-letter shortcuts work only when no text field is active. Tile tool shortcuts apply while the Tiles panel is in use. Shortcuts cannot be changed in M1.
 
@@ -473,6 +474,17 @@ Selecting an object under a `Canvas` switches the Scene view to that canvas, sho
 - An emitter that plays in the editor uses its own time. It never changes the scene, and undo does not know about it.
 - As in M1, a control for a value of a material changes the file at once and can be undone.
 
+### 9.7 M3: Drop to ground
+
+**Edit > Drop to ground**, or the End key, moves each selected object straight down until it rests on the first solid thing below (DEC-082). It is one undo step for all of them.
+
+- The part that touches the ground is the character controller or the solid colliders of the object and its descendants. If there are none, it is the bottom of its picture.
+- Ground is solid tiles, solid colliders, and one-way platforms, on layers that the object's layer collides with. Triggers and everything that is selected do not count. An object without a collider lands on every layer.
+- A character ends as far above the ground as it rests in the game.
+- What the object is already inside of does not count as ground, so an object that is sunk into the floor falls through it. It must be placed above the floor first.
+- An object with nothing below it stays where it is, and the status bar says so.
+- The shapes are calculated from the properties of the components, because no physics runs while editing.
+
 ## 10. Tests
 
 Most tests use the `mutt_shepherd` library without a window.
@@ -527,4 +539,5 @@ By hand, for the M1 exit test: a person builds the sample level using only the e
 | EDT-023 | §9.2 |
 | EDT-024 | §4.6 |
 | EDT-026 | §9.1 |
+| EDT-027 | §9.7 |
 | NFR-008 | §8 |

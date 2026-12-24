@@ -441,7 +441,7 @@ Undo is built first on purpose. Adding it after the panels exist would mean rewr
 
 | Stage | Work | Result |
 |---|---|---|
-| 1 | Several loaded scenes, nested prefabs, and both in the editor | Larger games can be put together from parts |
+| 1 | Several loaded scenes, nested prefabs, and both in the editor. Drop to ground | Larger games can be put together from parts |
 | 2 | Vertical sorting, flipped tiles, combined tilesets, Tiled import | A map from Tiled is a level of the game |
 | 3 | Pathfinding, positional audio | Characters find their way, and are heard |
 | 4 | Shader import, materials, full-screen effects, particles, lighting. Compile a shader from the editor on both systems first | The night looks like one |
