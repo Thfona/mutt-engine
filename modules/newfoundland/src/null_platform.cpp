@@ -8,6 +8,7 @@ Result<WindowId> NullPlatform::createWindow(const WindowDesc& desc) {
     const auto id = static_cast<WindowId>(nextWindow_++);
     windows_[id] = {desc.width, desc.height};
     titles_[id] = desc.title;
+    fullscreen_[id] = desc.fullscreen;
     return id;
 }
 
@@ -18,6 +19,17 @@ void NullPlatform::destroyWindow(WindowId window) {
 PixelSize NullPlatform::windowSize(WindowId window) const {
     const auto it = windows_.find(window);
     return it != windows_.end() ? it->second : PixelSize{};
+}
+
+// A game without a window may ask as well.
+Result<void> NullPlatform::setFullscreen(WindowId window, bool fullscreen) {
+    fullscreen_[window] = fullscreen;
+    return {};
+}
+
+bool NullPlatform::isFullscreen(WindowId window) const {
+    const auto it = fullscreen_.find(window);
+    return it != fullscreen_.end() && it->second;
 }
 
 std::span<const PlatformEvent> NullPlatform::pumpEvents() {

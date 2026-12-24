@@ -76,6 +76,11 @@ Some Linux systems have no dialog service. If a dialog cannot open, the editor a
 - `hasSound` says whether sounds should be heard. It is false for the null platform, so tests are silent and need no device.
 - `keyLabel` returns a key's name on the player's own keyboard layout, and `buttonLabel` what is printed on a button of the gamepad that is connected.
 
+### 3.3 M3: Window and cursor
+
+- `setFullscreen` fills the display that the window is on, without a change of its resolution. Some systems do it a moment later, so `isFullscreen` returns what was asked for. If the system decides otherwise, SDL reports it, and `isFullscreen` follows.
+- `setCursorVisible` counts for all windows of the program.
+
 ## 4. Tests
 
 - Injected events arrive in order through the null platform.
