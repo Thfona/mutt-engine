@@ -145,7 +145,13 @@ void createParticles(corgi::World& world, labrador::AssetManager& assets) {
             total += std::chrono::duration<double, std::milli>(Clock::now() - start).count();
         }
     }
-    std::printf("%-15s moving %zu particles takes %.3f ms\n", "particles_10k", sprites.size(), total / frames);
+    constexpr double particleLimitMs = 1.0;
+    const double average = total / frames;
+    std::printf("%-15s moving %zu particles takes %.3f ms\n", "particles_10k", sprites.size(), average);
+    if (average > particleLimitMs) {
+        std::fprintf(stderr, "moving the particles is TOO SLOW\n");
+        std::exit(1);
+    }
 }
 
 // All of them are in view, and overlap.

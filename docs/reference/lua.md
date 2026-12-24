@@ -216,6 +216,15 @@ A scene that is loaded in the background.
 | `component:destroy()` | Removes the component in step 6 of the frame. |
 | `component:isValid()` | False once the component is gone. |
 
+### AmbientLight
+
+The light that is everywhere. Without any light in the world, everything is drawn as it is.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `color` | Color |  |
+| `intensity` | number | From 0 to 8 |
+
 ### Animator
 
 Plays an animation clip with the SpriteRenderer of its object.
@@ -400,6 +409,63 @@ Finds paths across the tilemaps of its object and everything below it.
 | `component:waitForPath(from: Vec2, to: Vec2, options: FindPathOptions or nil)` | NavPath or nil | The same in a task, which waits for the path. |
 | `component:isPathClear(path: NavPath, options: PathUnit or nil)` | boolean | Whether every step of a path is still free. |
 | `component:costAt(position: Vec2)` | number or nil | The cost of a step onto the tile at a world position, or nil if it is blocked. |
+
+### ParticleEmitter
+
+Moves and draws many small sprites, for fire, dust, or rain.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `sprite` | Texture path | The image of the particles. They are squares without one |
+| `regions` | list of Rect | Parts of the image in pixels. Each particle picks one of them |
+| `rate` | number | Particles per second. From 0 to 1e+05 |
+| `burst` | integer | Particles that appear at once when it starts. From 0 to 10000 |
+| `duration` | number | Seconds until it stops, or starts again. From 0.01 to 3600 |
+| `loop` | boolean | Starts again after its duration |
+| `playOnStart` | boolean | Starts with the scene. Otherwise, a script calls play |
+| `maxParticles` | integer | No new particles appear while there are this many. From 1 to 10000 |
+| `shape` | EmitterShape | Where particles appear |
+| `shapeSize` | Vec2 | Width and height of the circle or the box. At least 0 |
+| `lifetime` | Vec2 | Seconds. Each particle picks a value between the lowest and the highest one. From 0.001 to 3600 |
+| `speed` | Vec2 | World units per second, from the lowest to the highest |
+| `size` | Vec2 | Height in world units, from the lowest to the highest. At least 0 |
+| `rotation` | Vec2 | Degrees at the beginning, from the lowest to the highest |
+| `spin` | Vec2 | Degrees per second, from the lowest to the highest |
+| `direction` | number | The middle of the directions in degrees. 0 is right, and 90 is up |
+| `spread` | number | The whole angle around the direction. 360 is every direction. From 0 to 360 |
+| `gravity` | Vec2 | World units per second squared, in the world even if the particles are local |
+| `drag` | number | Part of the speed that is lost per second. From 0 to 0.999 |
+| `sizeOverLife` | Vec2 | Factors for the size at the beginning and at the end. At least 0 |
+| `colors` | list of Color | Up to 8 colours that a particle passes through during its life |
+| `space` | ParticleSpace | local moves the particles along with the object |
+| `blend` | ParticleBlend | add makes what is behind brighter, for fire and sparks |
+| `seed` | integer | The same number gives the same particles each time. 0 is different each time |
+| `layer` | string | A render layer |
+| `order` | integer | Higher values are drawn on top within a layer |
+| `sortOffset` | Vec2 | From the position to the foot, in a layer that is sorted by height |
+| `material` | Material path | Draws with a shader of the project |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `component:play()` | nothing | Starts from the beginning. Particles that exist live on. |
+| `component:stop()` | nothing | Stops emitting. Particles that exist live on. |
+| `component:emit(count: integer)` | nothing | Adds particles at once, whether it emits or not. |
+| `component:clear()` | nothing | Removes all particles. |
+| `component:isAlive()` | boolean | Whether it still emits or has particles. |
+| `component:setValue(name: string, value: any)` | nothing | Changes a value of the material for this component only: a number, a Vec2, a Color, or a list of up to four numbers. |
+| `component:clearValues()` | nothing | Goes back to the values of the material. |
+
+### PointLight
+
+A round light. As soon as a world has one, everything is dark that no light reaches.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `color` | Color |  |
+| `intensity` | number | From 0 to 8 |
+| `radius` | number | World units that the light reaches. From 0 to 1e+06 |
+| `falloff` | number | Higher values make the bright middle smaller. From 0.1 to 8 |
+| `layers` | list of string | The render layers that it reaches. All of them if empty |
 
 ### PolygonCollider
 
@@ -890,6 +956,14 @@ Sent to the object of a NavGrid when changed tiles make a difference for paths, 
 |---|---|---|
 | `area` | Rect | The world area around the changed tiles |
 
+### ParticlesFinished
+
+Sent to the object of a ParticleEmitter without loop when it has no particles left.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `emitter` | Component | The ParticleEmitter |
+
 ### SoundFinished
 
 Sent to the object of an AudioSource when its sound has ended by itself.
@@ -1127,6 +1201,9 @@ Text with one of these values.
 | Type | Values |
 |---|---|
 | AudioFalloff | `"linear"`, `"smooth"` |
+| EmitterShape | `"point"`, `"circle"`, `"box"` |
+| ParticleSpace | `"world"`, `"local"` |
+| ParticleBlend | `"normal"`, `"add"` |
 | BodyType | `"dynamic"`, `"kinematic"`, `"static"` |
 | TextAlign | `"left"`, `"center"`, `"right"` |
 | FillDirection | `"right"`, `"left"`, `"up"`, `"down"` |

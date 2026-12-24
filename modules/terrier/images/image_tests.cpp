@@ -490,11 +490,11 @@ TEST_CASE("three coloured lights over ambient light look right") {
                properties + "}}]}";
     };
     CHECK(checkScene("lights",
-                     sprite(1, "[0, 0]", R"("region": [16, 0, 1, 1], "layer": "back", "tint": "#FFFFFFFF")",
-                            R"(, "scale": [128, 128])") + "," +
-                         sprite(2, "[-2, 0]", R"("region": [0, 0, 16, 16])") + "," +
-                         sprite(3, "[0, 0]", R"("region": [0, 0, 16, 16])") + "," +
-                         sprite(4, "[2, 0]", R"("region": [0, 0, 16, 16], "layer": "front")") +
+                     sprite(1, "[0, 0]", R"(, "region": [16, 0, 1, 1], "layer": "back", "tint": "#FFFFFFFF")",
+                            R"(, "scale": [160, 160])") + "," +
+                         sprite(2, "[-2, 0]", R"(, "region": [0, 0, 16, 16])") + "," +
+                         sprite(3, "[0, 0]", R"(, "region": [0, 0, 16, 16])") + "," +
+                         sprite(4, "[2, 0]", R"(, "region": [0, 0, 16, 16], "layer": "front")") +
                          R"(,{"id": "0000000000000300", "name": "Night", "components": [{"id": "0000000000000301",
                              "type": "AmbientLight", "properties": {"color": "#8090FF", "intensity": 0.4}}]})" +
                          light(11, "[-2, 1]", R"("color": "#FF6040", "radius": 2.5, "intensity": 1.5)") +
