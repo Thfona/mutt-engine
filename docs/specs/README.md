@@ -33,17 +33,19 @@ These specs describe how the engine will meet the requirements in the [SRS](../2
 | [Papillon](papillon.md) | In-game UI and localization | Small, decorative, and always on top of something | M2 |
 | [Bernard](bernard.md) | Game export and packaging | The Saint Bernard, famous for deliveries | M2 |
 | [Bloodhound](bloodhound.md) | Pathfinding | It follows a trail to its target | M3 |
+| [Kelpie](kelpie.md) | Access for AI assistants | A sheepdog that works on command but thinks for itself | M4 |
 
 **Where the names appear.** Breed names are used for folders, CMake targets, C++ namespaces, and log categories: `modules/boxer`, `mutt_boxer`, `mutt::boxer`, `[boxer]`. Classes keep plain names, such as `Rigidbody`. The Lua API, file formats, and editor labels never use breed names, so making a game does not require learning them.
 
 ## How firm each spec is
 
-The SRS approves M0 to M3. The specs are detailed for all of them:
+The SRS approves M0 to M4. The specs are detailed for all of them:
 
 - **M0 behaviour** is specified in enough detail to implement.
 - **M1 behaviour** is specified in the same detail, under "Later milestones" in each module and throughout [shepherd.md](shepherd.md).
 - **M2 behaviour** is specified in the same detail.
 - **M3 behaviour** is specified in the same detail. Its requirements were checked against the M0 specs, and [mutt.md §8.1](mutt.md#81-m0) lists the rules that came from this.
+- **M4 behaviour** is specified in [kelpie.md](kelpie.md). The names and arguments of tools may still change while they are tried with real assistants.
 
 ## Needed before M2 can finish
 
@@ -115,6 +117,11 @@ These points were open when the specs for each milestone were first written. All
 | DEC-081 | What is the M3 sample game? | Night Watch, a small role-playing game about a sheepdog at night | It uses every M3 feature and is of another kind than Good Boy, as SER-003 asks. |
 | DEC-082 | What does an object rest on when it is dropped to the ground? | Its character controller or colliders, or else its picture, on what it would collide with in the game | The object then stands where it will stand while playing, without testing it by eye. |
 | DEC-083 | What may a game do to the window and the cursor in the editor? | Hide the cursor over the Game view until it stops. It cannot fill the screen | The window belongs to the editor, and the user must always be able to reach its controls. |
+| DEC-084 | Where do AI assistants connect? | To a separate program, not to the open editor | It needs no connection between programs that would have to be protected. The same tools can be offered by the editor later. |
+| DEC-085 | How do assistants talk to it? | Through the Model Context Protocol, in its two latest versions | Many AI programs support it. The latest version begins differently from all earlier ones, and programs change over at different times. |
+| DEC-086 | When are edits of an assistant saved? | At once, one undo step each | An unsaved edit could be forgotten, and nobody would see it. |
+| DEC-087 | What may an assistant change? | Files of the project only | A mistake then stays inside something that can be restored. |
+| DEC-088 | How does a game run for an assistant? | Without window and sound, with supplied time and its own saves | It does not disturb the user, and results can be repeated. |
 
 A later choice that the SRS does not cover should be raised here first, then added to the register once it is accepted.
 

@@ -5,8 +5,8 @@
 |---|---|
 | Document | Software Requirements Specification |
 | Project | 2D Game Engine |
-| Version | 1.13 |
-| Status | Approved for M0 to M3 |
+| Version | 1.14 |
+| Status | Approved for M0 to M4 |
 | Last updated | December 24, 2026 |
 | Target platforms | Windows, Linux |
 
@@ -75,6 +75,7 @@ Each requirement is assigned to the milestone in which it must first be verified
 | M1 | Editor core | The same level is built entirely in the editor, with undo, play mode, and saving. | 25 | 14 | 0 |
 | M2 | Shippable | A small complete game with UI, audio, saves, and prefabs is exported and runs on clean Windows and Linux machines. | 33 | 29 | 0 |
 | M3 | Breadth | An RPG or strategy sample adds Tiled import, pathfinding, and lighting. | 1 | 16 | 0 |
+| M4 | Assistants | The M0 level is built and finished using only the tools for AI assistants. An assistant then changes a sample game and shows that it works. | 8 | 2 | 0 |
 
 ## 1.7 Platform Coverage by Milestone
 
@@ -2790,7 +2791,113 @@ The project shall provide documentation for engine usage, editor workflows, scri
 
 ---
 
-# 23. Scope Exclusions
+# 23. Assistant Requirements (AST)
+
+An assistant is an AI program that works on a project on behalf of its user.
+
+**AST-001 — Assistant Access**
+
+- Priority: Must
+- Status: Confirmed
+- Milestone: M4
+
+The engine shall include a program that gives AI assistants access to one project through the Model Context Protocol, on Windows and Linux.
+
+*Verification:* A test program that speaks the protocol connects, lists the tools, and uses each of them on both platforms.
+
+**AST-002 — Reading a Project**
+
+- Priority: Must
+- Status: Confirmed
+- Milestone: M4
+
+An assistant shall be able to read the scenes, prefabs, objects, components, assets, and settings of a project.
+
+*Verification:* For both sample games, what the tools report matches the files.
+
+**AST-003 — Editing a Project**
+
+- Priority: Must
+- Status: Confirmed
+- Milestone: M4
+
+An assistant shall be able to edit scenes, prefabs, tilemaps, and assets with the same commands and checks as the editor.
+
+*Verification:* A scene edited with the tools is byte for byte the same as one edited with the editor's commands. A change with a mistake in it changes nothing, and says why.
+
+**AST-004 — Undo**
+
+- Priority: Must
+- Status: Confirmed
+- Milestone: M4
+
+Each edit shall be one step that can be undone. If someone else changed the file since, it shall not be overwritten.
+
+*Verification:* Undoing all steps restores every file. An edit or undo after a change by another program is refused and leaves that change intact.
+
+**AST-005 — Trying the Game**
+
+- Priority: Must
+- Status: Confirmed
+- Milestone: M4
+
+An assistant shall be able to run the game without a window, supply input, and read objects and the log.
+
+*Verification:* A test finishes the first level of Good Boy using only the tools, and two runs with the same input give the same result.
+
+**AST-006 — Pictures**
+
+- Priority: Must
+- Status: Confirmed
+- Milestone: M4
+
+An assistant shall be able to get pictures of a scene and of the running game.
+
+*Verification:* The pictures match the reference images of the same places. Without a usable graphics driver, a message says so, and all other tools still work.
+
+**AST-007 — Limits**
+
+- Priority: Must
+- Status: Confirmed
+- Milestone: M4
+
+The tools shall read and write only inside the project folder, apart from the documentation of the engine. No tool shall start another program or use the network. A read-only option shall refuse every change.
+
+*Verification:* Paths that lead outside are refused, also through links. With the read-only option, no asset, scene, or setting of the project changes.
+
+**AST-008 — Reliability**
+
+- Priority: Must
+- Status: Confirmed
+- Milestone: M4
+
+A mistake in a request, a script that does not end, or a broken project file shall lead to an error message, and the program shall go on.
+
+*Verification:* Tests send broken messages, unknown tools, wrong values, and a script with an endless loop. The next request works.
+
+**AST-009 — Documentation for Assistants**
+
+- Priority: Should
+- Status: Confirmed
+- Milestone: M4
+
+An assistant should be able to search and read the manual and the scripting reference that belong to the installed version.
+
+*Verification:* A search for each component finds its description, without an internet connection.
+
+**AST-010 — Projects with C++ Modules**
+
+- Priority: Should
+- Status: Confirmed
+- Milestone: M4
+
+A game with its own C++ modules should get this program with the modules included, as it gets its own editor.
+
+*Verification:* The program of `samples/cpp_module` describes and edits the component of its module.
+
+---
+
+# 24. Scope Exclusions
 
 The following capabilities are outside the currently intended initial scope.
 
@@ -2844,7 +2951,7 @@ macOS is not a target platform for the engine, the editor, or exported games.
 
 ---
 
-# 24. Decisions Register
+# 25. Decisions Register
 
 Confirmed decisions are settled. Proposed decisions are the working assumption until reviewed. Open decisions must be resolved before the milestone shown. Retired decisions no longer apply.
 
@@ -2933,18 +3040,23 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-081 | M3 sample game | Night Watch, a small role-playing game about a sheepdog at night | Confirmed | M3 |
 | DEC-082 | Drop to ground | The bottom of an object's character controller or colliders, or else of its picture, lands on solid tiles, solid colliders, and one-way platforms of layers it collides with | Confirmed | M3 |
 | DEC-083 | Window and cursor while playing in the editor | The cursor is hidden only over the Game view and returns when the game stops. Fullscreen is refused with a message | Confirmed | M3 |
+| DEC-084 | Where assistants connect | A separate program for one project. No connection to an open editor in M4 | Confirmed | M4 |
+| DEC-085 | Protocol for assistants | The Model Context Protocol, versions 2026-07-28 and 2025-11-25, over standard input and output only. No new library | Confirmed | M4 |
+| DEC-086 | Edits by assistants | Each edit is saved at once, as one step. It is refused if another program changed the file since it was read | Confirmed | M4 |
+| DEC-087 | What assistants may change | The project folder only. Deleting uses the trash of DEC-044 | Confirmed | M4 |
+| DEC-088 | Games run by assistants | No window and no sound. Time is supplied, so results do not depend on the speed of the machine. Saves go to `.mutt-cache/assistant` | Confirmed | M4 |
 
 ---
 
-# 25. Requirements Traceability and Change Management
+# 26. Requirements Traceability and Change Management
 
-## 25.1 Requirement Identification
+## 26.1 Requirement Identification
 
 Every requirement shall have a unique, permanent identifier.
 
 Identifiers shall not be reused when requirements are removed or retired.
 
-## 25.2 Traceability
+## 26.2 Traceability
 
 Requirements should eventually be mapped to:
 
@@ -2954,7 +3066,7 @@ Requirements should eventually be mapped to:
 - Test cases.
 - Verification results.
 
-## 25.3 Change Management
+## 26.3 Change Management
 
 Changes to requirements should preserve the document's historical traceability.
 
@@ -2965,7 +3077,7 @@ When requirements are modified:
 - Removed requirements should be marked as retired rather than deleted without a record.
 - Dependencies and related test cases should be reviewed.
 
-## 25.4 Future Documentation
+## 26.4 Future Documentation
 
 The following documents should be developed alongside this SRS:
 
@@ -2978,7 +3090,7 @@ The following documents should be developed alongside this SRS:
 
 ---
 
-# 26. Current Project Baseline
+# 27. Current Project Baseline
 
 The following decisions have been explicitly confirmed:
 
@@ -3018,15 +3130,20 @@ The following decisions have been explicitly confirmed:
 | C++ game modules | Linked at build time |
 | Supported systems | Windows 10 22H2 and Linux with glibc 2.39, or later |
 | Save files | Readable JSON with a backup |
-| Delivery | Milestones M0 to M3 |
+| Delivery | Milestones M0 to M4 |
 
 **Important:** The confirmed decisions above establish the project's direction. They do not mean every associated feature has already been fully specified or implemented.
 
-All requirements are confirmed, and so are their decisions. Changes to them follow Section 25.3. New requirements should be reviewed and confirmed before the milestone they belong to starts.
+All requirements are confirmed, and so are their decisions. Changes to them follow Section 26.3. New requirements should be reviewed and confirmed before the milestone they belong to starts.
 
 ---
 
-# 27. Revision History
+# 28. Revision History
+
+## Version 1.14
+
+- Added milestone M4 with AST-001 to AST-010, and DEC-084 to DEC-088, all confirmed. They give AI assistants access to a project.
+- Added Section 23 for them. The sections after it moved by one, and this history uses their new numbers.
 
 ## Version 1.13
 
@@ -3060,7 +3177,7 @@ All requirements are confirmed, and so are their decisions. Changes to them foll
 
 - Removed macOS as a target platform (DEC-069), and added scope exclusion SCP-008.
 - Retired SER-007 and BLD-007, along with DEC-022 and DEC-023, which only concerned macOS.
-- Updated the M2 exit test, the platform coverage table in Section 1.7, SER-001, TEC-009, REN-027, REN-028, AUD-001, BLD-006, TST-003, DEC-059, and the baseline in Section 26 to match.
+- Updated the M2 exit test, the platform coverage table in Section 1.7, SER-001, TEC-009, REN-027, REN-028, AUD-001, BLD-006, TST-003, DEC-059, and the baseline in Section 27 to match.
 
 ## Version 1.6
 
@@ -3070,14 +3187,14 @@ All requirements are confirmed, and so are their decisions. Changes to them foll
 
 - Approved M2. Confirmed its remaining 56 requirements.
 - Added DEC-049 to DEC-066, all confirmed. They settle the points the M2 specifications had left for review.
-- Updated the baseline in Section 26 to match. DEC-023 (Mac hardware) stays open.
+- Updated the baseline in Section 27 to match. DEC-023 (Mac hardware) stays open.
 
 ## Version 1.4
 
 - Approved M1. Confirmed its remaining 34 requirements, along with DEC-008 and DEC-010.
 - Added DEC-037 to DEC-048, all confirmed. They settle the points the M1 specifications had left for review. DEC-042 also applies to M0.
 - Changed REN-035 to pack images when they are loaded instead of on import, following DEC-040.
-- Updated the baseline in Section 26 to match.
+- Updated the baseline in Section 27 to match.
 
 ## Version 1.3
 
@@ -3087,11 +3204,11 @@ All requirements are confirmed, and so are their decisions. Changes to them foll
 
 - Added DEC-025 to DEC-036, all confirmed. They settle the points the module specifications had left for review.
 - Added SDL_ttf to ARC-004, following DEC-029.
-- Updated the baseline in Section 26 to match.
+- Updated the baseline in Section 27 to match.
 
 ## Version 1.1
 
-- Added DEC-024 (world axis direction), confirmed as Y pointing up, and updated the coordinates entry in Section 26 to match.
+- Added DEC-024 (world axis direction), confirmed as Y pointing up, and updated the coordinates entry in Section 27 to match.
 
 ## Version 1.0
 

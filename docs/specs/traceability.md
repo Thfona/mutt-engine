@@ -4,30 +4,31 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 
 ## Summary
 
-| Module | M0 | M1 | M2 | M3 | Total |
-|---|---|---|---|---|---|
-| [Mutt (architecture)](mutt.md) | 14 | 0 | 1 | 1 | 16 |
-| [Basenji](basenji.md) | 1 | 0 | 2 | 0 | 3 |
-| [Beagle](beagle.md) | 2 | 1 | 2 | 0 | 5 |
-| [Newfoundland](newfoundland.md) | 1 | 0 | 0 | 0 | 1 |
-| [Collie](collie.md) | 5 | 2 | 1 | 0 | 8 |
-| [Labrador](labrador.md) | 7 | 4 | 4 | 0 | 15 |
-| [Corgi](corgi.md) | 31 | 3 | 7 | 2 | 43 |
-| [Vizsla](vizsla.md) | 5 | 0 | 4 | 0 | 9 |
-| [Dalmatian](dalmatian.md) | 11 | 1 | 5 | 5 | 22 |
-| [Boxer](boxer.md) | 17 | 1 | 3 | 0 | 21 |
-| [Husky](husky.md) | 13 | 3 | 1 | 0 | 17 |
-| [Dachshund](dachshund.md) | 4 | 1 | 2 | 1 | 8 |
-| [Poodle](poodle.md) | 3 | 0 | 2 | 0 | 5 |
-| [Greyhound](greyhound.md) | 7 | 0 | 2 | 2 | 11 |
-| [Basset](basset.md) | 0 | 0 | 9 | 1 | 10 |
-| [Papillon](papillon.md) | 0 | 0 | 8 | 2 | 10 |
-| [Bloodhound](bloodhound.md) | 0 | 0 | 0 | 2 | 2 |
-| [Bernard](bernard.md) | 0 | 0 | 6 | 0 | 6 |
-| [Whippet](whippet.md) | 1 | 0 | 0 | 0 | 1 |
-| [Shepherd](shepherd.md) | 0 | 23 | 3 | 1 | 27 |
-| [Terrier](terrier.md) | 6 | 0 | 0 | 0 | 6 |
-| **Total** | 128 | 39 | 62 | 17 | 246 |
+| Module | M0 | M1 | M2 | M3 | M4 | Total |
+|---|---|---|---|---|---|---|
+| [Mutt (architecture)](mutt.md) | 14 | 0 | 1 | 1 | 0 | 16 |
+| [Basenji](basenji.md) | 1 | 0 | 2 | 0 | 0 | 3 |
+| [Beagle](beagle.md) | 2 | 1 | 2 | 0 | 0 | 5 |
+| [Newfoundland](newfoundland.md) | 1 | 0 | 0 | 0 | 0 | 1 |
+| [Collie](collie.md) | 5 | 2 | 1 | 0 | 0 | 8 |
+| [Labrador](labrador.md) | 7 | 4 | 4 | 0 | 0 | 15 |
+| [Corgi](corgi.md) | 31 | 3 | 7 | 2 | 0 | 43 |
+| [Vizsla](vizsla.md) | 5 | 0 | 4 | 0 | 0 | 9 |
+| [Dalmatian](dalmatian.md) | 11 | 1 | 5 | 5 | 0 | 22 |
+| [Boxer](boxer.md) | 17 | 1 | 3 | 0 | 0 | 21 |
+| [Husky](husky.md) | 13 | 3 | 1 | 0 | 0 | 17 |
+| [Dachshund](dachshund.md) | 4 | 1 | 2 | 1 | 0 | 8 |
+| [Poodle](poodle.md) | 3 | 0 | 2 | 0 | 0 | 5 |
+| [Greyhound](greyhound.md) | 7 | 0 | 2 | 2 | 0 | 11 |
+| [Basset](basset.md) | 0 | 0 | 9 | 1 | 0 | 10 |
+| [Papillon](papillon.md) | 0 | 0 | 8 | 2 | 0 | 10 |
+| [Bloodhound](bloodhound.md) | 0 | 0 | 0 | 2 | 0 | 2 |
+| [Bernard](bernard.md) | 0 | 0 | 6 | 0 | 0 | 6 |
+| [Whippet](whippet.md) | 1 | 0 | 0 | 0 | 0 | 1 |
+| [Shepherd](shepherd.md) | 0 | 23 | 3 | 1 | 0 | 27 |
+| [Terrier](terrier.md) | 6 | 0 | 0 | 0 | 0 | 6 |
+| [Kelpie](kelpie.md) | 0 | 0 | 0 | 0 | 10 | 10 |
+| **Total** | 128 | 39 | 62 | 17 | 10 | 256 |
 
 ## M0
 
@@ -294,6 +295,21 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 | EDT-027* | Drop to Ground | [Shepherd](shepherd.md) |
 | RUN-008* | Fullscreen Switching | [Greyhound](greyhound.md) |
 | RUN-009* | Cursor Visibility | [Greyhound](greyhound.md) |
+
+## M4
+
+| Requirement | Title | Module |
+|---|---|---|
+| AST-001 | Assistant Access | [Kelpie](kelpie.md) |
+| AST-002 | Reading a Project | [Kelpie](kelpie.md) |
+| AST-003 | Editing a Project | [Kelpie](kelpie.md) |
+| AST-004 | Undo | [Kelpie](kelpie.md) |
+| AST-005 | Trying the Game | [Kelpie](kelpie.md) |
+| AST-006 | Pictures | [Kelpie](kelpie.md) |
+| AST-007 | Limits | [Kelpie](kelpie.md) |
+| AST-008 | Reliability | [Kelpie](kelpie.md) |
+| AST-009* | Documentation for Assistants | [Kelpie](kelpie.md) |
+| AST-010* | Projects with C++ Modules | [Kelpie](kelpie.md) |
 
 ## Retired requirements
 
