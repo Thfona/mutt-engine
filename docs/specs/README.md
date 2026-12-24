@@ -114,6 +114,7 @@ These points were open when the specs for each milestone were first written. All
 | DEC-080 | How far do language tables go? | One file for each language with values to insert. No rules for plurals | Rules for plurals differ in every language and need a large table. |
 | DEC-081 | What is the M3 sample game? | Night Watch, a small role-playing game about a sheepdog at night | It uses every M3 feature and is of another kind than Good Boy, as SER-003 asks. |
 | DEC-082 | What does an object rest on when it is dropped to the ground? | Its character controller or colliders, or else its picture, on what it would collide with in the game | The object then stands where it will stand while playing, without testing it by eye. |
+| DEC-083 | What may a game do to the window and the cursor in the editor? | Hide the cursor over the Game view until it stops. It cannot fill the screen | The window belongs to the editor, and the user must always be able to reach its controls. |
 
 A later choice that the SRS does not cover should be raised here first, then added to the register once it is accepted.
 
