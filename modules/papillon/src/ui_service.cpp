@@ -431,7 +431,7 @@ void UiService::navigate(const corgi::FrameTime& time) {
 
 void UiService::update(const corgi::FrameTime& time) {
     navigate(time);
-    if (UITextField* field = editedField()) {
+    if (editedField()) {
         edit_->sinceChange += time.unscaledDelta;
         // Keys do not get here, so these come from a gamepad.
         if (isTrue(input_.wasPressed("ui/uiAccept"))) {

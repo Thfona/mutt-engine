@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include "mutt/dalmatian/text_renderer.h"
 #include "ui_fixture.h"
 
