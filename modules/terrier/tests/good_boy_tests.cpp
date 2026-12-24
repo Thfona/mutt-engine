@@ -98,7 +98,6 @@ public:
     }
 
 private:
-    static constexpr int planks = 6;
     static constexpr int spikes = 7;
 
     int tile(int x, int y) const { return ground_->getTile(x, y); }
