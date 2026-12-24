@@ -322,6 +322,8 @@ Dependencies are fetched with `FetchContent`, pinned by exact version and SHA-25
 
 SDL_ttf needs FreeType to read fonts and HarfBuzz to shape text. Both are fetched at the commits that the submodules of this SDL_ttf release record, which are copies kept by the SDL project. Their optional libraries, for compressed and coloured fonts, are left out.
 
+From M2, release builds use the static C++ runtime on Windows, so that players need not install it (DEC-060). Development builds use the shared one. All of these libraries and their licences are listed in `third_party/licenses.json` ([bernard.md §5](bernard.md#5-licences)).
+
 Box2D 3.2.0 uses a C extension that MSVC only has since Visual Studio 2022 17.9. On older versions, `cmake/box2d_msvc_compat.h` replaces the one macro that needs it, without changing Box2D's source.
 
 ### 7.1 Shader compiler
@@ -356,6 +358,7 @@ Every change runs the following:
 | Compare reference images | Yes | Yes |
 | Thread and address sanitizers | No | Yes |
 | Public header check | No | Yes |
+| Export the sample game and test it without build tools (M2) | Yes | Yes |
 
 CI machines have no GPU, so image tests use a software renderer:
 
@@ -378,7 +381,7 @@ A game's own CMake project then finds the engine with `find_package(Mutt)`, if `
 
 | Folder | Content |
 |---|---|
-| `bin` | Whippet and Shepherd |
+| `bin` | Whippet, Shepherd, and Bernard |
 | `include` | The public headers. Third-party headers are not included, because public headers never need them. The only exception is Dear ImGui, in a folder of its own, for the [controls that a game adds to its editor](shepherd.md#93-m2-custom-property-controls) |
 | `lib` | Every module and the third-party libraries, as static libraries |
 | `lib/cmake/Mutt` | The CMake package |
@@ -445,7 +448,7 @@ NFR-009 asks for documentation of the engine, editor, scripting, and architectur
 | Scripting reference | `docs/reference/` | Generated from Collie's registry |
 | Architecture | `docs/specs/` | These specs |
 
-It is plain Markdown in the repository, with no website in M2 (DEC-064). A test runs every Lua example in the manual, so none can become outdated.
+It is plain Markdown in the repository, with no website in M2 (DEC-064). A test runs every Lua example in the manual, so none can become outdated. Each example is a complete script that runs inside the first level of `samples/good_boy`, whose assets it uses.
 
 ## 9. Requirements owned
 
