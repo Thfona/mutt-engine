@@ -107,7 +107,7 @@ A 1,000 × 1,000 map must meet the frame rate target. Drawing already skips chun
 - **Changing tiles.** Outlines are kept for each chunk. A change rebuilds only those of its chunk, and of the next one if the cell is at a border.
 - **Long outlines.** Where an outline crosses the border of a chunk, it is split into open chains. Each chain is given the neighbouring points as Box2D ghost points, which keeps movement across the joins smooth. An outline inside one chunk stays a closed chain.
 
-The chunks are independent, so all of them are calculated on every worker at once when a map loads, while the main thread helps and waits. The benchmark [`tilemap_1m`](terrier.md#41-m2-more-benchmarks) prints how long that takes.
+The chunks are independent, so all of them are calculated on every worker at once when a map loads, while the main thread helps and waits. The benchmark [`tilemap_1m`](terrier.md#41-m2-additions) prints how long that takes.
 
 ### 5.6 M3: Flipped tiles and several tilesets
 
