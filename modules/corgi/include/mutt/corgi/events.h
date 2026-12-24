@@ -77,7 +77,9 @@ public:
     // Outside a dispatch, delivers the event before returning. During one, adds it to a queue.
     template <class Event>
     void emit(Event event) {
-        emitTyped(typeid(Event), std::make_shared<const Event>(std::move(event)));
+        if (!emitNow(typeid(Event), &event)) {
+            emitLater(typeid(Event), std::make_shared<const Event>(std::move(event)));
+        }
     }
     Result<void> emit(std::string_view event, collie::VarStruct fields);
 
@@ -95,7 +97,9 @@ private:
     void cancelAll(Handle<Component> owner);
     Subscription addTyped(Component& owner, std::type_index event, std::function<void(const void*)> handler);
     Subscription add(const EventType& type, std::shared_ptr<detail::Subscriber> subscriber);
-    void emitTyped(std::type_index event, std::shared_ptr<const void> object);
+    // Returns false during a dispatch. The event then has to live longer.
+    bool emitNow(std::type_index event, const void* object);
+    void emitLater(std::type_index event, std::shared_ptr<const void> object);
 
     World& world_;
     Handle<GameObject> object_;  // empty for the world channel

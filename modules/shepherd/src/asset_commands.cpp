@@ -170,7 +170,7 @@ Found searchText(const std::string& path, const std::string& text, const Targets
 
 // Assets that are text and can refer to others.
 bool canRefer(const std::string& path) {
-    constexpr std::string_view kinds[] = {".scene", ".tileset", ".anim", ".states", ".lua"};
+    constexpr std::string_view kinds[] = {".scene", ".prefab", ".tileset", ".anim", ".states", ".lua"};
     return std::ranges::find(kinds, labrador::extensionOf(path)) != std::end(kinds);
 }
 
@@ -253,22 +253,38 @@ Result<std::vector<std::string>> relocate(Document& document, std::string name, 
     return scripts;
 }
 
+}  // namespace
+
+Result<Command> stageFile(const Document& document, const std::string& path, std::string_view text) {
+    MUTT_TRY(checkFileName(nameOf(path)));
+    if (exists(document, path)) {
+        return Error(ErrorCode::AlreadyExists, std::format("there is already something called {}", path));
+    }
+    const std::string staged = joinPath(newTrashFolder(), nameOf(path));
+    MUTT_TRY(filesOf(document).createFolder(fullPath(document, folderOf(staged))));
+    MUTT_TRY(filesOf(document).writeAtomic(fullPath(document, staged), text));
+    Command command{.name = "Create " + nameOf(path)};
+    command.moves.push_back({staged, relative(path)});
+    return command;
+}
+
+namespace {
+
 // Makes a file or folder in the trash, and moves it from there to its place.
 Result<std::string> create(Document& document, const std::string& folder, const std::string& name,
                            const std::string* content) {
     MUTT_TRY(checkFileName(name));
     const std::string path = pathIn(folder, name);
+    if (content) {
+        MUTT_TRY_ASSIGN(Command file, stageFile(document, path, *content));
+        MUTT_TRY(document.changeFiles(std::move(file)));
+        return path;
+    }
     if (exists(document, path)) {
         return Error(ErrorCode::AlreadyExists, std::format("there is already something called {}", path));
     }
-    const newfoundland::FileSystem& files = filesOf(document);
     const std::string staged = joinPath(newTrashFolder(), name);
-    if (content) {
-        MUTT_TRY(files.createFolder(fullPath(document, folderOf(staged))));
-        MUTT_TRY(files.writeAtomic(fullPath(document, staged), std::string_view(*content)));
-    } else {
-        MUTT_TRY(files.createFolder(fullPath(document, staged)));
-    }
+    MUTT_TRY(filesOf(document).createFolder(fullPath(document, staged)));
     Command command{.name = "Create " + name};
     command.moves.push_back({staged, relative(path)});
     MUTT_TRY(document.changeFiles(std::move(command)));
@@ -383,8 +399,8 @@ std::vector<std::string> findUses(const Document& document, std::span<const std:
     if (targets.paths.empty()) {
         return users;
     }
-    const auto openText = document.text();
-    if (document.path().empty() && openText && searchText("", *openText, targets, index).any) {
+    const auto openText = document.sceneText();
+    if (document.scenePath().empty() && openText && searchText("", *openText, targets, index).any) {
         users.emplace_back();
     }
     const auto project = filesOf(document).readText(fullPath(document, projectFile));
@@ -405,8 +421,8 @@ std::vector<std::string> findUses(const Document& document, std::span<const std:
         if (!canRefer(path)) {
             continue;
         }
-        const auto text = path == document.path() && openText ? openText
-                                                              : filesOf(document).readText(fullPath(document, path));
+        const auto open = document.openText(path);
+        const auto text = open ? Result<std::string>(*open) : filesOf(document).readText(fullPath(document, path));
         if (text && searchText(path, *text, targets, index).any) {
             users.push_back(path);
         }
@@ -512,9 +528,11 @@ Result<void> deleteAssets(Document& document, std::span<const std::string> paths
         if (path == root || path == std::string(root) + projectFile) {
             return Error(ErrorCode::InvalidArgument, "the project itself cannot be deleted");
         }
-        if (isIn(document.path(), path)) {
-            return Error(ErrorCode::Unavailable,
-                         std::format("{} is open. Open another scene before deleting it", document.path()));
+        for (const std::string& open : {document.scenePath(), document.path()}) {
+            if (isIn(open, path)) {
+                return Error(ErrorCode::Unavailable,
+                             std::format("{} is open. Open another file before deleting it", open));
+            }
         }
         command.moves.push_back({relative(path), joinPath(target, relative(path))});
     }
@@ -611,6 +629,29 @@ Result<std::string> createClip(Document& document, const std::string& folder, st
     file.set("loop", true);
     file.set("frames", std::move(frames));
     return createFile(document, folder, withExtension(std::move(name), ".anim"), std::move(file));
+}
+
+Result<std::string> createStates(Document& document, const std::string& folder, std::string name,
+                                 const std::string& clip) {
+    if (document.engine().assets().typeOf(clip) != poodle::Clip::assetTypeName) {
+        return Error(ErrorCode::InvalidArgument, "choose the clip of the first state");
+    }
+    MUTT_TRY_ASSIGN(const collie::AssetReference reference, referenceTo(document, clip));
+    Object clipEntry;
+    clipEntry.set("$asset", reference.id.toString());
+    clipEntry.set("path", reference.path);
+    Object state;
+    state.set("clip", std::move(clipEntry));
+    const std::string file = clip.substr(clip.rfind('/') + 1);
+    const std::string stateName = file.substr(0, file.rfind('.'));
+    Object states;
+    states.set(stateName, std::move(state));
+    Object content = collie::makeFile("mutt.states", 1);
+    content.set("parameters", Object());
+    content.set("start", stateName);
+    content.set("states", std::move(states));
+    content.set("transitions", Array());
+    return createFile(document, folder, withExtension(std::move(name), ".states"), std::move(content));
 }
 
 Result<Imported> importFiles(Document& document, std::span<const std::string> outside, const std::string& folder) {

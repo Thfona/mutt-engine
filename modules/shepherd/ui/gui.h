@@ -27,6 +27,8 @@ inline constexpr const char* draggedObjects = "MUTT_OBJECTS";  // an array of Id
 inline constexpr const char* draggedAssets = "MUTT_ASSETS";    // paths, each with a line break after it
 // The paths of files that are being dragged. Empty if it is something else, or nullptr.
 std::vector<std::string> draggedPaths(const ImGuiPayload* payload);
+// The objects that are being dragged.
+std::vector<Id64> draggedIds(const ImGuiPayload& payload);
 void dragPaths(const std::vector<std::string>& paths);
 
 // Finds what Dear ImGui needs to show a texture of the engine.
@@ -56,6 +58,7 @@ struct Colors {
     static constexpr ImU32 yAxis = IM_COL32(110, 200, 80, 255);
     static constexpr ImU32 both = IM_COL32(240, 200, 60, 255);
     static constexpr ImU32 bounds = IM_COL32(90, 170, 255, 255);
+    static constexpr ImU32 prefab = IM_COL32(125, 190, 255, 255);
     static constexpr ImU32 active = IM_COL32(255, 255, 255, 255);
     static constexpr ImVec4 playing{0.25f, 0.75f, 0.4f, 1.0f};
     static constexpr ImVec4 paused{0.9f, 0.65f, 0.2f, 1.0f};
@@ -69,7 +72,7 @@ void setUpGui(float scale);
 // Text that looks bold, because there is only one font.
 void boldText(std::string_view text);
 // A button that stays pressed.
-bool toggle(const char* label, bool on, const char* tooltip);
+bool toggle(const char* label, bool on, const char* tooltip, ImVec2 size = {});
 void warningIcon(const std::string& tooltip);
 // A square button with an arrow that turns back.
 bool resetButton(const char* id);
@@ -79,6 +82,11 @@ void drawGlyph(ImDrawList& list, Glyph glyph, ImVec2 center, float radius, ImU32
 
 // A text field that reports every change, so that nothing is lost when the user clicks somewhere else.
 bool textField(const char* label, std::string& text, bool multiline = false, const char* hint = nullptr);
+
+// These report a change once the user has finished it, for values that others refer to or that are written to a file at
+// once. Escape gives it up.
+bool finishedText(const char* label, const std::string& text, std::string& changed, const char* hint = nullptr);
+bool finishedNumber(const char* label, double& number, const char* format = "%.3g");
 
 bool beginCombo(const char* label, const char* shown, ImGuiComboFlags flags = 0);
 

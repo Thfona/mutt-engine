@@ -102,6 +102,7 @@ Group volumes changed by the player are not saved automatically. The game stores
 - Each playing sound is one SDL_mixer track. Tracks are created once, up to `voices`, and reused.
 - When all are busy, the sound with the lowest priority is replaced, and among equals the quietest, without a `SoundFinished` event. If the new sound has a lower priority than every playing one, it is not played.
 - Music uses two tracks of its own, which are never taken for other sounds.
+- `ClipPlayer` plays one sound without a world. The editor uses it.
 - Mixing runs on SDL's audio thread. Fades that start or stop a sound are done by SDL_mixer. `fadeTo` and group changes are applied once per frame.
 - In step 1 of each frame, Basset looks for tracks that have ended, and sends their events. Nothing of the engine runs on the audio thread.
 - `Platform::hasSound` decides whether there is a device to open. With no audio device, the game runs silently and logs a warning. Sounds still advance and finish, so scripts that wait for them continue.

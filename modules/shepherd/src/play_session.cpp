@@ -14,9 +14,9 @@ PlaySession::PlaySession(Engine& engine) : SceneObjects(engine.createWorld(corgi
 PlaySession::~PlaySession() { engine_.loop().resume(); }
 
 Result<std::unique_ptr<PlaySession>> PlaySession::playScene(Engine& engine, const Document& document) {
-    MUTT_TRY_ASSIGN(const std::string text, document.text());
+    MUTT_TRY_ASSIGN(const std::string text, document.sceneText());
     std::unique_ptr<PlaySession> session(new PlaySession(engine));
-    MUTT_TRY(session->world().loadSceneText(text, document.path()));
+    MUTT_TRY(session->world().loadSceneText(text, document.scenePath()));
     return session;
 }
 
@@ -40,12 +40,17 @@ bool PlaySession::update(double elapsedSeconds) {
     }
     const bool stepping = std::exchange(stepping_, false);
     counting_ = !isSuspended() || stepping;
+    if (counting_ && profiler_) {
+        profiler_->nextFrame();
+    }
     const beagle::StatisticsScope scope(counting_ ? &statistics_ : nullptr);
+    const beagle::ProfilerScope recording(counting_ ? profiler_ : nullptr);
     return !engine_.loop().update(world(), elapsedSeconds).quit;
 }
 
 void PlaySession::draw() {
     const beagle::StatisticsScope scope(counting_ ? &statistics_ : nullptr);
+    const beagle::ProfilerScope recording(counting_ ? profiler_ : nullptr);
     engine_.loop().draw(world());
 }
 

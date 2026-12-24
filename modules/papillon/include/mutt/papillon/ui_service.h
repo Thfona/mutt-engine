@@ -1,6 +1,8 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <variant>
@@ -14,6 +16,27 @@
 namespace mutt::papillon {
 
 class CanvasLayout;
+
+// A canvas on its own, as the editor shows it. Lengths are in UI units, and positions count from the centre of the canvas,
+// with Y up.
+struct CanvasPreview {
+    static constexpr std::size_t none = static_cast<std::size_t>(-1);
+
+    struct Element {
+        Handle<corgi::GameObject> object{};
+        std::size_t parent = none;
+        // A UIStack decides about its place.
+        bool stacked = false;
+        Vec2 size{};
+        // From the centre of the element, before it is turned and scaled, to the canvas.
+        Affine2 matrix{};
+
+        Rect box() const { return {-size.x * 0.5f, -size.y * 0.5f, size.x, size.y}; }
+    };
+    Vec2 size{};
+    // From back to front, and parents first. The first one is the canvas itself.
+    std::vector<Element> elements{};
+};
 
 // Lays out, draws, and controls the UI of one world. What scripts know as UI. See docs/specs/papillon.md §5.
 class UiService final : public collie::Reflected, public vizsla::InputFilter {
@@ -30,6 +53,14 @@ public:
     // Where an element was in the last frame, in pixels of the picture from its top left, with Y down. This is the box
     // around it if it is turned. Empty if it is not shown.
     std::optional<Rect> place(Handle<corgi::GameObject> object) const;
+
+    // --- For the editor. The canvas does not have to be active, and nothing in the world changes ---
+
+    // How a canvas looks in a picture of this size, in pixels. Empty if the object has no Canvas.
+    std::optional<CanvasPreview> preview(Handle<corgi::GameObject> canvas, Vec2 picture) const;
+    // The view is in UI units around the centre of the canvas. Between beginFrame and endFrame only.
+    Result<void> drawPreview(Handle<corgi::GameObject> canvas, Vec2 picture, const dalmatian::View& view,
+                             const dalmatian::RenderTarget& target);
 
     // --- Used by the systems of Papillon ---
 
@@ -56,6 +87,10 @@ private:
     void arrange();
     void resolveFocus();
     void drawElements();
+    // The number is the one of the last element.
+    void collect(const CanvasLayout& canvas, std::uint64_t& number);
+    Result<void> prepareDrawing();
+    std::unique_ptr<CanvasLayout> layoutAlone(Handle<corgi::GameObject> canvas, Vec2 picture, const Affine2& matrix) const;
     void drawImage(const UIImage& image, const UIButton* button, UIButton::State state, const Affine2& matrix, Vec2 size,
                    std::uint64_t number);
 

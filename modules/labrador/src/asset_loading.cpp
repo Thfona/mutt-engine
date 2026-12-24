@@ -101,7 +101,7 @@ AssetManager::LoadingPointer AssetManager::startLoading(const collie::AssetRefer
         }() : typeOf(path);
     auto entry = resolve(reference, typeName);
     if (!entry) {
-        report(path, entry.error(), requester);
+        report(reference, typeName, entry.error(), requester);
         item->error = std::format("could not load {}: {}", path.empty() ? "an asset" : path, entry.error().text());
         item->stage = Loading::Stage::Done;
         return item;
@@ -353,7 +353,7 @@ void AssetManager::restartLoading(const std::unordered_map<std::string, std::str
         if (!entry || typeOf(entry->path) != item->typeName) {
             item->cancel();
             const Error error(ErrorCode::NotFound, "the file was removed while it was loading");
-            report(item->entry.path, error, item->requester);
+            report({item->entry.id, item->entry.path}, item->typeName, error, item->requester);
             item->error = std::format("could not load {}: {}", item->entry.path, error.text());
             item->slot = addMissing({item->entry.id, item->entry.path}, item->typeName);
             item->stage = Loading::Stage::Done;

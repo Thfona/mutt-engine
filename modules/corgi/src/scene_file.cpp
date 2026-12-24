@@ -323,30 +323,34 @@ void SceneReader::setLink(GameObject& object, const Object& data) {
     if (!scene.world().isEditMode()) {
         return;
     }
-    const auto idIn = [&](std::string_view key) {
-        const Value* value = data.find(key);
-        return value && value->asString() ? Id64::parse(*value->asString()).value_or(Id64{}) : Id64{};
-    };
-    object.prefabId_ = idIn(prefabIdKey);
-    object.prefabParent_ = idIn(prefabParentKey);
+    object.prefabId_ = idIn(data, prefabIdKey);
+    object.prefabParent_ = idIn(data, prefabParentKey);
     const Value* value = data.find(linkKey);
     const Object* link = value ? value->asObject() : nullptr;
     if (!link) {
         object.prefab_.reset();
         return;
     }
-    // An instance that exists already keeps the version that it was built from.
-    if (!object.prefab_) {
-        object.prefab_ = std::make_unique<PrefabLink>();
-        const Value* missing = link->find("missing");
-        const Value* asset = link->find("asset");
-        const auto reference = asset ? collie::readAssetReference(*asset) : Error(ErrorCode::InvalidData, "");
-        if (plainFile) {
-            object.prefab_->file = plainFile;
-        } else if (reference) {
-            object.prefab_->asset = scene.world().assets().load<PrefabAsset>(*reference, object.name());
-            if (object.prefab_->asset && !(missing && missing->asBool() && *missing->asBool())) {
-                object.prefab_->file = object.prefab_->asset->file;
+    object.prefab_ = std::make_unique<PrefabLink>();
+    const Value* missing = link->find("missing");
+    const Value* asset = link->find("asset");
+    const auto reference = asset ? collie::readAssetReference(*asset) : Error(ErrorCode::InvalidData, "");
+    if (plainFile) {
+        object.prefab_->file = plainFile;
+    } else if (reference) {
+        auto& versions = scene.world().prefabVersions_;
+        const auto prefab = scene.world().assets().load<PrefabAsset>(*reference, object.name());
+        object.prefab_->asset = prefab;
+        if (!(missing && missing->asBool() && *missing->asBool())) {
+            // The version that it was built from, which can be an older one. A scene file always means the current one.
+            const auto known = versions.find(idIn(*link, "version").value);
+            if (known != versions.end()) {
+                object.prefab_->file = known->second;
+                object.prefab_->version = known->first;
+            } else if (prefab) {
+                object.prefab_->file = prefab->file;
+                object.prefab_->version = prefab->version;
+                versions.emplace(prefab->version, prefab->file);
             }
         }
     }

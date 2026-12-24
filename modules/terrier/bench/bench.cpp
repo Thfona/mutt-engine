@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "allocations.h"
 #include "mutt/basenji/assert.h"
 #include "mutt/beagle/log.h"
 #include "mutt/boxer/collider.h"
@@ -31,6 +32,11 @@ using namespace mutt;
 namespace {
 
 constexpr double limitMs = 8.3;
+// A few frames may allocate memory, because buffers grow and new parts of a map come into view. Work that allocates in
+// each fixed step would do so in 60 frames per second.
+constexpr double allocatingFramesPerSecond = 6.0;
+// Frames in which a benchmark changes its scene do not count. For example, Box2D allocates memory for every new shape.
+bool sceneChanged = false;
 
 template <class T>
 T orStop(Result<T> result) {
@@ -69,6 +75,7 @@ protected:
     void OnFixedUpdate(float) override {
         const auto [x, y] = map_->worldToCell(transform().worldPosition());
         orStop(map_->setTile(x, y, map_->getTile(x, y) == 1 ? -1 : 1));
+        sceneChanged = true;
     }
 
 private:
@@ -252,17 +259,26 @@ bool measure(newfoundland::Platform& platform, dalmatian::GpuDevice& gpu, const 
     const double warmUp = std::min(5.0, seconds);
     auto last = start;
     double total = 0.0;
+    std::uint64_t allocations = 0;
+    std::size_t allocatingFrames = 0;
     while (total < warmUp + seconds) {
         const auto now = Clock::now();
         const double elapsed = std::chrono::duration<double>(now - last).count();
         last = now;
         total = std::chrono::duration<double>(now - start).count();
-        if (total > warmUp) {
+        const bool measured = total > warmUp;
+        if (measured) {
             frames.push_back(elapsed * 1000.0);
         }
+        const std::uint64_t before = bench::allocationCount();
+        sceneChanged = false;
         if (engine->loop().runFrame(*world, elapsed).quit) {
             std::fprintf(stderr, "stopped\n");
             std::exit(1);
+        }
+        if (const std::uint64_t made = bench::allocationCount() - before; measured && !sceneChanged && made > 0) {
+            allocations += made;
+            ++allocatingFrames;
         }
     }
     const int drawCalls = static_cast<int>(world->service<dalmatian::RenderingService>()->renderer().statistics().drawCalls);
@@ -270,10 +286,12 @@ bool measure(newfoundland::Platform& platform, dalmatian::GpuDevice& gpu, const 
 
     std::ranges::sort(frames);
     const auto at = [&](double part) { return frames[static_cast<std::size_t>(part * static_cast<double>(frames.size() - 1))]; };
-    const bool passed = at(0.99) <= limitMs;
-    std::printf("%-15s %8zu frames   median %6.3f ms   99th percentile %6.3f ms   maximum %7.3f ms   %d draw calls   %s\n",
+    const bool allocates = static_cast<double>(allocatingFrames) > allocatingFramesPerSecond * seconds;
+    const bool passed = at(0.99) <= limitMs && !allocates;
+    std::printf("%-15s %8zu frames   median %6.3f ms   99th percentile %6.3f ms   maximum %7.3f ms   %d draw calls   %llu allocations in %zu frames   %s\n",
                 scene.name, frames.size(), at(0.5), at(0.99), frames.back(), drawCalls,
-                passed ? "passed" : "TOO SLOW");
+                static_cast<unsigned long long>(allocations), allocatingFrames,
+                passed ? "passed" : allocates ? "ALLOCATES" : "TOO SLOW");
     std::fflush(stdout);
     return passed;
 }
@@ -333,6 +351,10 @@ bool measureLoading(newfoundland::Platform& platform, dalmatian::GpuDevice& gpu)
 }  // namespace
 
 int main(int count, char** arguments) {
+    if (!bench::watchAllocations()) {
+        std::fprintf(stderr, "allocations cannot be counted\n");
+        return 1;
+    }
     basenji::setMainThread();
     const auto log = std::make_shared<beagle::MemorySink>();
     beagle::logger().addSink(log);

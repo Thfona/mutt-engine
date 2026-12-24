@@ -554,39 +554,93 @@ void UiService::drawImage(const UIImage& image, const UIButton* button, UIButton
     }
 }
 
-void UiService::drawElements() {
+Result<void> UiService::prepareDrawing() {
     if (white_ == dalmatian::TextureId::None) {
         dalmatian::GpuDevice& gpu = rendering_.renderer().gpu();
         constexpr std::uint32_t pixel = 0xFFFFFFFF;
-        auto texture = gpu.createTexture({.size = {1, 1}});
-        if (!texture || !gpu.updateTexture(*texture, 0, 0, {1, 1}, std::as_bytes(std::span(&pixel, 1)))) {
-            beagle::logger().writeRepeating("papillon.white", beagle::Severity::Error, "papillon",
-                                            "could not create a texture for the UI");
-            return;
+        MUTT_TRY_ASSIGN(const dalmatian::TextureId texture, gpu.createTexture({.size = {1, 1}}));
+        if (const auto filled = gpu.updateTexture(texture, 0, 0, {1, 1}, std::as_bytes(std::span(&pixel, 1))); !filled) {
+            gpu.destroyTexture(texture);
+            return filled.error();
         }
-        white_ = *texture;
+        white_ = texture;
     }
     list_.clear();
-    std::uint64_t number = 0;
-    for (const auto& canvas : canvases_) {
-        for (const CanvasLayout::Node& node : canvas->nodes()) {
-            ++number;
-            if (const auto* image = papillon::find<UIImage>(world_, node.image)) {
-                const auto* button = papillon::find<UIButton>(world_, node.button);
-                const auto state = button ? stateOf(node.object, *button) : UIButton::State::Normal;
-                drawImage(*image, button, state, node.matrix, node.size, number);
-            }
-            if (auto* text = papillon::find<UIText>(world_, node.text)) {
-                text->draw(rendering_.fonts(), {.creation = number * 3 + 2}, node.matrix, node.size, list_);
-            }
+    return {};
+}
+
+void UiService::collect(const CanvasLayout& canvas, std::uint64_t& number) {
+    for (const CanvasLayout::Node& node : canvas.nodes()) {
+        ++number;
+        if (const auto* image = papillon::find<UIImage>(world_, node.image)) {
+            const auto* button = papillon::find<UIButton>(world_, node.button);
+            const auto state = button ? stateOf(node.object, *button) : UIButton::State::Normal;
+            drawImage(*image, button, state, node.matrix, node.size, number);
+        }
+        if (auto* text = papillon::find<UIText>(world_, node.text)) {
+            text->draw(rendering_.fonts(), {.creation = number * 3 + 2}, node.matrix, node.size, list_);
         }
     }
-    list_.sort();
-    const auto& target = *rendering_.picture();
-    const dalmatian::View view{.position = picture_ * 0.5f, .height = picture_.y};
-    if (const auto drawn = rendering_.renderer().draw(list_, view, target, std::nullopt); !drawn) {
+}
+
+void UiService::drawElements() {
+    const auto draw = [&]() -> Result<void> {
+        MUTT_TRY(prepareDrawing());
+        std::uint64_t number = 0;
+        for (const auto& canvas : canvases_) {
+            collect(*canvas, number);
+        }
+        list_.sort();
+        const dalmatian::View view{.position = picture_ * 0.5f, .height = picture_.y};
+        return rendering_.renderer().draw(list_, view, *rendering_.picture(), std::nullopt);
+    };
+    if (const auto drawn = draw(); !drawn) {
         beagle::logger().writeRepeating("papillon.draw", beagle::Severity::Error, "papillon", drawn.error().text());
     }
+}
+
+// --- For the editor ------------------------------------------------------------------------------------------------
+
+std::unique_ptr<CanvasLayout> UiService::layoutAlone(Handle<GameObject> object, Vec2 picture, const Affine2& matrix) const {
+    const GameObject* found = world_.find(object);
+    const Canvas* canvas = found ? found->getComponent<Canvas>() : nullptr;
+    if (!canvas || picture.x <= 0.0f || picture.y <= 0.0f) {
+        return nullptr;
+    }
+    auto layout = std::make_unique<CanvasLayout>(*canvas, true);
+    layout->rebuild(world_);
+    layout->update(world_, picture / CanvasLayout::scaleFor(*canvas, picture), matrix);
+    return layout;
+}
+
+std::optional<CanvasPreview> UiService::preview(Handle<GameObject> canvas, Vec2 picture) const {
+    const auto layout = layoutAlone(canvas, picture, {});
+    if (!layout) {
+        return std::nullopt;
+    }
+    CanvasPreview result{.size = layout->nodes().front().size};
+    result.elements.reserve(layout->nodes().size());
+    for (const CanvasLayout::Node& node : layout->nodes()) {
+        const bool stacked = node.parent != CanvasLayout::none && layout->nodes()[node.parent].stack;
+        result.elements.push_back({node.object, node.parent, stacked, node.size, node.matrix});
+    }
+    return result;
+}
+
+Result<void> UiService::drawPreview(Handle<GameObject> canvas, Vec2 picture, const dalmatian::View& view,
+                                    const dalmatian::RenderTarget& target) {
+    // In the pixels of the target, so that text is as sharp as in the game.
+    const Vec2 pixels{static_cast<float>(target.size.width), static_cast<float>(target.size.height)};
+    const float scale = pixels.y / view.height;
+    const auto layout = layoutAlone(canvas, picture, {{scale, 0}, {0, scale}, pixels * 0.5f - view.position * scale});
+    if (!layout) {
+        return Error(ErrorCode::NotFound, "there is no canvas to draw");
+    }
+    MUTT_TRY(prepareDrawing());
+    std::uint64_t number = 0;
+    collect(*layout, number);
+    list_.sort();
+    return rendering_.renderer().draw(list_, {.position = pixels * 0.5f, .height = pixels.y}, target, std::nullopt);
 }
 
 void UiService::draw() {

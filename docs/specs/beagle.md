@@ -54,7 +54,7 @@ While playing, only the running game is counted. The editor's own work appears s
 
 ### 3.2 M2: Profiling
 
-`MUTT_PROFILE_SCOPE("name")` measures a block of code. Every frame phase, system, and script callback is measured, and scripts are listed by file and function.
+`MUTT_PROFILE_SCOPE("name")` measures a block of code. Every frame phase, system, and script callback is measured. Scripts are listed by file and function: callbacks by their name, and other functions, such as event handlers and tasks, by the line where they were written. Systems are listed by the name of their class, without its namespace.
 
 A capture records a chosen number of frames, 120 by default. It is started from Shepherd's Stats panel, or with `whippet --profile <frames> <file>`. The panel shows:
 
@@ -62,13 +62,20 @@ A capture records a chosen number of frames, 120 by default. It is started from 
 - The nested timings of the selected frame
 - Totals by phase, by system, and by script
 
-Captures are saved in the Chrome trace format, which other tools can open. When no capture is running, a scope costs one check. Release builds contain no scopes.
+The time of a frame is the work of the game, without waiting for the display and without the editor. A capture that is started before the game begins with its first frame, and it stays after the game has ended. If the game ends early, the capture has fewer frames.
+
+Captures are saved in the Chrome trace format, which other tools can open. The Stats panel saves them in `.mutt-cache/captures`. When no capture is running, a scope costs one check. Release builds contain no scopes.
 
 ### 3.3 M2: Resource report
 
-Lists every loaded asset with its type, memory use, number of references, and what holds them. It also lists assets that failed to load, with the reason. Labrador supplies the data. The Stats panel shows the report, and `whippet --resource-report <file>` writes it when the game ends.
+Lists every loaded asset with its type, memory use, number of references, and what holds them. It also lists assets that failed to load, with the reason. Labrador supplies the data, and Corgi adds the objects. The Stats panel shows the report, and `whippet --resource-report <file>` writes it when the game ends.
 
-Memory is counted in main memory and on the GPU separately. Images in shared textures count for the area they use.
+Memory is counted in main memory and on the GPU separately. Images in shared textures count for the area they use. The memory of parsed files, such as scenes, is an estimate. Drawn characters share textures between fonts, and are not listed.
+
+- Holders are other assets, and properties of components, such as `Player: SpriteRenderer.sprite`. References that code or a Lua variable keeps are only counted.
+- A failed asset stays in the list until it loads or its file is gone, even when nothing needs it anymore. A changed file that does not load is listed too, while its old version is still used.
+- The file is JSON with the format `mutt.resources`.
+- The report also works in release builds.
 
 ## 4. Tests
 
@@ -77,6 +84,7 @@ Memory is counted in main memory and on the GPU separately. Images in shared tex
 - A repeated message is written once, then summarized.
 - In M1: values are added up within a frame, the last 600 frames are kept, and the numbers of the editor and the game do not mix.
 - A failed asset load names the asset, the reason, and the requester. This test runs with Labrador.
+- In M2: a capture has the asked number of frames, with phases, systems, and the functions of scripts. The resource report names what holds an asset. Terrier tests both with a whole game.
 
 ## 5. Requirements owned
 

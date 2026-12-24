@@ -114,6 +114,7 @@ private:
     friend class Component;
     friend class Scene;
     friend class World;
+    friend struct PrefabEdits;
     friend struct SceneReader;
     friend struct SceneWriter;
 
@@ -148,8 +149,8 @@ private:
 };
 
 // Calls the function for an object and all its descendants, parents first.
-template <class Function>
-void forEachInTree(GameObject& object, Function&& function) {
+template <class Object, class Function>
+void forEachInTree(Object& object, Function&& function) {
     function(object);
     for (const auto& child : object.children()) {
         forEachInTree(*child, function);

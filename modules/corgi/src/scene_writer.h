@@ -16,14 +16,19 @@ struct SceneWriter final : private collie::ReferenceWriter {
     explicit SceneWriter(const Scene& source, Form chosen = Form::File) : scene(source), form(chosen) {}
 
     Result<std::string> write() const;
+    Result<collie::Object> file(const char* format = "mutt.scene") const;
+    // The entry of a prefab instance.
+    Result<collie::Object> instanceEntry(const GameObject& root) const;
     // Without its parent.
     Result<collie::Object> writeObject(const GameObject& object) const;
     // Only those that differ from their defaults, and those that the type does not know.
     Result<collie::Object> properties(const Component& component) const;
 
-private:
     // The objects of an instance that came from its prefab and are still in their place, by their ID in the prefab.
     using Parts = std::unordered_map<Id64, const GameObject*>;
+    const Parts& partsOf(const GameObject& root) const;
+
+private:
 
     Result<void> writeTree(const GameObject& object, collie::Array& list) const;
     Result<void> writeInstance(const GameObject& root, collie::Array& list) const;
@@ -31,7 +36,6 @@ private:
     Result<collie::Value> writeComponent(const Component& component) const;
     // Whether the instance that this one is compared with still has it. References to what it lacks are empty in both.
     bool isKept(const GameObject& object, Id64 component) const;
-    const Parts& partsOf(const GameObject& root) const;
     // Its ID in the prefab if it is a part of an instance, or its own.
     Id64 idOf(const Component& component) const;
     std::vector<Id64> pathTo(const GameObject& object) const;

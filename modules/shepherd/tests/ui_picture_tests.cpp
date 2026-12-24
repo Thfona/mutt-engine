@@ -240,6 +240,89 @@ TEST_CASE("the Stats panel draws a graph of the running game") {
     }
     CHECK(different > 0);
     CHECK(different < 5);
+
+    ui.clickPage("Capture", "Stats");
+    ui.frames(2);
+    ui.click("Capture###capture", "Stats");
+    ui.frames(125);
+    ui.click("Frames", "Stats");
+    ui.frames(2);
+    keep(ui.picture(), "stats-capture.png");
+    CHECK(ui.session().profiler.capture().frames.size() == 120);
+    ui.clickPage("Resources", "Stats");
+    ui.frames(2);
+    keep(ui.picture(), "stats-resources.png");
 }
 
 #endif
+
+TEST_CASE("the Scene view shows a canvas flat, without the world") {
+    UiDriver ui(true);
+    ui.start(ui.makeProject());
+    const std::string_view sprite[] = {"SpriteRenderer"};
+    const std::string_view canvasType[] = {"Canvas"};
+    const std::string_view image[] = {"UIImage"};
+    const std::string_view text[] = {"UIText"};
+    const Id64 box = *createObject(ui.document(), "Box", {}, {}, sprite);
+    const Id64 canvas = *createObject(ui.document(), "Menu", {}, {}, canvasType);
+    const Id64 panel = *createObject(ui.document(), "Panel", canvas, {}, image);
+    const Id64 label = *createObject(ui.document(), "Label", panel, {}, text);
+    {
+        CommandScope edit(ui.document(), "Picture");
+        edit.object(box)
+            .set("SpriteRenderer.sprite", collie::AssetPointer(ui.document().world().assets().loadUntyped(
+                                              {{}, "res://square.png"}, "Texture", "a test")))
+            .set("transform.scale", Vec2{2000, 2000});
+        edit.object(panel)
+            .set("UIImage.tint", Color{1, 0, 0, 1})
+            .set("UIRect.size", Vec2{600, 200})
+            .set("UIRect.offset", Vec2{-200, 100});
+        edit.object(label).set("UIRect.size", Vec2{500, 80}).set("UIText.text", std::string("Good dog"));
+        REQUIRE(edit.commit().ok());
+    }
+    ui.session().selection.set({panel});
+    ui.session().tool = TransformTool::Scale;
+    ui.frames(4);
+    const dalmatian::Image picture = ui.picture();
+    keep(picture, "editor-canvas.png");
+    CHECK(pixel(picture, ui.editor().scenePanel().toWindow({-450, 150})) == std::array{255, 0, 0});
+    const auto background = pixel(picture, ui.editor().scenePanel().toWindow({333, -222}));
+    CHECK(background[0] < 80);  // the box in the world is white
+}
+
+TEST_CASE("a font shows its sample text, and animation states show their lists") {
+    UiDriver ui(true);
+    const std::string folder = ui.makeProject();
+    const auto& files = ui.platform().files();
+    REQUIRE(files.writeAtomic(folder + "/anta.ttf", files.readText(MUTT_ENGINE_FONT).value()).ok());
+    ui.start(folder);
+    REQUIRE(createClip(ui.document(), "res://", "walk", "res://square.png", {16, 16}).ok());
+    REQUIRE(createStates(ui.document(), "res://", "dog", "res://walk.anim").ok());
+    StatesData data = *readStates(ui.document(), "res://dog.states");
+    data.states.push_back({"jump", data.states[0].clipReference, std::nullopt, {}});
+    using Kind = poodle::AnimationStates::Parameter::Kind;
+    using Test = poodle::AnimationStates::Condition::Test;
+    data.parameters = {{"speed", Kind::Number, 0.0}, {"grounded", Kind::Bool, 1.0}, {"attack", Kind::Trigger, 0.0}};
+    data.states[0].speedFrom = 0;
+    data.transitions = {{.from = {}, .to = 1, .when = {{1, Test::Equal, 0.0}, {0, Test::Greater, 0.5}}},
+                        {.from = 1, .to = 0, .when = {}, .atEnd = true}};
+    REQUIRE(changeStates(ui.document(), "res://dog.states", "Change", data).ok());
+    ui.frames(3);
+    ui.click("anta.ttf", "Files");
+    ui.frames(3);
+    const ImRect sample = ui.areaOf("##sample", "Inspector");
+    dalmatian::Image picture = ui.picture();
+    keep(picture, "editor-font.png");
+    int bright = 0;
+    for (float y = sample.Max.y + 5.0f; y < sample.Max.y + 60.0f; ++y) {
+        for (float x = sample.Min.x; x < sample.Max.x; ++x) {
+            bright += pixel(picture, {x, y})[0] > 200 ? 1 : 0;
+        }
+    }
+    CHECK(bright > 200);
+
+    ui.doubleClick("dog.states", "Files");
+    ui.frames(3);
+    keep(ui.picture(), "editor-states.png");
+    CHECK(ui.has("At the end", "Animation/Transitions"));
+}

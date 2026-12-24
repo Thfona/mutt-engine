@@ -390,3 +390,56 @@ TEST_CASE("files are not watched with a saved index") {
     CHECK(assets->update().empty());
     CHECK(text->text == "a");
 }
+
+TEST_CASE("the use of assets lists their memory, their references, and the assets that need them") {
+    Project project;
+    project.write("a.txt", "include res://b.txt");
+    project.write("b.txt", "four");
+    const auto assets = project.open();
+    const auto a = assets->load<Text>("res://a.txt");
+    const auto b = assets->load<Text>("res://b.txt");
+
+    const std::vector<AssetUse> usage = assets->usage();
+
+    REQUIRE(usage.size() == 2);
+    CHECK(usage[1].path == "res://b.txt");
+    CHECK(usage[1].type == "Text");
+    CHECK(usage[1].memory.main == 4);
+    CHECK(usage[1].neededBy == std::vector<std::string>{"res://a.txt"});
+    // Of the variable above, of the asset, and of what it depends on.
+    CHECK(usage[1].references == 3);
+    CHECK(usage[0].references == 1);
+    CHECK(assets->failures().empty());
+}
+
+TEST_CASE("assets that did not load are listed with the reason until they load") {
+    Project project;
+    project.write("bad.txt", "broken");
+    const auto assets = project.open();
+    const auto bad = assets->load<Text>("res://bad.txt", "a test");
+    const auto missing = assets->load<Text>("res://missing.txt");
+
+    const std::vector<AssetFailure> failures = assets->failures();
+    REQUIRE(failures.size() == 2);
+    CHECK(failures[0].path == "res://bad.txt");
+    CHECK(failures[0].reason == "the text is broken");
+    CHECK(failures[0].requester == "a test");
+    CHECK(failures[1].reason == "file not found");
+    CHECK(assets->usage().empty());
+
+    project.write("bad.txt", "repaired");
+    project.write("missing.txt", "found");
+    assets->refresh();
+    CHECK(assets->failures().empty());
+    CHECK(assets->usage().size() == 2);
+
+    project.write("bad.txt", "broken");
+    assets->refresh();
+    // The old version is still used.
+    REQUIRE(assets->failures().size() == 1);
+    CHECK(assets->usage().size() == 2);
+    std::filesystem::remove(project.file("bad.txt"));
+    assets->refresh();
+    REQUIRE(assets->failures().size() == 1);
+    CHECK(assets->failures()[0].reason == "the file was removed");
+}

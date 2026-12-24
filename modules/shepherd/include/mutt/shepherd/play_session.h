@@ -3,6 +3,7 @@
 #include <memory>
 #include <string>
 
+#include "mutt/beagle/profiler.h"
 #include "mutt/beagle/statistics.h"
 #include "mutt/engine/engine.h"
 #include "mutt/shepherd/scene_objects.h"
@@ -36,12 +37,15 @@ public:
 
     // Of the game alone. A frame is complete when the next one begins, and none is counted while the game is suspended.
     const beagle::Statistics& statistics() const { return statistics_; }
+    // Records the same frames there. It must live as long.
+    void setProfiler(beagle::Profiler* profiler) { profiler_ = profiler; }
 
 private:
     explicit PlaySession(Engine& engine);
 
     Engine& engine_;
     beagle::Statistics statistics_;
+    beagle::Profiler* profiler_ = nullptr;
     bool counting_ = false;
     bool stepping_ = false;
 };

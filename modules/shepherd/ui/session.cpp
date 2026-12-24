@@ -94,6 +94,12 @@ Result<std::unique_ptr<Session>> Session::open(newfoundland::Platform& platform,
     }
     std::unique_ptr<Session> session(new Session(platform, notices));
     MUTT_TRY_ASSIGN(session->engine_, Engine::create(*session->gamePlatform_, std::move(options)));
+    if (host.editorModules) {
+        session->editorModules_ = host.editorModules();
+        for (const auto& module : session->editorModules_) {
+            module->registerControls(session->customControls_);
+        }
+    }
     session->document_ = std::make_unique<Document>(*session->engine_);
     session->document_->onFilesChanged(
         [raw = session.get()](const labrador::FileChanges& changes) {
@@ -190,6 +196,88 @@ void Session::endFrame() {
             action();
         }
     }
+    followPage();
+}
+
+void Session::followPage() {
+    if (document_->page() == page_) {
+        return;
+    }
+    views_[page_] = {state.viewPosition, state.viewHeight};
+    page_ = document_->page();
+    selection.clear();
+    renaming = {};
+    painting.on = false;
+    applyTimeLimit(document_->world());
+    if (const auto known = views_.find(page_); known != views_.end()) {
+        state.viewPosition = known->second.position;
+        state.viewHeight = known->second.height;
+    } else if (const auto roots = document_->scene().roots(); !roots.empty()) {
+        selection.set({roots.front()->fileId()});
+        frameSelection = true;
+    }
+}
+
+// --- Prefabs ---
+
+const std::vector<corgi::PrefabDifference>& Session::differences(Id64 id) {
+    static const std::vector<corgi::PrefabDifference> none;
+    const corgi::GameObject* instance = play_ ? nullptr : document_->find(id);
+    if (!instance || !instance->prefab()) {
+        return none;
+    }
+    const auto [known, isNew] = differences_.try_emplace(id);
+    // During a change, the marks stay as they were.
+    if (isNew || (known->second.revision != document_->revision() && !isBusy())) {
+        std::erase_if(differences_, [&](const auto& entry) {
+            return entry.first != id && entry.second.revision != document_->revision();
+        });
+        known->second.revision = document_->revision();
+        auto found = corgi::findDifferences(*instance);
+        if (!found) {
+            MUTT_LOG_WARN("shepherd", "{}", found.error().text());
+        }
+        known->second.list = found ? std::move(found).value() : std::vector<corgi::PrefabDifference>();
+    }
+    return known->second.list;
+}
+
+void Session::revert(Id64 instance, Differences chosen) {
+    later([this, instance, chosen = std::move(chosen)] {
+        notices_.check(revertToPrefab(*document_, instance, chosen));
+    });
+}
+
+void Session::apply(Id64 instance, Differences chosen) {
+    later([this, instance, chosen = std::move(chosen)] {
+        const auto refused = applyToPrefab(*document_, instance, chosen);
+        if (!refused) {
+            notices_.warn(refused.error().text());
+        } else if (!refused->empty()) {
+            notices_.warn(describe(*refused) + (refused->size() == 1 ? " was" : " were") +
+                          " not applied, because the prefab cannot refer to other objects of the scene.");
+        }
+    });
+}
+
+void Session::createPrefabs(const std::vector<Id64>& objects, const std::string& folder) {
+    later([this, objects, folder] {
+        for (const Id64 id : objects) {
+            const auto created = createPrefab(*document_, id, folder);
+            if (!created) {
+                notices_.warn(created.error().text());
+                return;
+            }
+            revealing = created->path;
+            if (!created->cleared.empty()) {
+                std::string names;
+                for (const std::string& name : created->cleared) {
+                    names += "\n" + name;
+                }
+                notices_.warn("A prefab cannot refer to other objects of the scene. Only this instance keeps these values:" + names);
+            }
+        }
+    });
 }
 
 void Session::play(bool project) {
@@ -204,6 +292,7 @@ void Session::play(bool project) {
         return;
     }
     play_ = std::move(started).value();
+    play_->setProfiler(&profiler);
     applyTimeLimit(play_->world());
     textBeforePlaying_ = currentText(*document_);
     renaming = {};
@@ -214,6 +303,7 @@ void Session::stop() {
         return;
     }
     finishChange();
+    profiler.finish();
     play_.reset();
 #if MUTT_DEV
     if (currentText(*document_) != textBeforePlaying_) {
@@ -264,6 +354,10 @@ void Session::filesChanged(const labrador::FileChanges& changes) {
         }
     }
     reloadScripts(changes);
+    document_->updateInstances();
+    if (play_) {
+        textBeforePlaying_ = currentText(*document_);
+    }
 }
 
 void Session::changeData(const std::string& key, collie::Object data,
@@ -395,7 +489,11 @@ void Session::redo() {
 }
 
 Result<void> Session::saveState() {
-    state.scene = document_->path();
+    state.scene = document_->scenePath();
+    if (const auto scene = views_.find(0); page_ != 0 && scene != views_.end()) {
+        state.viewPosition = scene->second.position;
+        state.viewHeight = scene->second.height;
+    }
     return saveProjectState(platform_.files(), engine_->project().folder, state);
 }
 

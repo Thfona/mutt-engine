@@ -9,18 +9,6 @@ namespace mutt::shepherd::ui {
 
 using corgi::GameObject;
 
-namespace {
-
-std::vector<Id64> idsIn(const ImGuiPayload& payload) {
-    std::vector<Id64> ids(static_cast<std::size_t>(payload.DataSize) / sizeof(Id64));
-    if (!ids.empty()) {
-        std::memcpy(ids.data(), payload.Data, ids.size() * sizeof(Id64));
-    }
-    return ids;
-}
-
-}  // namespace
-
 bool HierarchyPanel::matches(const GameObject& object) {
     bool any = matchesSearch(object.name(), search_);
     for (const auto& child : object.children()) {
@@ -53,9 +41,54 @@ void HierarchyPanel::createMenu(Session& session, Id64 parent) {
 
 void HierarchyPanel::drop(Session& session, Id64 parent, int index, const ImGuiPayload& payload) {
     const auto keep = ImGui::GetIO().KeyAlt ? corgi::Keep::Local : corgi::Keep::World;
-    session.later([&session, parent, index, keep, ids = idsIn(payload)] {
+    session.later([&session, parent, index, keep, ids = draggedIds(payload)] {
         session.notices().check(moveObjects(session.document(), ids, parent, index, keep));
     });
+}
+
+void HierarchyPanel::dropAssets(Session& session, Id64 parent) {
+    const std::vector<std::string> paths = draggedPaths(ImGui::GetDragDropPayload());
+    const bool any = std::ranges::any_of(
+        paths, [&](const std::string& path) { return canBePlaced(session.document(), path); });
+    if (any && ImGui::AcceptDragDropPayload(draggedAssets)) {
+        const GameObject* object = session.document().find(parent);
+        const Vec2 position = object ? object->transform().worldPosition() : session.state.viewPosition;
+        session.later([&session, paths, parent, position] {
+            session.selectCreated(placeAssets(session.document(), paths, position, parent));
+        });
+    }
+}
+
+void HierarchyPanel::prefabMenu(Session& session, const GameObject& object) {
+    const Id64 id = object.fileId();
+    if (object.prefab()) {
+        ImGui::Separator();
+        const std::string path = prefabPathOf(object);
+        if (ImGui::MenuItem("Open prefab", nullptr, false, !path.empty())) {
+            session.opening = Session::OpenRequest{path};
+        }
+        const auto& all = session.differences(id);
+        if (ImGui::MenuItem("Revert all", nullptr, false, !all.empty())) {
+            session.revert(id, all);
+        }
+        if (ImGui::MenuItem("Apply all to prefab", nullptr, false, !all.empty())) {
+            session.apply(id, all);
+        }
+        if (ImGui::MenuItem("Unlink prefab")) {
+            session.later([&session, id] { session.notices().check(unlinkPrefab(session.document(), id)); });
+        }
+        return;
+    }
+    if (const GameObject* instance = instanceOf(session.document(), id)) {
+        for (const corgi::PrefabDifference& difference : session.differences(instance->fileId())) {
+            if (difference.kind == corgi::PrefabDifference::Kind::AddedObject && difference.object == id) {
+                ImGui::Separator();
+                if (ImGui::MenuItem("Apply to prefab")) {
+                    session.apply(instance->fileId(), {difference});
+                }
+            }
+        }
+    }
 }
 
 void HierarchyPanel::click(Session& session, Id64 id) {
@@ -99,8 +132,13 @@ void HierarchyPanel::row(Session& session, GameObject& object, std::size_t index
         ImGui::SetNextItemOpen(true);
     }
     const bool editing = editing_ == id;
-    ImGui::PushStyleColor(ImGuiCol_Text,
-                          ImGui::GetStyleColorVec4(object.activeInHierarchy() ? ImGuiCol_Text : ImGuiCol_TextDisabled));
+    // The root has the full colour, and everything below it a weaker one.
+    const bool playing = session.game() != nullptr;
+    const GameObject* instance = playing ? nullptr : instanceOf(session.document(), id);
+    ImVec4 textColor = instance ? ImGui::ColorConvertU32ToFloat4(Colors::prefab) : ImGui::GetStyleColorVec4(ImGuiCol_Text);
+    textColor.w *= object.activeInHierarchy() ? (instance && instance != &object ? 0.75f : 1.0f) : 0.45f;
+    ImGui::PushStyleColor(ImGuiCol_Text, instance || object.activeInHierarchy()
+                                             ? textColor : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     const std::string label = (editing ? std::string() : object.name()) + "###object";
     const float textStart = ImGui::GetCursorScreenPos().x + ImGui::GetTreeNodeToLabelSpacing();
     const bool open = ImGui::TreeNodeEx(label.c_str(), flags);
@@ -129,7 +167,6 @@ void HierarchyPanel::row(Session& session, GameObject& object, std::size_t index
         pressed_ = {};
     }
     // The running game is only looked at here.
-    const bool playing = session.game() != nullptr;
     if (!playing && ImGui::BeginPopupContextItem()) {
         if (ImGui::IsWindowAppearing() && !selected) {
             session.selection.set({id});
@@ -157,6 +194,7 @@ void HierarchyPanel::row(Session& session, GameObject& object, std::size_t index
         if (ImGui::MenuItem("Delete", "Delete")) {
             session.later([&session] { session.deleteSelection(); });
         }
+        prefabMenu(session, object);
         ImGui::EndPopup();
     }
     if (!editing && ImGui::BeginDragDropSource()) {
@@ -199,6 +237,7 @@ void HierarchyPanel::row(Session& session, GameObject& object, std::size_t index
                 drop(session, parent, place, *payload);
             }
         }
+        dropAssets(session, id);
         ImGui::EndDragDropTarget();
     }
 
@@ -307,6 +346,7 @@ void HierarchyPanel::draw(Session& session) {
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(draggedObjects)) {
             drop(session, {}, -1, *payload);
         }
+        dropAssets(session, {});
         ImGui::EndDragDropTarget();
     }
     if (!playing && ImGui::BeginPopupContextItem("Rest menu")) {

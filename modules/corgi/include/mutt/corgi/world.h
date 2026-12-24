@@ -89,6 +89,8 @@ public:
     Result<void> loadScene(const std::string& path);
     // The same with the text of a file, for tests and tools. The path is used in messages only.
     Result<void> loadSceneText(std::string_view text, const std::string& path);
+    // Edit mode only. Shows the content of a prefab file as if it were a scene.
+    Result<void> loadPrefabText(std::string_view text, const std::string& path);
     // Changes scene in step 6 of the frame. The last request in a frame wins.
     void requestScene(const std::string& path);
 
@@ -197,6 +199,7 @@ private:
     friend class Component;
     friend class GameObject;
     friend class Scene;
+    friend struct PrefabEdits;
     friend struct SceneReader;
     friend struct SceneWriter;
 
@@ -261,6 +264,8 @@ private:
     std::uint64_t nextCreationIndex_ = 1;
     std::uint64_t structureRevision_ = 1;
 
+    // In edit mode, every version of a prefab that an instance was built from, because undo can bring it back.
+    std::unordered_map<std::uint64_t, std::shared_ptr<const collie::Object>> prefabVersions_;
     std::vector<std::unique_ptr<Scene>> scenes_;
     std::string requestedScene_;
     std::shared_ptr<SceneLoad> sceneLoad_;  // until its scene appears, or it fails

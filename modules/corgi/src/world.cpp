@@ -6,8 +6,10 @@
 #include <tuple>
 
 #include "mutt/beagle/log.h"
+#include "mutt/beagle/profiler.h"
 #include "mutt/beagle/statistics.h"
 #include "mutt/corgi/scene_service.h"
+#include "prefab_file.h"
 #include "scene_reader.h"
 
 namespace mutt::corgi {
@@ -30,6 +32,8 @@ namespace {
     "corgi/phase/Input",         "corgi/phase/Start",  "corgi/phase/FixedUpdate", "corgi/phase/Physics",
     "corgi/phase/PhysicsEvents", "corgi/phase/Update", "corgi/phase/Animation",   "corgi/phase/Camera",
     "corgi/phase/Structure",     "corgi/phase/Render"};
+[[maybe_unused]] constexpr std::string_view phaseNames[phaseCount] = {
+    "Input", "Start", "Fixed update", "Physics", "Physics events", "Update", "Animation", "Camera", "Structure", "Render"};
 
 }  // namespace
 
@@ -513,6 +517,22 @@ Result<void> World::loadSceneText(std::string_view text, const std::string& path
     return result;
 }
 
+Result<void> World::loadPrefabText(std::string_view text, const std::string& path) {
+    MUTT_ASSERT_MSG(isEditMode(), "a prefab is not a scene during play");
+    const auto file = [&]() -> Result<collie::Object> {
+        MUTT_TRY_ASSIGN(collie::Object data,
+                        collie::parseFile(text, "mutt.prefab", sceneVersion, &registry_.migrations()));
+        MUTT_TRY(checkPrefabFile(data));
+        return data;
+    }();
+    if (!file) {
+        return Error(file.error()).withContext("could not load the prefab " + path);
+    }
+    auto result = replaceScene(*file, path);
+    assets_.collect();
+    return result;
+}
+
 void World::requestScene(const std::string& path) {
     MUTT_ASSERT_MAIN_THREAD();
     if (!requestedScene_.empty() && requestedScene_ != path) {
@@ -570,6 +590,7 @@ void World::setSuspended(bool suspended) {
 void World::runPhase(Phase phase, const FrameTime& time) {
     MUTT_ASSERT_MAIN_THREAD();
     MUTT_STAT_TIME(phaseTimers[static_cast<std::size_t>(phase)]);
+    MUTT_PROFILE_SCOPE_AS(Phase, phaseNames[static_cast<std::size_t>(phase)]);
     phase_ = phase;
     time_ = time;
     if (observer_) {
@@ -590,6 +611,8 @@ void World::runPhase(Phase phase, const FrameTime& time) {
     }
     for (const auto& system : systems_[static_cast<std::size_t>(phase)]) {
         if (!isEditMode() || system->runsInEditMode()) {
+            [[maybe_unused]] const System& running = *system;
+            MUTT_PROFILE_SCOPE_AS(System, beagle::plainTypeName(typeid(running)));
             system->run(*this, time);
         }
     }

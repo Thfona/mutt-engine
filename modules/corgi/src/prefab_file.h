@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string_view>
 #include <vector>
 
@@ -16,6 +17,14 @@ inline constexpr const char* linkKey = "instance";           // on the root: its
 inline constexpr const char* prefabIdKey = "prefabId";       // the ID in the prefab, of an object or a component
 inline constexpr const char* prefabParentKey = "prefabParent";  // the ID of its parent there
 
+// Empty if the entry is missing or something else.
+Id64 idIn(const collie::Object& object, std::string_view key = "id");
+const collie::Array& listIn(const collie::Object& object, std::string_view key);
+// Sets a property as an override names it, in the data of an object or a component.
+void setProperty(collie::Object& owner, bool isComponent, std::string_view name, const collie::Value& value);
+
+// Depends on the content only.
+Result<std::uint64_t> versionOf(const collie::Object& file);
 // nullptr if there is none.
 const collie::Object* findPrefabRoot(const collie::Object& file);
 // Checks that the file has one root and no other prefabs.

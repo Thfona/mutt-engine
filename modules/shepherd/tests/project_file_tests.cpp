@@ -75,7 +75,7 @@ TEST_CASE("the state of a project is remembered, and nonsense is ignored") {
     state.viewHeight = 3.3f;
     state.showGrid = false;
     state.axes = HandleAxes::Object;
-    state.snap = {true, 0.1f, 5.0f, 0.25f};
+    state.snap = {true, 0.1f, 5.0f, 0.25f, 4.0f};
     REQUIRE(saveProjectState(temporary.files, folder, state).ok());
     CHECK(loadProjectState(temporary.files, folder) == state);
 

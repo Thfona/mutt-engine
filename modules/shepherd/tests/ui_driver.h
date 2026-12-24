@@ -28,9 +28,11 @@ public:
     // A project with a white image of one world unit, square.png. Returns its folder.
     std::string makeProject(const std::string& name = "game");
     // Starts the editor, with a project or on the start screen.
-    void start(const std::string& project = {});
+    void start(const std::string& project = {}, EditorHost host = {});
     // Ends it like closing the program.
     void stop();
+    // Ends it like a crash after the last copy of unsaved work.
+    void crash();
     std::string path(const std::string& name) const { return (folder_ / name).generic_string(); }
 
     void frames(int count = 1);
@@ -43,10 +45,14 @@ public:
     void rightClick(std::string_view label, std::string_view window = {});
     // Brings a panel to the front by its tab.
     void clickTab(const char* panel);
+    // A tab inside a panel, which Dear ImGui does not name like other controls.
+    void clickPage(std::string_view page, const char* panel);
     // Opens a page of the tab bar "Pages" inside a panel.
     void clickPage(const char* page, const char* panel);
     bool has(std::string_view label, std::string_view window = {}) const;
     ImVec2 centerOf(std::string_view label, std::string_view window = {}) const;
+    // The last of several controls with the same label.
+    ImVec2 lastCenterOf(std::string_view label, std::string_view window) const;
     ImRect areaOf(std::string_view label, std::string_view window = {}) const;
     // Scrolls down in a window until the control can be seen.
     void reveal(std::string_view label, const char* window);

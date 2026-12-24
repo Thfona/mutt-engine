@@ -6,6 +6,7 @@
 
 #include "mutt/dachshund/tileset.h"
 #include "mutt/poodle/clip.h"
+#include "mutt/poodle/states.h"
 #include "mutt/shepherd/document.h"
 
 // Editing the content of tilesets and animation clips. Each change is one undo step, and is written to the file at once.
@@ -37,6 +38,7 @@ struct ClipData {
     struct Frame {
         Rect region;  // in pixels from the top left of the image
         double duration = 0.1;
+        std::string event{};  // sent when the frame begins. Empty for none
         friend bool operator==(const Frame&, const Frame&) = default;
     };
     collie::AssetReference texture{};
@@ -53,5 +55,20 @@ std::vector<Rect> cutImage(dalmatian::PixelSize image, dalmatian::PixelSize part
 std::size_t moveFrames(std::vector<ClipData::Frame>& frames, const std::vector<std::size_t>& moved, std::size_t target);
 // Which frame is shown at a time, like in the game.
 std::size_t frameAt(const ClipData& clip, double time);
+
+// --- Animation states ---
+
+using StatesData = poodle::AnimationStates::Decoded;
+Result<StatesData> readStates(const Document& document, const std::string& path);
+Result<void> changeStates(Document& document, const std::string& path, std::string name, const StatesData& data);
+
+// These keep everything that refers to parameters and states by number correct.
+// A parameter that a condition or a speed uses can only be removed together with it, so this is refused.
+Result<void> removeParameter(StatesData& data, std::size_t parameter);
+// Another kind starts at 0, false, or not set. Conditions get a comparison that suits it, and speeds that need a number
+// stop following it.
+void setParameterKind(StatesData& data, std::size_t parameter, poodle::AnimationStates::Parameter::Kind kind);
+// Together with its transitions. The last state has to stay.
+Result<void> removeState(StatesData& data, std::size_t state);
 
 }  // namespace mutt::shepherd

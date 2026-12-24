@@ -42,6 +42,8 @@ public:
 
     const std::shared_ptr<const Bytes>& bytes() const { return bytes_; }
     const Metrics& metrics() const { return metrics_; }
+    // The file. Characters that were drawn share textures with those of other fonts, and are not included.
+    labrador::AssetMemory memoryUse() const { return {.main = bytes_->size()}; }
     const FontSettings& settings() const { return settings_; }
     // No other font has the same, including other versions of the same file.
     std::uint64_t id() const { return id_; }

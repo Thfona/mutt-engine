@@ -40,13 +40,24 @@ const Object& objectIn(const Object& object, std::string_view key) {
 }  // namespace
 
 Result<std::string> SceneWriter::write() const {
+    MUTT_TRY_ASSIGN(Object data, file());
+    return collie::write(std::move(data));
+}
+
+Result<Object> SceneWriter::instanceEntry(const GameObject& root) const {
+    Array list;
+    MUTT_TRY(writeInstance(root, list));
+    return std::move(*list.front().asObject());
+}
+
+Result<Object> SceneWriter::file(const char* format) const {
     Array list;
     for (const auto& root : scene.roots()) {
         MUTT_TRY(writeTree(*root, list));
     }
-    Object file = collie::makeFile("mutt.scene", sceneVersion);
-    file.set("objects", std::move(list));
-    return collie::write(std::move(file));
+    Object result = collie::makeFile(format, sceneVersion);
+    result.set("objects", std::move(list));
+    return result;
 }
 
 Result<void> SceneWriter::writeTree(const GameObject& object, Array& list) const {
@@ -113,6 +124,7 @@ Result<Object> SceneWriter::writeObject(const GameObject& object) const {
                                                          collie::Var(collie::AssetPointer(link->asset.slot())), nullptr));
             data.set("asset", std::move(asset));
             data.set("missing", !link->file);
+            data.set("version", Id64{link->version}.toString());
             data.set("overrides", link->unusedOverrides);
             data.set("added", link->unusedAdded);
             data.set("removed", link->unusedRemoved);

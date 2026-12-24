@@ -126,7 +126,13 @@ Result<void> FileSystem::createFolder(const std::string& path) const {
 
 Result<void> FileSystem::remove(const std::string& path) const {
     if (!SDL_RemovePath(path.c_str())) {
-        return sdlError(ErrorCode::Io, "could not remove " + path);
+        Error error = sdlError(ErrorCode::Io, "could not remove " + path);
+        // Windows has an error of its own for a missing folder, which SDL does not take for a missing file.
+        const auto slash = path.find_last_of('/');
+        if (slash != std::string::npos && slash > 0 && !SDL_GetPathInfo(path.substr(0, slash).c_str(), nullptr)) {
+            return {};
+        }
+        return error;
     }
     return {};
 }

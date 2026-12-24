@@ -43,6 +43,12 @@ TEST_CASE_METHOD(FolderFixture, "reading a missing file reports that it was not 
     CHECK(result.error().code() == ErrorCode::NotFound);
 }
 
+TEST_CASE_METHOD(FolderFixture, "removing what does not exist is no error") {
+    CHECK(files.remove(path("missing.txt")).ok());
+    CHECK(files.remove(path("missing/a.txt")).ok());
+    CHECK(files.removeAll(path("missing/a")).ok());
+}
+
 TEST_CASE_METHOD(FolderFixture, "writing into a missing folder is an error") {
     CHECK_FALSE(files.writeAtomic(path("missing/a.txt"), "text").ok());
 }

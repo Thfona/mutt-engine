@@ -50,6 +50,10 @@ public:
     PixelSize size() const { return size_; }
     // An area of the image in the texture on the GPU, from 0 to 1.
     Rect textureArea(const Rect& region) const;
+    // The area it uses, also in a shared texture.
+    labrador::AssetMemory memoryUse() const {
+        return {.gpu = static_cast<std::size_t>(size_.width) * static_cast<std::size_t>(size_.height) * 4};
+    }
     Filter filter() const { return settings_.filter; }
     Wrap wrap() const { return settings_.wrap; }
 

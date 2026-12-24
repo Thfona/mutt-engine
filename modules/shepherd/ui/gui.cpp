@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
+#include <cstring>
 #include <filesystem>
 
 #include "imgui_internal.h"
@@ -141,6 +142,26 @@ bool textField(const char* label, std::string& text, bool multiline, const char*
     return ImGui::InputTextWithHint(label, hint ? hint : "", &text, ImGuiInputTextFlags_AutoSelectAll);
 }
 
+bool finishedText(const char* label, const std::string& text, std::string& changed, const char* hint) {
+    std::string shown = text;
+    ImGui::InputTextWithHint(label, hint ? hint : "", &shown, ImGuiInputTextFlags_AutoSelectAll);
+    if (!ImGui::IsItemDeactivatedAfterEdit() || shown == text) {
+        return false;
+    }
+    changed = std::move(shown);
+    return true;
+}
+
+bool finishedNumber(const char* label, double& number, const char* format) {
+    double shown = number;
+    ImGui::InputDouble(label, &shown, 0.0, 0.0, format, ImGuiInputTextFlags_AutoSelectAll);
+    if (!ImGui::IsItemDeactivatedAfterEdit() || shown == number || !std::isfinite(shown)) {
+        return false;
+    }
+    number = shown;
+    return true;
+}
+
 bool dialogButton(const char* label, bool enabled) {
     ImGui::BeginDisabled(!enabled);
     const bool pressed = ImGui::Button(label, {std::max(ImGui::GetFontSize() * 6.0f, 0.0f), 0.0f});
@@ -184,6 +205,14 @@ std::vector<std::string> draggedPaths(const ImGuiPayload* payload) {
         text.remove_prefix(end + 1);
     }
     return paths;
+}
+
+std::vector<Id64> draggedIds(const ImGuiPayload& payload) {
+    std::vector<Id64> ids(static_cast<std::size_t>(payload.DataSize) / sizeof(Id64));
+    if (!ids.empty()) {
+        std::memcpy(ids.data(), payload.Data, ids.size() * sizeof(Id64));
+    }
+    return ids;
 }
 
 void dragPaths(const std::vector<std::string>& paths) {
@@ -242,11 +271,11 @@ void drawPart(ImDrawList& list, const TextureLookup& textures, const labrador::A
                       {end.x, area.y}, {end.x, end.y}, {area.x, end.y}, tint);
 }
 
-bool toggle(const char* label, bool on, const char* tooltip) {
+bool toggle(const char* label, bool on, const char* tooltip, ImVec2 size) {
     if (on) {
         ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
     }
-    const bool pressed = ImGui::Button(label);
+    const bool pressed = ImGui::Button(label, size);
     if (on) {
         ImGui::PopStyleColor();
     }

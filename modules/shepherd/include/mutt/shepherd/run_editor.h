@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "mutt/corgi/module.h"
+#include "mutt/shepherd/editor_module.h"
 
 namespace mutt::shepherd {
 
@@ -13,6 +14,7 @@ namespace mutt::shepherd {
 struct EditorHost {
     // Called whenever a project is opened, because an engine owns its modules.
     std::function<std::vector<std::unique_ptr<corgi::Module>>()> modules{};
+    std::function<std::vector<std::unique_ptr<EditorModule>>()> editorModules{};
 };
 
 // Runs the visual editor until it is closed, and returns the exit code of the program. The arguments do not include the

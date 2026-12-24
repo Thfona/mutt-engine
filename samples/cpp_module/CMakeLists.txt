@@ -11,4 +11,11 @@ endif()
 add_library(spinner STATIC src/spinner.cpp)
 target_link_libraries(spinner PUBLIC mutt::engine)
 
-mutt_add_game(cpp_module MODULES spinner)
+# The Inspector's control for the speed. Only the editor of the game contains it.
+if(TARGET mutt::shepherd_ui)
+  add_library(spinner_editor STATIC editor/spinner_editor.cpp)
+  target_link_libraries(spinner_editor PRIVATE mutt::shepherd mutt::imgui)
+  set(editor_modules EDITOR_MODULES spinner_editor)
+endif()
+
+mutt_add_game(cpp_module MODULES spinner ${editor_modules})

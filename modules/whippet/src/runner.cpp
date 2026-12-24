@@ -6,6 +6,9 @@
 #include <thread>
 
 #include "mutt/basenji/assert.h"
+#include "mutt/beagle/profiler.h"
+#include "mutt/collie/value.h"
+#include "mutt/corgi/resource_report.h"
 #include "mutt/dalmatian/gpu_device.h"
 #include "mutt/engine/engine.h"
 #include "mutt/engine/window_settings.h"
@@ -15,9 +18,19 @@ namespace {
 
 constexpr const char* usage =
     "usage: whippet --project <folder> [--scene <path>] [--headless] [--frames <n>] [--build-index] "
-    "[--gpu d3d12|vulkan] [--log-level debug|info|warning|error]";
+    "[--gpu d3d12|vulkan] [--log-level debug|info|warning|error] [--profile <frames> <file>] "
+    "[--resource-report <file>]";
 
 Error invalid(std::string text) { return Error(ErrorCode::InvalidArgument, std::move(text)); }
+
+Result<int> frameCount(const std::string& option, const std::string& text) {
+    int frames = 0;
+    const auto [end, code] = std::from_chars(text.data(), text.data() + text.size(), frames);
+    if (code != std::errc() || end != text.data() + text.size() || frames < 1) {
+        return invalid(std::format("{} needs a whole number greater than zero, not \"{}\"", option, text));
+    }
+    return frames;
+}
 
 struct Failure {
     int code = InvalidStart;
@@ -38,6 +51,8 @@ public:
             }
         } else if (!arguments_.buildIndex) {
             loop();
+            writeProfile();
+            writeResources();
         }
         world_.reset();
         engine_.reset();
@@ -128,9 +143,55 @@ private:
         return {};
     }
 
+    void write(const std::string& file, std::string_view text, const char* what) {
+        if (const auto written = platform_->files().writeAtomic(file, text); !written) {
+            MUTT_LOG_ERROR("whippet", "the {} was not saved: {}", what, written.error().text());
+        } else {
+            MUTT_LOG_INFO("whippet", "the {} is in {}", what, file);
+        }
+    }
+
+    // As soon as the capture is complete, or with fewer frames when the game ends.
+    void writeProfile() {
+        if (!arguments_.profile || profileWritten_) {
+            return;
+        }
+        profiler_.finish();
+        profileWritten_ = true;
+        write(arguments_.profile->file, beagle::chromeTrace(profiler_.capture()), "capture");
+    }
+
+    void writeResources() {
+        if (arguments_.resourceReport.empty()) {
+            return;
+        }
+        const corgi::ReportedWorld worlds[] = {{world_.get()}};
+        const auto text = collie::write(corgi::toValue(corgi::resourceReport(engine_->assets(), worlds)));
+        if (!text) {
+            MUTT_LOG_ERROR("whippet", "the resource report was not saved: {}", text.error().text());
+            return;
+        }
+        write(arguments_.resourceReport, *text, "resource report");
+    }
+
+    // Returns false once the game ends.
+    bool runFrame(double elapsed) {
+        if (arguments_.profile && !profileWritten_) {
+            profiler_.nextFrame();
+            if (!profiler_.isCapturing()) {
+                writeProfile();
+            }
+        }
+        const beagle::ProfilerScope recording(&profiler_);
+        return !engine_->loop().runFrame(*world_, elapsed).quit;
+    }
+
     void loop() {
         using namespace std::chrono_literals;
         constexpr double fixed = 1.0 / 60.0;
+        if (arguments_.profile) {
+            profiler_.start(arguments_.profile->frames);
+        }
         std::uint64_t last = platform_->ticksNs();
         for (int frame = 0; !arguments_.frames || frame < *arguments_.frames; ++frame) {
             double elapsed = fixed;
@@ -139,7 +200,7 @@ private:
                 elapsed = static_cast<double>(now - last) * 1e-9;
                 last = now;
             }
-            if (engine_->loop().runFrame(*world_, elapsed).quit) {
+            if (!runFrame(elapsed)) {
                 break;
             }
             switchDebugDrawing(*world_, platform_->events());
@@ -160,6 +221,8 @@ private:
     Host host_;
     std::string title_ = "Mutt";
     bool verticalSync_ = true;
+    beagle::Profiler profiler_;
+    bool profileWritten_ = false;
     std::unique_ptr<newfoundland::Platform> platform_;
     newfoundland::WindowId window_ = newfoundland::WindowId::None;
     std::unique_ptr<dalmatian::GpuDevice> gpu_;
@@ -196,12 +259,18 @@ Result<Arguments> parseArguments(const std::vector<std::string>& arguments, bool
             result.headless = true;
         } else if (name == "--frames") {
             MUTT_TRY_ASSIGN(const std::string text, value());
-            int frames = 0;
-            const auto [end, code] = std::from_chars(text.data(), text.data() + text.size(), frames);
-            if (code != std::errc() || end != text.data() + text.size() || frames < 1) {
-                return invalid(std::format("--frames needs a whole number greater than zero, not \"{}\"", text));
+            MUTT_TRY_ASSIGN(result.frames, frameCount(name, text));
+        } else if (name == "--profile") {
+            Arguments::Profile profile;
+            MUTT_TRY_ASSIGN(const std::string text, value());
+            MUTT_TRY_ASSIGN(profile.frames, frameCount(name, text));
+            MUTT_TRY_ASSIGN(profile.file, value());
+            if (!MUTT_DEV) {
+                return invalid("--profile only works in development builds, because others measure nothing");
             }
-            result.frames = frames;
+            result.profile = std::move(profile);
+        } else if (name == "--resource-report") {
+            MUTT_TRY_ASSIGN(result.resourceReport, value());
         } else if (name == "--build-index") {
             result.buildIndex = true;
         } else if (name == "--gpu") {

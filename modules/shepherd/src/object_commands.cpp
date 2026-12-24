@@ -35,6 +35,12 @@ std::string describe(const Document& document, std::string_view verb, std::span<
     return only ? std::format("{} {}", verb, only->name()) : std::format("{} {} Objects", verb, ids.size());
 }
 
+// Everything in a prefab is under its root.
+Id64 parentFor(const Document& document, Id64 parent) {
+    const auto roots = document.scene().roots();
+    return !parent && document.isPrefab() && !roots.empty() ? roots.front()->fileId() : parent;
+}
+
 Result<Id64> idOf(const Object& object, std::string_view key) {
     const Value* value = object.find(key);
     const auto id = value && value->asString() ? Id64::parse(*value->asString()) : std::nullopt;
@@ -109,6 +115,7 @@ private:
 
 Result<Id64> createObject(Document& document, std::string name, Id64 parentId, Vec2 position,
                           std::span<const std::string_view> components) {
+    parentId = parentFor(document, parentId);
     CommandScope edit(document, "Create " + name);
     ObjectEdit object = edit.createObject(std::move(name), parentId);
     const GameObject* parent = parentId ? document.find(parentId) : nullptr;
@@ -136,21 +143,31 @@ constexpr PlacedKind placedKinds[] = {{"Texture", {"SpriteRenderer"}, "SpriteRen
 
 bool canBePlaced(const Document& document, const std::string& path) {
     const std::string type = document.engine().assets().typeOf(path);
-    return std::ranges::find(placedKinds, type, &PlacedKind::assetType) != std::end(placedKinds);
+    return type == corgi::PrefabAsset::assetTypeName ||
+           std::ranges::find(placedKinds, type, &PlacedKind::assetType) != std::end(placedKinds);
 }
 
-Result<std::vector<Id64>> placeAssets(Document& document, std::span<const std::string> paths, Vec2 position) {
+Result<std::vector<Id64>> placeAssets(Document& document, std::span<const std::string> paths, Vec2 position,
+                                      Id64 parentId) {
     labrador::AssetManager& assets = document.engine().assets();
+    parentId = parentFor(document, parentId);
+    if (const GameObject* parent = document.find(parentId)) {
+        position = parent->transform().toLocal(position);
+    }
     std::vector<Id64> created;
     CommandScope edit(document, paths.size() == 1 ? "Add " + nameOf(paths.front()) : "Add Assets");
     for (const std::string& path : paths) {
         const std::string type = assets.typeOf(path);
+        if (type == corgi::PrefabAsset::assetTypeName) {
+            created.push_back(edit.createInstance(path, parentId, position));
+            continue;
+        }
         const auto kind = std::ranges::find(placedKinds, type, &PlacedKind::assetType);
         if (kind == std::end(placedKinds)) {
             continue;
         }
         const std::string name = nameOf(path);
-        ObjectEdit object = edit.createObject(name.substr(0, name.rfind('.')));
+        ObjectEdit object = edit.createObject(name.substr(0, name.rfind('.')), parentId);
         object.set("transform.position", position);
         for (const std::string_view component : kind->components) {
             // The second may have come with the first.
@@ -261,6 +278,9 @@ Result<std::vector<Id64>> pasteObjects(Document& document, std::string_view text
             return instance && inPrefab && *inPrefab ? corgi::idInInstance(instance, *inPrefab) : Id64{};
         };
         const bool isInstance = object->contains("instance");
+        if (isInstance && document.isPrefab()) {
+            return Error(ErrorCode::Unsupported, "a prefab cannot contain other prefabs yet");
+        }
         MUTT_TRY_ASSIGN(const Id64 fresh, remapper.add(old, isInstance ? Id64{} : wish(*object, outer)));
         const Id64 instance = isInstance ? fresh : outer;
         instances[old] = instance;
@@ -294,7 +314,9 @@ Result<std::vector<Id64>> pasteObjects(Document& document, std::string_view text
         change.state->parent = remapper.find(oldParent);
         if (!change.state->parent) {
             const GameObject* parent = oldParent ? document.find(oldParent) : nullptr;
-            change.state->parent = parent ? oldParent : Id64{};
+            // The root of a prefab stays the only one.
+            change.state->parent = parent ? oldParent : parentFor(document, {});
+            parent = document.find(change.state->parent);
             top.push_back(change.id);
             if (!next.contains(change.state->parent)) {
                 std::size_t place = 0;
@@ -319,6 +341,7 @@ Result<std::vector<Id64>> pasteObjects(Document& document, std::string_view text
     CommandScope edit(document, std::move(name));
     edit.insertObjects(changes);
     MUTT_TRY(edit.commit());
+    document.updateInstances();  // they can have been copied before their prefab changed
     return top;
 }
 

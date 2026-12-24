@@ -73,6 +73,16 @@ public:
     // Creates objects from their entries in a scene file. Their IDs must be new.
     void insertObjects(std::span<const corgi::ObjectChange> objects);
     ObjectEdit createObject(std::string name, Id64 parent = {}, int index = -1);
+    // Empty if the prefab cannot be used here.
+    Id64 createInstance(const std::string& prefab, Id64 parent, Vec2 position);
+    // Changes, creates, and deletes objects until they have these states.
+    void change(std::span<const corgi::ObjectChange> changes);
+    // Moves and changes files at once, as a part of the command. Only its moves and texts are used, and only one call is
+    // possible.
+    void changeFiles(Command files);
+    // Makes the object an instance of a prefab that has the same content, or makes ordinary objects of an instance.
+    void linkToPrefab(Id64 object, const std::string& prefab);
+    void unlinkFromPrefab(Id64 instance);
 
     // The first mistake, if there was one.
     const std::optional<Error>& error() const { return error_; }
@@ -97,6 +107,9 @@ private:
     // Called before something is deleted, because that can empty references anywhere.
     void touchAll();
     void fail(Error error);
+    // For new objects.
+    void touchNew(Id64 id);
+    void touchTree(const corgi::GameObject& root);
     bool refuseWhileRunning();
     Places places() const;
     std::vector<TilePatch> tilePatches() const;
@@ -117,6 +130,7 @@ private:
     std::map<std::pair<Id64, Id64>, std::map<dachshund::Cell, Cells>> tiles_;
     std::unordered_set<Id64> moved_;
     std::optional<Places> placesBefore_;
+    Command files_;
     bool deleted_ = false;
     bool open_ = true;
     std::optional<Error> error_;

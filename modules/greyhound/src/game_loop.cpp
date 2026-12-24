@@ -5,6 +5,7 @@
 #include <utility>
 #include <variant>
 
+#include "mutt/beagle/profiler.h"
 #include "mutt/beagle/statistics.h"
 #include "mutt/greyhound/time_service.h"
 
@@ -38,7 +39,11 @@ FrameResult GameLoop::update(corgi::World& world, double elapsedSeconds) {
 
     // Events are collected before the Input phase, where systems read them from the platform.
     const bool wasUnfocused = service->unfocused_;
-    for (const newfoundland::PlatformEvent& event : platform_.pumpEvents()) {
+    const auto events = [&] {
+        MUTT_PROFILE_SCOPE("Window events");
+        return platform_.pumpEvents();
+    }();
+    for (const newfoundland::PlatformEvent& event : events) {
         result.quit = result.quit || std::holds_alternative<newfoundland::QuitEvent>(event);
         if (const auto* focus = std::get_if<newfoundland::WindowFocusEvent>(&event)) {
             service->unfocused_ = !focus->focused;

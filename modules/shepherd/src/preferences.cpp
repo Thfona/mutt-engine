@@ -36,12 +36,16 @@ Preferences loadPreferences(const newfoundland::FileSystem& files, const std::st
     if (const collie::Value* command = file->find("scriptCommand"); command && command->asString()) {
         preferences.scriptCommand = *command->asString();
     }
-    if (const collie::Value* limit = file->find("scriptTimeLimit"); limit && limit->isNumber()) {
-        const auto seconds = static_cast<float>(limit->number());
-        if (std::isfinite(seconds) && seconds >= 0.0f) {
-            preferences.scriptTimeLimit = std::min(seconds, 3600.0f);
+    const auto readSeconds = [&](const char* key, float& target) {
+        if (const collie::Value* value = file->find(key); value && value->isNumber()) {
+            const auto seconds = static_cast<float>(value->number());
+            if (std::isfinite(seconds) && seconds >= 0.0f) {
+                target = std::min(seconds, 3600.0f);
+            }
         }
-    }
+    };
+    readSeconds("scriptTimeLimit", preferences.scriptTimeLimit);
+    readSeconds("recoveryInterval", preferences.recoveryInterval);
     return preferences;
 }
 
@@ -50,6 +54,7 @@ Result<void> savePreferences(const newfoundland::FileSystem& files, const std::s
     collie::Object file = collie::makeFile(format, version);
     file.set("scriptCommand", preferences.scriptCommand);
     file.set("scriptTimeLimit", preferences.scriptTimeLimit);
+    file.set("recoveryInterval", preferences.recoveryInterval);
     MUTT_TRY_ASSIGN(const std::string text, collie::write(std::move(file)));
     return files.writeAtomic(newfoundland::joinPath(userFolder, fileName), std::string_view(text));
 }

@@ -21,7 +21,8 @@ void Spinner::OnUpdate(float dt) {
 void SpinnerModule::registerTypes(mutt::collie::TypeRegistry& registry) {
     registry.component<Spinner>("Spinner")
         .description("Turns its object at a constant speed.")
-        .property("speed", &Spinner::speed, &Spinner::setSpeed, Attr::tooltip("Degrees per second"))
+        .property("speed", &Spinner::speed, &Spinner::setSpeed, Attr::tooltip("Degrees per second"),
+                  Attr::control("turnRate"))
         .property("turns", &Spinner::turns, Attr::tooltip("Full turns so far"))
         .method("reverse", &Spinner::reverse, {}, "Turns the other way.");
     registry.event<SpinnerTurned>("SpinnerTurned")

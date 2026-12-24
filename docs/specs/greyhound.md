@@ -83,7 +83,9 @@ In Shepherd, moving between the Game view and other panels does not count as los
 
 ### 5.2 M2: No allocations in a steady frame
 
-Once a scene has settled, a frame makes no heap allocations, apart from those made by Lua. Modules reuse their buffers from frame to frame. Terrier counts allocations with replaced `new` and `delete` operators, together with the allocation hooks of SDL and Box2D. The benchmark scenes fail if a frame after the warm-up allocates.
+Once a scene has settled, a frame makes no heap allocations, apart from those made by Lua. Modules reuse their buffers from frame to frame. Terrier counts allocations with replaced `new` and `delete` operators, together with the allocation hooks of SDL and Box2D.
+
+Two things still allocate now and then: buffers that grow, some of them inside Box2D, and parts of a tilemap that come into view for the first time. A benchmark therefore fails if more than 6 frames per second allocate after the warm-up. Work that allocates in each fixed step would do so 60 times per second. Frames in which the benchmark changes a tile are not counted, because the scene has not settled then, and Box2D allocates every new shape.
 
 ## 6. Tests
 

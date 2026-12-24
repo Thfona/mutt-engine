@@ -62,6 +62,12 @@ install(FILES cmake/package/game_main.cpp.in cmake/package/editor_main.cpp.in mo
 if(MUTT_BUILD_EDITOR)
   install(FILES modules/shepherd/resources/shepherd.rc modules/shepherd/resources/shepherd.ico
     DESTINATION "${mutt_package_share}")
+  # For the editor modules of games. This is the only third-party library whose headers are in the copy.
+  install(FILES "${imgui_SOURCE_DIR}/imgui.h" "${imgui_SOURCE_DIR}/imconfig.h" "${imgui_SOURCE_DIR}/imgui_internal.h"
+    "${imgui_SOURCE_DIR}/imstb_rectpack.h" "${imgui_SOURCE_DIR}/imstb_textedit.h" "${imgui_SOURCE_DIR}/imstb_truetype.h"
+    "${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.h" modules/shepherd/ui/imgui_settings.h
+    DESTINATION include/imgui)
+  target_include_directories(mutt_imgui INTERFACE "$<INSTALL_INTERFACE:include/imgui>")
   install(FILES "${imgui_SOURCE_DIR}/LICENSE.txt" DESTINATION licenses RENAME dear-imgui.txt)
 endif()
 install(FILES LICENSE DESTINATION licenses RENAME mutt.txt)

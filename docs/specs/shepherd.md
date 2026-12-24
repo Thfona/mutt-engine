@@ -360,6 +360,9 @@ A test does every step of it with the same clicks, using the script and the imag
 
 **Creating.** Dragging an object from the Hierarchy to the Assets panel saves it as a prefab, and the object becomes an instance of it. References to objects outside the prefab are cleared in the file and kept as overrides on the instance. A warning lists them.
 
+- The file is named after the object. If there is already one with this name, a number follows it.
+- The object keeps its place, its rotation, and its file IDs. The position and rotation of the root are not a part of the prefab.
+
 **Using.** Dragging a prefab into the Scene view or Hierarchy creates an instance. Instances have their own colour in the Hierarchy.
 
 **Overriding.** Editing an instance changes only that instance. Overridden properties are marked in the Inspector, and right-clicking one offers:
@@ -371,21 +374,31 @@ A test does every step of it with the same clicks, using the script and the imag
 
 The same commands exist for added and removed objects and components, and for the whole instance. **Unlink** turns an instance into ordinary objects.
 
+- They are in the menus of the Hierarchy and of the component, and for the whole instance also at the top of the Inspector, which lists what was removed.
+- With several objects selected, a value can be reverted for all of them, but only one object at a time can change the prefab.
+- A value that refers to an object outside the instance cannot be applied. It stays an override, and a warning names it.
+
 **Editing the prefab.** Double-clicking a prefab opens it in place of the scene, with a bar to return. The scene stays in memory with its unsaved changes. On return, its instances show the new values.
 
 - Prefab edits use the same commands and the same history. Opening a prefab does not clear the history, and undoing a change made in the other document switches to it first.
 - Prefabs edited this way are saved with Ctrl+S. **Apply to prefab** saves the prefab at once, like other asset changes, and undo writes the old file back.
+- If the open prefab has unsaved changes, returning asks whether to save or discard them. Discarding also removes its commands from the history. Before another scene opens or the editor closes, the question is about all unsaved files.
+- A prefab has exactly one root, so objects that are created or pasted at the top level go below it. An instance cannot be pasted into a prefab, because nested prefabs come with M3.
+- A command that would write a prefab is refused while this prefab has unsaved changes.
+- Playing always uses the scene, also while a prefab is open.
 - Internally, an object inside an instance is identified by the path of file IDs from the instance, as in [scene files](corgi.md#73-m2-prefabs).
 
 ### 9.2 M2: Crash recovery
 
-- Every 60 seconds, if something changed, unsaved scenes and prefabs are written to `.mutt-cache/recovery/`. This never touches the real files. The interval can be changed in preferences.
-- Saving a file removes its recovery copy.
-- A marker file exists while a project is open. If it is still there at the next start and the editor that made it is no longer running, the last session ended abnormally.
-- The editor then lists the recovered files with their times, and offers to open or discard them. A recovered file opens as unsaved, so nothing is replaced until the user saves.
+- Every 60 seconds, if something changed, unsaved scenes and prefabs are written to `.mutt-cache/recovery/unsaved.json`. This never touches the real files. The interval can be changed in preferences, and 0 turns the copies off.
+- All copies are in one file, so they always belong together. It also names the scene that was open.
+- Saving a file removes its recovery copy, and closing the project removes all of them. If there are copies when a project opens, the last session therefore ended abnormally.
+- The editor then lists the recovered files with their times, and offers to open or discard them. A recovered file opens as unsaved, so nothing is replaced until the user saves. If the project is closed without an answer, the copies stay.
+- Copies that cannot be opened are kept beside the others under another name, and a warning says where.
+- Only the editor that holds the lock of the project makes and offers copies. A second one that was opened anyway has none.
 - Undo history is not recovered.
 
-If Shepherd itself fails, it tries to write a last recovery copy before closing.
+If an error or an exception ends Shepherd, it writes a last recovery copy before closing, unless a change is only half done. A failed assertion or a crash leaves the copy of the last interval.
 
 ### 9.3 M2: Custom property controls
 
@@ -400,23 +413,50 @@ void MyEditorModule::registerControls(PropertyControls& controls) {
 
 The control receives the current value and returns a new one. Undo, resetting, overrides, and mixed values work without extra code, because the Inspector still makes the change.
 
+`MyEditorModule` derives from `EditorModule`. A control by type is for registered structs and enums, also inside lists and other structs. If a property has both, the name goes before the type. If the editor has no control with the name, for example because it is the standard editor, it shows the usual one.
+
 Editor code for a game's module goes in a separate target, `my_module_editor`, passed to `mutt_add_game(... EDITOR_MODULES my_module_editor)`. It is never part of the game.
+
+```cmake
+if(TARGET mutt::shepherd_ui)         # this copy of the engine has the editor
+    add_library(my_module_editor STATIC src/my_module_editor.cpp)
+    target_link_libraries(my_module_editor PRIVATE my_module mutt::shepherd mutt::imgui)
+endif()
+```
+
+```cpp
+MUTT_GAME_EDITOR_MODULE(my_module_editor, my_game::MyEditorModule);
+```
+
+`samples/cpp_module` has a control for the speed of its component.
 
 ### 9.4 M2: UI editing
 
 Selecting an object under a `Canvas` switches the Scene view to that canvas, shown flat without the world. A list offers common window shapes to test the layout. The move and scale handles change `offset` and `size`, and lines show what an element is anchored to. A small grid of buttons sets `horizontal` and `vertical` together.
 
+- The canvas has a view of its own, so the place in the world is kept. "Back to world" clears the selection. Clicking an empty place selects the canvas itself.
+- A canvas that is not active is shown as well, so that a hidden menu can be edited. Objects inside it that are not active are left out, as in the game.
+- The scale tool drags the sides and corners of the most recently selected element, and the opposite side stays where it is. In a direction that stretches, dragging changes the margins instead.
+- Lengths land on whole UI units, or on the grid if snapping is on. The grid for the UI is 10 units and can be changed.
+- Setting anchors with the buttons also changes the offset and the margins, so that the element stays where it is in the window shape that is shown. The Inspector changes only the anchor.
+- Elements in a `UIStack` can be resized but not moved, because the stack decides about their place.
+- Papillon lays out and draws the canvas, with `UiService::preview` and `drawPreview`, so it looks exactly like in the game.
+
 ### 9.5 M2: Other additions
 
 | Panel | Added |
 |---|---|
-| Assets | Play audio, and preview fonts with sample text |
-| Animation | Events on frames, and the lists for [states](poodle.md#31-m2-states) |
+| Assets | Sounds are played by opening them or from the menu, and stopped or moved in the Inspector. The Inspector shows fonts with sample text, which can be changed, in three sizes |
+| Animation | Events on the selected frames, and the lists for [states](poodle.md#31-m2-states). Transitions are dragged into another order. A new file of states begins with one state, whose clip is chosen |
 | Tiles | Tile properties, which are added, changed, and removed below the large view of a tile, and one-way tiles as a fourth kind of collision |
-| Stats | [Profiling](beagle.md#32-m2-profiling) and the [resource report](beagle.md#33-m2-resource-report) |
-| Project settings | Pages for Audio and Export, and input contexts |
+| Stats | Pages for the numbers of M1, [captures](beagle.md#32-m2-profiling), and the [resource report](beagle.md#33-m2-resource-report). Clicking an asset in the report selects it |
+| Project settings | Pages for Audio and Export, input contexts, and the [identifier and save version](mutt.md#63-m2-project-identity) of the project. The actions of the `ui` context can only get other inputs |
 | Scene view | The bounds of the selected camera, as a rectangle. Its sides and corners are dragged, and a square in the middle moves it. Snapping applies. A camera gets its first bounds in the Inspector |
 | Project menu | [Export](bernard.md#2-running-an-export) |
+
+- Removing a state removes its transitions. A parameter can only be removed when nothing uses it. Giving it another kind resets its conditions.
+- Every change to animation states is one undo step and is written at once, like those to clips.
+- Sounds in the editor use a player of their own, `basset::ClipPlayer`. It opens the audio device when the first sound is played.
 
 ## 10. Tests
 

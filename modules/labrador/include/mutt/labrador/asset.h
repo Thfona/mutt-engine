@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -10,6 +11,12 @@
 #include "mutt/collie/serialize.h"
 
 namespace mutt::labrador {
+
+// Bytes that an asset holds for as long as it is loaded. An asset type can have `AssetMemory memoryUse() const`.
+struct AssetMemory {
+    std::size_t main = 0;
+    std::size_t gpu = 0;
+};
 
 // The place where one loaded asset lives. References share it.
 class AssetSlot final : public collie::AssetBase {

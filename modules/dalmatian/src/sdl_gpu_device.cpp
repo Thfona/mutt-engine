@@ -296,8 +296,8 @@ public:
             MUTT_TRY(uploadVertices(pass.vertices));
         }
         // Pipelines are created before the pass begins, so that an error leaves nothing half done.
-        std::vector<SDL_GPUGraphicsPipeline*> pipelines;
-        pipelines.reserve(pass.draws.size());
+        std::vector<SDL_GPUGraphicsPipeline*>& pipelines = passPipelines_;
+        pipelines.clear();
         for (const DrawCall& draw : pass.draws) {
             MUTT_TRY_ASSIGN(SDL_GPUGraphicsPipeline * pipeline, pipelineFor(draw, pass.target.format));
             pipelines.push_back(pipeline);
@@ -494,6 +494,7 @@ private:
     std::uint32_t nextId_ = 1;
     std::unordered_map<TextureId, Texture> textures_;
     std::unordered_map<ProgramId, Program> programs_;
+    std::vector<SDL_GPUGraphicsPipeline*> passPipelines_;  // only used in submit
     std::map<PipelineKey, SDL_GPUGraphicsPipeline*> pipelines_;
     std::map<std::pair<Filter, Wrap>, SDL_GPUSampler*> samplers_;
     SDL_GPUBuffer* vertices_ = nullptr;

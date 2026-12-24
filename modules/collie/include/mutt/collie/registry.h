@@ -59,7 +59,7 @@ struct PropertyType {
 };
 
 struct Attr {
-    enum class Type { Min, Max, Tooltip, ReadOnly, Transient, RenamedFrom, Label, Step, Multiline, Choices };
+    enum class Type { Min, Max, Tooltip, ReadOnly, Transient, RenamedFrom, Label, Step, Multiline, Choices, Control };
     Type type;
     double number = 0.0;
     std::string text;
@@ -76,6 +76,8 @@ struct Attr {
     static Attr step(double value) { return {Type::Step, value, {}}; }
     static Attr multiline() { return {Type::Multiline, 0.0, {}}; }
     static Attr choices(std::string list) { return {Type::Choices, 0.0, std::move(list)}; }
+    // The name of a control that the game adds to its editor. Without it, the usual control is shown.
+    static Attr control(std::string name) { return {Type::Control, 0.0, std::move(name)}; }
 };
 
 // The name that people see: "maxGroundAngle" becomes "Max Ground Angle".
@@ -94,6 +96,7 @@ struct Property {
     std::optional<double> step;
     bool multiline = false;
     std::string choices;
+    std::string control;
     Var defaultValue;  // empty for a read-only property
 
     // The object is a pointer as returned by TypeInfo::pointer.
@@ -119,6 +122,8 @@ struct Method {
 
     // Fills in empty optional parameters and checks the number of arguments. Several results are returned as a list.
     Result<Var> call(void* object, std::vector<Var> arguments) const;
+    // The same with a list that the caller can use again.
+    Result<Var> callWith(void* object, std::vector<Var>& arguments) const;
 
     std::function<Result<Var>(void*, const std::vector<Var>&)> invoke;
     std::function<void(Method&, const TypeRegistry&)> describe;
@@ -669,6 +674,7 @@ TypeBuilder<T>& TypeBuilder<T>::add(std::string name, Getter getter, Setter sett
             case Attr::Type::Step: property.step = attribute.number; break;
             case Attr::Type::Multiline: property.multiline = true; break;
             case Attr::Type::Choices: property.choices = attribute.text; break;
+            case Attr::Type::Control: property.control = attribute.text; break;
         }
     }
     if (property.label.empty()) {

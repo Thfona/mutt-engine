@@ -1,6 +1,8 @@
 #include "editor.h"
 
 #include <algorithm>
+#include <chrono>
+#include <ctime>
 #include <format>
 #include <utility>
 
@@ -16,6 +18,7 @@ using newfoundland::joinPath;
 
 constexpr const char* layoutFile = "editor-layout.ini";
 constexpr const char* unsaved = "Unsaved changes";
+constexpr const char* recoverTitle = "Recover unsaved work";
 constexpr const char* locked = "Project in use";
 constexpr const char* changedOnDisk = "Scene changed on disk";
 constexpr const char* openSceneTitle = "Open scene";
@@ -32,6 +35,7 @@ Editor::Editor(newfoundland::Platform& platform, newfoundland::WindowId window, 
       options_(std::move(options)),
       start_(platform, window),
       scene_(gpu),
+      preview_(platform, gpu),
       game_(gpu) {
     beagle::logger().addSink(log_);
     recent_.load(platform_.files(), options_.userFolder);
@@ -77,10 +81,103 @@ void Editor::closeProject() {
         assetsPanel_ = {};  // it holds images of the project
         tilesPanel_ = {};
         animationPanel_ = {};
+        preview_.clear();
         projectSettings_ = {};
+        statsPanel_ = {};
+        // Until the user has decided about them, the copies of the last session stay.
+        if (recovery_ && !recovered_) {
+            notices_.check(recovery_->remove());
+        }
         session_.reset();
     }
+    recovery_.reset();
+    recovered_.reset();
     lock_.reset();
+}
+
+// --- Recovery ---
+
+namespace {
+
+std::int64_t secondsSince1970() {
+    return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+std::string localTime(std::int64_t seconds) {
+    const auto time = static_cast<std::time_t>(seconds);
+    std::tm parts{};
+#ifdef _WIN32
+    localtime_s(&parts, &time);
+#else
+    localtime_r(&time, &parts);
+#endif
+    return std::format("{:04}-{:02}-{:02} {:02}:{:02}", parts.tm_year + 1900, parts.tm_mon + 1, parts.tm_mday,
+                       parts.tm_hour, parts.tm_min);
+}
+
+}  // namespace
+
+void Editor::updateRecovery() {
+    if (!recovery_ || recovered_ || session_->isBusy()) {
+        return;
+    }
+    const std::uint64_t now = platform_.ticksNs();
+    std::vector<std::string> unsavedNow = session_->document().unsavedPaths();
+    // What was saved needs no copy any more.
+    const bool saved = std::ranges::any_of(unsavedBefore_, [&](const std::string& path) {
+        return std::ranges::find(unsavedNow, path) == unsavedNow.end();
+    });
+    const bool due = preferences_.recoveryInterval > 0.0f &&
+                     static_cast<double>(now - lastRecovery_) * 1e-9 >= preferences_.recoveryInterval;
+    if (!saved && !due) {
+        return;
+    }
+    lastRecovery_ = now;
+    unsavedBefore_ = std::move(unsavedNow);
+    if (const auto written = recovery_->write(session_->document(), secondsSince1970()); !written) {
+        beagle::logger().writeRepeating("shepherd.recovery", beagle::Severity::Warning, "shepherd",
+                                        "unsaved work could not be copied: " + written.error().text());
+    }
+}
+
+void Editor::keepForRecovery() {
+    // In the middle of a change, the last copy is the better one.
+    if (session_ && recovery_ && !recovered_ && !session_->isBusy()) {
+        notices_.check(recovery_->write(session_->document(), secondsSince1970()));
+    }
+    recovery_.reset();
+}
+
+void Editor::recover() {
+    session_->selection.clear();
+    if (!notices_.check(session_->document().recover(*recovered_))) {
+        if (const auto aside = recovery_->setAside()) {
+            notices_.warn("The copies are kept in " + *aside);
+        }
+    }
+    recovered_.reset();
+    lastRecovery_ = 0;
+}
+
+void Editor::recoveryDialog() {
+    if (!beginDialog(recoverTitle)) {
+        return;
+    }
+    std::string text = "The editor did not close this project the last time. It has copies of unsaved work:\n";
+    for (const RecoveryCopy::File& file : recovered_->files) {
+        text += std::format("\n{} ({})", file.path.empty() ? "New scene" : file.path, localTime(file.time));
+    }
+    dialogText(text + "\n\nOpening them changes no file until you save.");
+    if (dialogButton("Open")) {
+        ImGui::CloseCurrentPopup();
+        next_ = [this] { recover(); };
+    }
+    if (dialogButton("Discard")) {
+        ImGui::CloseCurrentPopup();
+        notices_.check(recovery_->remove());
+        recovered_.reset();
+    }
+    ImGui::EndPopup();
 }
 
 void Editor::openProject(const std::string& folder, bool evenIfLocked) {
@@ -101,6 +198,19 @@ void Editor::openProject(const std::string& folder, bool evenIfLocked) {
     }
     session_ = std::move(opened).value();
     session_->setScriptTimeLimit(preferences_.scriptTimeLimit);
+    unsavedBefore_.clear();
+    lastRecovery_ = platform_.ticksNs();
+    if (lock_) {
+        recovery_.emplace(platform_.files(), folder);
+        if (auto left = recovery_->read()) {
+            recovered_ = std::move(left).value();
+            openDialog_ = recovered_ ? recoverTitle : openDialog_;
+        } else {
+            const auto aside = recovery_->setAside();
+            notices_.warn(std::format("Unsaved work of the last session could not be read: {}\nIt is kept in {}",
+                                      left.error().text(), aside ? *aside : "its place"));
+        }
+    }
     hierarchy_ = {};
     inspector_ = {};
     recent_.add({session_->engine().project().name, folder});
@@ -127,8 +237,19 @@ void Editor::openAsset(const Session::OpenRequest& request) {
     const std::string file =
         joinPath(session_->engine().project().folder, request.path.substr(std::string_view("res://").size()));
     if (type == "Scene") {
-        if (request.path != session_->document().path()) {
+        const Document& document = session_->document();
+        if (request.path != document.scenePath()) {
             whenSaved([this, path = request.path] { openScene(path); });
+        } else if (document.isPrefab()) {
+            whenPrefabSaved([this] { notices_.check(session_->document().closePrefab()); });
+        }
+    } else if (type == corgi::PrefabAsset::assetTypeName) {
+        if (request.path != session_->document().path()) {
+            whenPrefabSaved([this, path = request.path] {
+                session_->stop();
+                session_->finishChange();
+                notices_.check(session_->document().openPrefab(path));
+            });
         }
     } else if (type == "Script" && !preferences_.scriptCommand.empty()) {
         notices_.check(platform_.runCommand(commandFor(preferences_.scriptCommand, file, request.line)));
@@ -137,7 +258,9 @@ void Editor::openAsset(const Session::OpenRequest& request) {
     } else if (type == dachshund::Tileset::assetTypeName) {
         tilesPanel_.show(request.path);
         ImGui::SetWindowFocus("Tiles");
-    } else if (type == poodle::Clip::assetTypeName) {
+    } else if (type == basset::AudioClip::assetTypeName) {
+        preview_.play(*session_, request.path);
+    } else if (type == poodle::Clip::assetTypeName || type == poodle::AnimationStates::assetTypeName) {
         animationPanel_.show(request.path);
         ImGui::SetWindowFocus("Animation");
     }
@@ -147,12 +270,59 @@ void Editor::whenSaved(Action action) {
     if (session_) {
         session_->finishChange();
     }
-    if (!session_ || !session_->document().isChanged()) {
+    if (!session_ || session_->document().unsavedPaths().empty()) {
         next_ = std::move(action);
         return;
     }
+    leavingPrefab_ = false;
     afterSaving_ = std::move(action);
     openDialog_ = unsaved;
+}
+
+void Editor::whenPrefabSaved(Action action) {
+    session_->finishChange();
+    if (!session_->document().isPrefab() || !session_->document().isChanged()) {
+        next_ = std::move(action);
+        return;
+    }
+    leavingPrefab_ = true;
+    afterSaving_ = std::move(action);
+    openDialog_ = unsaved;
+}
+
+void Editor::saveAll(Action then) {
+    Document& document = session_->document();
+    for (const std::string& path : document.unsavedPaths()) {
+        if (path.ends_with(".prefab") && (!notices_.check(document.openPrefab(path)) || !notices_.check(document.save()))) {
+            return;
+        }
+    }
+    if (document.unsavedPaths().empty()) {
+        next_ = std::move(then);
+    } else if (notices_.check(document.closePrefab())) {
+        save(std::move(then));
+    }
+}
+
+void Editor::prefabBar() {
+    const Document& document = session_->document();
+    if (!document.isPrefab()) {
+        return;
+    }
+    const float height = ImGui::GetFrameHeight() + ImGui::GetStyle().WindowPadding.y;
+    const ImVec4 color = ImGui::ColorConvertU32ToFloat4(Colors::prefab);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, {color.x * 0.3f, color.y * 0.3f, color.z * 0.3f, 1.0f});
+    if (ImGui::BeginViewportSideBar("##prefab", ImGui::GetMainViewport(), ImGuiDir_Up, height,
+                                    ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings)) {
+        if (ImGui::Button("Back to scene")) {
+            whenPrefabSaved([this] { notices_.check(session_->document().closePrefab()); });
+        }
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::Text("Editing the prefab %s. Saving it changes all of its instances.", document.path().c_str());
+    }
+    ImGui::End();
+    ImGui::PopStyleColor();
 }
 
 void Editor::save(Action then) {
@@ -351,13 +521,14 @@ void Editor::update() {
         menuBar();
         playBar();
         banner();
+        prefabBar();
         const ImGuiID dockspace = ImGui::DockSpaceOverViewport(ImGui::GetID("Dockspace"));
         if (std::exchange(resetLayout_, false) || ImGui::DockBuilderGetNode(dockspace)->IsLeafNode()) {
             defaultLayout(dockspace);
             arranging_ = 3;
         }
         hierarchy_.draw(*session_);
-        inspector_.draw(*session_, options_.textures);
+        inspector_.draw(*session_, options_.textures, preview_);
         tilesPanel_.draw(*session_, options_.textures, !game_.isFocused() && !openDialog_);
         scene_.draw(*session_, options_.textures);
         game_.draw(*session_, options_.textures);
@@ -365,6 +536,7 @@ void Editor::update() {
         logPanel_.draw(*session_, *log_);
         const std::uint64_t now = platform_.ticksNs();
         const double elapsed = static_cast<double>(now - std::exchange(lastFrame_, now)) * 1e-9;
+        preview_.update(elapsed);
         animationPanel_.draw(*session_, options_.textures, std::min(elapsed, 0.25));
         statsPanel_.draw(*session_, statistics_);
         // Dear ImGui makes the tabs over the next frames. It would show and use the ones that were drawn last.
@@ -388,6 +560,7 @@ void Editor::update() {
         }
         shortcuts();
         session_->endFrame();
+        updateRecovery();
         if (saveIn_ > 0 && --saveIn_ == 0) {
             save();
         }
@@ -408,6 +581,9 @@ void Editor::render() {
     MUTT_STAT_TIME("shepherd/frame");
     if (session_) {
         game_.render(*session_);
+        if (const auto drawn = preview_.render(*session_); !drawn) {
+            beagle::logger().writeRepeating("shepherd.preview", beagle::Severity::Error, "shepherd", drawn.error().text());
+        }
         if (const auto drawn = scene_.render(*session_); !drawn) {
             beagle::logger().writeRepeating("shepherd.draw", beagle::Severity::Error, "shepherd", drawn.error().text());
         }
@@ -469,10 +645,11 @@ void Editor::menuBar() {
         if (ImGui::MenuItem("Open scene...", "Ctrl+O")) {
             openDialog_ = openSceneTitle;
         }
-        if (ImGui::MenuItem("Save scene", "Ctrl+S")) {
+        const bool prefab = session.document().isPrefab();
+        if (ImGui::MenuItem(prefab ? "Save prefab###save" : "Save scene###save", "Ctrl+S")) {
             save();
         }
-        if (ImGui::MenuItem("Save scene as...")) {
+        if (ImGui::MenuItem("Save scene as...", nullptr, false, !prefab)) {
             saveAs();
         }
         ImGui::Separator();
@@ -667,6 +844,7 @@ void Editor::dialogs() {
     }
     lockedDialog();
     if (session_) {
+        recoveryDialog();
         unsavedDialog();
         changedOnDiskDialog();
         openSceneDialog();
@@ -679,14 +857,33 @@ void Editor::unsavedDialog() {
     if (!beginDialog(unsaved)) {
         return;
     }
-    dialogText("The scene has changes that are not saved.");
+    const std::vector<std::string> paths = session_->document().unsavedPaths();
+    if (leavingPrefab_) {
+        dialogText("The prefab has changes that are not saved.");
+    } else if (paths.size() <= 1 && !session_->document().isPrefab()) {
+        dialogText("The scene has changes that are not saved.");
+    } else {
+        std::string names;
+        for (const std::string& path : paths) {
+            names += "\n" + (path.empty() ? std::string("New scene") : path);
+        }
+        dialogText("These files have changes that are not saved:" + names);
+    }
     if (dialogButton("Save")) {
         ImGui::CloseCurrentPopup();
-        save(std::exchange(afterSaving_, {}));
+        Action then = std::exchange(afterSaving_, {});
+        leavingPrefab_ ? save(std::move(then)) : saveAll(std::move(then));
     }
     if (dialogButton("Discard")) {
         ImGui::CloseCurrentPopup();
         next_ = std::exchange(afterSaving_, {});
+        if (leavingPrefab_) {
+            next_ = [this, then = std::move(next_)] {
+                if (notices_.check(session_->document().discardPrefab())) {
+                    then();
+                }
+            };
+        }
     }
     if (dialogButton("Cancel") || escape()) {
         ImGui::CloseCurrentPopup();

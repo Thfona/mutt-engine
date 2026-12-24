@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <format>
 
+#include "mutt/beagle/profiler.h"
 #include "mutt/collie/serialize.h"
 #include "runtime.h"
 
@@ -11,6 +12,17 @@ namespace mutt::husky {
 using collie::Kind;
 using collie::PropertyType;
 using collie::Var;
+
+std::string placeOf(lua_State* L, const LuaRef& function) {
+    if (!lua_checkstack(L, 1)) {
+        return "a function";
+    }
+    lua_Debug info{};
+    function.push(L);
+    lua_getinfo(L, ">S", &info);
+    const std::string_view source = info.source;
+    return source.starts_with('@') ? std::format("{}:{}", source.substr(1), info.linedefined) : "a function";
+}
 
 void Runtime::push(lua_State* L, const Var& var) {
     luaL_checkstack(L, 6, "too many nested values");
@@ -70,6 +82,7 @@ void LuaCallback::call(collie::ComponentRef self, const collie::VarList& argumen
     if (!dynamic_cast<const Script*>(runtime_.world().find(handle))) {
         return;
     }
+    MUTT_PROFILE_SCOPE_AS(Script, placeOf(runtime_.currentState(), function_));
     runtime_.run([&](lua_State* L) {
         luaL_checkstack(L, static_cast<int>(arguments.size()) + 2, "too many arguments");
         function_.push(L);

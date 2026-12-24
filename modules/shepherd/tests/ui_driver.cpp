@@ -84,10 +84,11 @@ std::string UiDriver::makeProject(const std::string& name) {
     return project;
 }
 
-void UiDriver::start(const std::string& project) {
+void UiDriver::start(const std::string& project, EditorHost host) {
     ui::EditorOptions options;
     options.userFolder = path("user");
     options.project = project;
+    options.host = std::move(host);
     options.textures = [this](dalmatian::TextureId id) {
         return gui_ ? gui_->texture(id) : static_cast<ImTextureID>(static_cast<std::uint32_t>(id));
     };
@@ -97,6 +98,11 @@ void UiDriver::start(const std::string& project) {
 }
 
 void UiDriver::stop() { editor_.reset(); }
+
+void UiDriver::crash() {
+    editor_->keepForRecovery();
+    editor_.reset();
+}
 
 void UiDriver::frames(int count) {
     for (int i = 0; i < count; ++i) {
@@ -196,14 +202,31 @@ void UiDriver::clickAt(ImVec2 position) {
 
 void UiDriver::click(std::string_view label, std::string_view window) { clickAt(centerOf(label, window)); }
 
-void UiDriver::clickLast(std::string_view label, std::string_view window) {
+ImVec2 UiDriver::lastCenterOf(std::string_view label, std::string_view window) const {
     const auto last = std::ranges::find_if(items_.rbegin(), items_.rend(), [&](const Item& item) {
         return (visibleLabel(item.label) == label || item.label == label) &&
                item.window.find(window) != std::string::npos;
     });
     INFO("control " << label << " in " << window);
     REQUIRE(last != items_.rend());
-    clickAt(last->area.GetCenter());
+    return last->area.GetCenter();
+}
+
+void UiDriver::clickLast(std::string_view label, std::string_view window) { clickAt(lastCenterOf(label, window)); }
+
+void UiDriver::clickPage(std::string_view page, const char* panel) {
+    ImGuiWindow* window = ImGui::FindWindowByName(panel);
+    REQUIRE(window);
+    ImGuiTabBar* bar = ImGui::TabBarFindByID(window->GetID("Pages"));
+    REQUIRE(bar);
+    for (ImGuiTabItem& tab : bar->Tabs) {
+        if (page == ImGui::TabBarGetTabName(bar, &tab)) {
+            clickAt({bar->BarRect.Min.x + tab.Offset + tab.Width * 0.5f, bar->BarRect.GetCenter().y});
+            frames(2);
+            return;
+        }
+    }
+    FAIL("there is no page called " << page);
 }
 
 void UiDriver::clickTab(const char* panel) {
@@ -242,6 +265,8 @@ void UiDriver::rightClick(std::string_view label, std::string_view window) {
 }
 
 void UiDriver::drag(ImVec2 from, ImVec2 to, int button) {
+    // Otherwise two in a row would count as a double click.
+    ImGui::GetIO().MouseDoubleClickTime = 0.0f;
     moveTo(from);
     this->button(button, true);
     moveTo({from.x + (to.x - from.x) * 0.5f, from.y + (to.y - from.y) * 0.5f});

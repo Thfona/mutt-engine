@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 
+#include "mutt/shepherd/recovery.h"
 #include "panels.h"
 #include "start_screen.h"
 
@@ -41,8 +42,11 @@ public:
     // nullptr on the start screen.
     Session* session() const { return session_.get(); }
     ScenePanel& scenePanel() { return scene_; }
+    AssetPreview& assetPreview() { return preview_; }
     GamePanel& gamePanel() { return game_; }
     const Notices& notices() const { return notices_; }
+    // Called before the editor is destroyed without having finished. Unsaved work is then offered at the next start.
+    void keepForRecovery();
 
 private:
     using Action = std::function<void()>;
@@ -62,6 +66,9 @@ private:
     void banner();
     void dialogs();
     void unsavedDialog();
+    void recoveryDialog();
+    void updateRecovery();
+    void recover();
     void lockedDialog();
     void changedOnDiskDialog();
     void openSceneDialog();
@@ -78,6 +85,10 @@ private:
     void openAsset(const Session::OpenRequest& request);
     // Runs the action once unsaved changes are saved or given up. Not at all if the user cancels.
     void whenSaved(Action action);
+    // The same for the prefab that is open, if there is one.
+    void whenPrefabSaved(Action action);
+    void saveAll(Action then);
+    void prefabBar();
     // Asks for a name first if there is none. The action runs after the scene was saved.
     void save(Action then = {});
     void saveAs(Action then = {});
@@ -92,8 +103,15 @@ private:
     // Destroyed after everything that uses the project.
     std::unique_ptr<newfoundland::FileLock> lock_;
     std::unique_ptr<Session> session_;
+    // Only with the lock of the project.
+    std::optional<RecoveryFile> recovery_;
+    // What the last session left, until the user has decided.
+    std::optional<RecoveryCopy> recovered_;
+    std::uint64_t lastRecovery_ = 0;
+    std::vector<std::string> unsavedBefore_;
     HierarchyPanel hierarchy_;
     ScenePanel scene_;
+    AssetPreview preview_;
     GamePanel game_;
     LogPanel logPanel_;
     AssetsPanel assetsPanel_;
@@ -114,6 +132,7 @@ private:
     // Projects and scenes change between frames only.
     Action next_;
     Action afterSaving_;       // of the unsaved changes dialog
+    bool leavingPrefab_ = false;  // that dialog is only about the open prefab
     Action afterNaming_;       // of the save dialog
     std::string lockedFolder_;
     const char* openDialog_ = nullptr;

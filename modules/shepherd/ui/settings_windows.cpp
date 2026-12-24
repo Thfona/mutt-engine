@@ -2,6 +2,7 @@
 #include <format>
 #include <utility>
 
+#include "mutt/basset/audio_settings.h"
 #include "mutt/engine/engine.h"
 #include "mutt/engine/window_settings.h"
 #include "mutt/labrador/asset_manager.h"
@@ -109,6 +110,8 @@ void ProjectSettingsWindow::projectPage(Session& session) {
     } else {
         data.set("name", project.name);
         data.set("startScene", project.startScene);
+        data.set("identifier", project.identifier);
+        data.set("saveVersion", project.saveVersion);
     }
     bool edited = false;
     std::string name = *data.find("name")->asString();
@@ -128,11 +131,30 @@ void ProjectSettingsWindow::projectPage(Session& session) {
         }
         ImGui::EndCombo();
     }
+    std::string identifier = *data.find("identifier")->asString();
+    ImGui::TextUnformatted("Identifier");
+    if (ImGui::InputTextWithHint("##identifier", "com.example.goodboy", &identifier)) {
+        data.set("identifier", identifier);
+        edited = true;
+    }
+    ImGui::SetItemTooltip("Names the folder with the saves of a player, who would lose them if it changed after a release");
+    int saveVersion = static_cast<int>(*data.find("saveVersion")->asInt());
+    ImGui::TextUnformatted("Version of saved games");
+    if (ImGui::InputInt("##save version", &saveVersion)) {
+        data.set("saveVersion", std::max(saveVersion, 1));
+        edited = true;
+    }
+    ImGui::SetItemTooltip("Raise it when the content of saved games changes. Scripts can ask for it");
     if (edited) {
         session.changeData(key, std::move(data), [&session](const Object& finished) {
             return changeProject(session.document(), "Change Project", [&](Object& file) {
                 for (const auto& [entry, value] : finished) {
-                    file.set(entry, value);
+                    // What is not set does not have to be in the file.
+                    if ((entry == "identifier" && value == Value("")) || (entry == "saveVersion" && value == Value(1))) {
+                        file.erase(entry);
+                    } else {
+                        file.set(entry, value);
+                    }
                 }
             });
         });
@@ -338,6 +360,130 @@ bool ProjectSettingsWindow::action(const std::string& name, Object& data) {
     return edited;
 }
 
+bool ProjectSettingsWindow::contexts(Session& session, Object& data) {
+    const std::vector<std::string> names = contextNames(data);
+    if (std::ranges::find(names, context_) == names.end()) {
+        context_ = names.front();
+    }
+    bool edited = false;
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 13.0f);
+    if (beginCombo("Context", context_.c_str())) {
+        for (const std::string& name : names) {
+            if (ImGui::Selectable(name.c_str(), name == context_)) {
+                context_ = name;
+            }
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::SetItemTooltip("A set of actions. \"default\" is always active, and scripts turn others on. \"ui\" is for menus");
+    ImGui::SameLine();
+    if (ImGui::Button("Add context")) {
+        const std::string name = freeName(names, "context");
+        edited = session.notices().check(addContext(data, name));
+        context_ = name;
+    }
+    if (context_ == vizsla::defaultContext || context_ == vizsla::uiContext) {
+        return edited;
+    }
+    ImGui::SameLine();
+    const bool removed = ImGui::Button("Remove context");
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 13.0f);
+    if (std::string name; nameField("Name##context", context_, name) &&
+                          session.notices().check(renameContext(data, context_, name))) {
+        context_ = name;
+        edited = true;
+    }
+    Object& context = *data.find("contexts")->asObject()->find(context_)->asObject();
+    constexpr std::pair<const char*, const char*> choices[] = {{"nothing", "Lets every input through"},
+                                                               {"bound", "Keeps the inputs that it uses"},
+                                                               {"all", "Keeps every input"}};
+    const Value* stored = context.find("blocks");
+    const std::string blocks = stored && stored->asString() ? *stored->asString() : "bound";
+    const auto chosen = std::ranges::find(choices, blocks, [](const auto& choice) { return std::string(choice.first); });
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 13.0f);
+    if (beginCombo("Contexts below", chosen == std::end(choices) ? blocks.c_str() : chosen->second)) {
+        for (const auto& [value, label] : choices) {
+            if (ImGui::Selectable(label, value == blocks)) {
+                context.set("blocks", value);
+                edited = true;
+            }
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::SetItemTooltip("What contexts that were turned on before receive");
+    if (removed) {
+        edited = session.notices().check(removeContext(data, context_)) || edited;
+        context_ = vizsla::defaultContext;
+    }
+    return edited;
+}
+
+bool ProjectSettingsWindow::audioPage(Session& session, Object& data) {
+    const auto settings = basset::readAudioSettings(data);
+    if (!settings) {
+        ImGui::TextWrapped("%s", settings.error().text().c_str());
+        return false;
+    }
+    bool edited = false;
+    const float width = ImGui::GetFontSize() * 13.0f;
+    ImGui::SetNextItemWidth(width);
+    if (int voices = settings->voices; ImGui::SliderInt("Voices", &voices, 1, 256, "%d", ImGuiSliderFlags_AlwaysClamp)) {
+        data.set("voices", voices);
+        edited = true;
+    }
+    ImGui::SetItemTooltip("How many sounds can be heard at once, besides music");
+    if (bool mute = settings->muteWhenUnfocused; ImGui::Checkbox("Silent while another window is in use", &mute)) {
+        data.set("muteWhenUnfocused", mute);
+        edited = true;
+    }
+    ImGui::SeparatorText("Groups");
+    const auto entryOf = [&](const std::string& name) -> Object& { return objectIn(objectIn(data, "groups"), name); };
+    for (const auto& [name, group] : settings->groups) {
+        ImGui::PushID(name.c_str());
+        ImGui::SetNextItemWidth(width);
+        ImGui::BeginDisabled(isBuiltInGroup(name));
+        std::string newName;
+        const bool renamed = nameField("##group", name, newName);
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(width);
+        if (float volume = group.volume;
+            ImGui::SliderFloat("##volume", &volume, 0.0f, 1.0f, "Volume %.2f", ImGuiSliderFlags_AlwaysClamp)) {
+            entryOf(name).set("volume", volume);
+            edited = true;
+        }
+        ImGui::SameLine();
+        if (bool plays = group.playsWhilePaused; ImGui::Checkbox("In a pause", &plays)) {
+            entryOf(name).set("playsWhilePaused", plays);
+            edited = true;
+        }
+        ImGui::SetItemTooltip("Goes on while the game is paused");
+        bool removed = false;
+        if (!isBuiltInGroup(name)) {
+            ImGui::SameLine();
+            removed = ImGui::Button("x", {ImGui::GetFrameHeight(), 0});
+            ImGui::SetItemTooltip("Remove. Sounds that still use this group cannot be played");
+        }
+        ImGui::PopID();
+        if (removed) {
+            objectIn(data, "groups").erase(name);
+            return true;
+        }
+        if (renamed) {
+            return session.notices().check(renameGroup(data, name, newName)) || edited;
+        }
+    }
+    if (ImGui::Button("Add group")) {
+        std::vector<std::string> names;
+        for (const auto& [name, group] : settings->groups) {
+            names.push_back(name);
+        }
+        entryOf(freeName(names, "group")).set("volume", 1.0);
+        edited = true;
+    }
+    return edited;
+}
+
 bool ProjectSettingsWindow::inputPage(Session& session, Object& data) {
     bool edited = false;
     const Value* stored = data.find("deadZone");
@@ -349,7 +495,11 @@ bool ProjectSettingsWindow::inputPage(Session& session, Object& data) {
     }
     ImGui::SetItemTooltip("How far a stick has to move before it counts");
     ImGui::SeparatorText("Actions");
-    Object actions = objectIn(data, "actions");
+    edited = contexts(session, data) || edited;
+    Object actions = actionsOf(data, context_);
+    // Actions that menus need. The project can only give them other inputs.
+    const Object fixed = context_ == vizsla::uiContext ? actionsOf(Object(), context_) : Object();
+    ImGui::PushID(context_.c_str());
     std::vector<std::string> names;
     for (const auto& entry : actions) {
         names.push_back(entry.first);
@@ -360,9 +510,11 @@ bool ProjectSettingsWindow::inputPage(Session& session, Object& data) {
         ImGui::SameLine();
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 13.0f);
         std::string newName;
+        ImGui::BeginDisabled(fixed.contains(name));
         const bool renamed = nameField("##action", name, newName);
         ImGui::SameLine();
         const bool removed = ImGui::Button("Remove");
+        ImGui::EndDisabled();
         if (unfolded) {
             if (Object* item = actions.find(name)->asObject(); item && action(name, *item)) {
                 edited = true;
@@ -422,8 +574,9 @@ bool ProjectSettingsWindow::inputPage(Session& session, Object& data) {
         ImGui::EndPopup();
     }
     if (edited) {
-        data.set("actions", std::move(actions));
+        setActionsOf(data, context_, std::move(actions));
     }
+    ImGui::PopID();
     return edited;
 }
 
@@ -440,7 +593,7 @@ void ProjectSettingsWindow::draw(Session& session) {
         return;
     }
     ImGui::BeginChild("Pages", {unit * 9.0f, 0}, ImGuiChildFlags_Borders);
-    const char* pages[] = {"Project", "Window", "Time", "Rendering", "Resolution", "Physics", "Input"};
+    const char* pages[] = {"Project", "Window", "Time", "Rendering", "Resolution", "Physics", "Input", "Audio"};
     for (int i = 0; i < IM_COUNTOF(pages); ++i) {
         if (ImGui::Selectable(pages[i], page_ == i)) {
             page_ = i;
@@ -483,6 +636,9 @@ void ProjectSettingsWindow::draw(Session& session) {
                 return edited;
             });
             break;
+        case 7:
+            section(session, "Audio", "audio", [&](Object& data) { return audioPage(session, data); });
+            break;
         default:
             section(session, "Input", "input", [&](Object& data) { return inputPage(session, data); });
             break;
@@ -517,6 +673,14 @@ bool PreferencesWindow::draw(Preferences& preferences) {
         preferences.scriptTimeLimit = std::clamp(preferences.scriptTimeLimit, 0.0f, 3600.0f);
         changed |= ImGui::IsItemDeactivatedAfterEdit();
         ImGui::TextDisabled("0 turns this off. A script without an end then stops the editor as well.");
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Copy unsaved work for recovery every");
+        ImGui::SetNextItemWidth(width);
+        ImGui::InputFloat("##recovery", &preferences.recoveryInterval, 0.0f, 0.0f,
+                          preferences.recoveryInterval > 0.0f ? "%.0f seconds" : "never");
+        preferences.recoveryInterval = std::clamp(preferences.recoveryInterval, 0.0f, 3600.0f);
+        changed |= ImGui::IsItemDeactivatedAfterEdit();
+        ImGui::TextDisabled("The copies are offered if the editor did not close the project itself.");
     }
     ImGui::End();
     return changed;

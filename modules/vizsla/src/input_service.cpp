@@ -86,8 +86,9 @@ void InputService::Changes::clear() {
 
 // --- Finding actions -----------------------------------------------------------------------------------------------
 
-std::vector<std::size_t> InputService::order() const {
-    std::vector<std::size_t> result;
+const std::vector<std::size_t>& InputService::order() const {
+    std::vector<std::size_t>& result = order_;
+    result.clear();
     if (decision_.uiActive) {
         result.push_back(1);
     }
@@ -635,7 +636,7 @@ void InputService::update() {
     const InputSet all = InputSet().set();
     const InputSet nowHeld = held();
     InputSet blocked;
-    const std::vector<std::size_t> active = order();
+    const std::vector<std::size_t>& active = order();
     for (std::size_t i = 0; i < states_.size(); ++i) {
         states_[i].active = std::ranges::find(active, i) != active.end();
         if (!states_[i].active) {

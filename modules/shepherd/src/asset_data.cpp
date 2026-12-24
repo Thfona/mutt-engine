@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <format>
 #include <span>
 
 #include "mutt/shepherd/asset_commands.h"
@@ -187,7 +189,8 @@ Result<ClipData> readClip(const Document& document, const std::string& path) {
     // From the text, because the times that the engine adds up are not exact.
     const Array& frames = *file.find("frames")->asArray();
     for (std::size_t i = 0; i < decoded.frames.size(); ++i) {
-        data.frames.push_back({decoded.frames[i].region, frames[i].asObject()->find("duration")->number()});
+        data.frames.push_back({decoded.frames[i].region, frames[i].asObject()->find("duration")->number(),
+                               decoded.frames[i].event});
     }
     return data;
 }
@@ -207,6 +210,9 @@ Result<void> changeClip(Document& document, const std::string& path, std::string
         const Rect& region = frame.region;
         entry.set("region", Array{number(region.x), number(region.y), number(region.width), number(region.height)});
         entry.set("duration", frame.duration);
+        if (!frame.event.empty()) {
+            entry.set("event", frame.event);
+        }
         frames.emplace_back(std::move(entry));
     }
     file.set("frames", std::move(frames));
@@ -261,6 +267,154 @@ std::size_t frameAt(const ClipData& clip, double time) {
         }
     }
     return clip.frames.empty() ? 0 : clip.frames.size() - 1;
+}
+
+// --- Animation states ---------------------------------------------------------------------------------------------
+
+namespace {
+
+using Kind = poodle::AnimationStates::Parameter::Kind;
+using Condition = poodle::AnimationStates::Condition;
+
+Value valueOf(Kind kind, double value) {
+    if (kind == Kind::Bool) {
+        return value != 0.0;
+    }
+    if (kind == Kind::Trigger) {
+        return "trigger";
+    }
+    // Whole numbers are written without a decimal point.
+    const bool whole = value == std::floor(value) && std::abs(value) < 1e9;
+    return whole ? Value(static_cast<std::int64_t>(value)) : Value(value);
+}
+
+}  // namespace
+
+Result<StatesData> readStates(const Document& document, const std::string& path) {
+    MUTT_TRY_ASSIGN(const std::string text, readFile(document, path));
+    return decode<poodle::StatesLoader>(text);
+}
+
+Result<void> changeStates(Document& document, const std::string& path, std::string name, const StatesData& data) {
+    // Two with one name would become one in the file.
+    const auto check = [](const auto& list, const char* what) -> Result<void> {
+        for (auto it = list.begin(); it != list.end(); ++it) {
+            if (it->name.empty()) {
+                return Error(ErrorCode::InvalidArgument, std::format("a {} needs a name", what));
+            }
+            if (std::any_of(list.begin(), it, [&](const auto& other) { return other.name == it->name; })) {
+                return Error(ErrorCode::AlreadyExists, std::format("there is already a {} \"{}\"", what, it->name));
+            }
+        }
+        return {};
+    };
+    MUTT_TRY(check(data.parameters, "parameter"));
+    MUTT_TRY(check(data.states, "state"));
+    MUTT_TRY_ASSIGN(const std::string before, readFile(document, path));
+    MUTT_TRY_ASSIGN(Object file, entriesOf(before));
+    Object parameters;
+    for (const auto& parameter : data.parameters) {
+        parameters.set(parameter.name, valueOf(parameter.kind, parameter.value));
+    }
+    file.set("parameters", std::move(parameters));
+    file.set("start", data.states[data.start].name);
+    Object states;
+    for (const auto& state : data.states) {
+        Object entry;
+        entry.set("clip", referenceValue(state.clipReference));
+        if (state.speedFrom) {
+            entry.set("speedFrom", data.parameters[*state.speedFrom].name);
+        }
+        states.set(state.name, std::move(entry));
+    }
+    file.set("states", std::move(states));
+    Array transitions;
+    constexpr const char* tests[] = {"==", "!=", "<", "<=", ">", ">="};  // in the order of Test
+    for (const auto& transition : data.transitions) {
+        Object entry;
+        entry.set("from", transition.from ? data.states[*transition.from].name : std::string("*"));
+        entry.set("to", data.states[transition.to].name);
+        if (!transition.when.empty()) {
+            Array when;
+            for (const Condition& condition : transition.when) {
+                const auto& parameter = data.parameters[condition.parameter];
+                Array parts{parameter.name};
+                if (parameter.kind != Kind::Trigger) {
+                    parts.emplace_back(tests[static_cast<std::size_t>(condition.test)]);
+                    parts.push_back(valueOf(parameter.kind, condition.value));
+                }
+                when.emplace_back(std::move(parts));
+            }
+            entry.set("when", std::move(when));
+        }
+        if (transition.atEnd) {
+            entry.set("atEnd", true);
+        }
+        transitions.emplace_back(std::move(entry));
+    }
+    file.set("transitions", std::move(transitions));
+    return writeFile<poodle::StatesLoader>(document, path, std::move(name), before, std::move(file));
+}
+
+Result<void> removeParameter(StatesData& data, std::size_t removed) {
+    const auto uses = [&](const Condition& condition) { return condition.parameter == removed; };
+    if (std::ranges::any_of(data.states, [&](const auto& state) { return state.speedFrom == removed; }) ||
+        std::ranges::any_of(data.transitions,
+                            [&](const auto& transition) { return std::ranges::any_of(transition.when, uses); })) {
+        return Error(ErrorCode::InvalidArgument,
+                     std::format("\"{}\" is still used by a state or a transition", data.parameters[removed].name));
+    }
+    data.parameters.erase(data.parameters.begin() + static_cast<std::ptrdiff_t>(removed));
+    for (auto& state : data.states) {
+        if (state.speedFrom && *state.speedFrom > removed) {
+            --*state.speedFrom;
+        }
+    }
+    for (auto& transition : data.transitions) {
+        for (Condition& condition : transition.when) {
+            condition.parameter -= condition.parameter > removed ? 1 : 0;
+        }
+    }
+    return {};
+}
+
+void setParameterKind(StatesData& data, std::size_t changed, Kind kind) {
+    auto& parameter = data.parameters[changed];
+    if (parameter.kind == kind) {
+        return;
+    }
+    parameter.kind = kind;
+    parameter.value = 0.0;
+    for (auto& state : data.states) {
+        if (state.speedFrom == changed && kind != Kind::Number) {
+            state.speedFrom.reset();
+        }
+    }
+    for (auto& transition : data.transitions) {
+        for (Condition& condition : transition.when) {
+            if (condition.parameter == changed) {
+                condition.test = Condition::Test::Equal;
+                condition.value = kind == Kind::Number ? 0.0 : 1.0;
+            }
+        }
+    }
+}
+
+Result<void> removeState(StatesData& data, std::size_t removed) {
+    if (data.states.size() <= 1) {
+        return Error(ErrorCode::InvalidArgument, "the last state cannot be removed");
+    }
+    data.states.erase(data.states.begin() + static_cast<std::ptrdiff_t>(removed));
+    std::erase_if(data.transitions,
+                  [&](const auto& transition) { return transition.from == removed || transition.to == removed; });
+    for (auto& transition : data.transitions) {
+        if (transition.from && *transition.from > removed) {
+            --*transition.from;
+        }
+        transition.to -= transition.to > removed ? 1 : 0;
+    }
+    data.start = data.start == removed ? 0 : data.start - (data.start > removed ? 1 : 0);
+    return {};
 }
 
 }  // namespace mutt::shepherd

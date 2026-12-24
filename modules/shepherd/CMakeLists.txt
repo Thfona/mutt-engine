@@ -3,17 +3,21 @@ mutt_add_module(shepherd
   SOURCES
     src/asset_commands.cpp
     src/asset_data.cpp
+    src/canvas_tools.cpp
     src/command.cpp
     src/document.cpp
+    src/editor_module.cpp
     src/game_platform.cpp
     src/history.cpp
     src/inspection.cpp
     src/log_view.cpp
     src/object_commands.cpp
     src/play_session.cpp
+    src/prefab_commands.cpp
     src/preferences.cpp
     src/project_files.cpp
     src/project_settings.cpp
+    src/recovery.cpp
     src/scene_objects.cpp
     src/scene_queries.cpp
     src/selection.cpp
@@ -55,6 +59,7 @@ add_custom_target(mutt_shepherd_resources DEPENDS "${MUTT_INTERFACE_FONT_HEADER}
 # The panels. They only show state and send commands.
 set(MUTT_SHEPHERD_UI_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/animation_panel.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/asset_preview.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/assets_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/editor.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/game_panel.cpp"
@@ -68,10 +73,12 @@ set(MUTT_SHEPHERD_UI_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/session.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/settings_windows.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/start_screen.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/states_editor.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/stats_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/tiles_panel.cpp")
 
 mutt_add_imgui(mutt_imgui)
+add_library(mutt::imgui ALIAS mutt_imgui)
 add_library(mutt_shepherd_ui STATIC ui/run_editor.cpp ${MUTT_SHEPHERD_UI_SOURCES})
 target_link_libraries(mutt_shepherd_ui
   PUBLIC mutt_shepherd
@@ -98,15 +105,18 @@ if(MUTT_BUILD_TESTS)
     SOURCES
       tests/asset_command_tests.cpp
       tests/asset_data_tests.cpp
+      tests/canvas_tool_tests.cpp
       tests/document_tests.cpp
       tests/history_tests.cpp
       tests/play_tests.cpp
+      tests/prefab_tests.cpp
       tests/log_view_tests.cpp
       tests/inspection_tests.cpp
       tests/object_command_tests.cpp
       tests/preferences_tests.cpp
       tests/project_file_tests.cpp
       tests/project_settings_tests.cpp
+      tests/recovery_tests.cpp
       tests/sample_project_tests.cpp
       tests/scene_query_tests.cpp
       tests/statistic_tests.cpp
@@ -125,6 +135,10 @@ if(MUTT_BUILD_TESTS)
     SOURCES
       tests/ui_driver.cpp
       tests/ui_asset_tests.cpp
+      tests/ui_canvas_tests.cpp
+      tests/ui_control_tests.cpp
+      tests/ui_media_tests.cpp
+      tests/ui_prefab_tests.cpp
       tests/ui_tile_tests.cpp
       tests/ui_tests.cpp
       ${MUTT_SHEPHERD_UI_SOURCES}
@@ -144,6 +158,7 @@ if(MUTT_BUILD_TESTS)
   target_compile_definitions(mutt_shepherd_ui_tests PRIVATE
     MUTT_ENGINE_FONT="${PROJECT_SOURCE_DIR}/modules/dalmatian/resources/Anta-Regular.ttf")
   target_compile_definitions(mutt_shepherd_picture_tests PRIVATE
+    MUTT_ENGINE_FONT="${PROJECT_SOURCE_DIR}/modules/dalmatian/resources/Anta-Regular.ttf"
     MUTT_TUTORIAL_FOLDER="${PROJECT_SOURCE_DIR}/docs/tutorial"
     MUTT_OUTPUT_FOLDER="${CMAKE_BINARY_DIR}/test-output")
 endif()

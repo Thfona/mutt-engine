@@ -379,7 +379,7 @@ A game's own CMake project then finds the engine with `find_package(Mutt)`, if `
 | Folder | Content |
 |---|---|
 | `bin` | Whippet and Shepherd |
-| `include` | The public headers. Third-party headers are not included, because public headers never need them |
+| `include` | The public headers. Third-party headers are not included, because public headers never need them. The only exception is Dear ImGui, in a folder of its own, for the [controls that a game adds to its editor](shepherd.md#93-m2-custom-property-controls) |
 | `lib` | Every module and the third-party libraries, as static libraries |
 | `lib/cmake/Mutt` | The CMake package |
 | `share/mutt` | What `mutt_add_game` makes programs from |

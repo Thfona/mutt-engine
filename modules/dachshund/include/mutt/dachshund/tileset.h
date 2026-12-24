@@ -48,6 +48,7 @@ public:
     const std::map<int, Tile>& tiles() const { return data_.tiles; }
     // The area of a tile in the image, in pixels from the top left. Empty size for a tile outside the image.
     Rect region(int number) const;
+    labrador::AssetMemory memoryUse() const;
 
 private:
     Decoded data_;

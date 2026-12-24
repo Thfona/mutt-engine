@@ -138,14 +138,15 @@ std::shared_ptr<AssetSlot> AssetManager::loadUntyped(const collie::AssetReferenc
     MUTT_ASSERT_MAIN_THREAD();
     auto entry = resolve(reference, typeName);
     if (!entry) {
-        report(reference.path, entry.error(), requester);
+        report(reference, typeName, entry.error(), requester);
         return addMissing(reference, typeName);
     }
 
     if (const auto it = byPath_.find(entry->path); it != byPath_.end()) {
         const std::shared_ptr<AssetSlot> slot = *slots_.get(it->second);
         if (slot->loading_) {
-            report(entry->path, Error(ErrorCode::InvalidData, "assets depend on each other in a circle"), requester);
+            report({entry->id, entry->path}, typeName, Error(ErrorCode::InvalidData, "assets depend on each other in a circle"),
+                   requester);
             return nullptr;
         }
         return slot;
@@ -157,9 +158,48 @@ std::shared_ptr<AssetSlot> AssetManager::loadUntyped(const collie::AssetReferenc
     return addSlot(*entry, typeName, requester, [&](AssetSlot& slot) { return loadInto(slot, *entry); });
 }
 
-void AssetManager::report(std::string_view path, const Error& error, std::string_view requester) {
+void AssetManager::report(const collie::AssetReference& reference, std::string_view typeName, const Error& error,
+                          std::string_view requester) {
+    const std::string& path = reference.path;
     MUTT_LOG_ERROR("labrador", "could not load {}: {}{}", path.empty() ? "an asset" : path, error.text(),
                    requester.empty() ? "" : std::format(" (requested by {})", requester));
+    const std::string name = path.empty() ? reference.id.toString() : path;
+    failures_.insert_or_assign(std::pair(name, std::string(typeName)),
+                               AssetFailure{name, std::string(typeName), error.text(), std::string(requester)});
+}
+
+std::vector<AssetFailure> AssetManager::failures() const {
+    std::vector<AssetFailure> result;
+    for (const auto& [key, failure] : failures_) {
+        result.push_back(failure);
+    }
+    return result;
+}
+
+std::vector<AssetUse> AssetManager::usage() const {
+    MUTT_ASSERT_MAIN_THREAD();
+    std::vector<AssetUse> result;
+    std::unordered_map<const AssetSlot*, std::vector<std::string>> neededBy;
+    slots_.forEach([&](Handle<AssetSlot>, const std::shared_ptr<AssetSlot>& slot) {
+        for (const auto& dependency : slot->dependencies_) {
+            std::vector<std::string>& list = neededBy[dependency.get()];
+            if (std::ranges::find(list, slot->path_) == list.end()) {
+                list.push_back(slot->path_);
+            }
+        }
+    });
+    slots_.forEach([&](Handle<AssetSlot>, const std::shared_ptr<AssetSlot>& slot) {
+        if (!slot->loaded_ || !slot->object_) {
+            return;
+        }
+        const auto loader = std::ranges::find(loaders_, slot->typeName_, &ErasedLoader::typeName);
+        // One of the references is the manager's own.
+        result.push_back({slot.get(), slot->path_, slot->typeName_,
+                          loader != loaders_.end() ? loader->memory(slot->object_.get()) : AssetMemory(),
+                          static_cast<std::size_t>(slot.use_count() - 1), std::move(neededBy[slot.get()])});
+    });
+    std::ranges::sort(result, {}, &AssetUse::path);
+    return result;
 }
 
 std::shared_ptr<AssetSlot> AssetManager::addMissing(const collie::AssetReference& reference,
@@ -193,8 +233,9 @@ std::shared_ptr<AssetSlot> AssetManager::addSlot(const AssetEntry& entry, std::s
     slot->loading_ = false;
     if (result) {
         slot->loaded_ = true;
+        failures_.erase({entry.path, slot->typeName_});
     } else {
-        report(entry.path, result.error(), requester);
+        report({entry.id, entry.path}, typeName, result.error(), requester);
         usePlaceholder(*slot);
     }
     return slot;
@@ -246,6 +287,7 @@ Result<void> AssetManager::reloadOne(AssetSlot& slot) {
         return result;
     }
     slot.loaded_ = true;
+    failures_.erase({slot.path_, slot.typeName_});
     return {};
 }
 
@@ -279,6 +321,8 @@ std::vector<std::string> AssetManager::reloadAll(std::unordered_set<AssetSlot*> 
         } else {
             MUTT_LOG_ERROR("labrador", "could not load the new version of {}: {}.{}", slot->path_,
                            result.error().text(), slot->loaded_ ? " The old one is still used" : "");
+            failures_.insert_or_assign(std::pair(slot->path_, slot->typeName_),
+                                       AssetFailure{slot->path_, slot->typeName_, result.error().text(), {}});
         }
     };
     for (const auto& slot : slots) {
@@ -427,6 +471,11 @@ FileChanges AssetManager::apply(ProjectListing listing) {
         }
     }
 
+    // What was wrong with files that are gone or elsewhere now does not matter.
+    std::erase_if(failures_, [&](const auto& failure) {
+        const std::string& path = failure.first.first;
+        return moved.contains(path) || std::ranges::binary_search(changes.removed, path);
+    });
     std::unordered_set<AssetSlot*> outdated;
     byPath_.clear();
     slots_.forEach([&](Handle<AssetSlot> handle, const std::shared_ptr<AssetSlot>& slot) {
@@ -441,6 +490,7 @@ FileChanges AssetManager::apply(ProjectListing listing) {
                 return;
             }
             slot->found_ = true;
+            failures_.erase({slot->path_.empty() ? slot->id_.toString() : slot->path_, slot->typeName_});
             slot->id_ = entry->id;
             slot->path_ = entry->path;
             outdated.insert(slot.get());
@@ -455,6 +505,10 @@ FileChanges AssetManager::apply(ProjectListing listing) {
             slot->loaded_ = false;
             slot->dependencies_.clear();
             usePlaceholder(*slot);
+            if (slot.use_count() > 1) {
+                failures_.insert_or_assign(std::pair(slot->path_, slot->typeName_),
+                                           AssetFailure{slot->path_, slot->typeName_, "the file was removed", {}});
+            }
             outdated.insert(slot.get());
             return;
         }

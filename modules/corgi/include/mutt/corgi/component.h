@@ -83,6 +83,7 @@ protected:
     friend class GameObject;
     friend class Scene;
     friend class World;
+    friend struct PrefabEdits;
     friend struct SceneReader;
     friend struct SceneWriter;
 

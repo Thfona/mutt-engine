@@ -125,10 +125,58 @@ TEST_CASE("the next input that fits the action is recorded") {
                                             KeyEvent{Key::Space, true}};
     CHECK(recordedInput(events, ActionType::Vector) == "pad:RightStick");
     CHECK(recordedInput(events, ActionType::Axis) == "pad:RightStickY");
-    CHECK(recordedInput(events, ActionType::Button) == "pad:LeftTrigger");
+    // The direction of a stick presses a button.
+    CHECK(recordedInput(events, ActionType::Button) == "pad:RightStickDown");
+    CHECK(recordedInput(std::span(events).subspan(5), ActionType::Button) == "pad:LeftTrigger");
     CHECK(recordedInput(std::vector<PlatformEvent>{events.back()}, ActionType::Button) == "key:Space");
     CHECK(recordedInput(std::vector<PlatformEvent>{MouseButtonEvent{MouseButton::Right, true}}, ActionType::Button) ==
           "mouse:Right");
     CHECK_FALSE(recordedInput(std::vector<PlatformEvent>{events.back()}, ActionType::Vector));
     CHECK_FALSE(recordedInput({}, ActionType::Button));
+}
+
+TEST_CASE("input contexts are added, renamed, and removed, and the built-in ones stay") {
+    collie::Object input;
+    CHECK(contextNames(input) == Names{"default", "ui"});
+    REQUIRE(addContext(input, "vehicle").ok());
+    CHECK_FALSE(addContext(input, "vehicle").ok());
+    CHECK_FALSE(addContext(input, "ui").ok());
+    CHECK_FALSE(addContext(input, "").ok());
+    collie::Object brake;
+    brake.set("type", "button");
+    brake.set("bindings", collie::Array{"key:Space"});
+    collie::Object actions;
+    actions.set("brake", brake);
+    setActionsOf(input, "vehicle", actions);
+    REQUIRE(renameContext(input, "vehicle", "car").ok());
+    CHECK_FALSE(renameContext(input, "ui", "menu").ok());
+    CHECK(contextNames(input) == Names{"default", "ui", "car"});
+    CHECK(actionsOf(input, "car") == actions);
+    CHECK(actionsOf(input, "default").empty());
+    CHECK(vizsla::readInputSettings(input).ok());
+    CHECK_FALSE(removeContext(input, "default").ok());
+    REQUIRE(removeContext(input, "car").ok());
+    CHECK(input.empty());
+}
+
+TEST_CASE("only the actions of the UI that differ from the usual ones are written") {
+    collie::Object input;
+    collie::Object actions = actionsOf(input, "ui");
+    REQUIRE(actions.contains("uiAccept"));
+    setActionsOf(input, "ui", actions);
+    CHECK(input.empty());
+    actions.find("uiAccept")->asObject()->set("bindings", collie::Array{"key:E"});
+    setActionsOf(input, "ui", actions);
+    CHECK(input.find("contexts")->asObject()->find("ui")->asObject()->find("actions")->asObject()->size() == 1);
+    CHECK(actionsOf(input, "ui") == actions);
+    CHECK(vizsla::readInputSettings(input).ok());
+}
+
+TEST_CASE("audio groups of the project can be renamed, but not the built-in ones") {
+    collie::Object audio = *collie::parse(R"({"groups": {"music": {"volume": 0.5}, "voices": {"volume": 1}}})")->asObject();
+    REQUIRE(renameGroup(audio, "voices", "speech").ok());
+    CHECK(audio.find("groups")->asObject()->contains("speech"));
+    CHECK_FALSE(renameGroup(audio, "music", "tunes").ok());
+    CHECK_FALSE(renameGroup(audio, "speech", "effects").ok());
+    CHECK_FALSE(renameGroup(audio, "speech", "master").ok());
 }

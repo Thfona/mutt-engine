@@ -210,13 +210,14 @@ void TextFonts::closeUnused() {
     std::erase_if(sizes_, [&](const auto& entry) { return now_ - entry.second->lastUsed > secondsUntilClosed; });
 
     // The files of the default fonts can change too.
-    std::vector<std::uint64_t> used;
+    std::vector<std::uint64_t>& used = currentDefaults_;
+    used.clear();
     used.push_back(default_ ? default_->id() : 0);
     for (const auto& fallback : fallbacks_) {
         used.push_back(fallback ? fallback->id() : 0);
     }
     if (used != usedDefaults_) {
-        usedDefaults_ = std::move(used);
+        usedDefaults_ = used;
         sizes_.clear();
         ++generation_;
     }

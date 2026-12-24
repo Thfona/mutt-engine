@@ -10,12 +10,6 @@ namespace mutt::papillon {
 namespace {
 
 template <class T>
-Handle<corgi::Component> activeOn(const corgi::GameObject& object) {
-    const T* component = object.getComponent<T>();
-    return component && component->isActive() ? component->handle() : Handle<corgi::Component>();
-}
-
-template <class T>
 const T* find(const corgi::World& world, Handle<corgi::Component> handle) {
     return static_cast<const T*>(world.find(handle));
 }
@@ -70,29 +64,66 @@ static_assert(static_cast<int>(StackAlign::Stretch) == static_cast<int>(Side::Bo
 
 }  // namespace
 
-CanvasLayout::CanvasLayout(const Canvas& canvas)
-    : object_(canvas.gameObject().handle()), canvas_(canvas.handle()) {}
+RectPlace placeFor(HorizontalAnchor horizontal, VerticalAnchor vertical, RectPlace current, Vec2 parent, Vec2 center,
+                   Vec2 size) {
+    // The distances between the sides of the box and those of the parent.
+    const Sides gaps{.left = (parent.x - size.x) * 0.5f + center.x,
+                     .top = (parent.y - size.y) * 0.5f - center.y,
+                     .right = (parent.x - size.x) * 0.5f - center.x,
+                     .bottom = (parent.y - size.y) * 0.5f + center.y};
+    if (horizontal == HorizontalAnchor::Stretch) {
+        current.margins.left = gaps.left;
+        current.margins.right = gaps.right;
+    } else {
+        current.size.x = size.x;
+        current.offset.x = horizontal == HorizontalAnchor::Left    ? gaps.left
+                           : horizontal == HorizontalAnchor::Right ? gaps.right
+                                                                   : center.x;
+    }
+    if (vertical == VerticalAnchor::Stretch) {
+        current.margins.top = gaps.top;
+        current.margins.bottom = gaps.bottom;
+    } else {
+        current.size.y = size.y;
+        current.offset.y = vertical == VerticalAnchor::Top      ? gaps.top
+                           : vertical == VerticalAnchor::Bottom ? gaps.bottom
+                                                                : center.y;
+    }
+    return current;
+}
+
+CanvasLayout::CanvasLayout(const Canvas& canvas, bool alone)
+    : object_(canvas.gameObject().handle()), canvas_(canvas.handle()), alone_(alone) {}
+
+template <class T>
+Handle<corgi::Component> CanvasLayout::shownOn(const corgi::GameObject& object) const {
+    const T* component = object.getComponent<T>();
+    // On its own, only what is inside the canvas decides.
+    const bool shown = component && (alone_ ? component->enabled() && (object.active() || object.handle() == object_)
+                                            : component->isActive());
+    return shown ? component->handle() : Handle<corgi::Component>();
+}
 
 const Canvas* CanvasLayout::canvas(const corgi::World& world) const { return find<Canvas>(world, canvas_); }
 
 void CanvasLayout::add(corgi::GameObject& object, std::size_t parent) {
     const std::size_t index = nodes_.size();
     nodes_.push_back({.object = object.handle(),
-                      .rect = activeOn<UIRect>(object),
-                      .stack = activeOn<UIStack>(object),
-                      .image = activeOn<UIImage>(object),
-                      .text = activeOn<UIText>(object),
-                      .button = activeOn<UIButton>(object),
+                      .rect = shownOn<UIRect>(object),
+                      .stack = shownOn<UIStack>(object),
+                      .image = shownOn<UIImage>(object),
+                      .text = shownOn<UIText>(object),
+                      .button = shownOn<UIButton>(object),
                       .parent = parent});
     std::size_t last = none;
     for (const auto& child : object.children()) {
-        if (activeOn<Canvas>(*child)) {
+        if (shownOn<Canvas>(*child)) {
             continue;  // on its own
         }
-        if (!activeOn<UIRect>(*child)) {
+        if (!shownOn<UIRect>(*child)) {
             const bool hidesElements = child->active() && !child->isDestroyed() &&
-                                       std::ranges::any_of(child->children(), [](const auto& grandchild) {
-                                           return static_cast<bool>(activeOn<UIRect>(*grandchild));
+                                       std::ranges::any_of(child->children(), [this](const auto& grandchild) {
+                                           return static_cast<bool>(shownOn<UIRect>(*grandchild));
                                        });
             if (hidesElements) {
                 beagle::logger().writeRepeating(
@@ -178,15 +209,23 @@ void CanvasLayout::placeInStack(const corgi::World& world, const Node& node, con
     }
 }
 
+float CanvasLayout::scaleFor(const Canvas& canvas, Vec2 picture) {
+    const Vec2 reference = canvas.referenceSize();
+    return std::min(picture.x / reference.x, picture.y / reference.y);
+}
+
 void CanvasLayout::update(corgi::World& world, Vec2 picture) {
-    const Canvas* canvas = this->canvas(world);
-    if (!canvas || nodes_.empty()) {
+    if (const Canvas* canvas = this->canvas(world)) {
+        const float scale = scaleFor(*canvas, picture);
+        update(world, picture / scale, {{scale, 0}, {0, scale}, picture * 0.5f});
+    }
+}
+
+void CanvasLayout::update(corgi::World& world, Vec2 size, const Affine2& matrix) {
+    if (nodes_.empty()) {
         return;
     }
-    const Vec2 reference = canvas->referenceSize();
-    const float scale = std::min(picture.x / reference.x, picture.y / reference.y);
-
-    Inputs inputs{picture, reference};
+    Inputs inputs{size};
     for (const Node& node : nodes_) {
         // Each only increases, so the sum differs after any change.
         const auto* rect = find<UIRect>(world, node.rect);
@@ -199,7 +238,7 @@ void CanvasLayout::update(corgi::World& world, Vec2 picture) {
         for (std::size_t i = nodes_.size(); i-- > 0;) {
             measure(world, nodes_[i]);
         }
-        nodes_[0].size = picture / scale;
+        nodes_[0].size = size;
         for (const Node& node : nodes_) {
             if (const auto* stack = find<UIStack>(world, node.stack)) {
                 placeInStack(world, node, *stack);
@@ -213,7 +252,7 @@ void CanvasLayout::update(corgi::World& world, Vec2 picture) {
         }
     }
 
-    nodes_[0].matrix = {{scale, 0}, {0, scale}, picture * 0.5f};
+    nodes_[0].matrix = matrix;
     for (std::size_t i = 1; i < nodes_.size(); ++i) {
         Node& node = nodes_[i];
         const corgi::GameObject* object = world.find(node.object);
@@ -221,7 +260,7 @@ void CanvasLayout::update(corgi::World& world, Vec2 picture) {
             continue;
         }
         corgi::Transform& transform = object->transform();
-        if (transform.position() != node.center) {
+        if (!alone_ && transform.position() != node.center) {
             transform.setPosition(node.center);
         }
         node.matrix = nodes_[node.parent].matrix *

@@ -219,6 +219,7 @@ Result<void> SceneReader::changeObject(GameObject& object, const Object& data) {
         const Object& entry = *list[i].asObject();
         const Value* enabled = entry.find("enabled");
         const Value* properties = entry.find("properties");
+        it->second->prefabId_ = idIn(entry, prefabIdKey);
         it->second->enabled_ = !enabled || !enabled->asBool() || *enabled->asBool();
         pending.push_back({it->second, properties && properties->asObject() ? properties->asObject() : &noProperties});
     }

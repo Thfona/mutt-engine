@@ -4,6 +4,8 @@
 #include <cmath>
 #include <format>
 
+#include "mutt/basset/audio_settings.h"
+
 namespace mutt::shepherd {
 namespace {
 
@@ -156,6 +158,168 @@ bool isTrigger(GamepadAxis axis) { return axis == GamepadAxis::LeftTrigger || ax
 
 }  // namespace
 
+namespace {
+
+const Object* contextsOf(const Object& input) {
+    const Value* contexts = input.find("contexts");
+    return contexts ? contexts->asObject() : nullptr;
+}
+
+bool isBuiltInContext(std::string_view name) { return name == vizsla::defaultContext || name == vizsla::uiContext; }
+
+// Gives an entry another key, in the same place.
+void renameKey(Object& object, const std::string& from, const std::string& to) {
+    Object renamed;
+    for (const auto& [key, value] : object) {
+        renamed.set(key == from ? to : key, value);
+    }
+    object = std::move(renamed);
+}
+
+Object builtInUiActions() {
+    static const Object actions = [] {
+        const auto settings = vizsla::readInputSettings(Object());
+        constexpr const char* types[] = {"button", "axis", "vector"};  // in the order of ActionType
+        Object result;
+        for (const vizsla::Action& action : settings->contexts[1].actions) {
+            Array bindings;
+            for (const vizsla::Binding& binding : action.bindings) {
+                bindings.push_back(vizsla::writeBinding(binding));
+            }
+            Object entry;
+            entry.set("type", types[static_cast<std::size_t>(action.type)]);
+            entry.set("bindings", std::move(bindings));
+            result.set(action.name, std::move(entry));
+        }
+        return result;
+    }();
+    return actions;
+}
+
+}  // namespace
+
+bool isBuiltInGroup(std::string_view name) {
+    static const basset::AudioSettings settings;
+    return settings.groups.contains(name);
+}
+
+Result<void> renameGroup(Object& audio, const std::string& from, const std::string& to) {
+    Value* groups = audio.find("groups");
+    Object* all = groups ? groups->asObject() : nullptr;
+    if (!all || !all->contains(from) || isBuiltInGroup(from)) {
+        return Error(ErrorCode::InvalidArgument, std::format("\"{}\" cannot be renamed", from));
+    }
+    if (to.empty() || to == "master") {
+        return Error(ErrorCode::InvalidArgument, std::format("a group cannot be called \"{}\"", to));
+    }
+    if (to != from && (all->contains(to) || isBuiltInGroup(to))) {
+        return Error(ErrorCode::AlreadyExists, std::format("there is already a group \"{}\"", to));
+    }
+    renameKey(*all, from, to);
+    return {};
+}
+
+std::vector<std::string> contextNames(const Object& input) {
+    std::vector<std::string> names{std::string(vizsla::defaultContext), std::string(vizsla::uiContext)};
+    if (const Object* contexts = contextsOf(input)) {
+        for (const auto& [name, context] : *contexts) {
+            if (!isBuiltInContext(name)) {
+                names.push_back(name);
+            }
+        }
+    }
+    return names;
+}
+
+Result<void> addContext(Object& input, const std::string& name) {
+    const std::vector<std::string> names = contextNames(input);
+    if (name.empty()) {
+        return Error(ErrorCode::InvalidArgument, "a context needs a name");
+    }
+    if (std::ranges::find(names, name) != names.end()) {
+        return Error(ErrorCode::AlreadyExists, std::format("there is already a context \"{}\"", name));
+    }
+    Object contexts = contextsOf(input) ? *contextsOf(input) : Object();
+    Object context;
+    context.set("blocks", "bound");
+    context.set("actions", Object());
+    contexts.set(name, std::move(context));
+    input.set("contexts", std::move(contexts));
+    return {};
+}
+
+Result<void> renameContext(Object& input, const std::string& from, const std::string& to) {
+    const std::vector<std::string> names = contextNames(input);
+    if (isBuiltInContext(from) || std::ranges::find(names, from) == names.end() || to.empty()) {
+        return Error(ErrorCode::InvalidArgument, std::format("\"{}\" cannot be renamed to \"{}\"", from, to));
+    }
+    if (to != from && std::ranges::find(names, to) != names.end()) {
+        return Error(ErrorCode::AlreadyExists, std::format("there is already a context \"{}\"", to));
+    }
+    renameKey(*input.find("contexts")->asObject(), from, to);
+    return {};
+}
+
+Result<void> removeContext(Object& input, const std::string& name) {
+    if (isBuiltInContext(name)) {
+        return Error(ErrorCode::InvalidArgument, std::format("\"{}\" cannot be removed", name));
+    }
+    if (Value* contexts = input.find("contexts"); contexts && contexts->asObject()) {
+        contexts->asObject()->erase(name);
+    }
+    eraseIfEmpty(input, "contexts", [](const Value& value) { return value.asObject() && value.asObject()->empty(); });
+    return {};
+}
+
+Object actionsOf(const Object& input, const std::string& name) {
+    const Object* owner = &input;
+    if (name != vizsla::defaultContext) {
+        const Object* contexts = contextsOf(input);
+        const Value* context = contexts ? contexts->find(name) : nullptr;
+        owner = context ? context->asObject() : nullptr;
+    }
+    const Value* found = owner ? owner->find("actions") : nullptr;
+    const Object* own = found ? found->asObject() : nullptr;
+    if (name != vizsla::uiContext) {
+        return own ? *own : Object();
+    }
+    Object actions = builtInUiActions();
+    if (own) {
+        for (const auto& [action, value] : *own) {
+            actions.set(action, value);
+        }
+    }
+    return actions;
+}
+
+void setActionsOf(Object& input, const std::string& name, Object actions) {
+    if (name == vizsla::defaultContext) {
+        input.set("actions", std::move(actions));
+        return;
+    }
+    if (name == vizsla::uiContext) {
+        Object changed;
+        const Object usual = builtInUiActions();
+        for (const auto& [action, value] : actions) {
+            if (const Value* same = usual.find(action); !same || *same != value) {
+                changed.set(action, value);
+            }
+        }
+        actions = std::move(changed);
+    }
+    Object contexts = contextsOf(input) ? *contextsOf(input) : Object();
+    const Value* old = contexts.find(name);
+    Object context = old && old->asObject() ? *old->asObject() : Object();
+    context.set("actions", actions);
+    if (name == vizsla::uiContext && actions.empty()) {
+        contexts.erase(name);
+    } else {
+        contexts.set(name, std::move(context));
+    }
+    input.set("contexts", std::move(contexts));
+    eraseIfEmpty(input, "contexts", [](const Value& value) { return value.asObject() && value.asObject()->empty(); });
+}
+
 std::vector<std::string> inputNames(ActionType type) {
     std::vector<std::string> names;
     if (type == ActionType::Vector) {
@@ -179,6 +343,13 @@ std::vector<std::string> inputNames(ActionType type) {
             add("pad:", gamepadAxisName(axis));
         }
     }
+    if (type == ActionType::Button) {
+        for (const char* stick : {"LeftStick", "RightStick"}) {
+            for (const char* side : {"Up", "Down", "Left", "Right"}) {
+                add("pad:", std::string(stick) + side);
+            }
+        }
+    }
     return names;
 }
 
@@ -193,7 +364,13 @@ std::optional<std::string> recordedInput(std::span<const newfoundland::PlatformE
                 const bool left = axis->axis == GamepadAxis::LeftStickX || axis->axis == GamepadAxis::LeftStickY;
                 return left ? "pad:LeftStick" : "pad:RightStick";
             }
-            if (type == ActionType::Axis || (type == ActionType::Button && isTrigger(axis->axis))) {
+            if (type == ActionType::Button && !isTrigger(axis->axis)) {
+                const std::string name(gamepadAxisName(axis->axis));  // such as LeftStickX
+                const std::string stick = name.substr(0, name.size() - 1);
+                const bool more = axis->value > 0.0f;
+                return "pad:" + stick + (name.back() == 'X' ? (more ? "Right" : "Left") : (more ? "Up" : "Down"));
+            }
+            if (type != ActionType::Vector) {
                 return "pad:" + std::string(gamepadAxisName(axis->axis));
             }
         } else if (type == ActionType::Vector) {

@@ -54,7 +54,7 @@ A scene is drawn to a texture and compared with a stored PNG, using the toleranc
 
 Each runs in a release build with vertical sync off, after CMake has built the [asset index](labrador.md#21-asset-index). If vertical sync cannot be turned off, the benchmark fails instead of reporting a capped result. A run has 5 seconds of warm-up, then 30 seconds measured. The report gives the median, 99th percentile, and maximum frame time, with the machine and commit. From M2 the same scenes run on the low-end machine with a limit of 16.6 ms.
 
-`mutt_bench` in the release build runs both, or the one that is named: `build/release/modules/terrier/mutt_bench gameplay_1k`. It opens a window, and fails if a scene is over its limit.
+`mutt_bench` in the release build runs both, or the one that is named: `build/release/modules/terrier/mutt_bench gameplay_1k`. It opens a window, and fails if a scene is over its limit. Builds with a sanitizer leave it out, because a sanitizer has its own memory allocator, which the benchmark would have to replace to count allocations.
 
 From M1, Shepherd's own tests build a `HeadlessEditor` on top of this. It opens a project, runs commands, and compares serialized scenes without a window. It lives in `modules/shepherd/tests`, so Terrier does not depend on the editor.
 
@@ -65,7 +65,7 @@ From M1, Shepherd's own tests build a `HeadlessEditor` on top of this. It opens 
 | `tilemap_1m` | A 1,000 × 1,000 map with a moving camera | 8.3 ms |
 | `background_load` | A scene with 200 MB of images loads while another runs | No frame above 33 ms |
 
-`sprites_10k`, `gameplay_1k`, and `tilemap_1m` also fail if a frame after the warm-up [allocates memory](greyhound.md#52-m2-no-allocations-in-a-steady-frame).
+`sprites_10k`, `gameplay_1k`, and `tilemap_1m` also fail if frames after the warm-up [allocate memory](greyhound.md#52-m2-no-allocations-in-a-steady-frame) again and again. The report shows the number of allocations.
 
 Text tests need fonts with Cyrillic and Japanese characters. They use Noto Sans and Noto Sans JP, both under the SIL Open Font License. CMake downloads them by hash for tests only, because the Japanese font alone is about 4.5 MB.
 

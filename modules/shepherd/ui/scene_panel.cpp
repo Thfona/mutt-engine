@@ -140,6 +140,7 @@ void ScenePanel::toolbar(Session& session) {
         ImGui::DragFloat("Grid", &state.snap.grid, 0.01f, 0.001f, 1000.0f, "%.3f", flags);
         ImGui::DragFloat("Rotation", &state.snap.rotation, 0.5f, 0.1f, 180.0f, "%.1f deg", flags);
         ImGui::DragFloat("Scale", &state.snap.scale, 0.01f, 0.001f, 100.0f, "%.3f", flags);
+        ImGui::DragFloat("UI grid", &state.snap.canvas, 0.5f, 1.0f, 1000.0f, "%.0f", flags);
         ImGui::PopItemWidth();
         ImGui::EndPopup();
     }
@@ -153,43 +154,232 @@ void ScenePanel::toolbar(Session& session) {
         ImGui::MenuItem("Collider outlines", nullptr, &state.showColliders);
         ImGui::EndPopup();
     }
+    if (canvas_) {
+        canvasToolbar(session);
+    }
+}
+
+// --- Canvases ---
+
+GameSize ScenePanel::canvasShape(const Session& session) const {
+    const std::vector<GameSize> shapes = canvasShapes(session.windowShape());
+    const auto chosen = std::ranges::find(shapes, canvasShape_, &GameSize::name);
+    return chosen == shapes.end() ? shapes.front() : *chosen;
+}
+
+void ScenePanel::chooseCanvas(Session& session) {
+    const corgi::GameObject* canvas =
+        session.painting.on ? nullptr : canvasOf(session.objects(), session.selection);
+    const Id64 id = canvas ? canvas->fileId() : Id64{};
+    if (!session.drag) {
+        canvas_ = canvas ? previewCanvas(session.objects(), id, canvasShape(session)) : std::nullopt;
+    } else if (canvas_) {
+        // The canvas shows what the drag changes.
+        canvas_ = previewCanvas(session.objects(), canvasId_, canvasShape(session));
+    }
+    if (canvas_ && id && id != canvasId_) {
+        canvasId_ = id;
+        const float shape = static_cast<float>(size_.width) / static_cast<float>(std::max(size_.height, 1));
+        canvasPosition_ = {};
+        canvasHeight_ = std::max({canvas_->size.y, canvas_->size.x / shape, 1.0f}) * 1.1f;
+    } else if (!canvas_) {
+        canvasId_ = {};
+    }
+}
+
+void ScenePanel::canvasToolbar(Session& session) {
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 11.0f);
+    const GameSize chosen = canvasShape(session);
+    if (beginCombo("##shape", chosen.name.c_str())) {
+        for (const GameSize& shape : canvasShapes(session.windowShape())) {
+            if (ImGui::Selectable(shape.name.c_str(), shape.name == chosen.name)) {
+                canvasShape_ = shape.name;
+            }
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::SetItemTooltip("The window that the layout is shown for");
+    ImGui::SameLine();
+    std::vector<Id64> elements = session.selection.existing(session.objects());
+    std::erase_if(elements, [&](Id64 id) {
+        const auto* element = elementOf(session.objects(), *canvas_, id);
+        return !element || element->parent == papillon::CanvasPreview::none;
+    });
+    ImGui::BeginDisabled(elements.empty() || !session.canEdit());
+    if (ImGui::Button("Anchors")) {
+        ImGui::OpenPopup("Anchors");
+    }
+    ImGui::EndDisabled();
+    if (ImGui::BeginPopup("Anchors")) {
+        const auto* rect = elements.empty() ? nullptr
+                                            : session.objects().find(elements.back())->getComponent<papillon::UIRect>();
+        static constexpr std::array columns{"left", "center", "right", "stretch"};
+        static constexpr std::array rows{"top", "center", "bottom", "stretch"};
+        const float side = ImGui::GetFrameHeight() * 1.3f;
+        ImDrawList& list = *ImGui::GetWindowDrawList();
+        for (int y = 0; y < 4; ++y) {
+            for (int x = 0; x < 4; ++x) {
+                const auto horizontal = static_cast<papillon::HorizontalAnchor>(x);
+                const auto vertical = static_cast<papillon::VerticalAnchor>(y);
+                const std::string name = std::string(rows[static_cast<std::size_t>(y)]) + " " +
+                                         columns[static_cast<std::size_t>(x)];
+                if (x > 0) {
+                    ImGui::SameLine(0.0f, 2.0f);
+                }
+                const bool on = rect && rect->horizontal() == horizontal && rect->vertical() == vertical;
+                if (toggle(("##" + name).c_str(), on, name.c_str(), {side, side}) && !elements.empty()) {
+                    session.finishChange();
+                    session.notices().check(setAnchors(session.document(), *canvas_, elements, horizontal, vertical));
+                }
+                // A small picture of an element in its parent.
+                const ImVec2 low = ImGui::GetItemRectMin();
+                const float edge = side * 0.2f;
+                const float room = side - 2.0f * edge;
+                const auto along = [&](int anchor) {
+                    const float length = anchor == 3 ? room : room * 0.4f;
+                    return std::pair{edge + (anchor == 1 ? (room - length) * 0.5f : anchor == 2 ? room - length : 0.0f),
+                                     length};
+                };
+                const auto [left, width] = along(x);
+                const auto [top, height] = along(y);
+                list.AddRect({low.x + edge * 0.6f, low.y + edge * 0.6f},
+                             {low.x + side - edge * 0.6f, low.y + side - edge * 0.6f}, IM_COL32(200, 205, 215, 110));
+                list.AddRectFilled({low.x + left, low.y + top}, {low.x + left + width, low.y + top + height},
+                                   Colors::active);
+            }
+        }
+        ImGui::EndPopup();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Back to world")) {
+        session.finishChange();
+        session.selection.clear();
+    }
+    ImGui::SetItemTooltip("Clears the selection. Selecting something on a canvas shows it again");
+}
+
+void ScenePanel::drawCanvasOverlay(Session& session, ImDrawList& list) {
+    using Element = papillon::CanvasPreview::Element;
+    const SceneObjects& scene = session.objects();
+    const auto quad = [&](const Element& element, ImU32 color, float line) {
+        const Rect box = element.box();
+        const auto at = [&](float x, float y) { return toWindow(element.matrix.transformPoint({x, y})); };
+        list.AddQuad(at(box.x, box.y), at(box.max().x, box.y), at(box.max().x, box.max().y), at(box.x, box.max().y), color,
+                     line);
+    };
+    for (std::size_t i = canvas_->elements.size(); i-- > 0;) {
+        quad(canvas_->elements[i], i == 0 ? IM_COL32(255, 255, 255, 170) : IM_COL32(200, 205, 215, 50), i == 0 ? 1.5f : 1.0f);
+    }
+    for (const Id64 id : session.selection.existing(scene)) {
+        if (const Element* element = elementOf(scene, *canvas_, id)) {
+            quad(*element, Colors::selection, 2.0f);
+            for (const AnchorLine& line : anchorLines(scene, *canvas_, id)) {
+                list.AddLine(toWindow(line.from), toWindow(line.to), Colors::bounds, 1.5f);
+                list.AddCircleFilled(toWindow(line.to), ImGui::GetFontSize() * 0.2f, Colors::bounds);
+            }
+        }
+    }
+    if (session.tool != TransformTool::Scale || session.game()) {
+        return;
+    }
+    const auto selected = session.selection.existing(scene);
+    const Element* element = selected.empty() ? nullptr : elementOf(scene, *canvas_, selected.back());
+    if (!element || element->parent == papillon::CanvasPreview::none) {
+        return;
+    }
+    const auto hovered = session.drag || mouse_ != Mouse::None || !ImGui::IsItemHovered()
+                             ? std::nullopt : sideAt(*element, handleSize(), toWorld(ImGui::GetMousePos()));
+    const AreaHandle side = hovered.value_or(AreaHandle{});
+    const float half = ImGui::GetFontSize() * 0.25f;
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            if (x != 0 || y != 0) {
+                const ImVec2 at = toWindow(element->matrix.transformPoint(
+                    {element->size.x * 0.5f * static_cast<float>(x), element->size.y * 0.5f * static_cast<float>(y)}));
+                list.AddRectFilled({at.x - half, at.y - half}, {at.x + half, at.y + half},
+                                   hovered && side == AreaHandle{x, y} ? Colors::active : Colors::both);
+            }
+        }
+    }
+}
+
+std::vector<Id64> ScenePanel::objectsUnder(const Session& session, ImVec2 position) const {
+    if (canvas_) {
+        return elementsAt(session.objects(), *canvas_, toWorld(position));
+    }
+    PickOptions options;
+    if (session.state.showIcons) {
+        options.iconRadius = ImGui::GetFontSize() * 0.9f * unitsPerPoint();
+    }
+    return objectsAt(session.objects(), toWorld(position), options);
+}
+
+std::unique_ptr<HandleDrag> ScenePanel::grabHandle(Session& session, Vec2 pointer) const {
+    // The objects of a running game are only looked at here.
+    if (session.game() || session.drag) {
+        return nullptr;
+    }
+    Document& document = session.document();
+    const Selection& selection = session.selection;
+    if (canvas_ && session.tool == TransformTool::Scale) {
+        const auto side = canvasFrame(document, *canvas_, selection, session.tool)
+                              ? sideAt(*elementOf(document, *canvas_, selection.existing(document).back()), handleSize(), pointer)
+                              : std::nullopt;
+        return side ? CanvasDrag::withSide(document, *canvas_, selection, *side, pointer) : nullptr;
+    }
+    const auto frame = canvas_ ? canvasFrame(document, *canvas_, selection, session.tool)
+                               : handleFrame(document, selection, session.tool, session.state.axes);
+    const auto handle = frame ? handleAt(*frame, handleSize(), session.tool, pointer) : TransformHandle::None;
+    if (handle != TransformHandle::None) {
+        if (canvas_) {
+            return CanvasDrag::withTool(document, *canvas_, selection, session.tool, handle, pointer);
+        }
+        return std::make_unique<TransformDrag>(document, selection, session.tool, handle, session.state.axes,
+                                               handleSize(), pointer);
+    }
+    if (const auto* camera = canvas_ ? nullptr : cameraWithBounds(session)) {
+        if (const auto side = areaHandleAt(camera->bounds(), handleSize(), pointer)) {
+            return std::make_unique<BoundsDrag>(document, *camera, *side, pointer);
+        }
+    }
+    return nullptr;
 }
 
 void ScenePanel::navigate(Session& session, bool hovered) {
-    ProjectState& state = session.state;
+    Vec2& position = viewPosition(session);
+    float& height = viewHeight(session);
     const ImGuiIO& io = ImGui::GetIO();
     if (hovered && io.MouseWheel != 0.0f) {
         // The point under the pointer stays where it is.
         const Vec2 before = toWorld(io.MousePos);
-        state.viewHeight = std::clamp(state.viewHeight * std::pow(0.85f, io.MouseWheel), smallestHeight, largestHeight);
-        view_.height = state.viewHeight;
-        state.viewPosition += before - toWorld(io.MousePos);
-        view_.position = state.viewPosition;
+        height = std::clamp(height * std::pow(0.85f, io.MouseWheel), smallestHeight, largestHeight);
+        view_.height = height;
+        position += before - toWorld(io.MousePos);
+        view_.position = position;
     }
     if (std::exchange(session.frameSelection, false)) {
-        const auto bounds = boundsOf(session.objects(), session.selection.ids());
+        const auto bounds = canvas_ ? boundsOnCanvas(session.objects(), *canvas_, session.selection)
+                                    : boundsOf(session.objects(), session.selection.ids());
         if (bounds) {
             const float shape = static_cast<float>(size_.width) / static_cast<float>(std::max(size_.height, 1));
-            const float height = std::max({bounds->height, bounds->width / shape, 1.0f}) * 1.4f;
-            state.viewHeight = std::clamp(height, smallestHeight, largestHeight);
-            state.viewPosition = bounds->center();
-            view_ = {.position = state.viewPosition, .height = state.viewHeight};
+            const float wanted = std::max({bounds->height, bounds->width / shape, 1.0f}) * 1.4f;
+            height = std::clamp(wanted, smallestHeight, largestHeight);
+            position = bounds->center();
+            view_ = {.position = position, .height = height};
         }
     }
 }
 
 void ScenePanel::click(Session& session, ImVec2 position) {
-    const float radius = ImGui::GetFontSize() * 0.9f * unitsPerPoint();
-    PickOptions options;
-    if (session.state.showIcons) {
-        options.iconRadius = radius;
-    }
-    const std::vector<Id64> objects = objectsAt(session.objects(), toWorld(position), options);
+    const std::vector<Id64> objects = objectsUnder(session, position);
     Selection& selection = session.selection;
     if (ImGui::GetIO().KeyShift) {
         if (!objects.empty()) {
             selection.toggle(objects.front());
         }
+    } else if (objects.empty() && canvas_) {
+        selection.set({canvasId_});  // so that the canvas stays
     } else if (objects.empty()) {
         selection.clear();
     } else {
@@ -213,19 +403,10 @@ void ScenePanel::useMouse(Session& session) {
             mouse_ = beginStroke(session, pointer) ? Mouse::Paint : Mouse::None;
         } else {
             mouse_ = Mouse::Click;
-            const auto frame = handleFrame(document, session.selection, session.tool, session.state.axes);
-            // The objects of a running game are only looked at here.
-            const auto handle = frame && !session.game() ? handleAt(*frame, handleSize(), session.tool, pointer) : TransformHandle::None;
             session.finishChange();
-            if (handle != TransformHandle::None && !session.drag) {
-                session.drag = std::make_unique<TransformDrag>(session.document(), session.selection, session.tool,
-                                                               handle, session.state.axes, handleSize(), pointer);
+            if (auto drag = grabHandle(session, pointer)) {
+                session.drag = std::move(drag);
                 mouse_ = Mouse::Handle;
-            } else if (const auto* camera = session.drag ? nullptr : cameraWithBounds(session)) {
-                if (const auto side = areaHandleAt(camera->bounds(), handleSize(), pointer)) {
-                    session.drag = std::make_unique<BoundsDrag>(session.document(), *camera, *side, pointer);
-                    mouse_ = Mouse::Handle;
-                }
             }
         }
     }
@@ -255,15 +436,11 @@ void ScenePanel::useMouse(Session& session) {
     }
     if (ImGui::IsItemActive()) {
         if (mouse_ == Mouse::Pan) {
-            session.state.viewPosition += Vec2{-io.MouseDelta.x, io.MouseDelta.y} * unitsPerPoint();
+            viewPosition(session) += Vec2{-io.MouseDelta.x, io.MouseDelta.y} * unitsPerPoint();
         } else if (mouse_ == Mouse::Click &&
                    distance(fromGui(io.MousePos), fromGui(pressedAt_)) > io.MouseDragThreshold) {
-            PickOptions options;
-            if (session.state.showIcons) {
-                options.iconRadius = ImGui::GetFontSize() * 0.9f * unitsPerPoint();
-            }
             // Boxes start in an empty area.
-            mouse_ = objectsAt(document, toWorld(pressedAt_), options).empty() ? Mouse::Box : Mouse::None;
+            mouse_ = objectsUnder(session, pressedAt_).empty() ? Mouse::Box : Mouse::None;
         }
         return;
     }
@@ -281,10 +458,14 @@ void ScenePanel::useMouse(Session& session) {
         if (session.state.showIcons) {
             options.iconRadius = 0.0f;
         }
-        std::vector<Id64> inside = objectsIn(document, rectBetween(toWorld(pressedAt_), pointer), options);
+        const Rect area = rectBetween(toWorld(pressedAt_), pointer);
+        std::vector<Id64> inside = canvas_ ? elementsIn(document, *canvas_, area) : objectsIn(document, area, options);
         std::ranges::reverse(inside);  // the one in front is the most recent
         if (!io.KeyShift) {
             session.selection.clear();
+            if (canvas_ && inside.empty()) {
+                session.selection.add(canvasId_);
+            }
         }
         for (const Id64 id : inside) {
             session.selection.add(id);
@@ -370,8 +551,9 @@ void ScenePanel::drawPainting(Session& session, const TextureLookup& textures, I
 }
 
 void ScenePanel::drawHandles(Session& session, ImDrawList& list) {
-    const auto frame = handleFrame(session.objects(), session.selection, session.tool, session.state.axes);
-    if (!frame || session.tool == TransformTool::Select || session.painting.on || session.game()) {
+    const auto frame = canvas_ ? canvasFrame(session.objects(), *canvas_, session.selection, session.tool)
+                               : handleFrame(session.objects(), session.selection, session.tool, session.state.axes);
+    if (!frame || (canvas_ && session.tool == TransformTool::Scale) || session.tool == TransformTool::Select || session.painting.on || session.game()) {
         return;
     }
     const HandleSize size = handleSize();
@@ -444,6 +626,12 @@ void ScenePanel::drawBounds(const Session& session, ImDrawList& list) {
 }
 
 void ScenePanel::drawOverlay(Session& session, ImDrawList& list) {
+    if (canvas_) {
+        drawCanvasOverlay(session, list);
+        drawHandles(session, list);
+        drawBox(list);
+        return;
+    }
     const SceneObjects& document = session.objects();
     const float unit = ImGui::GetFontSize();
     const std::vector<Id64> selected = session.selection.existing(document);
@@ -498,6 +686,10 @@ void ScenePanel::drawOverlay(Session& session, ImDrawList& list) {
     }
     drawBounds(session, list);
     drawHandles(session, list);
+    drawBox(list);
+}
+
+void ScenePanel::drawBox(ImDrawList& list) const {
     if (mouse_ == Mouse::Box) {
         const ImVec2 mouse = ImGui::GetMousePos();
         const ImVec2 low{std::min(pressedAt_.x, mouse.x), std::min(pressedAt_.y, mouse.y)};
@@ -512,6 +704,7 @@ void ScenePanel::draw(Session& session, const TextureLookup& textures) {
     visible_ = ImGui::Begin("Scene", nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar();
     if (visible_) {
+        chooseCanvas(session);
         toolbar(session);
         const ImVec2 area = ImGui::GetContentRegionAvail();
         visible_ = area.x >= 1.0f && area.y >= 1.0f;
@@ -520,11 +713,11 @@ void ScenePanel::draw(Session& session, const TextureLookup& textures) {
             resize({std::max(1, static_cast<int>(area.x * pixelsPerPoint_)),
                     std::max(1, static_cast<int>(area.y * pixelsPerPoint_))});
             origin_ = ImGui::GetCursorScreenPos();
-            view_ = {.position = session.state.viewPosition, .height = session.state.viewHeight};
+            view_ = {.position = viewPosition(session), .height = viewHeight(session)};
             ImGui::InvisibleButton("View", area, ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonMiddle);
             if (ImGui::BeginDragDropTarget()) {
                 const std::vector<std::string> paths = draggedPaths(ImGui::GetDragDropPayload());
-                if (session.canEdit() && std::ranges::any_of(paths, [&](const std::string& path) {
+                if (session.canEdit() && !canvas_ && std::ranges::any_of(paths, [&](const std::string& path) {
                         return canBePlaced(session.document(), path);
                     }) && ImGui::AcceptDragDropPayload(draggedAssets)) {
                     session.later([&session, paths, position = toWorld(ImGui::GetMousePos())] {
@@ -535,7 +728,7 @@ void ScenePanel::draw(Session& session, const TextureLookup& textures) {
             }
             navigate(session, ImGui::IsItemHovered() || ImGui::IsItemActive());
             useMouse(session);
-            view_.position = session.state.viewPosition;
+            view_.position = viewPosition(session);
             ImDrawList& list = *ImGui::GetWindowDrawList();
             const ImVec2 end{origin_.x + area.x, origin_.y + area.y};
             list.PushClipRect(origin_, end, true);
@@ -555,6 +748,30 @@ void ScenePanel::draw(Session& session, const TextureLookup& textures) {
     ImGui::End();
 }
 
+Result<void> ScenePanel::drawGrid(dalmatian::Renderer2D& renderer, const dalmatian::RenderTarget& target,
+                                  float step) const {
+    // Lines that would be too close together are left out.
+    step = std::max(step, 1e-3f);
+    for (int i = 0; step / unitsPerPoint() < 12.0f; ++i) {
+        step *= i % 2 == 0 ? 2.0f : 5.0f;
+    }
+    const Rect area = view_.bounds(size_);
+    std::vector<beagle::DebugDraw::Line> lines;
+    const auto colorOf = [](double number) {
+        const bool strong = std::fmod(number, 10.0) == 0.0;
+        return number == 0.0 ? Color{1, 1, 1, 0.35f} : Color{1, 1, 1, strong ? 0.13f : 0.05f};
+    };
+    for (double i = std::ceil(area.x / step); i * step <= area.max().x; ++i) {
+        const auto x = static_cast<float>(i * step);
+        lines.push_back({{x, area.y}, {x, area.max().y}, colorOf(i)});
+    }
+    for (double i = std::ceil(area.y / step); i * step <= area.max().y; ++i) {
+        const auto y = static_cast<float>(i * step);
+        lines.push_back({{area.x, y}, {area.max().x, y}, colorOf(i)});
+    }
+    return renderer.drawLines(lines, view_, target);
+}
+
 Result<void> ScenePanel::render(Session& session) {
     if (!visible_ || texture_ == dalmatian::TextureId::None) {
         return {};
@@ -565,26 +782,13 @@ Result<void> ScenePanel::render(Session& session) {
     const dalmatian::RenderTarget target{texture_, size_, dalmatian::TextureFormat::Rgba8};
     MUTT_TRY(renderer.draw(dalmatian::RenderList(), view_, target, Color{0.18f, 0.19f, 0.22f, 1.0f}));
     if (session.state.showGrid) {
-        // Lines that would be too close together are left out.
-        float step = std::max(session.state.snap.grid, 1e-3f);
-        for (int i = 0; step / unitsPerPoint() < 12.0f; ++i) {
-            step *= i % 2 == 0 ? 2.0f : 5.0f;
-        }
-        const Rect area = view_.bounds(size_);
-        std::vector<beagle::DebugDraw::Line> lines;
-        const auto colorOf = [](double number) {
-            const bool strong = std::fmod(number, 10.0) == 0.0;
-            return number == 0.0 ? Color{1, 1, 1, 0.35f} : Color{1, 1, 1, strong ? 0.13f : 0.05f};
-        };
-        for (double i = std::ceil(area.x / step); i * step <= area.max().x; ++i) {
-            const auto x = static_cast<float>(i * step);
-            lines.push_back({{x, area.y}, {x, area.max().y}, colorOf(i)});
-        }
-        for (double i = std::ceil(area.y / step); i * step <= area.max().y; ++i) {
-            const auto y = static_cast<float>(i * step);
-            lines.push_back({{area.x, y}, {area.max().x, y}, colorOf(i)});
-        }
-        MUTT_TRY(renderer.drawLines(lines, view_, target));
+        MUTT_TRY(drawGrid(renderer, target, canvas_ ? session.state.snap.canvas : session.state.snap.grid));
+    }
+    if (canvas_) {
+        const corgi::GameObject* canvas = session.objects().find(canvasId_);
+        return canvas ? world.service<papillon::UiService>()->drawPreview(
+                            canvas->handle(), pictureFor(session.objects(), canvasShape(session)), view_, target)
+                      : Result<void>();
     }
     MUTT_TRY(rendering.draw(view_, target, std::nullopt, 1.0f));
     if (session.state.showColliders) {

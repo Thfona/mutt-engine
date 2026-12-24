@@ -5,81 +5,234 @@
 #include "mutt/basenji/assert.h"
 #include "mutt/beagle/log.h"
 #include "mutt/boxer/physics_service.h"
+#include "mutt/corgi/prefab_edit.h"
 #include "mutt/dalmatian/camera.h"
 #include "mutt/dalmatian/rendering_service.h"
 #include "mutt/husky/script_service.h"
+#include "mutt/shepherd/recovery.h"
 
 namespace mutt::shepherd {
 
 Document::Document(Engine& engine, HistoryLimits limits)
     : SceneObjects(engine.createWorld(corgi::WorldMode::Edit)), engine_(engine), history_(limits) {
     history_.clear();
+    pages_.emplace_back();
 }
 
 void Document::replaced(std::string path) {
-    path_ = std::move(path);
+    show(0);
+    pages_.resize(1);
+    pages_.front().path = std::move(path);
     history_.clear();
+    ++revision_;
+}
+
+void Document::show(std::size_t index) {
+    if (index != shown_) {
+        pages_[shown_].world = exchange(std::move(pages_[index].world));
+        shown_ = index;
+        ++revision_;
+    }
 }
 
 void Document::create() {
     MUTT_ASSERT_MSG(!editing_, "a command is still open");
+    show(0);
     const auto result = world().loadSceneText(R"({"format": "mutt.scene", "version": 2, "objects": []})", "");
     MUTT_ASSERT_MSG(result.ok(), "an empty scene could not be loaded");
     scene().createObject("Camera")->addComponent<dalmatian::Camera>();
     replaced("");
-    remember("");
+    remember(pages_.front(), "");
 }
 
 Result<void> Document::open(const std::string& path) {
     MUTT_ASSERT_MSG(!editing_, "a command is still open");
     // Read directly, because the asset manager could still have an older version.
     MUTT_TRY_ASSIGN(std::string text, engine_.assets().readText(path));
-    MUTT_TRY(world().loadSceneText(text, path));
+    MUTT_TRY(worldOf(pages_.front()).loadSceneText(text, path));
     if (const auto version = collie::versionOf(text); version && *version < corgi::sceneVersion) {
         MUTT_LOG_INFO("shepherd",
                       "{} was saved by an older version of the engine. It was converted, and the file changes when you save it",
                       path);
     }
     replaced(path);
-    remember(std::move(text));
+    remember(pages_.front(), std::move(text));
     return {};
 }
 
-void Document::remember(std::string text) {
-    fileText_ = std::move(text);
-    fileStamp_.reset();
-    if (const auto file = filePath(path_)) {
-        fileStamp_ = engine_.assets().files().stamp(*file);
-    }
+Result<void> Document::reload() {
+    const std::string path = pages_[shown_].path;
+    return isPrefab() ? discardPrefab() : open(path);
 }
 
-bool Document::isChangedOnDisk() {
-    const auto file = filePath(path_);
+Result<std::string> Document::text() const {
+    return isPrefab() ? corgi::writePrefab(scene()) : corgi::writeScene(scene());
+}
+
+// --- Prefabs ---
+
+Result<void> Document::loadPrefab(Page& page, corgi::World& target) {
+    MUTT_TRY_ASSIGN(std::string text, engine_.assets().readText(page.path));
+    MUTT_TRY(target.loadPrefabText(text, page.path));
+    remember(page, std::move(text));
+    ++revision_;
+    return {};
+}
+
+Result<void> Document::openPrefab(const std::string& path) {
+    MUTT_ASSERT_MSG(!editing_, "a command is still open");
+    if (const auto open = std::ranges::find(pages_, path, &Page::path); open != pages_.end()) {
+        return showPage(open->id);
+    }
+    Page page{.id = lastPage_ + 1, .path = path, .world = engine_.createWorld(corgi::WorldMode::Edit)};
+    MUTT_TRY(filePath(path));
+    MUTT_TRY(loadPrefab(page, *page.world));
+    ++lastPage_;
+    pages_.push_back(std::move(page));
+    show(pages_.size() - 1);
+    return {};
+}
+
+Result<void> Document::closePrefab() {
+    MUTT_ASSERT_MSG(!editing_, "a command is still open");
+    show(0);
+    return {};
+}
+
+Result<void> Document::discardPrefab() {
+    MUTT_ASSERT_MSG(!editing_ && isPrefab(), "no prefab is open");
+    MUTT_TRY(loadPrefab(pages_[shown_], world()));
+    history_.forget(page());
+    return {};
+}
+
+Result<void> Document::showPage(int id) {
+    const auto found = std::ranges::find(pages_, id, &Page::id);
+    MUTT_ASSERT_MSG(found != pages_.end(), "a command belongs to a file that is not open");
+    if (id != 0 && id != page() && !history_.isChanged(id) && !isUpToDate(*found)) {
+        // Nothing is lost, but the commands do not fit any more.
+        MUTT_TRY(loadPrefab(*found, worldOf(*found)));
+        history_.forget(id);
+    }
+    show(static_cast<std::size_t>(found - pages_.begin()));
+    return {};
+}
+
+std::vector<std::string> Document::unsavedPaths() const {
+    std::vector<std::string> result;
+    for (const Page& page : pages_) {
+        if (history_.isChanged(page.id)) {
+            result.push_back(page.path);
+        }
+    }
+    return result;
+}
+
+std::optional<std::string> Document::openText(const std::string& path) const {
+    const auto page = std::ranges::find(pages_, path, &Page::path);
+    if (page == pages_.end()) {
+        return std::nullopt;
+    }
+    const corgi::Scene& content = worldOf(*page).scene();
+    auto text = page->id == 0 ? corgi::writeScene(content) : corgi::writePrefab(content);
+    return text ? std::optional(std::move(text).value()) : std::nullopt;
+}
+
+void Document::updateInstances() {
+    corgi::Scene& scene = worldOf(pages_.front()).scene();
+    if (!corgi::hasOutdatedInstances(scene)) {
+        return;
+    }
+    const auto update = [&]() -> Result<void> {
+        MUTT_TRY_ASSIGN(const std::vector<corgi::ObjectChange> changes, corgi::changesToUpdate(scene));
+        MUTT_TRY(corgi::applyChanges(scene, changes));
+        corgi::clearDeadReferences(scene);
+        return {};
+    };
+    if (const auto result = update(); !result) {
+        MUTT_LOG_ERROR("shepherd", "the instances of a prefab could not be updated: {}", result.error().text());
+    }
+    ++revision_;
+}
+
+// --- Files ---
+
+void Document::remember(Page& page, std::string text) {
+    page.fileText = std::move(text);
+    // The first check reads the file. Another program could change it so soon that its time stays the same.
+    page.fileStamp.reset();
+}
+
+bool Document::isChangedOnDisk() { return !isUpToDate(pages_[shown_]); }
+
+bool Document::isUpToDate(Page& page) {
+    const auto file = filePath(page.path);
     const auto stamp = file ? engine_.assets().files().stamp(*file) : std::nullopt;
     // A file that is gone is not a new version. The open scene can still be saved.
-    if (!stamp || stamp == fileStamp_) {
-        return false;
+    if (!stamp || stamp == page.fileStamp) {
+        return true;
     }
     const auto text = engine_.assets().files().readText(*file);
-    if (!text || *text != fileText_) {
-        return text.ok();
+    if (!text || *text != page.fileText) {
+        return !text.ok();
     }
-    fileStamp_ = stamp;
-    return false;
+    page.fileStamp = stamp;
+    return true;
 }
 
 void Document::keepOpenVersion() {
-    if (const auto file = filePath(path_)) {
+    rememberFile(pages_[shown_]);
+    history_.markUnsaved(page());
+}
+
+void Document::rememberFile(Page& page) {
+    if (const auto file = filePath(page.path)) {
         if (auto text = engine_.assets().files().readText(*file)) {
-            remember(std::move(text).value());
+            remember(page, std::move(text).value());
         }
     }
-    history_.markUnsaved();
+}
+
+Result<void> Document::recover(const RecoveryCopy& copy) {
+    MUTT_ASSERT_MSG(!editing_, "a command is still open");
+    const auto isPrefabPath = [](const std::string& path) { return path.ends_with(".prefab"); };
+    Result<void> result;
+    const auto failed = [&](const std::string& path, const Error& error) {
+        result = Error(error.code(), (path.empty() ? "the new scene" : path) + " could not be recovered: " + error.text());
+    };
+    const auto scene = std::ranges::find_if(copy.files, [&](const auto& file) { return !isPrefabPath(file.path); });
+    if (scene == copy.files.end()) {
+        if (const auto opened = copy.scene.empty() ? Result<void>() : open(copy.scene); !opened) {
+            failed(copy.scene, opened.error());
+        }
+    } else if (const auto loaded = worldOf(pages_.front()).loadSceneText(scene->text, scene->path); loaded) {
+        replaced(scene->path);
+        rememberFile(pages_.front());
+        history_.markUnsaved(0);
+    } else {
+        failed(scene->path, loaded.error());
+    }
+    for (const RecoveryCopy::File& file : copy.files) {
+        if (!isPrefabPath(file.path)) {
+            continue;
+        }
+        Page page{.id = lastPage_ + 1, .path = file.path, .world = engine_.createWorld(corgi::WorldMode::Edit)};
+        if (const auto loaded = page.world->loadPrefabText(file.text, file.path); !loaded) {
+            failed(file.path, loaded.error());
+            continue;
+        }
+        rememberFile(page);
+        ++lastPage_;
+        history_.markUnsaved(page.id);
+        pages_.push_back(std::move(page));
+    }
+    return result;
 }
 
 Result<std::string> Document::filePath(const std::string& path) const {
     constexpr std::string_view root = "res://";
-    if (!path.starts_with(root) || !path.ends_with(".scene") || path.find("..") != std::string::npos ||
+    const bool isKnown = path.ends_with(".scene") || path.ends_with(".prefab");
+    if (!path.starts_with(root) || !isKnown || path.find("..") != std::string::npos ||
         path.find('\\') != std::string::npos) {
         return Error(ErrorCode::InvalidArgument,
                      "\"" + path + "\" is not the path of a scene, such as res://scenes/main.scene");
@@ -88,26 +241,40 @@ Result<std::string> Document::filePath(const std::string& path) const {
 }
 
 Result<void> Document::save() {
-    return saveAs(path_);
+    return saveAs(std::string(path()));
 }
 
 Result<void> Document::saveAs(const std::string& path) {
     MUTT_ASSERT_MSG(!editing_, "a command is still open");
+    if (path.ends_with(".prefab") != isPrefab() || (isPrefab() && path != this->path())) {
+        return Error(ErrorCode::InvalidArgument, "a prefab cannot be saved under another name");
+    }
     MUTT_TRY_ASSIGN(const std::string file, filePath(path));
     renameLayers();
     MUTT_TRY_ASSIGN(std::string content, text());
     const auto& files = engine_.assets().files();
     MUTT_TRY(files.createFolder(file.substr(0, file.rfind('/'))));
     MUTT_TRY(files.writeAtomic(file, std::string_view(content)));
-    path_ = path;
-    remember(std::move(content));
-    history_.markSaved();
+    Page& current = pages_[shown_];
+    current.path = path;
+    remember(current, std::move(content));
+    history_.markSaved(current.id);
+    if (isPrefab()) {
+        const labrador::FileChanges changes = engine_.assets().refresh();
+        if (listener_) {
+            listener_(changes);
+        }
+        updateInstances();
+    }
     return {};
 }
 
 void Document::reloadScripts(std::span<const std::string> paths) {
     MUTT_ASSERT_MSG(!editing_, "a command is still open");
-    world().service<husky::ScriptService>()->reload(paths);
+    for (const Page& page : pages_) {
+        worldOf(page).service<husky::ScriptService>()->reload(paths);
+    }
+    ++revision_;
 }
 
 void Document::renameLayers() {
@@ -211,6 +378,15 @@ Result<void> Document::applyFiles(const Command& command, bool forward) {
             std::swap(text.before, text.after);
         }
     }
+    constexpr std::string_view root = "res://";
+    const auto pageOf = [&](const TextPatch& text) {
+        return std::ranges::find(pages_, std::string(root) + text.path, &Page::path);
+    };
+    for (const TextPatch& text : texts) {
+        if (const auto page = pageOf(text); page != pages_.end() && page->id != 0 && history_.isChanged(page->id)) {
+            return Error(ErrorCode::Unavailable, page->path + " has unsaved changes. Save or discard them first");
+        }
+    }
     bool newSettings = false;
     const auto run = [&]() -> Result<void> {
         const auto moveAll = [&]() -> Result<void> {
@@ -246,26 +422,35 @@ Result<void> Document::applyFiles(const Command& command, bool forward) {
         return result;
     }
 
-    constexpr std::string_view root = "res://";
     for (const FileMove& move : moves) {
         const std::string from = std::string(root) + move.from;
-        if (path_ == from || path_.starts_with(from + "/")) {
-            path_ = std::string(root) + move.to + path_.substr(from.size());
+        for (Page& page : pages_) {
+            if (page.path == from || page.path.starts_with(from + "/")) {
+                page.path = std::string(root) + move.to + page.path.substr(from.size());
+            }
         }
     }
-    for (const TextPatch& text : texts) {
-        if (std::string(root) + text.path == path_) {
-            remember(text.after);
-        }
-    }
+    ++revision_;
     if (newSettings) {
         if (const auto settings =
                 dalmatian::readRenderingSettings(engine_.registry(), engine_.project().section("rendering"),
                                                  &engine_.assets())) {
-            world().service<dalmatian::RenderingService>()->setSettings(*settings);
+            for (const Page& page : pages_) {
+                worldOf(page).service<dalmatian::RenderingService>()->setSettings(*settings);
+            }
         }
     }
     const labrador::FileChanges changes = engine_.assets().refresh();
+    for (const TextPatch& text : texts) {
+        const auto page = pageOf(text);
+        if (page != pages_.end() && page->id == 0) {
+            remember(*page, text.after);
+        } else if (page != pages_.end()) {
+            if (const auto loaded = loadPrefab(*page, worldOf(*page)); !loaded) {
+                MUTT_LOG_ERROR("shepherd", "{}", loaded.error().text());
+            }
+        }
+    }
     if (listener_) {
         listener_(changes);
     }
@@ -273,7 +458,7 @@ Result<void> Document::applyFiles(const Command& command, bool forward) {
 }
 
 Result<void> Document::changeFiles(Command command) {
-    MUTT_ASSERT_MSG(!command.changesScene(), "a command changes files or the scene, but not both");
+    MUTT_ASSERT_MSG(!command.changesScene(), "changes of objects need a CommandScope");
     if (editing_) {
         return Error(ErrorCode::Unavailable, "a change is still being made");
     }
@@ -281,26 +466,128 @@ Result<void> Document::changeFiles(Command command) {
         return {};
     }
     MUTT_TRY(applyFiles(command, true));
+    updateInstances();
     history_.add(std::move(command));
     return {};
 }
 
 Result<void> Document::apply(const Command& command, bool forward) {
     if (command.changesFiles()) {
-        return applyFiles(command, forward);
+        MUTT_TRY(applyFiles(command, forward));
     }
-    if (forward) {
-        MUTT_TRY(applyTiles(command.tiles, true));
+    const auto applyScene = [&]() -> Result<void> {
+        if (forward) {
+            MUTT_TRY(applyTiles(command.tiles, true));
+        }
+        MUTT_TRY(applyObjects(command.objects, forward));
+        return forward ? Result<void>() : applyTiles(command.tiles, false);
+    };
+    auto result = applyScene();
+    if (!result && command.changesFiles()) {
+        if (const auto back = applyFiles(command, !forward); !back) {
+            MUTT_LOG_ERROR("shepherd", "{}", back.error().text());
+        }
     }
+    updateInstances();
+    ++revision_;
+    return result;
+}
+
+namespace {
+
+using collie::Array;
+using collie::Object;
+using collie::Value;
+
+const Value* idOf(const Value& item) { return item.asObject() ? item.asObject()->find("id") : nullptr; }
+
+// The same change for data that is not what it was when the change was made.
+Object merge(const Object& current, const Object& from, const Object& to);
+
+Array mergeComponents(const Array& current, const Array& from, const Array& to) {
+    const auto in = [](const Array& list, const Value& item) -> const Value* {
+        const auto found = std::ranges::find_if(list, [&](const Value& other) {
+            return idOf(other) && idOf(item) && *idOf(other) == *idOf(item);
+        });
+        return found != list.end() ? &*found : nullptr;
+    };
+    Array result;
+    for (const Value& item : current) {
+        const Value* before = in(from, item);
+        const Value* after = in(to, item);
+        if (before && after) {
+            result.emplace_back(merge(*item.asObject(), *before->asObject(), *after->asObject()));
+        } else if (!before) {
+            result.push_back(item);
+        }
+    }
+    for (const Value& item : to) {
+        if (!in(from, item) && !in(result, item)) {
+            result.push_back(item);
+        }
+    }
+    return result;
+}
+
+Object merge(const Object& current, const Object& from, const Object& to) {
+    Object result = current;
+    std::vector<std::string> names;
+    for (const Object* side : {&from, &to}) {
+        for (const auto& entry : *side) {
+            if (std::ranges::find(names, entry.first) == names.end()) {
+                names.push_back(entry.first);
+            }
+        }
+    }
+    static const Object nothing;
+    for (const std::string& name : names) {
+        const Value* before = from.find(name);
+        const Value* after = to.find(name);
+        if (before && after && *before == *after) {
+            continue;
+        }
+        const Value* now = result.find(name);
+        const auto objectOr = [](const Value* value) -> const Object& {
+            return value && value->asObject() ? *value->asObject() : nothing;
+        };
+        if (name == "components" && now && now->asArray() && before && before->asArray() && after && after->asArray()) {
+            result.set(name, mergeComponents(*now->asArray(), *before->asArray(), *after->asArray()));
+        } else if (name == "transform" || name == "properties") {
+            result.set(name, merge(objectOr(now), objectOr(before), objectOr(after)));
+        } else if (after) {
+            result.set(name, *after);
+        } else {
+            result.erase(name);
+        }
+    }
+    return result;
+}
+
+}  // namespace
+
+Result<void> Document::applyObjects(std::span<const ObjectPatch> patches, bool forward) {
     std::vector<corgi::ObjectChange> changes;
-    changes.reserve(command.objects.size());
-    for (const ObjectPatch& patch : command.objects) {
-        changes.push_back({patch.id, forward ? patch.after : patch.before});
+    changes.reserve(patches.size());
+    for (const ObjectPatch& patch : patches) {
+        const auto& from = forward ? patch.before : patch.after;
+        const auto& to = forward ? patch.after : patch.before;
+        const corgi::GameObject* object = find(patch.id);
+        if (!from || !to) {
+            changes.push_back({patch.id, to});
+            continue;
+        }
+        if (!object) {
+            continue;  // it came from a prefab, which does not have it any more
+        }
+        MUTT_TRY_ASSIGN(collie::Object now, corgi::writeObject(*object));
+        corgi::ObjectState state = *to;
+        if (now != from->data) {
+            // A prefab was saved since.
+            state.data = merge(now, from->data, to->data);
+        }
+        changes.push_back({patch.id, std::move(state)});
     }
-    if (!changes.empty()) {
-        MUTT_TRY(corgi::applyChanges(scene(), changes));
-    }
-    return forward ? Result<void>() : applyTiles(command.tiles, false);
+    return changes.empty() ? Result<void>() : corgi::applyChanges(scene(), changes);
 }
 
 Result<void> Document::applyTiles(std::span<const TilePatch> patches, bool forward) {
@@ -323,10 +610,24 @@ bool cannotBeRetried(const Error& error) {
 
 }  // namespace
 
+Result<void> Document::showFor(const Command* command) {
+    if (!command || !command->changesScene() || command->page == page()) {
+        return {};
+    }
+    const std::size_t count = history_.commandCount();
+    MUTT_TRY(showPage(command->page));
+    if (history_.commandCount() != count) {
+        return Error(ErrorCode::Unavailable,
+                     path() + " was changed by another program, so its older changes cannot be undone any more");
+    }
+    return {};
+}
+
 Result<void> Document::undo() {
     if (editing_) {
         return Error(ErrorCode::Unavailable, "a change is still being made");
     }
+    MUTT_TRY(showFor(history_.nextUndo()));
     if (const Command* command = history_.nextUndo()) {
         if (auto result = apply(*command, false); !result) {
             Error error = std::move(result).error().withContext("could not undo " + command->name);
@@ -344,6 +645,7 @@ Result<void> Document::redo() {
     if (editing_) {
         return Error(ErrorCode::Unavailable, "a change is still being made");
     }
+    MUTT_TRY(showFor(history_.nextRedo()));
     if (const Command* command = history_.nextRedo()) {
         if (auto result = apply(*command, true); !result) {
             Error error = std::move(result).error().withContext("could not redo " + command->name);

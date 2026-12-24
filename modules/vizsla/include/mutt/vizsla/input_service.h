@@ -168,7 +168,9 @@ private:
     Result<std::size_t> find(const std::string& name, ActionType type) const;
     Result<std::size_t> findContext(const std::string& name) const;
     // The active contexts, from the one that receives input first.
-    std::vector<std::size_t> order() const;
+    // Valid until the next call.
+    const std::vector<std::size_t>& order() const;
+    mutable std::vector<std::size_t> order_{};
 
     const Changes& recent() const;
     // Whether an event counts at all.
