@@ -11,6 +11,7 @@ Level.properties = {
 
 function Level:OnCreate()
     game.settings()
+    Window.setCursor("hidden") -- until the pause menu needs it
     game.health = game.maxHealth
     game.bones = 0
     game.total = #Scene.findAll("Bone")

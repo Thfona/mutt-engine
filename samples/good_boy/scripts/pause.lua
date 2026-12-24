@@ -24,10 +24,12 @@ end
 
 function Pause:OnEnable()
     Time.setPaused(true)
+    Window.setCursor("visible")
 end
 
 function Pause:OnDisable()
     Time.setPaused(false)
+    Window.setCursor("hidden")
 end
 
 function Pause:close()

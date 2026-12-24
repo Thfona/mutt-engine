@@ -1,4 +1,4 @@
--- Volume and keys, in the main menu and in the pause menu.
+-- Volume, screen, and keys, in the main menu and in the pause menu.
 local buttons = require("scripts.buttons")
 local game = require("scripts.game")
 
@@ -15,6 +15,7 @@ local KEYS = {
 function Options:OnCreate()
     self:addVolume("Music", "music")
     self:addVolume("Effects", "effects")
+    self:addFullscreen()
     for _, key in ipairs(KEYS) do
         self:addKey(key)
     end
@@ -51,6 +52,17 @@ function Options:addVolume(row, name)
     change("More", 1)
 end
 
+function Options:addFullscreen()
+    local button = self.gameObject:findChild("Fullscreen"):findChild("Switch")
+    button:subscribe(self, "Clicked", function(options)
+        local settings = game.settings()
+        settings.fullscreen = not settings.fullscreen
+        game.saveSettings()
+        options:show()
+        Audio.playOnce("res://sounds/click.wav", { group = "ui" })
+    end)
+end
+
 function Options:addKey(key)
     local button = self.gameObject:findChild(key.row):findChild("Key")
     button:subscribe(self, "Clicked", function(options)
@@ -74,6 +86,8 @@ function Options:show()
     for row, name in pairs({ Music = "music", Effects = "effects" }) do
         self.gameObject:findChild(row):findChild("Bar"):getComponent("UIImage").fill = settings[name]
     end
+    local switch = self.gameObject:findChild("Fullscreen"):findChild("Label"):getComponent("UIText")
+    switch.text = settings.fullscreen and "On" or "Off"
     for _, key in ipairs(KEYS) do
         local binding = Input.bindings(key.action)[key.index]
         self:labelOf(key).text = Input.displayName(binding[key.part or "binding"])
