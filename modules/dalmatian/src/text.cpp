@@ -131,6 +131,18 @@ std::vector<std::string> TextBlock::lines(TextFonts& fonts) {
     return result;
 }
 
+std::vector<TextBlock::Stop> TextBlock::stops(TextFonts& fonts, float linePixels) {
+    const auto size = fonts.open(fonts.fontFor(font_), TextFonts::glyphLineHeight(linePixels));
+    if (!size) {
+        return {{}, {text_.size(), 0.0f}};
+    }
+    auto result = size->stops(text_);
+    for (Stop& stop : result) {
+        stop.x /= size->lineHeight;
+    }
+    return result;
+}
+
 const std::vector<TextBlock::Quad>& TextBlock::glyphsFor(const std::shared_ptr<TextFonts::Size>& size) {
     for (std::size_t i = 0; i < glyphs_.size(); ++i) {
         if (glyphs_[i].size.lock() == size) {
@@ -188,11 +200,22 @@ void TextBlock::add(TextFonts& fonts, const Placement& placement, RenderList& li
         }
         // Whole pixels, so that a line is as sharp in the middle as it is on the left.
         const float start = std::round((width_ - lines_[quad.line].width) * share * size->lineHeight) / size->lineHeight;
-        const Vec2 corner{start + quad.box.x,
+        const float left = start + quad.box.x;
+        // Which part of the glyph is visible, from 0 to 1.
+        float from = 0.0f;
+        float to = 1.0f;
+        if (placement.visible) {
+            from = std::clamp((placement.visible->first - left) / quad.box.width, 0.0f, 1.0f);
+            to = std::clamp((placement.visible->second - left) / quad.box.width, 0.0f, 1.0f);
+            if (to <= from) {
+                continue;
+            }
+        }
+        const Vec2 corner{left + quad.box.width * from,
                           top - static_cast<float>(quad.line) - quad.box.y - quad.box.height};
-        sprites_.push_back({matrix.xAxis * quad.box.width, matrix.yAxis * quad.box.height, matrix.transformPoint(corner),
-                            quad.area.x, quad.area.y, quad.area.x + quad.area.width, quad.area.y + quad.area.height,
-                            tint});
+        sprites_.push_back({matrix.xAxis * (quad.box.width * (to - from)), matrix.yAxis * quad.box.height,
+                            matrix.transformPoint(corner), quad.area.x + quad.area.width * from, quad.area.y,
+                            quad.area.x + quad.area.width * to, quad.area.y + quad.area.height, tint});
     }
     flush();
 }

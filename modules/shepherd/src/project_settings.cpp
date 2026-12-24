@@ -260,6 +260,17 @@ void renameKey(Object& object, const std::string& from, const std::string& to) {
     object = std::move(renamed);
 }
 
+Result<void> checkLanguage(const Object& localization, const std::string& name) {
+    if (name.empty()) {
+        return Error(ErrorCode::InvalidArgument, "a language needs a name, such as \"en\" or \"pt-BR\"");
+    }
+    const std::vector<Language> languages = languagesOf(localization);
+    if (std::ranges::find(languages, name, &Language::name) != languages.end()) {
+        return Error(ErrorCode::AlreadyExists, std::format("there is already a language \"{}\"", name));
+    }
+    return {};
+}
+
 Object builtInUiActions() {
     static const Object actions = [] {
         const auto settings = vizsla::readInputSettings(Object());
@@ -301,6 +312,65 @@ Result<void> renameGroup(Object& audio, const std::string& from, const std::stri
     }
     renameKey(*all, from, to);
     return {};
+}
+
+std::vector<Language> languagesOf(const Object& localization) {
+    std::vector<Language> result;
+    const Value* languages = localization.find("languages");
+    if (languages && languages->asObject()) {
+        for (const auto& [name, value] : *languages->asObject()) {
+            const auto file = collie::readAssetReference(value);
+            result.push_back({name, file ? *file : collie::AssetReference()});
+        }
+    }
+    return result;
+}
+
+std::string defaultLanguage(const Object& localization) {
+    const Value* chosen = localization.find("default");
+    const std::vector<Language> languages = languagesOf(localization);
+    return chosen && chosen->asString() ? *chosen->asString() : languages.empty() ? std::string() : languages.front().name;
+}
+
+Result<void> addLanguage(Object& localization, const Language& language) {
+    MUTT_TRY(checkLanguage(localization, language.name));
+    Object file;
+    if (language.file.id) {
+        file.set("$asset", language.file.id.toString());
+    }
+    file.set("path", language.file.path);
+    if (languagesOf(localization).empty()) {
+        localization.set("default", language.name);
+        localization.set("languages", Object());
+    }
+    localization.find("languages")->asObject()->set(language.name, std::move(file));
+    return {};
+}
+
+Result<void> renameLanguage(Object& localization, const std::string& from, const std::string& to) {
+    if (from == to) {
+        return {};
+    }
+    MUTT_TRY(checkLanguage(localization, to));
+    const std::string chosen = defaultLanguage(localization);
+    if (Value* languages = localization.find("languages"); languages && languages->asObject()) {
+        renameKey(*languages->asObject(), from, to);
+    }
+    localization.set("default", chosen == from ? to : chosen);
+    return {};
+}
+
+void removeLanguage(Object& localization, const std::string& name) {
+    const std::string chosen = defaultLanguage(localization);
+    if (Value* languages = localization.find("languages"); languages && languages->asObject()) {
+        languages->asObject()->erase(name);
+    }
+    const std::vector<Language> left = languagesOf(localization);
+    if (left.empty()) {
+        localization = {};
+    } else if (chosen == name) {
+        localization.set("default", left.front().name);
+    }
 }
 
 std::vector<std::string> contextNames(const Object& input) {

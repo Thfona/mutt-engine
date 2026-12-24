@@ -106,10 +106,23 @@ struct FilesDroppedEvent {
     Vec2 position{};  // in pixels of the window
 };
 
+// Text that the user typed, in UTF-8. Only while text input is shown.
+struct TextInputEvent {
+    std::string text;
+};
+// Text that an input method is still composing. Empty when it was confirmed, which sends a TextInputEvent as well, or
+// given up.
+struct TextCompositionEvent {
+    std::string text;
+    // The caret, or the start of the part that is being chosen, and the length of that part. In characters of the text.
+    int start = 0;
+    int length = 0;
+};
+
 using PlatformEvent = std::variant<QuitEvent, WindowResizedEvent, WindowFocusEvent, KeyEvent, MouseMoveEvent,
                                    MouseButtonEvent, MouseWheelEvent, GamepadButtonEvent, GamepadAxisEvent,
                                    GamepadConnectedEvent, GamepadDisconnectedEvent, FolderChosenEvent, FileChosenEvent,
-                                   FilesDroppedEvent>;
+                                   FilesDroppedEvent, TextInputEvent, TextCompositionEvent>;
 
 class Platform {
 public:
@@ -137,6 +150,13 @@ public:
     virtual std::string keyLabel(Key key) const = 0;
     // What is printed on a button of the gamepad that was connected last, such as "A" or "Cross". Empty if unknown.
     virtual std::string buttonLabel(GamepadButton button) const = 0;
+    // The languages of the user, such as "de-DE" or "en", with the best one first. Empty if they are not known.
+    virtual std::vector<std::string> preferredLanguages() const = 0;
+    // Starts to turn keys into text, for the window that has the focus, and says where that text appears: the line of
+    // text in pixels from the top left, and the caret from the left of the line. The window of an input method opens
+    // there. Can be called in every frame.
+    virtual void showTextInput(const Rect& line, float caret) = 0;
+    virtual void hideTextInput() = 0;
     // Whether sounds should be heard. Tests let them advance with their own time instead.
     virtual bool hasSound() const = 0;
     // Shows a message box and waits for it to close.
@@ -177,6 +197,15 @@ public:
     FileSystem& files() override { return files_; }
     std::string keyLabel(Key key) const override;
     std::string buttonLabel(GamepadButton button) const override;
+    std::vector<std::string> preferredLanguages() const override { return languages_; }
+    struct TextInput {
+        Rect line;
+        float caret = 0.0f;
+    };
+    void showTextInput(const Rect& line, float caret) override { textInput_ = TextInput{line, caret}; }
+    void hideTextInput() override { textInput_.reset(); }
+    // Empty while no text is wanted.
+    const std::optional<TextInput>& textInput() const { return textInput_; }
     bool hasSound() const override { return false; }
     void showError(std::string_view title, std::string_view text) override;
     void setWindowTitle(WindowId window, const std::string& title) override;
@@ -195,6 +224,7 @@ public:
     std::string windowTitle(WindowId window) const;
     void setKeyLabel(Key key, std::string label) { keyLabels_[key] = std::move(label); }
     void setButtonLabel(GamepadButton button, std::string label) { buttonLabels_[button] = std::move(label); }
+    void setPreferredLanguages(std::vector<std::string> languages) { languages_ = std::move(languages); }
     // The event is returned by the next call to pumpEvents.
     void push(PlatformEvent event);
     void advance(std::uint64_t nanoseconds) { ticks_ += nanoseconds; }
@@ -212,6 +242,8 @@ private:
     std::vector<std::string> shownErrors_;
     std::unordered_map<WindowId, std::string> titles_;
     std::string clipboard_;
+    std::vector<std::string> languages_;
+    std::optional<TextInput> textInput_;
     std::unordered_map<Key, std::string> keyLabels_;
     std::unordered_map<GamepadButton, std::string> buttonLabels_;
     std::vector<std::string> openedFiles_;

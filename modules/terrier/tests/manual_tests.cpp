@@ -81,6 +81,20 @@ void addElements(corgi::World& world, corgi::GameObject& canvas) {
     add("Label", {"UIText"});
 }
 
+// Sets up the languages that the page about them adds in the editor.
+void useTexts(const std::string& folder) {
+    std::ifstream before(folder + "/project.mutt");
+    std::string text(std::istreambuf_iterator<char>(before), {});
+    before.close();
+    const std::string sections = "\"sections\": {";
+    const auto place = text.find(sections);
+    REQUIRE(place != std::string::npos);
+    text.insert(place + sections.size(),
+                R"("localization": {"languages": {"en": {"path": "res://text/en.strings"},
+                                                  "de": {"path": "res://text/en.strings"}}},)");
+    write(folder + "/project.mutt", text);
+}
+
 }  // namespace
 
 TEST_CASE("every Lua example of the manual runs without a problem") {
@@ -94,21 +108,25 @@ TEST_CASE("every Lua example of the manual runs without a problem") {
         // The scripts of the sample have some of the same names.
         HeadlessOptions options;
         options.copyOf = std::string(MUTT_SAMPLES_FOLDER) + "/good_boy";
-        HeadlessEngine engine(std::move(options));
+        const HeadlessEngine copy(std::move(options));
+        const std::string& folder = copy.projectFolder();
         for (const Example& shared : examples) {
             if (!shared.file.empty() && shared.page == example.page) {
-                const std::string path = engine.projectFolder() + "/" + shared.file;
-                REQUIRE(engine.platform().files().createFolder(path.substr(0, path.rfind('/'))).ok());
+                const std::string path = folder + "/" + shared.file;
+                std::filesystem::create_directories(std::filesystem::path(path).parent_path());
                 write(path, shared.code);
             }
         }
         const std::string name = example.file.empty() ? "scripts/example.lua" : example.file;
-        write(engine.projectFolder() + "/" + name, example.code);
+        write(folder + "/" + name, example.code);
         // Like in a game, this also adds the components that the example requires.
-        write(engine.projectFolder() + "/scripts/host.lua",
+        write(folder + "/scripts/host.lua",
               "local Host = {}\nfunction Host:OnCreate() self.gameObject:addScript(\"res://scripts/example.lua\") end\n"
               "return Host\n");
-        engine.engine().assets().refresh();
+        if (example.page == "languages.md") {
+            useTexts(folder);
+        }
+        HeadlessEngine engine({.projectFolder = folder});
         corgi::World& world = engine.loadScene("res://scenes/level1.scene");
         engine.run(5);
         corgi::GameObject& object = *world.scene().createObject("Example");

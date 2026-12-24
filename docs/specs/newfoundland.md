@@ -81,6 +81,13 @@ Some Linux systems have no dialog service. If a dialog cannot open, the editor a
 - `setFullscreen` fills the display that the window is on, without a change of its resolution. Some systems do it a moment later, so `isFullscreen` returns what was asked for. If the system decides otherwise, SDL reports it, and `isFullscreen` follows.
 - `setCursorVisible` counts for all windows of the program.
 
+### 3.4 M3: Languages and text input
+
+- `preferredLanguages` returns the languages of the player from the settings of the system, such as `pt-BR`, with the most preferred first.
+- `showTextInput` begins text input, and says where the line and the caret are, so that an input method can put its window there. It is called in every frame while the player types, and `hideTextInput` ends it.
+- `TextInputEvent` is text that was typed or confirmed. `TextCompositionEvent` is what an input method is still composing, with the part that is being chosen, in characters. It is empty when composing has ended.
+- `NullPlatform` remembers the place of the text, and tests push the events themselves.
+
 ## 4. Tests
 
 - Injected events arrive in order through the null platform.

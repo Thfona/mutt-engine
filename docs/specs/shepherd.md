@@ -470,7 +470,7 @@ Selecting an object under a `Canvas` switches the Scene view to that canvas, sho
 | Assets | "Import Tiled map" and "Import again" ([dachshund.md §5.7](dachshund.md#57-m3-importing-maps-from-tiled)). New materials, shaders, and string tables are made from templates |
 | Tiles | Turning and mirroring the brush, with X, Y, and Z. The palette of a combined tileset shows one of its parts at a time |
 | Project settings | Sorting and lighting of each layer, and a page for languages |
-| Strings | A table of all keys and languages, which marks missing texts. It opens from a `.strings` file |
+| Strings | A table of all keys and languages, which marks missing texts. It opens from a `.strings` file, and from the **Project** menu |
 | Hierarchy | While playing, one group for each loaded scene |
 
 - "Import Tiled map" is in the **+** menu of the Assets panel. It imports into the folder that is shown, unless another one is chosen. "Import again" is in the menu of a prefab that was made this way. It only opens the dialog if something is wrong, or if files would be lost.
@@ -478,6 +478,8 @@ Selecting an object under a `Canvas` switches the Scene view to that canvas, sho
 - As in M1, a control for a value of a material changes the file at once and can be undone.
 - A value of three or four numbers is shown as a colour if the file has a colour, or if its name contains `color` or `colour`. When a material gets another shader, it keeps the values that both have.
 - The Scene view shows materials, but not the effects of cameras. The Game view shows both.
+- The Strings window changes the files at once, and each change is one undo step, also if it concerns several files. A new key goes into the file of the first language. Removing a text leaves it out of its file. Renaming a key does not change the scenes and scripts that use it, and the window says so.
+- A `.strings` file that belongs to no language of the game is shown alone.
 
 ### 9.7 M3: Drop to ground
 

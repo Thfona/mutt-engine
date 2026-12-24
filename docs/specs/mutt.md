@@ -258,6 +258,7 @@ Each module reads the section named by `projectSection`. Unknown sections are ke
 | `physics` | Boxer | [boxer.md §3](boxer.md#3-layers) |
 | `input` | Vizsla | [vizsla.md §2](vizsla.md#2-actions) |
 | `audio`, from M2 | Basset | [basset.md §3](basset.md#3-groups) |
+| `localization`, from M3 | Papillon | [papillon.md §7.1](papillon.md#71-m3-languages) |
 | `export`, from M2 | Bernard | [bernard.md §1](bernard.md#1-settings) |
 
 ### 6.1 Window settings
@@ -283,6 +284,7 @@ Fitting the game to different window shapes is described in [dalmatian.md §7.5]
 | `.tileset` | Tile definitions | [dachshund.md](dachshund.md) |
 | `.anim` | Animation clip | [poodle.md](poodle.md) |
 | `.states` | Animation states, from M2 | [poodle.md §3.1](poodle.md#31-m2-states) |
+| `.strings` | Texts of one language, from M3 | [papillon.md §7.1](papillon.md#71-m3-languages) |
 | `.save` | Player's saved data, from M2 | [labrador.md §4.4](labrador.md#44-m2-save-data) |
 | `.pack` | Archive of an exported game, from M2 | [bernard.md §4.2](bernard.md#42-archive-format) |
 

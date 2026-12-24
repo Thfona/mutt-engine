@@ -71,6 +71,8 @@ Result<std::string> createClip(Document& document, const std::string& folder, st
 Result<std::string> createStates(Document& document, const std::string& folder, std::string name,
                                  const std::string& clip);
 
+// The texts of one language, without any yet.
+Result<std::string> createStrings(Document& document, const std::string& folder, std::string name);
 // A shader that shows the image, or the picture of the world, as it is.
 Result<std::string> createShader(Document& document, const std::string& folder, std::string name,
                                  dalmatian::ShaderKind kind);

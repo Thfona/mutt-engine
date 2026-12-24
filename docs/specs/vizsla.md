@@ -38,7 +38,7 @@ Actions are defined in the `input` section of the project file.
 
 | Prefix | Names |
 |---|---|
-| `key:` | `A` to `Z`, `0` to `9`, `F1` to `F12`, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, `Left`, `Right`, `Up`, `Down`, `LeftShift`, `RightShift`, `LeftCtrl`, `RightCtrl`, `LeftAlt`, `RightAlt`, and punctuation keys by their US name, such as `Comma` |
+| `key:` | `A` to `Z`, `0` to `9`, `F1` to `F12`, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, `Left`, `Right`, `Up`, `Down`, `Home`, `End`, `LeftShift`, `RightShift`, `LeftCtrl`, `RightCtrl`, `LeftAlt`, `RightAlt`, and punctuation keys by their US name, such as `Comma` |
 | `mouse:` | `Left`, `Middle`, `Right` |
 | `pad:` buttons | `South`, `East`, `West`, `North`, `Start`, `Back`, `LeftShoulder`, `RightShoulder`, `LeftStickPress`, `RightStickPress`, `DPadUp`, `DPadDown`, `DPadLeft`, `DPadRight` |
 | `pad:` stick directions, from M2 | `LeftStickUp`, `LeftStickDown`, `LeftStickLeft`, `LeftStickRight`, and the same for `RightStick` |
@@ -140,6 +140,8 @@ Active contexts form a stack. An input goes to the newest context first, and `bl
 The context `ui` is built in. It is above all others, and [Papillon](papillon.md#5-input) turns it on and off. A project can give its actions other bindings under `contexts.ui.actions`, but cannot change its `blocks`.
 
 Papillon implements `InputFilter`. After each device event, Vizsla asks it whether the `ui` context is active, whether everything else is blocked, and whether only the mouse buttons and the wheel are blocked. It then updates the actions. The filter must not run scripts, which would see an unfinished frame.
+
+**From M3,** the filter can also say that the player is typing, for the [text field](papillon.md#72-m3-text-field). Until it says otherwise, no key reaches any context. Vizsla gives the filter the text instead, what an input method is composing, and the keys that edit: arrows, Home, End, Backspace, Delete, Enter, Escape, and Ctrl with A, C, X, or V. Those letters are the ones that are printed on the player's keyboard. A key that is held when typing begins or ends must be released before it counts.
 
 ### 4.4 M2: Losing focus
 

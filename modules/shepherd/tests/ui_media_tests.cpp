@@ -1,6 +1,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "mutt/papillon/localization.h"
 #include "mutt/shepherd/asset_commands.h"
 #include "mutt/shepherd/asset_data.h"
 #include "mutt/shepherd/project_settings.h"
@@ -301,4 +302,64 @@ TEST_CASE("a shader and a material are created, set in the Inspector, and used b
     CHECK(value("blend").find("add") != std::string::npos);
     CHECK(ui.problems() == 0);
     CHECK(ui.log().errorCount() == 0);
+}
+
+TEST_CASE("a game gets two languages, and its texts are written in a table") {
+    MediaUi ui;
+    const auto strings = [&](const char* file) {
+        return ui.session().engine().assets().load<papillon::StringTable>(file, "a test")->strings();
+    };
+    for (const char* name : {"en", "de"}) {
+        ui.click("+", "Assets");
+        ui.click("String table");
+        ui.fill("##name", name, "Name of the file");
+        ui.click("Create", "Name of the file");
+        ui.frames(3);
+    }
+    ui.openSettings("Languages");
+    for (const std::string name : {"en", "de"}) {
+        ui.fill("##new language", name, "Page");
+        ui.choose("##new file", ("res://" + name + ".strings").c_str(), "Page");
+        ui.click("Add language", "Page");
+        ui.frames(3);
+    }
+    CHECK(defaultLanguage(ui.section("localization")) == "en");
+    REQUIRE(languagesOf(ui.section("localization")).size() == 2);
+    const ImRect settings = ImGui::FindWindowByName("Project settings")->TitleBarRect();
+    ui.clickAt({settings.Max.x - settings.GetHeight() * 0.5f, settings.GetCenter().y});
+
+    ui.doubleClick("de.strings", "Files");
+    ui.frames(3);
+    ui.fill("##new key", "menu.start", "Strings");
+    ui.key(ImGuiKey_Enter);
+    ui.frames(3);
+    CHECK(strings("res://en.strings").contains("menu.start"));
+    ui.fill("##en menu.start", "Start", "Strings");
+    ui.key(ImGuiKey_Enter);
+    ui.frames(3);
+    ui.fill("##de menu.start", "Los", "Strings");
+    ui.key(ctrl | ImGuiKey_Enter);
+    ui.type("geht's");
+    CHECK_FALSE(strings("res://de.strings").contains("menu.start"));  // not while it is being written
+    ui.key(ImGuiKey_Enter);
+    ui.frames(3);
+    CHECK(strings("res://en.strings").at("menu.start") == "Start");
+    CHECK(strings("res://de.strings").at("menu.start") == "Los\ngeht's");
+
+    // Only what still needs a text is left.
+    ui.fill("##new key", "menu.quit", "Strings");
+    ui.click("Add key", "Strings");
+    ui.frames(3);
+    ui.click("Only missing", "Strings");
+    ui.frames(2);
+    CHECK(ui.has("##de menu.quit", "Strings"));
+    CHECK_FALSE(ui.has("##de menu.start", "Strings"));
+    ui.click("Only missing", "Strings");
+    ui.frames(2);
+    ui.click("x##menu.quit", "Strings");
+    ui.frames(3);
+    CHECK_FALSE(strings("res://en.strings").contains("menu.quit"));
+    ui.key(ctrl | ImGuiKey_Z);
+    CHECK(strings("res://en.strings").contains("menu.quit"));
+    CHECK(ui.problems() == 0);
 }

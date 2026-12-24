@@ -83,6 +83,7 @@ void Editor::closeProject() {
         animationPanel_ = {};
         preview_.clear();
         projectSettings_ = {};
+        stringsWindow_ = {};
         exportWindow_ = {};
         statsPanel_ = {};
         // Until the user has decided about them, the copies of the last session stay.
@@ -264,6 +265,8 @@ void Editor::openAsset(const Session::OpenRequest& request) {
     } else if (type == poodle::Clip::assetTypeName || type == poodle::AnimationStates::assetTypeName) {
         animationPanel_.show(request.path);
         ImGui::SetWindowFocus("Animation");
+    } else if (type == papillon::StringTable::assetTypeName) {
+        stringsWindow_.show(request.path);
     }
 }
 
@@ -557,6 +560,7 @@ void Editor::update() {
             }
         }
         projectSettings_.draw(*session_);
+        stringsWindow_.draw(*session_);
         if (exportWindow_.draw(*session_)) {
             whenSaved([this] { exportWindow_.start(*session_, options_.host); });
         }
@@ -734,6 +738,9 @@ void Editor::menuBar() {
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Project")) {
+        if (ImGui::MenuItem("Strings...")) {
+            stringsWindow_.show({});
+        }
         if (ImGui::MenuItem("Export...")) {
             exportWindow_.open = true;
             ImGui::SetWindowFocus("Export");

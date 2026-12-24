@@ -9,7 +9,7 @@ namespace mutt::vizsla {
 // Adds the Input service.
 class VizslaModule final : public corgi::Module {
 public:
-    explicit VizslaModule(const newfoundland::Platform& platform) : platform_(platform) {}
+    explicit VizslaModule(newfoundland::Platform& platform) : platform_(platform) {}
 
     std::string_view name() const override { return "vizsla"; }
     std::string_view projectSection() const override { return "input"; }
@@ -18,7 +18,7 @@ public:
     void addSystems(corgi::World& world) override;
 
 private:
-    const newfoundland::Platform& platform_;
+    newfoundland::Platform& platform_;
     InputSettings settings_;
 };
 

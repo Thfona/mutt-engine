@@ -98,6 +98,21 @@ TEST_CASE("the keys of the play buttons and events about the window stay in the 
               .empty());
 }
 
+TEST_CASE("typed text reaches the game, and the system knows where it appears in the window") {
+    Routed f;
+    f.game.setArea({.shown = {100, 50, 640, 360}, .size = {1280, 720}});
+    CHECK(f.frame({TextCompositionEvent{"a", 1, 0}, TextInputEvent{"b"}}).size() == 2);
+
+    f.game.showTextInput({200, 100, 300, 40}, 60);
+    REQUIRE(f.real->textInput());
+    CHECK(f.real->textInput()->line == Rect{200, 100, 150, 20});
+    CHECK(f.real->textInput()->caret == 30);
+
+    CHECK(f.frame({TextInputEvent{"c"}}, {}).empty());
+    f.game.showTextInput({200, 100, 300, 40}, 60);
+    CHECK_FALSE(f.real->textInput());
+}
+
 TEST_CASE("the pointer is converted to the pixels of the game, and clicks elsewhere do not reach it") {
     Routed f;
     f.game.setArea({.shown = {100, 50, 640, 360}, .size = {1280, 720}});

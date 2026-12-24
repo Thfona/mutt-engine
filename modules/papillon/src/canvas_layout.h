@@ -22,7 +22,7 @@ public:
         Handle<corgi::Component> stack{};
         Handle<corgi::Component> image{};
         Handle<corgi::Component> text{};
-        Handle<corgi::Component> button{};
+        Handle<corgi::Component> control{};  // a UIButton or UITextField
         std::size_t parent = none;
         std::size_t firstChild = none;
         std::size_t nextSibling = none;

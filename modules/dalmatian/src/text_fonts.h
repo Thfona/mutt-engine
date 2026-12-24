@@ -29,6 +29,8 @@ struct TextFonts::Size {
     Size& operator=(const Size&) = delete;
 
     float width(std::string_view line) const;
+    // Where visible characters start, and the end of the line. The places are in pixels.
+    std::vector<TextBlock::Stop> stops(std::string_view line) const;
     std::vector<PlacedGlyph> shape(std::string_view line);
     // Draws it first if that has not happened yet.
     Glyph glyph(const PlacedGlyph& placed);

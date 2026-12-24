@@ -108,12 +108,13 @@ const Canvas* CanvasLayout::canvas(const corgi::World& world) const { return fin
 
 void CanvasLayout::add(corgi::GameObject& object, std::size_t parent) {
     const std::size_t index = nodes_.size();
+    const auto button = shownOn<UIButton>(object);
     nodes_.push_back({.object = object.handle(),
                       .rect = shownOn<UIRect>(object),
                       .stack = shownOn<UIStack>(object),
                       .image = shownOn<UIImage>(object),
                       .text = shownOn<UIText>(object),
-                      .button = shownOn<UIButton>(object),
+                      .control = button ? button : shownOn<UITextField>(object),
                       .parent = parent});
     std::size_t last = none;
     for (const auto& child : object.children()) {

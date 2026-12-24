@@ -40,6 +40,22 @@ struct ListenOptions {
     std::optional<std::string> cancel;
 };
 
+// A key that edits text, for a field that is being filled in.
+struct TextKey {
+    enum class Kind { Left, Right, Home, End, Backspace, Delete, Enter, Escape, SelectAll, Copy, Cut, Paste };
+    Kind kind;
+    bool word = false;    // with Ctrl
+    bool select = false;  // with Shift
+};
+
+// Text that an input method is still composing.
+struct Composition {
+    std::string text;
+    // The caret, or the part that is being chosen. In bytes of the text.
+    std::size_t start = 0;
+    std::size_t length = 0;
+};
+
 // Decides which inputs are kept from gameplay. The UI has one. See docs/specs/vizsla.md §4.3.
 class InputFilter {
 public:
@@ -47,6 +63,7 @@ public:
         bool uiActive = false;      // whether the UI context receives input
         bool blockAll = false;      // no other context receives any
         bool blockPointer = false;  // no other context receives mouse buttons or the wheel
+        bool typing = false;        // no context receives keys. They write text instead
     };
     // What an event did to the pointer. Other events change nothing but the time of the decision.
     struct Pointer {
@@ -60,6 +77,11 @@ public:
     // Called at the start of a frame, and then for each event, once the devices have changed. It must not run scripts,
     // which would see half of a frame.
     virtual Decision decide(const Pointer& pointer) = 0;
+
+    // Called before decide, and only while the last decision was that the player types.
+    virtual void write(const std::string&) {}
+    virtual void compose(const Composition&) {}
+    virtual void edit(const TextKey&) {}
 };
 
 // The state of every device and action, for one world. What scripts know as Input. See docs/specs/vizsla.md.
@@ -67,7 +89,7 @@ class InputService final : public collie::Reflected {
 public:
     // The settings are copied. The platform must outlive the service. In play mode, bindings that the player has changed
     // are read from the user's folder.
-    InputService(corgi::World& world, const newfoundland::Platform& platform, const InputSettings& settings);
+    InputService(corgi::World& world, newfoundland::Platform& platform, const InputSettings& settings);
 
     // --- Actions ---
 
@@ -117,6 +139,11 @@ public:
 
     // The filter must outlive the last frame, or be removed with nullptr.
     void setFilter(InputFilter* filter) { filter_ = filter; }
+    // See newfoundland::Platform. Needed in every frame in which the player types.
+    void showTextInput(const Rect& line, float caret) { platform_.showTextInput(line, caret); }
+    void hideTextInput() { platform_.hideTextInput(); }
+    std::string clipboardText() const { return platform_.clipboardText(); }
+    void setClipboardText(const std::string& text);
     // Starts a frame with the events that arrived since the last one.
     void beginFrame(std::span<const newfoundland::PlatformEvent> events, bool paused);
     // Tells scripts what happened. Runs after beginFrame, once the state of the frame is complete.
@@ -178,6 +205,8 @@ private:
     void apply(const newfoundland::PlatformEvent& event);
     // The input that an event starts to use, as it would be bound to an action of a type.
     std::optional<Source> startedBy(const newfoundland::PlatformEvent& event, ActionType type) const;
+    // Passes what the player types to the filter.
+    void type(const newfoundland::PlatformEvent& event);
     // Whether a listener took the event.
     bool hear(const newfoundland::PlatformEvent& event);
     void update();
@@ -190,7 +219,7 @@ private:
     void saveChanges() const;
 
     corgi::World& world_;
-    const newfoundland::Platform& platform_;
+    newfoundland::Platform& platform_;
     float deadZone_;
     std::vector<InputContext> defaults_;
     std::vector<InputContext> contexts_;

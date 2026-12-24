@@ -17,6 +17,8 @@ namespace mutt::shepherd {
 
 // How a file refers to an asset.
 Result<collie::AssetReference> referenceTo(const Document& document, const std::string& path);
+// Where an asset is now, even if it was moved.
+std::string currentPath(const Document& document, const collie::AssetReference& reference);
 
 // --- Tilesets ---
 
@@ -71,6 +73,19 @@ Result<void> removeParameter(StatesData& data, std::size_t parameter);
 void setParameterKind(StatesData& data, std::size_t parameter, poodle::AnimationStates::Parameter::Kind kind);
 // Together with its transitions. The last state has to stay.
 Result<void> removeState(StatesData& data, std::size_t state);
+
+// --- Texts ---
+
+// Each of these changes files of the type StringTable, which together have one text for each language. An empty text
+// counts as missing, and is left out of the file, unless no other file has its key.
+Result<void> changeText(Document& document, const std::vector<std::string>& files, const std::string& file,
+                        const std::string& key, const std::string& text);
+// The key goes into the first file, without a text.
+Result<void> addText(Document& document, const std::vector<std::string>& files, const std::string& key);
+// What uses the key is not changed.
+Result<void> renameText(Document& document, const std::vector<std::string>& files, const std::string& from,
+                        const std::string& to);
+Result<void> removeText(Document& document, const std::vector<std::string>& files, const std::string& key);
 
 // --- Materials ---
 

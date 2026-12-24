@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "mutt/collie/serialize.h"
 #include "mutt/collie/value.h"
 #include "mutt/newfoundland/platform.h"
 #include "mutt/shepherd/document.h"
@@ -47,6 +48,21 @@ void setLayersInteract(collie::Object& physics, const std::string& a, const std:
 bool isBuiltInGroup(std::string_view name);
 // A built-in group keeps its name.
 Result<void> renameGroup(collie::Object& audio, const std::string& from, const std::string& to);
+
+// --- Languages, in the data of the "localization" section ---
+
+struct Language {
+    std::string name;  // such as "en" or "pt-BR"
+    collie::AssetReference file{};
+};
+std::vector<Language> languagesOf(const collie::Object& localization);
+// The first language if none was chosen, and empty without languages.
+std::string defaultLanguage(const collie::Object& localization);
+// The first one becomes the default.
+Result<void> addLanguage(collie::Object& localization, const Language& language);
+Result<void> renameLanguage(collie::Object& localization, const std::string& from, const std::string& to);
+// If it was the default, the first of the others takes its place.
+void removeLanguage(collie::Object& localization, const std::string& name);
 
 // --- Input ---
 

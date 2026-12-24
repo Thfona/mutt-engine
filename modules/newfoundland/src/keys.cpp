@@ -10,7 +10,7 @@ constexpr std::array<std::string_view, static_cast<std::size_t>(Key::Count)> key
     "Unknown", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T",
     "U", "V", "W", "X", "Y", "Z", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "F1", "F2", "F3", "F4", "F5",
     "F6", "F7", "F8", "F9", "F10", "F11", "F12", "Space", "Enter", "Escape", "Tab", "Backspace", "Delete", "Left",
-    "Right", "Up", "Down", "LeftShift", "RightShift", "LeftCtrl", "RightCtrl", "LeftAlt", "RightAlt", "Comma",
+    "Right", "Up", "Down", "Home", "End", "LeftShift", "RightShift", "LeftCtrl", "RightCtrl", "LeftAlt", "RightAlt", "Comma",
     "Period", "Slash", "Semicolon", "Apostrophe", "LeftBracket", "RightBracket", "Backslash", "Minus", "Equals",
     "Grave"};
 static_assert(keyNames.back() == "Grave");

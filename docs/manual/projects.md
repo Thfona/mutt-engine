@@ -53,6 +53,7 @@ Hold the middle mouse button to move the view, and turn the wheel to zoom.
 | Physics | Gravity, and which collision layers touch each other |
 | Input | Actions and their keys |
 | Audio | Groups of sounds with their volume |
+| Languages | The [languages of the game](languages.md) and their files |
 | Export | Version, icon, and assets of the [finished game](exporting.md) |
 
 Choose the identifier, such as `com.example.goodboy`, before you publish the game. If it changes later, players lose their saves.

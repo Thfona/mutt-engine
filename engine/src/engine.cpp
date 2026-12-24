@@ -50,7 +50,7 @@ Result<void> Engine::start(EngineOptions options) {
     modules_.push_back(std::make_unique<bloodhound::BloodhoundModule>());
     modules_.push_back(std::make_unique<poodle::PoodleModule>());
     modules_.push_back(std::make_unique<vizsla::VizslaModule>(platform_));
-    modules_.push_back(std::make_unique<papillon::PapillonModule>());
+    modules_.push_back(std::make_unique<papillon::PapillonModule>(platform_.preferredLanguages()));
     modules_.push_back(std::make_unique<basset::BassetModule>(platform_));
     modules_.push_back(std::make_unique<husky::HuskyModule>());
     for (auto& module : options.modules) {

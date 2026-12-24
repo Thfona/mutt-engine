@@ -15,6 +15,7 @@ How to make a 2D game with Mutt. If you are new, start with [your first game](..
 | [Physics](physics.md) | Bodies, characters, triggers, and queries |
 | [Input](input.md) | Actions, gamepads, contexts, and changing keys |
 | [Menus and displays](ui.md) | Buttons, layout, and health bars |
+| [Languages](languages.md) | Translating a game, and changing its language |
 | [Audio](audio.md) | Sounds, music, and volume |
 | [Saving](saving.md) | What the player keeps |
 | [Exporting](exporting.md) | Making a game that others can play |

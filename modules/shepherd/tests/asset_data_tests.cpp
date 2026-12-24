@@ -6,6 +6,7 @@
 #include "headless_editor.h"
 #include "mutt/dalmatian/image.h"
 #include "mutt/dalmatian/material.h"
+#include "mutt/papillon/localization.h"
 #include "mutt/shepherd/asset_commands.h"
 #include "mutt/shepherd/tile_tools.h"
 
@@ -398,4 +399,62 @@ TEST_CASE("a material whose shader has a mistake keeps its values") {
     REQUIRE(changeMaterial(f.document, f.path, data).ok());
 
     CHECK(f.form().data.find("values.amount"));
+}
+
+namespace {
+
+struct Texts : HeadlessEditor {
+    const std::vector<std::string> paths{"res://en.strings", "res://de.strings"};
+    using Strings = std::map<std::string, std::string, std::less<>>;
+
+    Texts()
+        : HeadlessEditor({.files = {{"en.strings",
+                                     R"({"format": "mutt.strings", "version": 1, "note": "kept",
+                                         "strings": {"start": "Start", "quit": "Quit"}})"},
+                                    {"de.strings",
+                                     R"({"format": "mutt.strings", "version": 1, "strings": {"start": "Los"}})"}}}) {}
+    Strings strings(int file) {
+        return engine.engine().assets().load<papillon::StringTable>(paths[static_cast<std::size_t>(file)], "a test")->strings();
+    }
+};
+
+}  // namespace
+
+TEST_CASE("texts are changed in the file of their language, and take effect at once") {
+    Texts t;
+    REQUIRE(changeText(t.document, t.paths, t.paths[1], "quit", "Ende").ok());
+    CHECK(t.strings(1) == Texts::Strings{{"quit", "Ende"}, {"start", "Los"}});
+    CHECK(t.strings(0).size() == 2);
+    REQUIRE(t.document.undo().ok());
+    CHECK(t.strings(1) == Texts::Strings{{"start", "Los"}});
+}
+
+TEST_CASE("an empty text is left out, but the last one keeps its key") {
+    Texts t;
+    REQUIRE(changeText(t.document, t.paths, t.paths[0], "start", "").ok());
+    CHECK(t.strings(0) == Texts::Strings{{"quit", "Quit"}});
+    REQUIRE(changeText(t.document, t.paths, t.paths[1], "start", "").ok());
+    CHECK(t.strings(1) == Texts::Strings{{"start", ""}});
+}
+
+TEST_CASE("a text is added, renamed, and removed in all languages with one undo step") {
+    Texts t;
+    REQUIRE(addText(t.document, t.paths, "help").ok());
+    CHECK(t.strings(0).at("help").empty());
+    CHECK_FALSE(addText(t.document, t.paths, "start").ok());
+    CHECK_FALSE(addText(t.document, t.paths, "").ok());
+
+    REQUIRE(renameText(t.document, t.paths, "start", "menu.start").ok());
+    CHECK(t.strings(0).at("menu.start") == "Start");
+    CHECK(t.strings(1).at("menu.start") == "Los");
+    CHECK_FALSE(renameText(t.document, t.paths, "quit", "menu.start").ok());
+
+    REQUIRE(removeText(t.document, t.paths, "menu.start").ok());
+    CHECK(t.strings(1).empty());
+    REQUIRE(t.document.undo().ok());
+    REQUIRE(t.document.undo().ok());
+    CHECK(t.strings(0).at("start") == "Start");
+    CHECK(t.strings(1).at("start") == "Los");
+    CHECK(t.engine.platform().files().readText(t.engine.projectFolder() + "/en.strings")->find("kept") !=
+          std::string::npos);
 }

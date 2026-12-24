@@ -209,20 +209,21 @@ Each language has one `.strings` file, and the project file lists them:
 | Lua | Effect |
 |---|---|
 | `Text.get(key, values)` | The text in the current language. `{count}` is replaced by `values.count` |
-| `Text.language`, `Text.setLanguage(name)` | |
+| `Text.language()`, `Text.setLanguage(name)` | The name of the current language |
 | `Text.languages()` | Names from the project file, in its order |
+| `World.subscribe(self, "LanguageChanged", handler)` | |
 
-- `LocalizedText { key }` keeps the text of the `UIText` or `TextRenderer` on its object up to date. `localized:setValues({ count = 3 })` sets the values to insert.
-- A new language is visible in the same frame. `LanguageChanged { language }` is then sent to the objects that subscribed to it on `Text`, for text that scripts have put together.
+- `LocalizedText { key }` keeps the text of the `UIText` or `TextRenderer` on its object up to date. `localized:setValues({ count = 3 })` sets the values to insert. On an object with a `UITextField`, it sets the placeholder, because the text belongs to the player. In the editor, scenes keep the texts that they were saved with.
+- A new language is visible in the same frame. `LanguageChanged { language }` is sent on the channel of the world, for text that scripts have put together.
 - If a text is missing, the default language is used, and without it the key itself. Each missing text is logged once for each language.
-- The first start uses the first language of the system that the game has, and otherwise `default`. The choice of the player is not saved by itself, like the volume.
+- The first start uses the first language of the system that the game has, and otherwise `default`. The choice of the player is not saved by itself, so a game keeps it in its own save data, like the volume.
 - `{{` stands for a bracket. A value that is not given stays visible as `{count}`, with a warning.
 - Rules for plurals are not included (DEC-080). A game can use two keys.
 - All tables are loaded at the start, because they are small. Fonts for other scripts come from the [fallback fonts](dalmatian.md#73-m2-text).
 
 ### 7.2 M3: Text field
 
-`UITextField` needs a `UIText`, which shows the content, and is usually on an object with a `UIImage`.
+`UITextField` needs a `UIText`, which says how the content looks, and is usually on an object with a `UIImage`. The own text of the `UIText` is not shown. There is a margin of a quarter of a line at both sides. The image is tinted like that of a button in its default look, except while the player types.
 
 | Property | Default | Meaning |
 |---|---|---|
@@ -235,11 +236,13 @@ Each language has one `.strings` file, and the project file lists them:
 | `up`, `down`, `left`, `right` | None | As for a button |
 
 - It is one line. Longer text scrolls so that the caret stays visible.
-- A click or `uiAccept` begins editing, and `Enter` ends it. `Escape` ends it and restores the old text. `TextChanged { field }` is sent for each change, and `TextSubmitted { field }` for `Enter`.
-- The usual keys work: arrows, Home, End, with Ctrl for words and Shift to select, Ctrl+A, C, X, and V, Backspace, and Delete. A pointer places the caret and selects. The caret moves by visible characters, so an accent is never cut off its letter.
+- A click or `uiAccept` begins editing, and `Enter` ends it. `Escape` ends it and restores the old text. With a gamepad, `uiAccept` and `uiCancel` do the same. Editing also ends, and keeps the text, when something else is clicked or comes into focus, or when the field cannot be used any more.
+- `TextChanged { field }` is sent for each change that the player makes, including the one by `Escape`, and not for changes by scripts. `TextSubmitted { field }` is sent for `Enter` only.
+- While a field is edited, the pointer does not move the focus. Clicking does. A field sends `Hovered` and `Focused` as a button does, but not `Clicked`.
+- The usual keys work: arrows, Home, End, with Ctrl for words and Shift to select, Ctrl+A, C, X, and V, Backspace, and Delete. A pointer places the caret and selects. The caret moves by visible characters, so an accent is never cut off its letter. In a password, all of it counts as one word. Line breaks and tabs that are pasted become spaces.
 - While editing, no key reaches gameplay or the `ui` actions.
 - **Input methods.** SDL reports the text that is being composed. The field shows it underlined at the caret and does not count it as content until it is confirmed. The system's own window for candidates is placed at the caret.
-- Papillon gets all of this from Vizsla, and does not use Newfoundland directly. `Platform` gains text input: beginning and ending it, the place of the caret, the clipboard, and events for composed and confirmed text. `NullPlatform` can send all of them, so tests cover composing without an input method.
+- Papillon gets all of this from Vizsla, and does not use Newfoundland directly. `Platform` gains text input: beginning and ending it, the place of the caret, and events for composed and confirmed text. `NullPlatform` can send all of them, so tests cover composing without an input method.
 - On a Steam Deck and similar, SDL opens the keyboard on the screen if the system has one.
 
 ## 8. Tests

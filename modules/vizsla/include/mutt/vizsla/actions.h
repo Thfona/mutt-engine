@@ -43,6 +43,7 @@ inline constexpr std::size_t inputCount =
 using InputSet = std::bitset<inputCount>;
 InputSet inputsOf(const Source& source);
 InputSet allMouseButtons();
+InputSet allKeys();
 
 struct Binding {
     Source positive;

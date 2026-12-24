@@ -10,6 +10,7 @@
 
 #include "mutt/dalmatian/material.h"
 #include "mutt/engine/engine.h"
+#include "mutt/papillon/localization.h"
 #include "mutt/shepherd/asset_commands.h"
 
 namespace mutt::shepherd {
@@ -82,6 +83,12 @@ Result<collie::AssetReference> referenceTo(const Document& document, const std::
         return Error(ErrorCode::NotFound, "there is no asset " + path);
     }
     return collie::AssetReference{entry->id, entry->path};
+}
+
+std::string currentPath(const Document& document, const collie::AssetReference& reference) {
+    const labrador::AssetEntry* entry =
+        reference.id ? document.engine().assets().index().find(reference.id) : nullptr;
+    return entry ? entry->path : reference.path;
 }
 
 // --- Tilesets ----------------------------------------------------------------------------------------------------
@@ -424,6 +431,120 @@ Result<void> removeState(StatesData& data, std::size_t removed) {
     }
     data.start = data.start == removed ? 0 : data.start - (data.start > removed ? 1 : 0);
     return {};
+}
+
+// --- Texts -------------------------------------------------------------------------------------------------------
+
+namespace {
+
+// The files of all languages, which are changed together.
+struct TextFiles {
+    struct File {
+        std::string path;
+        std::string before;
+        Object data{};
+        Object strings{};
+    };
+    std::vector<File> files{};
+
+    static Result<TextFiles> read(const Document& document, const std::vector<std::string>& paths) {
+        TextFiles result;
+        for (const std::string& path : paths) {
+            if (std::ranges::find(result.files, path, &File::path) != result.files.end()) {
+                continue;  // two languages can share a file
+            }
+            MUTT_TRY_ASSIGN(std::string text, readFile(document, path));
+            MUTT_TRY_ASSIGN(Object data, entriesOf(text));
+            const Value* strings = data.find("strings");
+            if (!strings || !strings->asObject()) {
+                return Error(ErrorCode::InvalidData, path + " has no texts");
+            }
+            Object content = *strings->asObject();
+            result.files.push_back({path, std::move(text), std::move(data), std::move(content)});
+        }
+        return result;
+    }
+    bool contains(const std::string& key) const {
+        return std::ranges::any_of(files, [&](const File& file) { return file.strings.contains(key); });
+    }
+    Result<void> write(Document& document, std::string name) {
+        Command command{.name = std::move(name)};
+        for (File& file : files) {
+            file.data.set("strings", std::move(file.strings));
+            MUTT_TRY_ASSIGN(std::string after, collie::write(std::move(file.data)));
+            if (after == file.before) {
+                continue;
+            }
+            if (const auto decoded = decode<papillon::StringTableLoader>(after); !decoded) {
+                return decoded.error();
+            }
+            command.texts.push_back({relative(file.path), std::move(file.before), std::move(after)});
+        }
+        return document.changeFiles(std::move(command));
+    }
+};
+
+Result<void> checkNewKey(const TextFiles& files, const std::string& key) {
+    if (key.empty()) {
+        return Error(ErrorCode::InvalidArgument, "a text needs a key");
+    }
+    if (files.contains(key)) {
+        return Error(ErrorCode::AlreadyExists, std::format("there is already a text \"{}\"", key));
+    }
+    return {};
+}
+
+}  // namespace
+
+Result<void> changeText(Document& document, const std::vector<std::string>& paths, const std::string& path,
+                        const std::string& key, const std::string& text) {
+    MUTT_TRY_ASSIGN(TextFiles files, TextFiles::read(document, paths));
+    const auto file = std::ranges::find(files.files, path, &TextFiles::File::path);
+    if (file == files.files.end()) {
+        return Error(ErrorCode::NotFound, "there is no file " + path);
+    }
+    if (text.empty()) {
+        file->strings.erase(key);
+    }
+    if (!text.empty() || !files.contains(key)) {
+        file->strings.set(key, text);
+    }
+    return files.write(document, "Change Text");
+}
+
+Result<void> addText(Document& document, const std::vector<std::string>& paths, const std::string& key) {
+    MUTT_TRY_ASSIGN(TextFiles files, TextFiles::read(document, paths));
+    MUTT_TRY(checkNewKey(files, key));
+    if (files.files.empty()) {
+        return Error(ErrorCode::InvalidArgument, "there is no file for the text");
+    }
+    files.files.front().strings.set(key, "");
+    return files.write(document, "Add Text");
+}
+
+Result<void> renameText(Document& document, const std::vector<std::string>& paths, const std::string& from,
+                        const std::string& to) {
+    MUTT_TRY_ASSIGN(TextFiles files, TextFiles::read(document, paths));
+    if (from == to) {
+        return {};
+    }
+    MUTT_TRY(checkNewKey(files, to));
+    for (TextFiles::File& file : files.files) {
+        Object renamed;
+        for (const auto& [key, text] : file.strings) {
+            renamed.set(key == from ? to : key, text);
+        }
+        file.strings = std::move(renamed);
+    }
+    return files.write(document, "Rename Text");
+}
+
+Result<void> removeText(Document& document, const std::vector<std::string>& paths, const std::string& key) {
+    MUTT_TRY_ASSIGN(TextFiles files, TextFiles::read(document, paths));
+    for (TextFiles::File& file : files.files) {
+        file.strings.erase(key);
+    }
+    return files.write(document, "Remove Text");
 }
 
 // --- Materials ---------------------------------------------------------------------------------------------------

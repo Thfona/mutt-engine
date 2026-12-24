@@ -684,6 +684,12 @@ float4 shade(float2 uv) {
     return create(document, folder, withExtension(std::move(name), ".hlsl"), &text);
 }
 
+Result<std::string> createStrings(Document& document, const std::string& folder, std::string name) {
+    Object content = collie::makeFile("mutt.strings", 1);
+    content.set("strings", Object());
+    return createFile(document, folder, withExtension(std::move(name), ".strings"), std::move(content));
+}
+
 Result<std::string> createMaterial(Document& document, const std::string& folder, std::string name,
                                    const std::string& shader) {
     if (document.engine().assets().typeOf(shader) != dalmatian::Shader::assetTypeName) {
