@@ -237,9 +237,24 @@ const std::vector<corgi::PrefabDifference>& Session::differences(Id64 id) {
         if (!found) {
             MUTT_LOG_WARN("shepherd", "{}", found.error().text());
         }
+        auto inside = corgi::findChangesInside(*instance);
+        known->second.inside = inside ? std::move(inside).value() : std::vector<corgi::InsideChange>();
         known->second.list = found ? std::move(found).value() : std::vector<corgi::PrefabDifference>();
     }
     return known->second.list;
+}
+
+std::string Session::changedIn(Id64 instance, Id64 object, Id64 component, std::string_view property) {
+    static_cast<void>(differences(instance));
+    const auto known = differences_.find(instance);
+    if (known != differences_.end()) {
+        for (const corgi::InsideChange& change : known->second.inside) {
+            if (change.object == object && change.component == component && change.property == property) {
+                return change.prefab;
+            }
+        }
+    }
+    return {};
 }
 
 void Session::revert(Id64 instance, Differences chosen) {
@@ -248,9 +263,9 @@ void Session::revert(Id64 instance, Differences chosen) {
     });
 }
 
-void Session::apply(Id64 instance, Differences chosen) {
-    later([this, instance, chosen = std::move(chosen)] {
-        const auto refused = applyToPrefab(*document_, instance, chosen);
+void Session::apply(Id64 instance, Differences chosen, std::size_t level) {
+    later([this, instance, chosen = std::move(chosen), level] {
+        const auto refused = applyToPrefab(*document_, instance, chosen, level);
         if (!refused) {
             notices_.warn(refused.error().text());
         } else if (!refused->empty()) {
@@ -463,6 +478,20 @@ void Session::paste() {
     // Other text on the clipboard is not a mistake.
     if (const std::string text = platform_.clipboardText(); isClipboardText(text)) {
         selectCreated(pasteObjects(*document_, text));
+    }
+}
+
+void Session::dropSelection() {
+    if (!canEdit() || selection.existing(*document_).empty()) {
+        return;
+    }
+    const auto stay = dropToGround(*document_, selection.ids());
+    if (!stay) {
+        notices_.warn(stay.error().text());
+    } else if (stay->size() == 1) {
+        notices_.inform("There is no ground below \"" + stay->front() + "\".");
+    } else if (!stay->empty()) {
+        notices_.inform("There is no ground below " + std::to_string(stay->size()) + " objects.");
     }
 }
 

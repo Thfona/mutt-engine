@@ -233,6 +233,24 @@ TEST_CASE("the differences of an instance do not include those of the prefabs in
     CHECK(f.recorder({"First", "Right", "Bulb"}).number == 2);
 }
 
+TEST_CASE("the changes that prefabs make inside each other name the prefab that decides") {
+    Nested f;
+    const auto found = findChangesInside(*f.find({"First"}));
+    REQUIRE(found.ok());
+    const auto prefabOf = [&](const Recorder& recorder) {
+        for (const InsideChange& change : *found) {
+            if (change.component == recorder.fileId() && change.property == "number") {
+                return change.prefab;
+            }
+        }
+        return std::string();
+    };
+    CHECK(found->size() == 3);
+    CHECK(prefabOf(f.recorder({"First", "Left"})) == "res://room.prefab");
+    CHECK(prefabOf(f.recorder({"First", "Left", "Bulb"})) == "res://house.prefab");
+    CHECK(prefabOf(f.recorder({"First", "Right"})).empty());
+}
+
 TEST_CASE("a change can be applied to the prefab of each level") {
     const std::pair<const char*, std::pair<int, int>> expected[] = {{"house", {2000, 2}}, {"room", {2000, 2}}, {"lamp", {2000, 2000}}};
     for (std::size_t level = 0; level < 3; ++level) {

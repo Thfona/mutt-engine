@@ -382,7 +382,7 @@ The same commands exist for added and removed objects and components, and for th
 - Prefab edits use the same commands and the same history. Opening a prefab does not clear the history, and undoing a change made in the other document switches to it first.
 - Prefabs edited this way are saved with Ctrl+S. **Apply to prefab** saves the prefab at once, like other asset changes, and undo writes the old file back.
 - If the open prefab has unsaved changes, returning asks whether to save or discard them. Discarding also removes its commands from the history. Before another scene opens or the editor closes, the question is about all unsaved files.
-- A prefab has exactly one root, so objects that are created or pasted at the top level go below it. Before [M3](#96-m3-additions), an instance cannot be pasted into a prefab.
+- A prefab has exactly one root, so objects that are created or pasted at the top level go below it. From [M3](#96-m3-additions) on, this includes instances of other prefabs, unless that would make a circle.
 - A command that would write a prefab is refused while this prefab has unsaved changes.
 - Playing always uses the scene, also while a prefab is open.
 - Internally, an object inside an instance is identified by the path of file IDs from the instance, as in [scene files](corgi.md#73-m2-prefabs).
@@ -461,7 +461,7 @@ Selecting an object under a `Canvas` switches the Scene view to that canvas, sho
 
 | Place | Added |
 |---|---|
-| Prefabs | Instances can be placed in a prefab. Their overrides show which level they come from. "Apply to prefab" offers a list of the levels, from the innermost to the outermost |
+| Prefabs | Instances can be placed in a prefab. A value that an outer prefab changes has a weaker mark, and its tooltip names that prefab. "Apply to prefab" offers a list of the levels, from the innermost to the outermost |
 | Scene view | Selected emitters play while their object is selected, with buttons to restart and stop. Lights show their radius, which can be dragged, and positional sounds their two distances. A switch turns lighting off |
 | Inspector | Controls for ranges, a list of colours, and materials, whose values come from the inputs of their shader |
 | Log | Mistakes in shaders, with a double-click that opens the file at the line |
@@ -482,8 +482,10 @@ Selecting an object under a `Canvas` switches the Scene view to that canvas, sho
 - Ground is solid tiles, solid colliders, and one-way platforms, on layers that the object's layer collides with. Triggers and everything that is selected do not count. An object without a collider lands on every layer.
 - A character ends as far above the ground as it rests in the game.
 - What the object is already inside of does not count as ground, so an object that is sunk into the floor falls through it. It must be placed above the floor first.
-- An object with nothing below it stays where it is, and the status bar says so.
-- The shapes are calculated from the properties of the components, because no physics runs while editing.
+- An object with nothing below it stays where it is, and a message says so.
+- The shapes are calculated from the properties of the components, because no physics runs while editing ([boxer.md §6](boxer.md#6-debug-drawing)).
+- An object that touches a wall or the edge of a platform only with its side goes past it. It has to be above the ground by more than 0.01 units of its width.
+- An element of a canvas is not in the world, so it stays.
 
 ## 10. Tests
 
@@ -505,6 +507,7 @@ Most tests use the `mutt_shepherd` library without a window.
 - In M2: killing the editor and opening the project again offers the changes from the last recovery copy. Discarding them changes nothing.
 - In M2: a test module adds a control for its own type without changes to the Inspector, and undo works with it.
 - In M3: an instance inside a prefab is edited and applied on each level, with undo at every step. A circle is refused.
+- In M3: what drops to the ground stops at the highest ground below it, as one undo step for all selected objects.
 - In M3: a Tiled map is imported, changed, and imported again through the panels.
 - The M1 sample, `samples/platformer_editor`, has the same level as the M0 sample. It is rebuilt from an empty project by a script of commands, and matches the committed version. IDs are random, so only what refers to what is compared.
 

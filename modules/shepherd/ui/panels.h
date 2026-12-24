@@ -28,6 +28,10 @@
 
 namespace mutt::shepherd::ui {
 
+// The entry of a menu that applies a difference to its prefab. If that has other prefabs inside, there is a list, from
+// the innermost to the outermost.
+void applyItem(Session& session, const corgi::GameObject& instance, const corgi::PrefabDifference& difference);
+
 // See docs/specs/shepherd.md §4.3.
 class HierarchyPanel {
 public:

@@ -241,7 +241,6 @@ local arrow = Scene.instantiate("res://arrow.prefab", {
 - To refer to an object inside an instance, a file uses the path from the instance: `{"$object": ["b81e5529c3f04d6a", "44d1f7a2960be35c"]}`.
 - References inside a prefab point to objects of the same instance. A prefab cannot refer to objects in a scene.
 - During play, instances are ordinary objects with no link to the prefab.
-- A prefab that contains another prefab is an error until M3.
 
 **Details.**
 
@@ -285,6 +284,9 @@ loading:activate()
 A prefab can contain instances of other prefabs, in the same form as a scene does. No format changes, because version 1 reserved it.
 
 - A path in `target` or in a reference gets one more ID for each level.
+- The name, position, and rotation of an instance belong to whatever contains it: the scene, or the prefab around it.
+- A difference can be applied to the prefab of any level that it is inside of. Unlinking an instance makes its objects ordinary on every level.
+- If a prefab inside another one is missing, an empty object takes its place, and its entry in the file is kept.
 - If a value is changed on several levels, the outermost change counts. An instance in a scene therefore overrides what the outer prefab says about the inner one.
 - An instance can add an instance of a prefab to itself, like any other object.
 - A prefab cannot contain itself, directly or through others. The editor refuses the change that would cause it, and a file that has such a circle is an error that names its members.

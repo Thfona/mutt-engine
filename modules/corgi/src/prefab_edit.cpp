@@ -505,6 +505,67 @@ struct PrefabEdits {
         return result;
     }
 
+    static Result<std::vector<InsideChange>> changesInside(const GameObject& root) {
+        std::vector<InsideChange> result;
+        const PrefabLink& link = *root.prefab();
+        if (!link.file || !link.asset) {
+            return result;
+        }
+        MUTT_TRY_ASSIGN(const auto flat, flatten(root.scene().world().assets(), link.asset));
+        if (flat->parts.empty()) {
+            return result;
+        }
+        const SceneWriter writer(root.scene());
+        const SceneWriter::Parts& parts = writer.partsOf(root);
+        // The path leads from the prefab of the instance to the one that is looked at.
+        const auto visit = [&](const auto& self, const labrador::AssetRef<PrefabAsset>& prefab,
+                               const std::vector<Id64>& path) -> void {
+            for (const Value& item : listIn(*prefab->file, "objects")) {
+                const Value* nested = item.asObject()->find("prefab");
+                if (!nested) {
+                    continue;
+                }
+                std::vector<Id64> inside = path;
+                inside.push_back(idIn(*item.asObject()));
+                for (const Value& change : listIn(*nested->asObject(), "overrides")) {
+                    const Object& entry = *change.asObject();
+                    std::vector<Id64> target = inside;
+                    if (const Value* listed = entry.find("target")) {
+                        const std::vector<Id64> rest = readPath(*listed);
+                        target.insert(target.end(), rest.begin(), rest.end());
+                    }
+                    const auto part = parts.find(idAt(target));
+                    if (part == parts.end()) {
+                        continue;
+                    }
+                    InsideChange found{part->second->fileId(), {}, textIn(entry, "property", ""), prefab.path()};
+                    if (const Id64 id = idIn(entry, "component")) {
+                        for (const auto& component : part->second->components_) {
+                            if (component->prefabId_ && writer.innerId(root, component->prefabId_) == id) {
+                                found.component = component->fileId();
+                            }
+                        }
+                    }
+                    const bool isKnown = std::ranges::any_of(result, [&](const InsideChange& other) {
+                        return other.object == found.object && other.component == found.component &&
+                               other.property == found.property;
+                    });
+                    if (!isKnown && (found.component || !entry.contains("component"))) {
+                        result.push_back(std::move(found));
+                    }
+                }
+                const auto reference = collie::readAssetReference(*nested->asObject()->find("asset"));
+                const auto inner = reference ? root.scene().world().assets().load<PrefabAsset>(*reference, root.name())
+                                             : labrador::AssetRef<PrefabAsset>();
+                if (inner) {
+                    self(self, inner, inside);
+                }
+            }
+        };
+        visit(visit, link.asset, {});
+        return result;
+    }
+
     // What has to change so that the scene is like this file.
     static Result<std::vector<ObjectChange>> changesTo(const Scene& scene, const Object& file) {
         Scene wanted(scene.world(), scene.path());
@@ -650,6 +711,11 @@ Result<std::vector<PrefabDifference>> findDifferences(const GameObject& instance
     return PrefabEdits::find(instance);
 }
 
+Result<std::vector<InsideChange>> findChangesInside(const GameObject& instance) {
+    MUTT_ASSERT_MSG(instance.prefab(), "the object is not a prefab instance");
+    return PrefabEdits::changesInside(instance);
+}
+
 Result<std::vector<ObjectChange>> changesToRevert(const GameObject& instance,
                                                   std::span<const PrefabDifference> differences) {
     return PrefabEdits::changesWithout(instance.scene(), instance.fileId(), differences);
@@ -740,6 +806,10 @@ Result<void> checkNesting(labrador::AssetManager& assets, const std::string& out
         return refuse();
     }
     MUTT_TRY_ASSIGN(const auto flat, flatten(assets, inner));
+    if (flat->levels + 1 > maximumPrefabLevels) {
+        return Error(ErrorCode::InvalidArgument, std::format("{} already has {} levels of prefabs, which is the most",
+                                                             inner.path(), flat->levels));
+    }
     const bool contains =
         std::ranges::any_of(flat->parts, [&](const auto& part) { return part.first.path() == outer; });
     return contains ? Result<void>(refuse()) : Result<void>();

@@ -42,9 +42,6 @@ Result<CreatedPrefab> createPrefab(Document& document, Id64 id, const std::strin
     if (!object) {
         return Error(ErrorCode::NotFound, "the object does not exist");
     }
-    if (document.isPrefab()) {
-        return Error(ErrorCode::Unsupported, "a prefab cannot contain other prefabs yet");
-    }
     MUTT_TRY_ASSIGN(corgi::NewPrefab made, corgi::makePrefab(*object));
     const std::string name = fileNameFor(object->name());
     std::string path = pathIn(folder, name + ".prefab");
@@ -76,6 +73,14 @@ std::string prefabPathOf(const GameObject& instance) {
     return instance.prefab() && instance.prefab()->asset.slot() ? instance.prefab()->asset.path() : std::string();
 }
 
+std::vector<std::string> prefabPathsOf(const GameObject& instance, const PrefabDifference& difference) {
+    std::vector<std::string> paths;
+    for (const auto& prefab : corgi::prefabsOf(instance, difference)) {
+        paths.push_back(prefab.path());
+    }
+    return paths;
+}
+
 Result<void> revertToPrefab(Document& document, Id64 id, std::span<const PrefabDifference> differences) {
     MUTT_TRY_ASSIGN(const GameObject* instance, findInstance(document, id));
     MUTT_TRY_ASSIGN(const auto changes, corgi::changesToRevert(*instance, differences));
@@ -85,9 +90,10 @@ Result<void> revertToPrefab(Document& document, Id64 id, std::span<const PrefabD
 }
 
 Result<std::vector<PrefabDifference>> applyToPrefab(Document& document, Id64 id,
-                                                    std::span<const PrefabDifference> differences) {
+                                                    std::span<const PrefabDifference> differences,
+                                                    std::size_t level) {
     MUTT_TRY_ASSIGN(const GameObject* instance, findInstance(document, id));
-    MUTT_TRY_ASSIGN(corgi::AppliedDifferences applied, corgi::applyDifferences(*instance, differences));
+    MUTT_TRY_ASSIGN(corgi::AppliedDifferences applied, corgi::applyDifferences(*instance, differences, level));
     if (applied.applied.empty()) {
         return applied.refused.empty()
                    ? Result<std::vector<PrefabDifference>>(std::move(applied.refused))
@@ -95,7 +101,7 @@ Result<std::vector<PrefabDifference>> applyToPrefab(Document& document, Id64 id,
                            std::format("{} refers to objects outside of the prefab, which its file cannot do",
                                        describe(std::span(applied.refused).first(1))));
     }
-    const std::string path = prefabPathOf(*instance);
+    const std::string path = level == 0 ? prefabPathOf(*instance) : prefabPathsOf(*instance, differences.front())[level];
     MUTT_TRY_ASSIGN(const std::string before, document.engine().assets().readText(path));
     CommandScope edit(document, std::format("Apply {} to {}", describe(applied.applied), nameOf(path)));
     Command file;

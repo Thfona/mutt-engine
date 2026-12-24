@@ -14,8 +14,10 @@ GameObject* SceneObjects::find(Id64 id) const {
         return object;
     }
     byId_.clear();
-    for (const auto& root : scene().roots()) {
-        forEachInTree(*root, [&](GameObject& object) { byId_.emplace(object.fileId(), object.handle()); });
+    for (const auto& scene : world_->scenes()) {
+        for (const auto& root : scene->roots()) {
+            forEachInTree(*root, [&](GameObject& object) { byId_.emplace(object.fileId(), object.handle()); });
+        }
     }
     return lookUp();
 }

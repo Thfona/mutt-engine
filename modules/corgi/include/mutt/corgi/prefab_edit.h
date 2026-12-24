@@ -33,6 +33,16 @@ struct PrefabDifference {
 // In the order of the scene file. What refers to nothing in the prefab is left out.
 Result<std::vector<PrefabDifference>> findDifferences(const GameObject& instance);
 
+// A property that an outer prefab changes in a prefab inside it. It is not a difference of the instance itself.
+struct InsideChange {
+    Id64 object{};     // in the scene
+    Id64 component{};  // empty for a property of the object itself
+    std::string property{};
+    std::string prefab{};  // the path of the prefab that says it
+};
+// If prefabs on several levels change the same property, the outermost one counts.
+Result<std::vector<InsideChange>> findChangesInside(const GameObject& instance);
+
 // What has to change in the scene to remove these differences. Everything else stays, except that all instances are built
 // from the current versions of their prefabs.
 Result<std::vector<ObjectChange>> changesToRevert(const GameObject& instance, std::span<const PrefabDifference> differences);

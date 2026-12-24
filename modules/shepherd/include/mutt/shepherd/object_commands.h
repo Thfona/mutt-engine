@@ -29,6 +29,10 @@ Result<void> deleteObjects(Document& document, std::span<const Id64> ids);
 Result<void> moveObjects(Document& document, std::span<const Id64> ids, Id64 parent, int index = -1,
                          corgi::Keep keep = corgi::Keep::World);
 
+// Moves each object straight down until it rests on something solid. Returns the names of those that stay where they are,
+// because there is nothing below them. See docs/specs/shepherd.md §9.7.
+Result<std::vector<std::string>> dropToGround(Document& document, std::span<const Id64> ids);
+
 // --- Clipboard ---
 
 // The objects with their descendants as text, in the format mutt.clipboard.

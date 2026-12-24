@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <catch2/generators/catch_generators.hpp>
 #include <filesystem>
 
 #include "headless_editor.h"
@@ -317,4 +318,101 @@ TEST_CASE("moving a prefab keeps its instances and the open prefab") {
     CHECK_FALSE(editor.find("First").findChild("Turret")->active());
     CHECK(prefabPathOf(editor.find("First")) == "res://panzer.prefab");
     CHECK_FALSE(deleteAssets(editor.document, std::vector<std::string>{"res://two.scene"}).ok());
+}
+
+namespace {
+
+// A prefab with two tanks, one of which it changes, and two instances of it.
+struct NestedEditor : HeadlessEditor {
+    static terrier::HeadlessOptions files() {
+        terrier::HeadlessOptions options = withTank();
+        options.files["squad.prefab"] = R"({"format": "mutt.prefab", "version": 2, "objects": [
+          {"id": "00000000000000c1", "name": "Squad", "components": []},
+          {"id": "00000000000000c2", "name": "Leader", "parent": "00000000000000c1",
+           "prefab": {"asset": {"path": "res://tank.prefab"}}},
+          {"id": "00000000000000c3", "name": "Follower", "parent": "00000000000000c1",
+           "prefab": {"asset": {"path": "res://tank.prefab"}}}]})";
+        options.files["squads.scene"] = R"({"format": "mutt.scene", "version": 2, "objects": [
+          {"id": "0000000000000001", "name": "First", "prefab": {"asset": {"path": "res://squad.prefab"}}},
+          {"id": "0000000000000002", "name": "Second", "prefab": {"asset": {"path": "res://squad.prefab"}}}]})";
+        return options;
+    }
+    NestedEditor() : HeadlessEditor(files()) { PrefabEditor::ok(document.open("res://squads.scene")); }
+
+    GameObject& tank(std::string_view squad, std::string_view name) const {
+        GameObject* object = find(squad).findChild(name);
+        REQUIRE(object);
+        return *object;
+    }
+    int order(std::string_view squad, std::string_view name) const {
+        return tank(squad, name).getComponent<dalmatian::SpriteRenderer>()->order();
+    }
+    std::string file(const std::string& name) const {
+        return PrefabEditor::ok(document.engine().assets().readText("res://" + name));
+    }
+};
+
+}  // namespace
+
+TEST_CASE("a change inside a nested prefab is applied to the prefab of each level, with undo at every step") {
+    NestedEditor editor;
+    CommandScope edit(editor.document, "Change");
+    edit.object(editor.tank("First", "Leader").fileId()).set("SpriteRenderer.order", 5);
+    PrefabEditor::ok(edit.commit());
+    const std::string changed = editor.text();
+    const std::string tank = editor.file("tank.prefab");
+    const std::string squad = editor.file("squad.prefab");
+    const auto differences = PrefabEditor::ok(corgi::findDifferences(editor.find("First")));
+    REQUIRE(differences.size() == 1);
+    CHECK(prefabPathsOf(editor.find("First"), differences.front()) ==
+          std::vector<std::string>{"res://squad.prefab", "res://tank.prefab"});
+    const std::size_t level = GENERATE(0u, 1u);
+
+    CHECK(PrefabEditor::ok(applyToPrefab(editor.document, editor.id("First"), differences, level)).empty());
+
+    CHECK(editor.order("First", "Leader") == 5);
+    CHECK(editor.order("Second", "Leader") == 5);
+    CHECK(editor.order("Second", "Follower") == (level == 0 ? 1 : 5));
+    CHECK((editor.file("squad.prefab") == squad) == (level == 1));
+    CHECK((editor.file("tank.prefab") == tank) == (level == 0));
+    const std::string applied = editor.text();
+
+    REQUIRE(editor.document.undo().ok());
+    CHECK(editor.text() == changed);
+    CHECK(editor.file("tank.prefab") == tank);
+    CHECK(editor.file("squad.prefab") == squad);
+    CHECK(editor.order("Second", "Leader") == 1);
+    REQUIRE(editor.document.redo().ok());
+    CHECK(editor.text() == applied);
+    CHECK(editor.order("Second", "Leader") == 5);
+}
+
+TEST_CASE("prefabs are placed, pasted, and made inside a prefab, but never in a circle") {
+    NestedEditor editor;
+    const std::string copied = PrefabEditor::ok(copyObjects(editor.document, std::vector{editor.id("First")}));
+    const auto tank =
+        PrefabEditor::ok(placeAssets(editor.document, std::vector<std::string>{"res://tank.prefab"}, {}));
+    const std::string copiedTank = PrefabEditor::ok(copyObjects(editor.document, tank));
+    PrefabEditor::ok(editor.document.saveAs("res://squads.scene"));
+    PrefabEditor::ok(editor.document.openPrefab("res://squad.prefab"));
+
+    const auto placed =
+        PrefabEditor::ok(placeAssets(editor.document, std::vector<std::string>{"res://tank.prefab"}, {3, 0}));
+    CHECK(editor.document.find(placed.front())->prefab());
+    const auto pasted = PrefabEditor::ok(pasteObjects(editor.document, copiedTank));
+    CHECK(editor.document.find(pasted.front())->prefab());
+    const Id64 flag = PrefabEditor::ok(createObject(editor.document, "Flag"));
+    CHECK(PrefabEditor::ok(createPrefab(editor.document, flag, "res://")).path == "res://Flag.prefab");
+    const std::string text = editor.text();
+
+    CHECK_FALSE(placeAssets(editor.document, std::vector<std::string>{"res://squad.prefab"}, {}).ok());
+    CHECK_FALSE(pasteObjects(editor.document, copied).ok());
+    CHECK(editor.text() == text);
+
+    PrefabEditor::ok(editor.document.save());
+    PrefabEditor::ok(editor.document.closePrefab());
+    CHECK(editor.find("Second").children().size() == 5);
+
+    PrefabEditor::ok(editor.document.openPrefab("res://tank.prefab"));
+    CHECK_FALSE(placeAssets(editor.document, std::vector<std::string>{"res://squad.prefab"}, {}).ok());
 }

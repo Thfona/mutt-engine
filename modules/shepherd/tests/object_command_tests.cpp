@@ -249,3 +249,80 @@ TEST_CASE("moving a persistent object into another one ends its persistence, and
     REQUIRE(editor.document.undo().ok());
     CHECK(editor.text() == before);
 }
+
+namespace {
+
+struct Ground : HeadlessEditor {
+    // A box with a collider of one unit.
+    Id64 box(const char* name, Vec2 position, Id64 parent = {}) {
+        const std::vector<std::string_view> components{"BoxCollider"};
+        const auto created = createObject(document, name, parent, position, components);
+        REQUIRE(created.ok());
+        return *created;
+    }
+    std::vector<std::string> drop(std::vector<Id64> ids) {
+        const auto stay = dropToGround(document, ids);
+        INFO((stay.ok() ? "" : stay.error().text()));
+        REQUIRE(stay.ok());
+        return *stay;
+    }
+    Vec2 place(Id64 id) const { return document.find(id)->transform().worldPosition(); }
+};
+
+}  // namespace
+
+TEST_CASE("the selected objects are dropped to the ground in one step") {
+    Ground editor;
+    editor.box("Ground", {0, 0});
+    editor.box("Ground 2", {2, 1});
+    const Id64 parent = editor.box("Crate", {0, 5});
+    const Id64 child = editor.box("Child", {0, 4}, parent);
+    const Id64 other = editor.box("Other", {2, 5});
+    const Id64 lost = editor.box("Lost", {9, 5});
+    const std::string before = editor.text();
+
+    CHECK(editor.drop({parent, child, other, lost}) == std::vector<std::string>{"Lost"});
+    CHECK(distance(editor.place(child), {0, 1}) < 1e-4f);
+    CHECK(distance(editor.place(parent), {0, 2}) < 1e-4f);
+    CHECK(distance(editor.place(other), {2, 2}) < 1e-4f);
+    CHECK(editor.place(lost) == Vec2{9, 5});
+    const std::string after = editor.text();
+
+    REQUIRE(editor.document.undo().ok());
+    CHECK(editor.text() == before);
+    REQUIRE(editor.document.redo().ok());
+    CHECK(editor.text() == after);
+}
+
+TEST_CASE("an object on the ground is not changed by dropping it") {
+    Ground editor;
+    editor.box("Ground", {0, 0});
+    const Id64 crate = editor.box("Crate", {0, 5});
+    editor.drop({crate});
+    const auto count = editor.document.history().commandCount();
+    CHECK(editor.drop({crate}).empty());
+    CHECK(editor.document.history().commandCount() == count);
+}
+
+TEST_CASE("a child is dropped straight down below a parent that is turned") {
+    Ground editor;
+    editor.box("Ground", {3, 0});
+    CommandScope edit(editor.document, "Create");
+    auto parent = edit.createObject("Parent");
+    parent.set("transform.rotation", 90.0f);
+    REQUIRE(edit.commit().ok());
+    const Id64 crate = editor.box("Crate", {3, 5}, parent.id());
+    editor.drop({crate});
+    CHECK(distance(editor.place(crate), {3, 1}) < 1e-4f);
+}
+
+TEST_CASE("an object without a collider is dropped with its picture") {
+    terrier::HeadlessOptions options;
+    options.files["square.png"] = whiteSquare();
+    HeadlessEditor editor(std::move(options));
+    const std::vector<std::string_view> components{"BoxCollider"};
+    REQUIRE(createObject(editor.document, "Ground", {}, {}, components).ok());
+    const Id64 tree = editor.createSprite("Tree", {0, 5});
+    REQUIRE(dropToGround(editor.document, std::vector{tree}).ok());
+    CHECK(distance(editor.document.find(tree)->transform().position(), {0, 1}) < 1e-4f);
+}
