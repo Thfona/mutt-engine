@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "mutt/dalmatian/material.h"
 #include "mutt/dalmatian/text.h"
 #include "mutt/dalmatian/texture.h"
 #include "mutt/papillon/layout.h"
@@ -31,6 +32,13 @@ public:
     void setFill(float fill) { fill_ = fill; }
     FillDirection fillDirection() const { return fillDirection_; }
     void setFillDirection(FillDirection direction) { fillDirection_ = direction; }
+    // Draws with the shader of a game in place of the engine's own.
+    const labrador::AssetRef<dalmatian::MaterialAsset>& material() const { return material_.asset(); }
+    void setMaterial(labrador::AssetRef<dalmatian::MaterialAsset> material) { material_.setAsset(std::move(material)); }
+    // Changes a value of the material for this component only.
+    Result<void> setValue(const std::string& name, const collie::Var& value) { return material_.setValue(name, value); }
+    void clearValues() { material_.clearValues(); }
+    const dalmatian::MaterialChoice& materialChoice() const { return material_; }
 
 protected:
     corgi::Callbacks callbacks() const override { return corgi::Callbacks::None; }
@@ -42,6 +50,7 @@ private:
     bool keepAspect_ = false;
     float fill_ = 1.0f;
     FillDirection fillDirection_ = FillDirection::Right;
+    dalmatian::MaterialChoice material_;
 };
 
 enum class VerticalAlign : std::uint8_t { Top, Middle, Bottom };

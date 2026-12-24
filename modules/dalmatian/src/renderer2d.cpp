@@ -5,10 +5,12 @@
 
 #include "line.frag.h"
 #include "line.vert.h"
+#include "missing.frag.h"
 #include "mutt/beagle/statistics.h"
 #include "silhouette.frag.h"
 #include "sprite.frag.h"
 #include "sprite.vert.h"
+#include "sprite_program.h"
 
 namespace mutt::dalmatian {
 namespace {
@@ -41,6 +43,18 @@ std::span<const std::byte> bytesOf(const T& value) {
     }
 
 }  // namespace
+
+ProgramDesc spriteProgram(const ShaderCode& fragment) {
+    return {.vertex = MUTT_SHADER(sprite_vert),
+            .fragment = fragment,
+            .attributes = {{VertexFormat::Float2, offsetof(SpriteInstance, xAxis)},
+                           {VertexFormat::Float2, offsetof(SpriteInstance, yAxis)},
+                           {VertexFormat::Float2, offsetof(SpriteInstance, position)},
+                           {VertexFormat::Float4, offsetof(SpriteInstance, left)},
+                           {VertexFormat::Color8, offsetof(SpriteInstance, tint)}},
+            .stride = sizeof(SpriteInstance),
+            .perInstance = true};
+}
 
 // --- View --------------------------------------------------------------------------------------------------------
 
@@ -80,18 +94,9 @@ Vec2 View::toScreen(Vec2 world, PixelSize target) const {
 
 Result<std::unique_ptr<Renderer2D>> Renderer2D::create(GpuDevice& gpu) {
     std::unique_ptr<Renderer2D> renderer(new Renderer2D(gpu));
-    ProgramDesc sprites{.vertex = MUTT_SHADER(sprite_vert),
-                        .fragment = MUTT_SHADER(sprite_frag),
-                        .attributes = {{VertexFormat::Float2, offsetof(SpriteInstance, xAxis)},
-                                       {VertexFormat::Float2, offsetof(SpriteInstance, yAxis)},
-                                       {VertexFormat::Float2, offsetof(SpriteInstance, position)},
-                                       {VertexFormat::Float4, offsetof(SpriteInstance, left)},
-                                       {VertexFormat::Color8, offsetof(SpriteInstance, tint)}},
-                        .stride = sizeof(SpriteInstance),
-                        .perInstance = true};
-    MUTT_TRY_ASSIGN(renderer->sprites_, gpu.createProgram(sprites));
-    sprites.fragment = MUTT_SHADER(silhouette_frag);
-    MUTT_TRY_ASSIGN(renderer->silhouettes_, gpu.createProgram(sprites));
+    MUTT_TRY_ASSIGN(renderer->sprites_, gpu.createProgram(spriteProgram(MUTT_SHADER(sprite_frag))));
+    MUTT_TRY_ASSIGN(renderer->silhouettes_, gpu.createProgram(spriteProgram(MUTT_SHADER(silhouette_frag))));
+    MUTT_TRY_ASSIGN(renderer->missing_, gpu.createProgram(spriteProgram(MUTT_SHADER(missing_frag))));
     MUTT_TRY_ASSIGN(renderer->lines_,
                     gpu.createProgram({.vertex = MUTT_SHADER(line_vert),
                                        .fragment = MUTT_SHADER(line_frag),
@@ -111,6 +116,7 @@ Result<std::unique_ptr<Renderer2D>> Renderer2D::create(GpuDevice& gpu) {
 Renderer2D::~Renderer2D() {
     gpu_.destroyProgram(sprites_);
     gpu_.destroyProgram(silhouettes_);
+    gpu_.destroyProgram(missing_);
     gpu_.destroyProgram(lines_);
     gpu_.destroyProgram(solid_);
 }
@@ -130,7 +136,8 @@ Result<void> Renderer2D::draw(const RenderList& list, const View& view, const Re
                               .texture = current->texture,
                               .filter = current->filter,
                               .wrap = current->wrap,
-                              .first = static_cast<std::uint32_t>(instances_.size())});
+                              .first = static_cast<std::uint32_t>(instances_.size()),
+                              .use = current->use});
         }
         const auto run = list.instances().subspan(item.first, item.count);
         instances_.insert(instances_.end(), run.begin(), run.end());
@@ -144,7 +151,9 @@ Result<void> Renderer2D::draw(const RenderList& list, const View& view, const Re
     MUTT_STAT_COUNT("dalmatian/drawCalls", draws_.size());
     MUTT_STAT_COUNT("dalmatian/sprites", instances_.size());
     const ViewUniforms uniforms = uniformsFor(view, target.size);
-    return gpu_.submit({target, clear, bytesOf(uniforms), std::as_bytes(std::span(instances_)), draws_});
+    const FrameValues frame = frameFor(target.size);
+    return gpu_.submit(
+        {target, clear, bytesOf(uniforms), std::as_bytes(std::span(instances_)), draws_, bytesOf(frame)});
 }
 
 // A view of one unit in each direction from the centre covers the whole area.
@@ -157,7 +166,28 @@ Result<void> Renderer2D::fill(const RenderTarget& target, Color outside, Color i
     return gpu_.submit({target, outside, bytesOf(wholeArea), std::as_bytes(std::span(corners)), {&draw, 1}});
 }
 
+Renderer2D::FrameValues Renderer2D::frameFor(PixelSize target) const {
+    return {static_cast<float>(target.width), static_cast<float>(target.height), static_cast<float>(time_)};
+}
+
 Result<void> Renderer2D::show(TextureId texture, Filter filter, const RenderTarget& target, Color outside) {
+    return cover({.program = sprites_, .blend = Blend::None, .texture = texture, .filter = filter, .count = 1}, target,
+                 outside);
+}
+
+Result<void> Renderer2D::apply(ProgramId effect, const ShaderUse& use, TextureId texture, const RenderTarget& target) {
+    ++statistics_.drawCalls;
+    MUTT_STAT_COUNT("dalmatian/drawCalls", 1);
+    return cover({.program = effect,
+                  .blend = Blend::None,
+                  .texture = texture,
+                  .filter = Filter::Linear,
+                  .count = 1,
+                  .use = &use},
+                 target, std::nullopt);
+}
+
+Result<void> Renderer2D::cover(DrawCall draw, const RenderTarget& target, std::optional<Color> outside) {
     // The picture is placed by its corners and not by the viewport: the software GPU of Windows Server 2022 draws the
     // first row or column wrong if a viewport begins at an odd pixel.
     RenderTarget whole = target;
@@ -167,8 +197,8 @@ Result<void> Renderer2D::show(TextureId texture, Filter filter, const RenderTarg
     const float height = 2.0f * static_cast<float>(target.size.height) / static_cast<float>(whole.size.height);
     const SpriteInstance picture{
         .xAxis = {width, 0}, .yAxis = {0, height}, .position = {-width / 2.0f, -height / 2.0f}};
-    const DrawCall draw{.program = sprites_, .blend = Blend::None, .texture = texture, .filter = filter, .count = 1};
-    return gpu_.submit({whole, outside, bytesOf(wholeArea), bytesOf(picture), {&draw, 1}});
+    const FrameValues frame = frameFor(target.size);
+    return gpu_.submit({whole, outside, bytesOf(wholeArea), bytesOf(picture), {&draw, 1}, bytesOf(frame)});
 }
 
 Result<void> Renderer2D::drawLines(std::span<const beagle::DebugDraw::Line> lines, const View& view,

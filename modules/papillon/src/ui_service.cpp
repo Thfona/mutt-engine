@@ -521,10 +521,12 @@ void UiService::drawImage(const UIImage& image, const UIButton* button, UIButton
     } else {
         material.texture = white_;
     }
+    const dalmatian::Material plain = material;
+    image.materialChoice().apply(material, rendering_.renderer());
     // Every number has two places, for the image and for what is laid over it.
     const dalmatian::SortKey key{.creation = number * 3};
     const dalmatian::SortKey overKey{.creation = number * 3 + 1};
-    dalmatian::Material overMaterial = material;
+    dalmatian::Material overMaterial = plain;
     overMaterial.program = rendering_.renderer().silhouettes();
     const Color over = button ? button->look(state).tint : Color{0, 0, 0, 0};
 

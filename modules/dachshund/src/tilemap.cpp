@@ -757,8 +757,8 @@ bool Tilemap::isUpToDate(const Chunk& chunk) const {
            });
 }
 
-void Tilemap::draw(const Affine2& matrix, const Rect& visible, const dalmatian::SortKey& key,
-                   dalmatian::RenderList& list) const {
+void Tilemap::draw(const dalmatian::Renderer2D& renderer, const Affine2& matrix, const Rect& visible,
+                   const dalmatian::SortKey& key, dalmatian::RenderList& list) const {
     if (!tileset_ || opacity_ * dimming_ <= 0.0f) {
         return;
     }
@@ -774,7 +774,8 @@ void Tilemap::draw(const Affine2& matrix, const Rect& visible, const dalmatian::
             rebuildSprites(position, chunk, matrix, size);
         }
         for (const Batch& batch : chunk.batches) {
-            const auto material = dalmatian::Material::of(*tileset_->parts()[batch.part].tileset().texture());
+            auto material = dalmatian::Material::of(*tileset_->parts()[batch.part].tileset().texture());
+            material_.apply(material, renderer);
             if (key.item != creationIndex()) {
                 list.add(key, material, batch.sprites);
                 continue;

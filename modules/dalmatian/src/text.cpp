@@ -175,7 +175,10 @@ void TextBlock::add(TextFonts& fonts, const Placement& placement, RenderList& li
     TextureId texture = TextureId::None;
     sprites_.clear();
     const auto flush = [&] {
-        list.add(placement.key, {.texture = texture, .filter = size->filter}, sprites_);
+        Material material = placement.material;
+        material.texture = texture;
+        material.filter = size->filter;
+        list.add(placement.key, material, sprites_);
         sprites_.clear();
     };
     for (const Quad& quad : glyphsFor(size)) {

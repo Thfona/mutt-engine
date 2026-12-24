@@ -95,6 +95,8 @@ public:
         Color color = Color::white();
         // Pixels that a line covers on the screen.
         float linePixels = 0.0f;
+        // How the glyphs are drawn. The texture and its filter are those of the glyphs.
+        Material material{};
     };
     void add(TextFonts& fonts, const Placement& placement, RenderList& list);
 

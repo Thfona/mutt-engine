@@ -19,15 +19,18 @@ Rect TextRenderer::localBounds(TextFonts& fonts) {
     return {-pivot_.x * box.x, -pivot_.y * box.y, box.x, box.y};
 }
 
-void TextRenderer::draw(TextFonts& fonts, const SortKey& key, const Affine2& matrix, float unitPixels,
-                        RenderList& list) {
+void TextRenderer::draw(TextFonts& fonts, const Renderer2D& renderer, const SortKey& key, const Affine2& matrix,
+                        float unitPixels, RenderList& list) {
+    Material material;
+    material_.apply(material, renderer);
     const float scale = std::max(length(matrix.xAxis), length(matrix.yAxis));
     block_.add(fonts,
                {.key = key,
                 .matrix = matrix * Affine2{{size_, 0}, {0, size_}, localBounds(fonts).min()},
                 .align = align_,
                 .color = color_,
-                .linePixels = size_ * scale * unitPixels},
+                .linePixels = size_ * scale * unitPixels,
+                .material = material},
                list);
 }
 

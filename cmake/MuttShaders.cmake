@@ -31,6 +31,14 @@ else()
   set(MUTT_SHADERCROSS_PROGRAM "${MUTT_SHADERCROSS}")
 endif()
 
+# The programs of the engine compile the shaders of games with it. They look for it beside themselves, and in this folder.
+# The two DXC libraries that it needs are beside it.
+get_filename_component(mutt_shadercross_folder "${MUTT_SHADERCROSS_PROGRAM}" DIRECTORY)
+file(GLOB MUTT_SHADERCROSS_FILES "${MUTT_SHADERCROSS_PROGRAM}"
+  "${mutt_shadercross_folder}/dxcompiler.dll" "${mutt_shadercross_folder}/dxil.dll"
+  "${mutt_shadercross_folder}/libdxcompiler.so" "${mutt_shadercross_folder}/libdxil.so")
+file(COPY ${MUTT_SHADERCROSS_FILES} DESTINATION "${PROJECT_BINARY_DIR}/shadercross")
+
 # mutt_embed_shaders(<target> <shader.hlsl>...)
 #
 # Files are named <name>.vert.hlsl or <name>.frag.hlsl. For each, a private header <name>.<stage>.h defines the

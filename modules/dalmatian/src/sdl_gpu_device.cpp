@@ -177,6 +177,24 @@ public:
         return submitted ? Result<void>() : sdlError("could not upload a texture");
     }
 
+    Result<void> copyTexture(TextureId from, int x, int y, PixelSize size, TextureId to) override {
+        SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(device_);
+        if (!commands) {
+            return sdlError("could not copy a texture");
+        }
+        SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
+        SDL_GPUTextureLocation source{};
+        source.texture = textures_.at(from).texture;
+        source.x = static_cast<Uint32>(x);
+        source.y = static_cast<Uint32>(y);
+        SDL_GPUTextureLocation destination{};
+        destination.texture = textures_.at(to).texture;
+        SDL_CopyGPUTextureToTexture(copy, &source, &destination, static_cast<Uint32>(size.width),
+                                    static_cast<Uint32>(size.height), 1, false);
+        SDL_EndGPUCopyPass(copy);
+        return SDL_SubmitGPUCommandBuffer(commands) ? Result<void>() : sdlError("could not copy a texture");
+    }
+
     void destroyTexture(TextureId texture) override {
         if (const auto it = textures_.find(texture); it != textures_.end()) {
             // SDL waits until the GPU no longer uses it.
@@ -314,6 +332,9 @@ public:
         if (!pass.uniforms.empty()) {
             SDL_PushGPUVertexUniformData(commands_, 0, pass.uniforms.data(), static_cast<Uint32>(pass.uniforms.size()));
         }
+        if (!pass.frame.empty()) {
+            SDL_PushGPUFragmentUniformData(commands_, 0, pass.frame.data(), static_cast<Uint32>(pass.frame.size()));
+        }
         SDL_GPURenderPass* render = SDL_BeginGPURenderPass(commands_, &color, 1, nullptr);
         if (!render) {
             return sdlError("could not start drawing");
@@ -336,6 +357,9 @@ public:
                 const SDL_GPUTextureSamplerBinding binding{textures_.at(draw.texture).texture,
                                                            samplerFor(draw.filter, draw.wrap)};
                 SDL_BindGPUFragmentSamplers(render, 0, &binding, 1);
+            }
+            if (draw.use) {
+                bindUse(render, *draw.use);
             }
             if (program.desc.perInstance) {
                 SDL_DrawGPUPrimitives(render, 4, draw.count, 0, draw.first);
@@ -408,12 +432,12 @@ private:
         const Program& program = programs_.at(draw.program);
         SDL_GPUColorTargetDescription target{};
         target.format = toSdl(format);
-        if (draw.blend == Blend::Alpha) {
+        if (draw.blend != Blend::None) {
             target.blend_state.enable_blend = true;
             target.blend_state.src_color_blendfactor = target.blend_state.src_alpha_blendfactor =
                 SDL_GPU_BLENDFACTOR_ONE;
             target.blend_state.dst_color_blendfactor = target.blend_state.dst_alpha_blendfactor =
-                SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+                draw.blend == Blend::Add ? SDL_GPU_BLENDFACTOR_ONE : SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
             target.blend_state.color_blend_op = target.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
         }
         std::vector<SDL_GPUVertexAttribute> attributes;
@@ -452,6 +476,21 @@ private:
             sampler = SDL_CreateGPUSampler(device_, &info);
         }
         return sampler;
+    }
+
+    void bindUse(SDL_GPURenderPass* render, const ShaderUse& use) {
+        std::array<SDL_GPUTextureSamplerBinding, 8> bindings{};
+        MUTT_ASSERT(use.textures.size() <= bindings.size());
+        for (std::size_t i = 0; i < use.textures.size(); ++i) {
+            const ShaderTexture& used = use.textures[i];
+            bindings[i] = {textures_.at(used.texture).texture, samplerFor(used.filter, used.wrap)};
+        }
+        if (!use.textures.empty()) {
+            SDL_BindGPUFragmentSamplers(render, 1, bindings.data(), static_cast<Uint32>(use.textures.size()));
+        }
+        if (!use.values.empty()) {
+            SDL_PushGPUFragmentUniformData(commands_, 1, use.values.data(), static_cast<Uint32>(use.values.size()));
+        }
     }
 
     Result<void> uploadVertices(std::span<const std::byte> data) {

@@ -3,9 +3,12 @@
 #include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <utility>
+#include <vector>
 
 #include "mutt/basenji/math.h"
 #include "mutt/corgi/component.h"
+#include "mutt/dalmatian/material.h"
 #include "mutt/dalmatian/resolution.h"
 #include "mutt/dalmatian/view.h"
 
@@ -36,6 +39,9 @@ public:
     // The target can move in an area of this size without moving the camera. It turns with the camera.
     Vec2 deadZone() const { return deadZone_; }
     void setDeadZone(Vec2 size) { deadZone_ = size; }
+    // Full-screen effects for the picture of the world, in this order.
+    const std::vector<labrador::AssetRef<MaterialAsset>>& effects() const { return effects_; }
+    void setEffects(std::vector<labrador::AssetRef<MaterialAsset>> effects) { effects_ = std::move(effects); }
     // Jumps to the target the next time the camera moves.
     void snap() { snap_ = true; }
 
@@ -60,6 +66,7 @@ private:
     Vec2 followOffset_;
     float smoothTime_ = 0.0f;
     Vec2 deadZone_;
+    std::vector<labrador::AssetRef<MaterialAsset>> effects_;
 
     bool snap_ = true;
     // Where the camera is going, and what the target was then.

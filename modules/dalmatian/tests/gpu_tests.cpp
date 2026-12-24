@@ -1,5 +1,6 @@
 #include <format>
 
+#include "mutt/dalmatian/material.h"
 #include "mutt/dalmatian/text_renderer.h"
 #include "rendering_fixture.h"
 
@@ -325,4 +326,108 @@ TEST_CASE("text takes its colour, and is seen through where it is transparent") 
     }
     CHECK(inside > 500);
     CHECK(outside > 5000);
+}
+
+namespace {
+
+struct ShaderScene : Scene {
+    using Scene::Scene;
+    labrador::AssetRef<MaterialAsset> material(const std::string& name, const std::string& shader,
+                                               const std::string& rest) {
+        const auto write = [&](const std::string& file, const std::string& text) {
+            REQUIRE(files.writeAtomic((root / file).generic_string(), std::string_view(text)).ok());
+        };
+        write(name + ".hlsl", shader);
+        write(name + ".material", R"({"format": "mutt.material", "version": 1, "shader": {"path": "res://)" + name +
+                                      ".hlsl\"}" + rest + "}");
+        REQUIRE(assets->openIndex(labrador::IndexSource::Scan).ok());
+        auto loaded = assets->load<MaterialAsset>("res://" + name + ".material");
+        CHECK(log->count(beagle::Severity::Error) == 0);
+        REQUIRE(loaded);
+        REQUIRE(loaded->shader());
+        return loaded;
+    }
+};
+
+}  // namespace
+
+TEST_CASE("a material changes one sprite and leaves its neighbour") {
+    ShaderScene scene;
+    const auto image = scene.texture("green.png", solid(16, 16, {0, 1, 0, 1}));
+    Image halves = solid(2, 1, {1, 1, 1, 1});
+    setPixel(halves, 1, 0, {0, 0, 0, 1});
+    scene.texture("halves.png", halves);
+    const auto material = scene.material("mix", R"(#include "mutt/sprite.hlsli"
+float amount;
+float4 color;
+float3 more;
+Texture2D halves;
+float4 shade(Sprite sprite) {
+    const float4 own = sampleSprite(sprite.uv) * sprite.tint;
+    return lerp(own, float4(color.rgb + more, color.a), amount * sampleTexture(halves, sprite.localUv).r);
+}
+)", R"(, "values": {"amount": 1, "color": "#FF0000", "more": [0, 0, 0.2]},
+        "textures": {"halves": {"path": "res://halves.png"}})");
+    SpriteRenderer& changed = scene.sprite(image, {-0.25f, 0});
+    changed.setMaterial(material);
+    scene.sprite(image, {0.25f, 0});
+
+    auto pixels = scene.draw({32, 16});
+    CHECK(same(scene.at(pixels, 4, 8), {255, 0, 51, 255}));   // where the other texture is white
+    CHECK(same(scene.at(pixels, 12, 8), {0, 255, 0, 255}));   // and where it is black
+    CHECK(same(scene.at(pixels, 20, 8), {0, 255, 0, 255}));   // the neighbour
+
+    REQUIRE(changed.setValue("color", Color{0, 0, 0, 1}).ok());
+    pixels = scene.draw({32, 16});
+    CHECK(same(scene.at(pixels, 4, 8), {0, 0, 51, 255}));
+}
+
+TEST_CASE("a material can add its colours to what is behind") {
+    ShaderScene scene;
+    const auto image = scene.texture("grey.png", solid(16, 16, {0.4f, 0.4f, 0.4f, 1}));
+    const auto material = scene.material("plain", R"(#include "mutt/sprite.hlsli"
+float4 shade(Sprite sprite) { return sampleSprite(sprite.uv) * sprite.tint; }
+)", R"(, "blend": "add")");
+    scene.sprite(image, {});
+    scene.sprite(image, {}).setMaterial(material);
+
+    const auto pixels = scene.draw({16, 16});
+
+    CHECK(same(scene.at(pixels, 8, 8), {204, 204, 204, 255}));
+}
+
+TEST_CASE("something whose material cannot be used is magenta") {
+    ShaderScene scene;
+    const auto image = scene.texture("grey.png", solid(16, 16, {0.4f, 0.4f, 0.4f, 1}));
+    scene.sprite(image, {}).setMaterial(scene.assets->load<MaterialAsset>("res://gone.material"));
+
+    const auto pixels = scene.draw({16, 16});
+
+    CHECK(same(scene.at(pixels, 8, 8), {255, 0, 255, 255}));
+}
+
+TEST_CASE("effects change the picture of the world, but not the bars beside it") {
+    const std::string mode = GENERATE("letterbox", "integer");
+    CAPTURE(mode);
+    ShaderScene scene(R"({"resolution": {"size": [32, 32], "mode": ")" + mode + R"(", "barColor": "#0000FF"}})");
+    const auto image = scene.texture("red.png", solid(16, 32, {1, 0, 0, 1}));
+    // On the left half of the picture.
+    scene.sprite(image, {-2.5f, 0}).transform().setScale({10, 10});
+    const auto swap = scene.material("swap", R"(#include "mutt/screen.hlsli"
+float4 shade(float2 uv) { return sampleScreen(float2(1 - uv.x, uv.y)).grba; }
+)", "");
+    Camera& camera = scene.camera();
+    camera.setHeight(mode == "integer" ? 1.0f : 10.0f);
+    // Red on the left becomes green on the right, and then red on the left again.
+    camera.setEffects({swap});
+    auto pixels = scene.drawWindow({96, 64});
+    CHECK(same(scene.at(pixels, 4, 32), {0, 0, 255, 255}));
+    CHECK(same(scene.at(pixels, 24, 32), {0, 0, 0, 255}));
+    CHECK(same(scene.at(pixels, 72, 32), {0, 255, 0, 255}));
+    CHECK(same(scene.at(pixels, 92, 32), {0, 0, 255, 255}));
+
+    camera.setEffects({swap, swap});
+    pixels = scene.drawWindow({96, 64});
+    CHECK(same(scene.at(pixels, 24, 32), {255, 0, 0, 255}));
+    CHECK(same(scene.at(pixels, 72, 32), {0, 0, 0, 255}));
 }

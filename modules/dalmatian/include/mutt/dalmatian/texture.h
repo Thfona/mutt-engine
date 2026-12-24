@@ -38,8 +38,8 @@ public:
     Texture(GpuDevice& gpu, TextureId id, PixelSize size, TextureSettings settings)
         : gpu_(&gpu), own_{id, size}, size_(size), settings_(settings) {}
     // In a texture that it shares.
-    Texture(std::shared_ptr<PackedImage> packed, TextureSettings settings)
-        : packed_(std::move(packed)), size_(packed_->size()), settings_(settings) {}
+    Texture(GpuDevice& gpu, std::shared_ptr<PackedImage> packed, TextureSettings settings)
+        : gpu_(&gpu), packed_(std::move(packed)), size_(packed_->size()), settings_(settings) {}
     ~Texture();
     Texture(const Texture&) = delete;
     Texture& operator=(const Texture&) = delete;
@@ -50,6 +50,9 @@ public:
     PixelSize size() const { return size_; }
     // An area of the image in the texture on the GPU, from 0 to 1.
     Rect textureArea(const Rect& region) const;
+    // A texture that has only this image, for shaders that read it from 0 to 1. It is made of a shared one when it is
+    // needed first.
+    Result<TextureId> whole() const;
     // The area it uses, also in a shared texture.
     labrador::AssetMemory memoryUse() const {
         return {.gpu = static_cast<std::size_t>(size_.width) * static_cast<std::size_t>(size_.height) * 4};
@@ -65,6 +68,7 @@ private:
     std::shared_ptr<PackedImage> packed_;
     PixelSize size_;
     TextureSettings settings_;
+    mutable TextureId whole_ = TextureId::None;
 };
 
 Result<std::unique_ptr<Texture>> createTexture(GpuDevice& gpu, const Image& premultiplied, TextureSettings settings);

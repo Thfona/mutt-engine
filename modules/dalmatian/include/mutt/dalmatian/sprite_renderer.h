@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "mutt/corgi/component.h"
+#include "mutt/dalmatian/material.h"
 #include "mutt/dalmatian/texture.h"
 #include "mutt/labrador/asset.h"
 
@@ -54,6 +55,13 @@ public:
     // From the position of the object to its foot, for layers that are sorted by height. In the space of the object.
     Vec2 sortOffset() const { return sortOffset_; }
     void setSortOffset(Vec2 offset) { sortOffset_ = offset; }
+    // Draws with the shader of a game in place of the engine's own.
+    const labrador::AssetRef<MaterialAsset>& material() const { return material_.asset(); }
+    void setMaterial(labrador::AssetRef<MaterialAsset> material) { material_.setAsset(std::move(material)); }
+    // Changes a value of the material for this component only.
+    Result<void> setValue(const std::string& name, const collie::Var& value) { return material_.setValue(name, value); }
+    void clearValues() { material_.clearValues(); }
+    const MaterialChoice& materialChoice() const { return material_; }
 
     const LayerName& layerName() const { return layer_; }
     // The region in use. Empty size without a sprite.
@@ -74,6 +82,7 @@ private:
     LayerName layer_;
     int order_ = 0;
     Vec2 sortOffset_;
+    MaterialChoice material_;
 };
 
 }  // namespace mutt::dalmatian

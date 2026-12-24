@@ -12,6 +12,7 @@
 
 #include "mutt/boxer/collider.h"
 #include "mutt/dachshund/tileset.h"
+#include "mutt/dalmatian/material.h"
 #include "mutt/dalmatian/render_list.h"
 #include "mutt/dalmatian/sprite_renderer.h"
 
@@ -98,6 +99,13 @@ public:
     // From the bottom of each row to its foot, for layers that are sorted by height. In the space of the object.
     Vec2 sortOffset() const { return sortOffset_; }
     void setSortOffset(Vec2 offset) { sortOffset_ = offset; }
+    // Draws with the shader of a game in place of the engine's own.
+    const labrador::AssetRef<dalmatian::MaterialAsset>& material() const { return material_.asset(); }
+    void setMaterial(labrador::AssetRef<dalmatian::MaterialAsset> material) { material_.setAsset(std::move(material)); }
+    // Changes a value of the material for this component only.
+    Result<void> setValue(const std::string& name, const collie::Var& value) { return material_.setValue(name, value); }
+    void clearValues() { material_.clearValues(); }
+    const dalmatian::MaterialChoice& materialChoice() const { return material_; }
 
     // The cells as they are written in a file.
     std::shared_ptr<const collie::Value> cells() const;
@@ -139,7 +147,8 @@ public:
     // Adds the chunks inside the visible area of the world.
     // The key is that of the object. In a layer that is sorted by height, each row is an item of its own, unless the
     // tilemap belongs to a group.
-    void draw(const Affine2& matrix, const Rect& visible, const dalmatian::SortKey& key,
+    void draw(const dalmatian::Renderer2D& renderer, const Affine2& matrix, const Rect& visible,
+              const dalmatian::SortKey& key,
               dalmatian::RenderList& list) const;
     const dalmatian::LayerName& renderLayerName() const { return renderLayer_; }
 
@@ -193,6 +202,7 @@ private:
     dalmatian::LayerName renderLayer_;
     int order_ = 0;
     Vec2 sortOffset_;
+    dalmatian::MaterialChoice material_;
     float opacity_ = 1.0f;
     float dimming_ = 1.0f;
     bool isSolid_ = false;
