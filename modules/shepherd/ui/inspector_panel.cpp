@@ -306,7 +306,8 @@ void InspectorPanel::drawObjects(Session& session, const std::vector<Id64>& obje
             setAll(name, property, on);
         }
         ImGui::PopItemFlag();
-        ComponentGroup group{.isTransform = true};
+        ComponentGroup group;
+        group.isTransform = true;
         for (const Id64 id : objects) {
             group.targets.push_back({id, {}});
         }
