@@ -271,6 +271,14 @@ InputSet allMouseButtons() {
     return inputsOf(MouseButton::Left) | inputsOf(MouseButton::Middle) | inputsOf(MouseButton::Right);
 }
 
+InputSet allKeys() {
+    InputSet result;
+    for (int key = 1; key < static_cast<int>(Key::Count); ++key) {
+        result |= inputsOf(static_cast<Key>(key));
+    }
+    return result;
+}
+
 Result<void> checkBinding(const Binding& binding, ActionType type) {
     if (binding.negative) {
         if (type != ActionType::Axis) {

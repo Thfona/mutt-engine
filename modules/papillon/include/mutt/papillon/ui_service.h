@@ -16,6 +16,7 @@
 namespace mutt::papillon {
 
 class CanvasLayout;
+class FieldEdit;
 
 // A canvas on its own, as the editor shows it. Lengths are in UI units, and positions count from the centre of the canvas,
 // with Y up.
@@ -44,7 +45,7 @@ public:
     UiService(corgi::World& world, dalmatian::RenderingService& rendering, vizsla::InputService& input);
     ~UiService() override;
 
-    // The object must have a UIButton. If it cannot be used once the canvas is drawn, the focus goes elsewhere.
+    // The object must have a UIButton or UITextField. If it cannot be used once the canvas is drawn, the focus goes elsewhere.
     Result<void> focus(Handle<corgi::GameObject> object);
     // Empty if nothing is in focus.
     Handle<corgi::GameObject> focused() const { return focused_.object; }
@@ -65,6 +66,9 @@ public:
     // --- Used by the systems of Papillon ---
 
     Decision decide(const Pointer& pointer) override;
+    void write(const std::string& text) override;
+    void compose(const vizsla::Composition& composition) override;
+    void edit(const vizsla::TextKey& key) override;
     // Handles the actions of the UI, and then sends the events of the frame.
     void update(const corgi::FrameTime& time);
     void draw();
@@ -81,7 +85,7 @@ private:
         std::size_t canvas;
         std::size_t node;
     };
-    using Event = std::variant<Clicked, Hovered, Focused, Cancelled>;
+    using Event = std::variant<Clicked, Hovered, Focused, Cancelled, TextChanged, TextSubmitted>;
 
     // Positions inside this class are pixels of the picture from its bottom left, with Y up.
     void arrange();
@@ -91,10 +95,24 @@ private:
     void collect(const CanvasLayout& canvas, std::uint64_t& number);
     Result<void> prepareDrawing();
     std::unique_ptr<CanvasLayout> layoutAlone(Handle<corgi::GameObject> canvas, Vec2 picture, const Affine2& matrix) const;
-    void drawImage(const UIImage& image, const UIButton* button, UIButton::State state, const Affine2& matrix, Vec2 size,
+    // The look of its button, if it has one.
+    void drawImage(const UIImage& image, const UIButton::Look* look, const Affine2& matrix, Vec2 size,
                    std::uint64_t number);
 
-    const UIButton* interactive(const CanvasLayout& canvas, std::size_t node) const;
+    // --- Text fields ---
+
+    void beginEditing(UITextField& field);
+    // The field that the player is changing. Ends it if that is no longer possible.
+    UITextField* editedField();
+    void endEditing();
+    // Tells the system where the text appears.
+    void showTextInput(const UITextField::CaretPlace& place);
+    // Takes over what an edit made of the text.
+    void change(UITextField& field, std::optional<std::string> text);
+    // The offset in its text that a point leads to.
+    std::size_t offsetAt(const UITextField& field, Element element, Vec2 point) const;
+
+    const UIControl* interactive(const CanvasLayout& canvas, std::size_t node) const;
     std::optional<Element> find(Handle<corgi::GameObject> object) const;
     // The topmost element at a point that keeps the pointer from what is behind it.
     std::optional<Element> hit(Vec2 point) const;
@@ -114,7 +132,7 @@ private:
     std::optional<Element> neighbour(Element from, int direction) const;
     void move(int direction);
     void navigate(const corgi::FrameTime& time);
-    UIButton::State stateOf(Handle<corgi::GameObject> object, const UIButton& button) const;
+    UIButton::State stateOf(Handle<corgi::GameObject> object, const UIControl& control) const;
     Vec2 toPicture(Vec2 window) const;
     void sendEvents();
 
@@ -139,6 +157,7 @@ private:
     std::optional<int> repeating_;
     float untilRepeat_ = 0.0f;
     std::vector<Event> events_;
+    std::unique_ptr<FieldEdit> edit_;
 };
 
 }  // namespace mutt::papillon

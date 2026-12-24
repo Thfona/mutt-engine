@@ -5,6 +5,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -87,6 +88,15 @@ public:
     Vec2 size(TextFonts& fonts);
     std::vector<std::string> lines(TextFonts& fonts);
 
+    // A place where a caret can be.
+    struct Stop {
+        std::size_t offset = 0;  // in bytes of the text
+        float x = 0.0f;          // from the start of the line
+    };
+    // Those of a text of one line, from its start to its end. They are between visible characters, so an accent is never
+    // cut off its letter. The number is the height of a line on the screen in pixels, for which the places are exact.
+    std::vector<Stop> stops(TextFonts& fonts, float linePixels);
+
     struct Placement {
         SortKey key;
         // From the box, with its origin at the bottom left and Y up.
@@ -97,6 +107,8 @@ public:
         float linePixels = 0.0f;
         // How the glyphs are drawn. The texture and its filter are those of the glyphs.
         Material material{};
+        // The part between these is visible, from the left of the box.
+        std::optional<std::pair<float, float>> visible{};
     };
     void add(TextFonts& fonts, const Placement& placement, RenderList& list);
 

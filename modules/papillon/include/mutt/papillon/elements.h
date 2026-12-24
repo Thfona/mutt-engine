@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "mutt/dalmatian/material.h"
 #include "mutt/dalmatian/text.h"
@@ -103,8 +104,35 @@ private:
     const dalmatian::Font* usedFont_ = nullptr;
 };
 
+// What a player can choose with a pointer, a keyboard, or a gamepad.
+class UIControl : public corgi::Component {
+public:
+    bool interactable() const { return interactable_; }
+    void setInteractable(bool interactable) { interactable_ = interactable; }
+
+    // The element that a direction leads to. Empty means the nearest one that way.
+    Handle<corgi::GameObject> up() const { return up_; }
+    void setUp(Handle<corgi::GameObject> object) { up_ = object; }
+    Handle<corgi::GameObject> down() const { return down_; }
+    void setDown(Handle<corgi::GameObject> object) { down_ = object; }
+    Handle<corgi::GameObject> left() const { return left_; }
+    void setLeft(Handle<corgi::GameObject> object) { left_ = object; }
+    Handle<corgi::GameObject> right() const { return right_; }
+    void setRight(Handle<corgi::GameObject> object) { right_ = object; }
+
+protected:
+    corgi::Callbacks callbacks() const override { return corgi::Callbacks::None; }
+
+private:
+    bool interactable_ = true;
+    Handle<corgi::GameObject> up_;
+    Handle<corgi::GameObject> down_;
+    Handle<corgi::GameObject> left_;
+    Handle<corgi::GameObject> right_;
+};
+
 // Can be pressed. It changes how the UIImage on the same object looks.
-class UIButton final : public corgi::Component {
+class UIButton final : public UIControl {
 public:
     enum class State { Normal, Hover, Pressed, Disabled, Focus };
     struct Look {
@@ -113,9 +141,6 @@ public:
         // The normal one if empty.
         labrador::AssetRef<dalmatian::Texture> sprite{};
     };
-
-    bool interactable() const { return interactable_; }
-    void setInteractable(bool interactable) { interactable_ = interactable; }
 
     template <State state>
     Color tint() const {
@@ -135,31 +160,80 @@ public:
     }
     const Look& look(State state) const { return looks_[static_cast<std::size_t>(state)]; }
 
-    // The element that a direction leads to. Empty means the nearest one that way.
-    Handle<corgi::GameObject> up() const { return up_; }
-    void setUp(Handle<corgi::GameObject> object) { up_ = object; }
-    Handle<corgi::GameObject> down() const { return down_; }
-    void setDown(Handle<corgi::GameObject> object) { down_ = object; }
-    Handle<corgi::GameObject> left() const { return left_; }
-    void setLeft(Handle<corgi::GameObject> object) { left_ = object; }
-    Handle<corgi::GameObject> right() const { return right_; }
-    void setRight(Handle<corgi::GameObject> object) { right_ = object; }
-
-protected:
-    corgi::Callbacks callbacks() const override { return corgi::Callbacks::None; }
+    // Of a button that nobody has changed.
+    static Color defaultTint(State state) {
+        constexpr Color tints[5]{{1, 1, 1, 0}, {1, 1, 1, 0.25f}, {0, 0, 0, 0.35f}, {0.5f, 0.5f, 0.5f, 0.6f}, {1, 1, 1, 0.25f}};
+        return tints[static_cast<std::size_t>(state)];
+    }
 
 private:
     Look& look(State state) { return looks_[static_cast<std::size_t>(state)]; }
 
-    bool interactable_ = true;
-    Look looks_[5]{{{1, 1, 1, 0}}, {{1, 1, 1, 0.25f}}, {{0, 0, 0, 0.35f}}, {{0.5f, 0.5f, 0.5f, 0.6f}}, {{1, 1, 1, 0.25f}}};
-    Handle<corgi::GameObject> up_;
-    Handle<corgi::GameObject> down_;
-    Handle<corgi::GameObject> left_;
-    Handle<corgi::GameObject> right_;
+    Look looks_[5]{{defaultTint(State::Normal)},
+                   {defaultTint(State::Hover)},
+                   {defaultTint(State::Pressed)},
+                   {defaultTint(State::Disabled)},
+                   {defaultTint(State::Focus)}};
 };
 
-// --- Events. They are sent to the object of the button, and the last one to that of the canvas. ---
+class FieldEdit;
+
+// One line that the player can change. The UIText on the same object says how it looks, and its own text is not shown.
+class UITextField final : public UIControl {
+public:
+    const std::string& text() const { return text_; }
+    // In one line. The length does not matter here.
+    void setText(const std::string& text);
+    const std::string& placeholder() const { return placeholder_; }
+    void setPlaceholder(std::string text) { placeholder_ = std::move(text); }
+    // In visible characters. 0 is no limit.
+    int maxLength() const { return maxLength_; }
+    void setMaxLength(int length) { maxLength_ = length; }
+    bool password() const { return password_; }
+    void setPassword(bool password) { password_ = password; }
+    Color caretColor() const { return caretColor_; }
+    void setCaretColor(Color color) { caretColor_ = color; }
+    Color selectionColor() const { return selectionColor_; }
+    void setSelectionColor(Color color) { selectionColor_ = color; }
+
+    // --- Used by the UiService ---
+
+    struct Drawing {
+        dalmatian::TextFonts& fonts;
+        dalmatian::RenderList& list;
+        // Three numbers from here on are free.
+        std::uint64_t number;
+        Affine2 matrix;  // as for UIText
+        Vec2 element;
+        dalmatian::TextureId white;
+    };
+    // The line, and the caret from its left, after the matrix.
+    struct CaretPlace {
+        Rect line;
+        float caret = 0.0f;
+    };
+    // The edit is empty unless the player is changing this field.
+    CaretPlace draw(const UIText& style, const FieldEdit* edit, const Drawing& drawing);
+    // The offset in the text that is closest to a place in the element, as it was drawn last.
+    std::size_t offsetAt(float x) const;
+    // Where visible characters start, and the end.
+    std::vector<std::size_t> stopsOf(dalmatian::TextFonts& fonts, const UIText& style, const std::string& text) const;
+
+private:
+    std::string text_;
+    std::string placeholder_;
+    int maxLength_ = 0;
+    bool password_ = false;
+    Color caretColor_ = Color::white();
+    Color selectionColor_{0.2f, 0.45f, 1.0f, 0.5f};
+
+    dalmatian::TextBlock block_;
+    float scroll_ = 0.0f;
+    // From the centre of the element, with offsets in the text.
+    std::vector<std::pair<std::size_t, float>> drawn_;
+};
+
+// --- Events. They are sent to the object of the button or text field, and the last one to that of the canvas. ---
 
 struct Clicked {
     Handle<corgi::Component> button;
@@ -169,6 +243,13 @@ struct Hovered {
 };
 struct Focused {
     Handle<corgi::Component> button;
+};
+// These two are sent to the object of the field.
+struct TextChanged {
+    Handle<corgi::Component> field;
+};
+struct TextSubmitted {
+    Handle<corgi::Component> field;
 };
 struct Cancelled {
     Handle<corgi::Component> canvas;

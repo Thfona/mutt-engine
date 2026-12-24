@@ -54,7 +54,7 @@ std::optional<std::size_t> indexOfAction(const InputContext& context, std::strin
 
 }  // namespace
 
-InputService::InputService(corgi::World& world, const Platform& platform, const InputSettings& settings)
+InputService::InputService(corgi::World& world, Platform& platform, const InputSettings& settings)
     : world_(world),
       platform_(platform),
       deadZone_(settings.deadZone),
@@ -430,6 +430,9 @@ void InputService::beginFrame(std::span<const PlatformEvent> events, bool paused
                 state.waiting |= inputs;
             }
         } else if (filter_) {
+            if (decision_.typing) {
+                type(event);
+            }
             InputFilter::Pointer pointer{.position = mouse_};
             if (std::holds_alternative<MouseMoveEvent>(event)) {
                 pointer.moved = true;
@@ -454,6 +457,75 @@ void InputService::beginFrame(std::span<const PlatformEvent> events, bool paused
     }
     if (paused) {
         fixedStep_.clear();
+    }
+}
+
+void InputService::type(const PlatformEvent& event) {
+    if (const auto* text = std::get_if<TextInputEvent>(&event)) {
+        filter_->write(text->text);
+        return;
+    }
+    if (const auto* composition = std::get_if<TextCompositionEvent>(&event)) {
+        // From characters to bytes.
+        const std::string& text = composition->text;
+        const auto after = [&](std::size_t from, int characters) {
+            for (; characters > 0 && from < text.size(); --characters) {
+                do {
+                    ++from;
+                } while (from < text.size() && (static_cast<unsigned char>(text[from]) & 0xC0) == 0x80);
+            }
+            return from;
+        };
+        const std::size_t start = after(0, composition->start);
+        filter_->compose({text, start, after(start, composition->length) - start});
+        return;
+    }
+    const auto* key = std::get_if<KeyEvent>(&event);
+    if (!key || !key->down) {
+        return;
+    }
+    const auto held = [&](Key left, Key right) { return keys_[indexOf(left)] || keys_[indexOf(right)]; };
+    // Many keyboards write letters with AltGr, which is Ctrl and Alt on Windows.
+    const bool control = held(Key::LeftCtrl, Key::RightCtrl) && !held(Key::LeftAlt, Key::RightAlt);
+    const bool shift = held(Key::LeftShift, Key::RightShift);
+    const auto send = [&](TextKey::Kind kind) { filter_->edit({kind, control, shift}); };
+    switch (key->key) {
+        case Key::Left: send(TextKey::Kind::Left); return;
+        case Key::Right: send(TextKey::Kind::Right); return;
+        case Key::Home: send(TextKey::Kind::Home); return;
+        case Key::End: send(TextKey::Kind::End); return;
+        case Key::Backspace: send(TextKey::Kind::Backspace); return;
+        case Key::Delete: send(TextKey::Kind::Delete); return;
+        // These may still be held from before the player began to type.
+        case Key::Enter:
+        case Key::Escape:
+            if (!key->repeat) {
+                send(key->key == Key::Enter ? TextKey::Kind::Enter : TextKey::Kind::Escape);
+            }
+            return;
+        default: break;
+    }
+    if (!control || key->key < Key::A || key->key > Key::Z) {
+        return;
+    }
+    // The letter that is printed on the key. Without a Latin one, the letter at the same place of an English keyboard.
+    const std::string label = platform_.keyLabel(key->key);
+    char letter = static_cast<char>('A' + (indexOf(key->key) - indexOf(Key::A)));
+    if (label.size() == 1 && ((label[0] >= 'A' && label[0] <= 'Z') || (label[0] >= 'a' && label[0] <= 'z'))) {
+        letter = static_cast<char>(label[0] & ~0x20);
+    }
+    switch (letter) {
+        case 'A': send(TextKey::Kind::SelectAll); break;
+        case 'C': send(TextKey::Kind::Copy); break;
+        case 'X': send(TextKey::Kind::Cut); break;
+        case 'V': send(TextKey::Kind::Paste); break;
+        default: break;
+    }
+}
+
+void InputService::setClipboardText(const std::string& text) {
+    if (const auto copied = platform_.setClipboardText(text); !copied) {
+        MUTT_LOG_WARN("vizsla", "the text was not copied: {}", copied.error().text());
     }
 }
 
@@ -652,6 +724,9 @@ void InputService::update() {
             } else if (decision_.blockPointer) {
                 received &= ~allMouseButtons();
             }
+        }
+        if (decision_.typing) {
+            received &= ~allKeys();
         }
         state.waiting |= received & ~state.received & nowHeld;
         state.waiting &= nowHeld;

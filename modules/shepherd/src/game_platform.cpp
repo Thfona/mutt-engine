@@ -114,6 +114,8 @@ void GamePlatform::route(const Focus& focus) {
             const Vec2 position = toGame(move->position);
             forGame = MouseMoveEvent{position, position - toGame(move->position - move->delta)};
         } else if (!std::holds_alternative<MouseWheelEvent>(event) &&
+                   !std::holds_alternative<TextInputEvent>(event) &&
+                   !std::holds_alternative<TextCompositionEvent>(event) &&
                    !std::holds_alternative<GamepadButtonEvent>(event) &&
                    !std::holds_alternative<GamepadAxisEvent>(event) &&
                    !std::holds_alternative<GamepadConnectedEvent>(event) &&
@@ -188,6 +190,25 @@ std::span<const PlatformEvent> GamePlatform::pumpEvents() {
     }
     known_ = wanted;
     return current_;
+}
+
+void GamePlatform::showTextInput(const Rect& line, float caret) {
+    if (!focused_ || area_.size.width <= 0) {
+        // The keys belong to the editor now.
+        hideTextInput();
+        return;
+    }
+    typing_ = true;
+    const float scale = area_.shown.width / static_cast<float>(area_.size.width);
+    platform_.showTextInput({area_.shown.x + line.x * scale, area_.shown.y + line.y * scale, line.width * scale,
+                             line.height * scale},
+                            caret * scale);
+}
+
+void GamePlatform::hideTextInput() {
+    if (std::exchange(typing_, false)) {
+        platform_.hideTextInput();
+    }
 }
 
 Result<WindowId> GamePlatform::createWindow(const WindowDesc&) {

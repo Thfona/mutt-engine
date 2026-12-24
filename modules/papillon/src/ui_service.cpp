@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "canvas_layout.h"
+#include "field_edit.h"
 #include "mutt/beagle/log.h"
 #include "mutt/corgi/game_object.h"
 
@@ -66,6 +67,7 @@ UiService::UiService(corgi::World& world, dalmatian::RenderingService& rendering
 UiService::~UiService() {
     // The input service is older, so it is still there.
     input_.setFilter(nullptr);
+    endEditing();
     if (white_ != dalmatian::TextureId::None) {
         rendering_.renderer().gpu().destroyTexture(white_);
     }
@@ -78,9 +80,12 @@ Result<void> UiService::focus(Handle<GameObject> handle) {
     if (!object || object->isDestroyed()) {
         return Error(ErrorCode::InvalidArgument, "the object to focus does not exist");
     }
-    if (!object->hasComponent<UIButton>()) {
+    const Component* control = object->getComponent<UIButton>();
+    control = control ? control : object->getComponent<UITextField>();
+    if (!control) {
         return Error(ErrorCode::InvalidArgument,
-                     std::format("\"{}\" cannot be in focus, because it has no UIButton", object->name()));
+                     std::format("\"{}\" cannot be in focus, because it has no UIButton or UITextField",
+                                 object->name()));
     }
     const GameObject* canvas = object;
     while (canvas && !canvas->hasComponent<Canvas>()) {
@@ -96,7 +101,7 @@ Result<void> UiService::focus(Handle<GameObject> handle) {
     if (focused_.object != handle) {
         focused_ = {handle, canvas->handle(), {}};
         accepted_ = {};
-        events_.push_back(Focused{object->getComponent<UIButton>()->handle()});
+        events_.push_back(Focused{control->handle()});
     }
     return {};
 }
@@ -136,9 +141,9 @@ std::optional<UiService::Element> UiService::find(Handle<GameObject> object) con
     return std::nullopt;
 }
 
-const UIButton* UiService::interactive(const CanvasLayout& canvas, std::size_t node) const {
-    const auto* button = papillon::find<UIButton>(world_, canvas.nodes()[node].button);
-    return button && button->isActive() && button->interactable() ? button : nullptr;
+const UIControl* UiService::interactive(const CanvasLayout& canvas, std::size_t node) const {
+    const auto* control = papillon::find<UIControl>(world_, canvas.nodes()[node].control);
+    return control && control->isActive() && control->interactable() ? control : nullptr;
 }
 
 bool UiService::listens(const CanvasLayout& layout) const {
@@ -170,8 +175,8 @@ std::optional<UiService::Element> UiService::hit(Vec2 point) const {
         const auto nodes = canvas.nodes();
         for (std::size_t n = nodes.size(); n-- > 0;) {
             const auto* rect = papillon::find<UIRect>(world_, nodes[n].rect);
-            const auto* button = papillon::find<UIButton>(world_, nodes[n].button);
-            if (!(rect && rect->isActive() && rect->blocksPointer()) && !(button && button->isActive())) {
+            const auto* control = papillon::find<UIControl>(world_, nodes[n].control);
+            if (!(rect && rect->isActive() && rect->blocksPointer()) && !(control && control->isActive())) {
                 continue;
             }
             const auto inverse = nodes[n].matrix.inverse();
@@ -191,18 +196,32 @@ Vec2 UiService::toPicture(Vec2 window) const {
 // --- Pointer -----------------------------------------------------------------------------------------------------
 
 vizsla::InputFilter::Decision UiService::decide(const Pointer& pointer) {
-    const auto element = canvases_.empty() ? std::nullopt : hit(toPicture(pointer.position));
-    const UIButton* button = element ? interactive(*canvases_[element->canvas], element->node) : nullptr;
-    const Handle<GameObject> object = button ? button->gameObject().handle() : Handle<GameObject>();
+    const Vec2 point = toPicture(pointer.position);
+    const auto element = canvases_.empty() ? std::nullopt : hit(point);
+    const UIControl* control = element ? interactive(*canvases_[element->canvas], element->node) : nullptr;
+    const Handle<GameObject> object = control ? control->gameObject().handle() : Handle<GameObject>();
 
-    if (button && (pointer.moved || pointer.pressed)) {
+    if (const UITextField* edited = editedField(); edited && (!pointer.pressed || control == edited)) {
+        // The focus stays in the field until the player clicks elsewhere.
+        const auto place = find(edited->gameObject().handle());
+        const bool canPlace = place && edit_->composition.text.empty();
+        if (pointer.pressed) {
+            edit_->dragging = true;
+        }
+        if (canPlace && (pointer.pressed || (pointer.moved && edit_->dragging))) {
+            edit_->place(offsetAt(*edited, *place, point), !pointer.pressed);
+        }
+        if (pointer.released || pointer.cancelled) {
+            edit_->dragging = false;
+        }
+    } else if (control && (pointer.moved || pointer.pressed)) {
         if (hovered_ != object) {
             focusFromPointer_ = focusFromPointer_ || !focused_.object;
             setFocus(*element);
             hovered_ = object;
-            events_.push_back(Hovered{button->handle()});
+            events_.push_back(Hovered{control->handle()});
         }
-    } else if (pointer.moved && !button && hovered_) {
+    } else if (pointer.moved && !control && hovered_) {
         hovered_ = {};
         if (focusFromPointer_ && !modal()) {
             // Gameplay gets the keys of the UI back.
@@ -211,9 +230,18 @@ vizsla::InputFilter::Decision UiService::decide(const Pointer& pointer) {
     }
     if (pointer.pressed) {
         pressed_ = object;
+        const auto* field = dynamic_cast<const UITextField*>(control);
+        if (edit_ && (!field || edit_->field() != field->handle())) {
+            endEditing();
+        }
+        if (field && !edit_) {
+            beginEditing(*papillon::find<UITextField>(world_, field->handle()));
+            edit_->place(offsetAt(*field, *element, point), false);
+            edit_->dragging = true;
+        }
     } else if (pointer.released) {
-        if (button && pressed_ == object) {
-            events_.push_back(Clicked{button->handle()});
+        if (dynamic_cast<const UIButton*>(control) && pressed_ == object) {
+            events_.push_back(Clicked{control->handle()});
         }
         pressed_ = {};
     } else if (pointer.cancelled) {
@@ -224,7 +252,8 @@ vizsla::InputFilter::Decision UiService::decide(const Pointer& pointer) {
     const bool isModal = modal().has_value();
     return {.uiActive = isModal || (focused && listens(*canvases_[focused->canvas])),
             .blockAll = isModal,
-            .blockPointer = element.has_value() || pressed_};
+            .blockPointer = element.has_value() || pressed_,
+            .typing = edit_ != nullptr};
 }
 
 // --- Focus -------------------------------------------------------------------------------------------------------
@@ -237,7 +266,7 @@ void UiService::setFocus(Element element) {
     focused_ = {object, canvas.object(), boundsOf(element).center()};
     if (changes) {
         accepted_ = {};
-        events_.push_back(Focused{canvas.nodes()[element.node].button});
+        events_.push_back(Focused{canvas.nodes()[element.node].control});
     }
 }
 
@@ -322,8 +351,8 @@ void UiService::resolveFocus() {
 
 std::optional<UiService::Element> UiService::neighbour(Element from, int direction) const {
     const CanvasLayout& canvas = *canvases_[from.canvas];
-    if (const auto* button = papillon::find<UIButton>(world_, canvas.nodes()[from.node].button)) {
-        const Handle<GameObject> links[]{button->up(), button->down(), button->left(), button->right()};
+    if (const auto* control = papillon::find<UIControl>(world_, canvas.nodes()[from.node].control)) {
+        const Handle<GameObject> links[]{control->up(), control->down(), control->left(), control->right()};
         const auto linked = find(links[direction]);
         if (linked && linked->canvas >= firstListening() && listens(*canvases_[linked->canvas]) &&
             interactive(*canvases_[linked->canvas], linked->node)) {
@@ -402,12 +431,26 @@ void UiService::navigate(const corgi::FrameTime& time) {
 
 void UiService::update(const corgi::FrameTime& time) {
     navigate(time);
+    if (UITextField* field = editedField()) {
+        edit_->sinceChange += time.unscaledDelta;
+        // Keys do not get here, so these come from a gamepad.
+        if (isTrue(input_.wasPressed("ui/uiAccept"))) {
+            edit({vizsla::TextKey::Kind::Enter});
+        } else if (isTrue(input_.wasPressed("ui/uiCancel"))) {
+            edit({vizsla::TextKey::Kind::Escape});
+        }
+        sendEvents();
+        return;
+    }
     const auto current = find(focused_.object);
     const bool isUsable = current && current->canvas >= firstListening() && listens(*canvases_[current->canvas]);
     if (isTrue(input_.wasPressed("ui/uiAccept")) && isUsable) {
-        if (const UIButton* button = interactive(*canvases_[current->canvas], current->node)) {
+        const UIControl* control = interactive(*canvases_[current->canvas], current->node);
+        if (dynamic_cast<const UIButton*>(control)) {
             accepted_ = focused_.object;
-            events_.push_back(Clicked{button->handle()});
+            events_.push_back(Clicked{control->handle()});
+        } else if (dynamic_cast<const UITextField*>(control)) {
+            beginEditing(*papillon::find<UITextField>(world_, control->handle()));
         }
     } else if (!isTrue(input_.isDown("ui/uiAccept"))) {
         accepted_ = {};
@@ -429,6 +472,8 @@ void UiService::sendEvents() {
                 Component* component = nullptr;
                 if constexpr (std::is_same_v<T, Cancelled>) {
                     component = world_.find(e.canvas);
+                } else if constexpr (std::is_same_v<T, TextChanged> || std::is_same_v<T, TextSubmitted>) {
+                    component = world_.find(e.field);
                 } else {
                     component = world_.find(e.button);
                 }
@@ -444,6 +489,120 @@ void UiService::sendEvents() {
                 component->gameObject().events().emit(e);
             },
             event);
+    }
+}
+
+// --- Text fields -------------------------------------------------------------------------------------------------
+
+void UiService::beginEditing(UITextField& field) {
+    const auto stops = [this, handle = field.handle()](const std::string& text) {
+        const auto* edited = papillon::find<UITextField>(world_, handle);
+        const auto* style = edited ? edited->gameObject().getComponent<UIText>() : nullptr;
+        return style ? edited->stopsOf(rendering_.fonts(), *style, text) : std::vector<std::size_t>{0, text.size()};
+    };
+    edit_ = std::make_unique<FieldEdit>(field.handle(), field.gameObject().handle(), field.text(), stops);
+}
+
+void UiService::endEditing() {
+    if (edit_) {
+        edit_.reset();
+        input_.hideTextInput();
+    }
+}
+
+UITextField* UiService::editedField() {
+    if (!edit_) {
+        return nullptr;
+    }
+    const auto element = find(edit_->object());
+    auto* field = papillon::find<UITextField>(world_, edit_->field());
+    const bool isUsable = field && element && focused_.object == edit_->object() && element->canvas >= firstListening() &&
+                          listens(*canvases_[element->canvas]) &&
+                          interactive(*canvases_[element->canvas], element->node) == field;
+    if (!isUsable) {
+        endEditing();
+        return nullptr;
+    }
+    edit_->fit(field->text());
+    return field;
+}
+
+void UiService::showTextInput(const UITextField::CaretPlace& place) {
+    const auto toWindow = [&](Vec2 point) {
+        return rendering_.lastLayout().toWindow({point.x, picture_.y - point.y});
+    };
+    const Vec2 corner = toWindow({place.line.x, place.line.max().y});
+    const Vec2 end = toWindow({place.line.max().x, place.line.y});
+    const float scale = place.line.width > 0.0f ? (end.x - corner.x) / place.line.width : 1.0f;
+    input_.showTextInput({corner.x, corner.y, end.x - corner.x, end.y - corner.y}, place.caret * scale);
+}
+
+void UiService::change(UITextField& field, std::optional<std::string> text) {
+    if (text && *text != field.text()) {
+        field.setText(*text);
+        events_.push_back(TextChanged{field.handle()});
+    }
+}
+
+std::size_t UiService::offsetAt(const UITextField& field, Element element, Vec2 point) const {
+    const auto inverse = canvases_[element.canvas]->nodes()[element.node].matrix.inverse();
+    return inverse ? field.offsetAt(inverse->transformPoint(point).x) : field.text().size();
+}
+
+void UiService::write(const std::string& text) {
+    if (UITextField* field = editedField()) {
+        edit_->composition = {};
+        change(*field, edit_->insert(field->text(), text, field->maxLength()));
+    }
+}
+
+void UiService::compose(const vizsla::Composition& composition) {
+    if (UITextField* field = editedField()) {
+        if (!composition.text.empty()) {
+            // It takes the place of what is selected.
+            change(*field, edit_->erase(field->text()));
+        }
+        edit_->composition = composition;
+        edit_->sinceChange = 0.0f;
+    }
+}
+
+void UiService::edit(const vizsla::TextKey& key) {
+    using Kind = vizsla::TextKey::Kind;
+    UITextField* field = editedField();
+    // While text is composed, keys belong to the input method.
+    if (!field || !edit_->composition.text.empty()) {
+        return;
+    }
+    const std::string text = field->text();
+    const auto [first, last] = edit_->selection();
+    switch (key.kind) {
+        case Kind::Left:
+        case Kind::Right:
+        case Kind::Home:
+        case Kind::End: edit_->move(text, key, field->password()); break;
+        case Kind::Backspace:
+        case Kind::Delete: change(*field, edit_->erase(text, key, field->password())); break;
+        case Kind::SelectAll: edit_->selectAll(text); break;
+        case Kind::Copy:
+        case Kind::Cut:
+            if (first == last || field->password()) {
+                break;
+            }
+            input_.setClipboardText(text.substr(first, last - first));
+            if (key.kind == Kind::Cut) {
+                change(*field, edit_->erase(text));
+            }
+            break;
+        case Kind::Paste: change(*field, edit_->insert(text, input_.clipboardText(), field->maxLength())); break;
+        case Kind::Escape:
+            change(*field, edit_->before());
+            endEditing();
+            break;
+        case Kind::Enter:
+            events_.push_back(TextSubmitted{field->handle()});
+            endEditing();
+            break;
     }
 }
 
@@ -470,8 +629,8 @@ void UiService::arrange() {
     }
 }
 
-UIButton::State UiService::stateOf(Handle<GameObject> object, const UIButton& button) const {
-    if (!button.interactable()) {
+UIButton::State UiService::stateOf(Handle<GameObject> object, const UIControl& control) const {
+    if (!control.interactable()) {
         return UIButton::State::Disabled;
     }
     if (object == accepted_ || (object == pressed_ && object == hovered_)) {
@@ -483,11 +642,11 @@ UIButton::State UiService::stateOf(Handle<GameObject> object, const UIButton& bu
     return object == hovered_ ? UIButton::State::Hover : UIButton::State::Focus;
 }
 
-void UiService::drawImage(const UIImage& image, const UIButton* button, UIButton::State state, const Affine2& matrix,
-                          Vec2 size, std::uint64_t number) {
+void UiService::drawImage(const UIImage& image, const UIButton::Look* look, const Affine2& matrix, Vec2 size,
+                          std::uint64_t number) {
     const auto* sprite = &image.sprite();
-    if (button && button->look(state).sprite.slot()) {
-        sprite = &button->look(state).sprite;
+    if (look && look->sprite.slot()) {
+        sprite = &look->sprite;
     }
     const Texture* texture = sprite->get();
     if (sprite->slot() && !texture) {
@@ -523,12 +682,11 @@ void UiService::drawImage(const UIImage& image, const UIButton* button, UIButton
     }
     const dalmatian::Material plain = material;
     image.materialChoice().apply(material, rendering_.renderer());
-    // Every number has two places, for the image and for what is laid over it.
-    const dalmatian::SortKey key{.creation = number * 3};
-    const dalmatian::SortKey overKey{.creation = number * 3 + 1};
+    const dalmatian::SortKey key{.creation = number};
+    const dalmatian::SortKey overKey{.creation = number + 1};
     dalmatian::Material overMaterial = plain;
     overMaterial.program = rendering_.renderer().silhouettes();
-    const Color over = button ? button->look(state).tint : Color{0, 0, 0, 0};
+    const Color over = look ? look->tint : Color{0, 0, 0, 0};
 
     for (const Slice& row : sliced(box.y, source.y, border.top, border.bottom)) {
         const Slice y = row.within(low.y, high.y);
@@ -573,14 +731,32 @@ Result<void> UiService::prepareDrawing() {
 
 void UiService::collect(const CanvasLayout& canvas, std::uint64_t& number) {
     for (const CanvasLayout::Node& node : canvas.nodes()) {
-        ++number;
+        // The image, what is laid over it, and the text, for which a field needs three.
+        constexpr std::uint64_t places = 5;
+        number += places;
+        const auto* control = papillon::find<UIControl>(world_, node.control);
+        const auto* button = dynamic_cast<const UIButton*>(control);
+        const auto* edited = edit_ && edit_->field() == node.control ? edit_.get() : nullptr;
         if (const auto* image = papillon::find<UIImage>(world_, node.image)) {
-            const auto* button = papillon::find<UIButton>(world_, node.button);
-            const auto state = button ? stateOf(node.object, *button) : UIButton::State::Normal;
-            drawImage(*image, button, state, node.matrix, node.size, number);
+            const auto state = control && !edited ? stateOf(node.object, *control) : UIButton::State::Normal;
+            const UIButton::Look plain{UIButton::defaultTint(state)};
+            drawImage(*image, button ? &button->look(state) : &plain, node.matrix, node.size, number);
         }
         if (auto* text = papillon::find<UIText>(world_, node.text)) {
-            text->draw(rendering_.fonts(), {.creation = number * 3 + 2}, node.matrix, node.size, list_);
+            if (control && !button) {
+                auto& field = *papillon::find<UITextField>(world_, node.control);
+                const auto place = field.draw(*text, edited, {.fonts = rendering_.fonts(),
+                                                              .list = list_,
+                                                              .number = number + 2,
+                                                              .matrix = node.matrix,
+                                                              .element = node.size,
+                                                              .white = white_});
+                if (edited) {
+                    showTextInput(place);
+                }
+                continue;
+            }
+            text->draw(rendering_.fonts(), {.creation = number + 2}, node.matrix, node.size, list_);
         }
     }
 }
@@ -653,6 +829,7 @@ void UiService::draw() {
     picture_ = {static_cast<float>(size.width), static_cast<float>(size.height)};
     arrange();
     resolveFocus();
+    static_cast<void>(editedField());
     if (rendering_.picture() && !canvases_.empty()) {
         drawElements();
     }

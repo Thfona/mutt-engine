@@ -49,6 +49,27 @@ bool isInvisible(Uint32 c) {
            (c >= 0x205F && c <= 0x206F) || c == 0x3000 || (c >= 0xFE00 && c <= 0xFE0F) || c == 0xFEFF;
 }
 
+// Of Latin, Greek, and Cyrillic, without marks that belong to the letter before.
+bool isPlainLetter(Uint32 c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= 0xC0 && c < 0x250) || (c >= 0x370 && c < 0x483) ||
+           (c >= 0x48A && c < 0x530) || (c >= 0x1E00 && c < 0x2000);
+}
+
+// Where the visible characters of a glyph start. Several letters can be one glyph, such as fi.
+std::vector<std::size_t> charactersOf(std::string_view glyph) {
+    std::vector<std::size_t> starts;
+    const char* position = glyph.data();
+    std::size_t left = glyph.size();
+    while (left > 0) {
+        const std::size_t start = glyph.size() - left;
+        if (!isPlainLetter(SDL_StepUTF8(&position, &left))) {
+            return {0};
+        }
+        starts.push_back(start);
+    }
+    return starts;
+}
+
 double secondsNow() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
@@ -69,6 +90,36 @@ float TextFonts::Size::width(std::string_view line) const {
     return !line.empty() && TTF_GetStringSize(main.get(), line.data(), line.size(), &width, nullptr)
                ? static_cast<float>(width)
                : 0.0f;
+}
+
+std::vector<TextBlock::Stop> TextFonts::Size::stops(std::string_view line) const {
+    std::vector<TextBlock::Stop> stops{{}};
+    if (line.empty()) {
+        return stops;
+    }
+    const std::unique_ptr<TTF_Text, DestroyText> text(TTF_CreateText(nullptr, main.get(), line.data(), line.size()));
+    TTF_SubString part;
+    for (std::size_t offset = 0; offset < line.size();) {
+        if (!text || !TTF_GetTextSubString(text.get(), static_cast<int>(offset), &part) || part.length <= 0) {
+            break;
+        }
+        const auto start = static_cast<std::size_t>(part.offset);
+        const std::size_t end = std::min(start + static_cast<std::size_t>(part.length), line.size());
+        const auto left = static_cast<float>(part.rect.x);
+        if (end <= offset) {
+            break;
+        }
+        const auto characters = charactersOf(line.substr(start, end - start));
+        const float each = static_cast<float>(part.rect.w) / static_cast<float>(characters.size());
+        for (std::size_t i = 0; i < characters.size(); ++i) {
+            if (start + characters[i] > 0) {
+                stops.push_back({start + characters[i], left + each * static_cast<float>(i)});
+            }
+        }
+        offset = end;
+    }
+    stops.push_back({line.size(), width(line)});
+    return stops;
 }
 
 std::vector<TextFonts::Size::PlacedGlyph> TextFonts::Size::shape(std::string_view line) {

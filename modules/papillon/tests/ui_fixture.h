@@ -4,6 +4,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <filesystem>
+#include <fstream>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -40,11 +42,22 @@ protected:
         });
         gameObject().events().subscribe<Hovered>(*this, [this](const Hovered&) { add("hovered"); });
         gameObject().events().subscribe<Focused>(*this, [this](const Focused&) { add("focused"); });
+        gameObject().events().subscribe<TextChanged>(*this, [this](const TextChanged&) { add("changed"); });
+        gameObject().events().subscribe<TextSubmitted>(*this, [this](const TextSubmitted&) { add("submitted"); });
         gameObject().events().subscribe<Cancelled>(*this, [this](const Cancelled&) { add("cancelled"); });
     }
 
 private:
     void add(const std::string& what) { log->push_back(gameObject().name() + " " + what); }
+};
+
+struct UiOptions {
+    std::string rendering = "{}";
+    std::string localization = "{}";
+    // Of the player.
+    std::vector<std::string> languages{};
+    // Of the project, with their contents.
+    std::map<std::string, std::string> files{};
 };
 
 // A world with a UI in a window of 1280 x 720 pixels, without a GPU.
@@ -61,12 +74,14 @@ struct Ui {
     dalmatian::DalmatianModule rendering{gpu};
     vizsla::VizslaModule controls{platform};
     PapillonModule module;
+    std::string folder;
     std::unique_ptr<labrador::AssetManager> assets;
     std::unique_ptr<corgi::World> world;
     corgi::FrameTime time;
     std::vector<std::string> events;
 
-    explicit Ui(const std::string& renderingSection = "{}") {
+    explicit Ui(const std::string& renderingSection) : Ui(UiOptions{.rendering = renderingSection}) {}
+    explicit Ui(const UiOptions& options = {}) : module(options.languages) {
         basenji::setMainThread();
         beagle::logger().addSink(log);
         corgi::CorgiModule core;
@@ -78,9 +93,22 @@ struct Ui {
         const auto finished = registry.finish();
         INFO((finished ? std::string() : finished.error().text()));
         REQUIRE(finished.ok());
-        assets = std::make_unique<labrador::AssetManager>(platform.files(), labrador::AssetFolders{});
+        if (!options.files.empty()) {
+            const auto path = std::filesystem::temp_directory_path() / ("mutt-ui-" + basenji::Id128::random().toString());
+            std::filesystem::create_directories(path);
+            folder = path.generic_string();
+        }
+        for (const auto& [name, text] : options.files) {
+            writeFile(name, text);
+        }
+        assets = std::make_unique<labrador::AssetManager>(platform.files(), labrador::AssetFolders{folder, {}, {}});
         rendering.registerLoaders(*assets);
-        REQUIRE(rendering.configure(*collie::parse(renderingSection)).ok());
+        REQUIRE(rendering.configure(*collie::parse(options.rendering)).ok());
+        module.registerLoaders(*assets);
+        if (!folder.empty()) {
+            REQUIRE(assets->openIndex(labrador::IndexSource::Scan).ok());
+        }
+        REQUIRE(module.configure(*collie::parse(options.localization)).ok());
         REQUIRE(controls.configure(*collie::parse(input)).ok());
         world = std::make_unique<corgi::World>(registry, *assets);
         rendering.addSystems(*world);
@@ -90,12 +118,21 @@ struct Ui {
     }
     ~Ui() {
         world.reset();
+        module.shutdown();
         rendering.shutdown();
         assets.reset();
+        if (!folder.empty()) {
+            std::error_code ignored;
+            std::filesystem::remove_all(folder, ignored);
+        }
         beagle::logger().removeSink(log.get());
     }
 
     UiService& service() { return *world->service<UiService>(); }
+    TextService& text() { return *world->service<TextService>(); }
+    void writeFile(const std::string& name, const std::string& text) {
+        std::ofstream(folder + "/" + name, std::ios::binary) << text;
+    }
     vizsla::InputService& controlsService() { return *world->service<vizsla::InputService>(); }
 
     void frame(int count = 1) {

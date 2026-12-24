@@ -4,10 +4,12 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
@@ -55,6 +57,8 @@ Key toKey(SDL_Scancode code) {
         case SDL_SCANCODE_RIGHT: return Key::Right;
         case SDL_SCANCODE_UP: return Key::Up;
         case SDL_SCANCODE_DOWN: return Key::Down;
+        case SDL_SCANCODE_HOME: return Key::Home;
+        case SDL_SCANCODE_END: return Key::End;
         case SDL_SCANCODE_LSHIFT: return Key::LeftShift;
         case SDL_SCANCODE_RSHIFT: return Key::RightShift;
         case SDL_SCANCODE_LCTRL: return Key::LeftCtrl;
@@ -296,6 +300,9 @@ public:
 
     void destroyWindow(WindowId window) override {
         if (SDL_Window* found = find(window)) {
+            if (typingIn_ == found) {
+                hideTextInput();
+            }
             SDL_DestroyWindow(found);
             windows_.erase(window);
             fullscreen_.erase(window);
@@ -353,6 +360,58 @@ public:
     std::span<const PlatformEvent> events() const override { return events_; }
     std::uint64_t ticksNs() const override { return SDL_GetTicksNS(); }
     FileSystem& files() override { return files_; }
+
+    std::vector<std::string> preferredLanguages() const override {
+        std::vector<std::string> languages;
+        int count = 0;
+        SDL_Locale** locales = SDL_GetPreferredLocales(&count);
+        for (int i = 0; locales && i < count; ++i) {
+            languages.emplace_back(locales[i]->language);
+            if (locales[i]->country) {
+                languages.back() += std::string("-") + locales[i]->country;
+            }
+        }
+        SDL_free(locales);
+        return languages;
+    }
+
+    void showTextInput(const Rect& line, float caret) override {
+        MUTT_ASSERT_MAIN_THREAD();
+        SDL_Window* window = SDL_GetKeyboardFocus();
+        if (!window) {
+            return;
+        }
+        if (typingIn_ != window && typingIn_) {
+            hideTextInput();
+        }
+        typingIn_ = window;
+        // The editor may have ended it for a field of its own.
+        if (!SDL_TextInputActive(window)) {
+            shownLine_.reset();
+            if (!SDL_StartTextInput(window)) {
+                beagle::logger().writeRepeating("newfoundland.text", beagle::Severity::Error, "newfoundland",
+                                                std::string("text cannot be typed: ") + SDL_GetError());
+                return;
+            }
+        }
+        const float scale = 1.0f / density(SDL_GetWindowID(window));
+        const SDL_Rect area{static_cast<int>(line.x * scale), static_cast<int>(line.y * scale),
+                            std::max(1, static_cast<int>(line.width * scale)),
+                            std::max(1, static_cast<int>(line.height * scale))};
+        const auto shown = std::array{area.x, area.y, area.w, area.h, static_cast<int>(caret * scale)};
+        if (shown != shownLine_) {
+            shownLine_ = shown;
+            SDL_SetTextInputArea(window, &area, shown[4]);
+        }
+    }
+
+    void hideTextInput() override {
+        if (typingIn_ && SDL_TextInputActive(typingIn_)) {
+            SDL_StopTextInput(typingIn_);
+        }
+        typingIn_ = nullptr;
+        shownLine_.reset();
+    }
 
     bool hasSound() const override { return true; }
     void showError(std::string_view title, std::string_view text) override {
@@ -531,6 +590,13 @@ private:
                     events_.push_back(KeyEvent{key, event.key.down, event.key.repeat});
                 }
                 break;
+            case SDL_EVENT_TEXT_INPUT:
+                events_.push_back(TextInputEvent{event.text.text ? event.text.text : ""});
+                break;
+            case SDL_EVENT_TEXT_EDITING:
+                events_.push_back(TextCompositionEvent{event.edit.text ? event.edit.text : "",
+                                                       std::max(event.edit.start, 0), std::max(event.edit.length, 0)});
+                break;
             case SDL_EVENT_MOUSE_MOTION: {
                 const float scale = density(event.motion.windowID);
                 events_.push_back(MouseMoveEvent{Vec2{event.motion.x, event.motion.y} * scale,
@@ -607,6 +673,8 @@ private:
     std::unordered_map<SDL_JoystickID, SDL_Gamepad*> gamepads_;
     SDL_JoystickID newestGamepad_ = 0;
     std::vector<PlatformEvent> events_;
+    SDL_Window* typingIn_ = nullptr;
+    std::optional<std::array<int, 5>> shownLine_{};
     std::vector<std::string> dropped_;  // files that arrive one by one
     std::function<void(const SDL_Event&)> hook_;
     std::shared_ptr<DialogAnswers> answers_ = std::make_shared<DialogAnswers>();

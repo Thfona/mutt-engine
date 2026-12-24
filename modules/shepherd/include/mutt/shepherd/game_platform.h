@@ -65,6 +65,9 @@ public:
     newfoundland::FileSystem& files() override { return platform_.files(); }
     std::string keyLabel(newfoundland::Key key) const override { return platform_.keyLabel(key); }
     std::string buttonLabel(newfoundland::GamepadButton button) const override { return platform_.buttonLabel(button); }
+    std::vector<std::string> preferredLanguages() const override { return platform_.preferredLanguages(); }
+    void showTextInput(const Rect& line, float caret) override;
+    void hideTextInput() override;
     std::uint64_t ticksNs() const override { return platform_.ticksNs(); }
     bool hasSound() const override { return platform_.hasSound(); }
     void showError(std::string_view title, std::string_view text) override { platform_.showError(title, text); }
@@ -104,6 +107,7 @@ private:
     GameArea area_;
     bool focused_ = false;
     bool cursorVisible_ = true;
+    bool typing_ = false;
     Devices real_;   // what is held now
     Devices known_;  // what the game believes
     std::vector<newfoundland::PlatformEvent> queued_;

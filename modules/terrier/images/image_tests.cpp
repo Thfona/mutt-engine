@@ -502,3 +502,50 @@ TEST_CASE("three coloured lights over ambient light look right") {
                          light(13, "[1, -2]", R"("color": "#FFFFFF", "radius": 3, "layers": ["default"])"),
                      R"(["back", "default", {"name": "front", "lit": false}])") == "");
 }
+
+TEST_CASE("text fields look right while they are empty, filled in, and composed") {
+    UiScene ui({320, 200});
+    corgi::GameObject* last = nullptr;
+    const auto field = [&](const Rect& place, dalmatian::TextAlign align) -> papillon::UITextField& {
+        corgi::GameObject& object = ui.image(place, "res://panel.png").gameObject();
+        object.getComponent<papillon::UIImage>()->setBorder({4, 4, 4, 4});
+        auto& text = *object.addComponent<papillon::UIText>();
+        text.setSize(20);
+        text.setColor({0.1f, 0.1f, 0.2f, 1});
+        text.setAlign(align);
+        last = &object;
+        auto& result = *object.addComponent<papillon::UITextField>();
+        result.setCaretColor(Color::black());
+        return result;
+    };
+    field({10, 10, 140, 32}, dalmatian::TextAlign::Left).setPlaceholder("Name");
+    field({170, 10, 140, 32}, dalmatian::TextAlign::Right).setText("Rex");
+    field({10, 56, 140, 32}, dalmatian::TextAlign::Left).setText("Much too long for this field");
+    auto& secret = field({170, 56, 140, 32}, dalmatian::TextAlign::Center);
+    secret.setPassword(true);
+    secret.setText("secret");
+    auto& disabled = field({10, 102, 140, 32}, dalmatian::TextAlign::Left);
+    disabled.setText("Disabled");
+    disabled.setInteractable(false);
+    field({10, 150, 300, 32}, dalmatian::TextAlign::Left).setText("The good dog");
+    ui.engine->run(2);
+    auto& service = *ui.engine->world().service<papillon::UiService>();
+    REQUIRE(service.focus(last->handle()).ok());
+    ui.engine->run(1);
+    ui.engine->press("key:Enter");
+    ui.engine->run(1);
+    ui.engine->release("key:Enter");
+    ui.engine->run(1);
+    SECTION("a word is selected") {
+        ui.engine->press("key:LeftShift");
+        ui.engine->press("key:LeftCtrl");
+        ui.engine->press("key:Left");
+        ui.engine->run(1);
+        CHECK(compareWithReference(ui.draw(), "text-field-selection") == "");
+    }
+    SECTION("a word is composed") {
+        ui.engine->platform().push(newfoundland::TextCompositionEvent{" is here", 4, 4});
+        ui.engine->run(1);
+        CHECK(compareWithReference(ui.draw(), "text-field-composition") == "");
+    }
+}
