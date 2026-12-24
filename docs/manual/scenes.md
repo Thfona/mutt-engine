@@ -11,7 +11,7 @@ A prefab is an object that is saved as a file, together with everything inside i
 - **Change one** by opening it with a double click. All its instances change with it.
 - **Change only one instance** in the Inspector. Changed values are marked. Click one with the right mouse button to go back to the value of the prefab, or to apply it to the prefab.
 
-A prefab cannot contain other prefabs yet.
+**Put one inside another** by opening the outer one, and dragging the inner one into it. A grove can be made of trees this way, and a change to the tree reaches every grove. A prefab cannot contain itself.
 
 ## Creating and removing objects
 
@@ -64,6 +64,35 @@ end
 
 return Loader
 ```
+
+### Several scenes at once
+
+With `add`, the scenes that are there stay. A house can then be a scene of its own, which appears when somebody goes in, while the village around it stays as it is:
+
+```lua
+local Door = {}
+
+function Door:OnStart()
+    self:start(self.visit)
+end
+
+function Door:visit()
+    local house = Scene.load("res://scenes/level2.scene", { add = true })
+    Wait.condition(function()
+        return house:isLoaded() or house.error
+    end)
+    Log.info("There are " .. #Scene.loaded() .. " scenes now")
+    Wait.seconds(1)
+    house:unload()
+end
+
+return Door
+```
+
+- The scenes share the world. Place the new one where it does not lie on top of the others.
+- If several have a camera, the one with the highest **Priority** is used.
+- `house:roots()` lists the objects at the top of a scene. New objects belong to the first scene unless you name another, as in `Scene.instantiate(path, { scene = house })`.
+- `Scene.load` without `add` replaces all of them.
 
 An object at the top level that is marked **Persistent** in the Inspector stays when the scene changes. For numbers and text, a table from `require` is simpler, because it stays as well.
 
