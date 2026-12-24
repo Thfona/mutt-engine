@@ -1,8 +1,10 @@
 #include <algorithm>
+#include <array>
 #include <format>
 #include <utility>
 
 #include "mutt/basset/audio_settings.h"
+#include "mutt/bernard/export.h"
 #include "mutt/engine/engine.h"
 #include "mutt/engine/window_settings.h"
 #include "mutt/labrador/asset_manager.h"
@@ -18,6 +20,7 @@ using collie::Value;
 using vizsla::ActionType;
 
 constexpr const char* recordTitle = "Press a key";
+constexpr std::array pages{"Project", "Window", "Time", "Rendering", "Resolution", "Physics", "Input", "Audio", "Export"};
 constexpr std::size_t mostCollisionLayers = 32;
 
 // The window section is read before the engine starts, so its description is not in the registry of the engine.
@@ -580,6 +583,89 @@ bool ProjectSettingsWindow::inputPage(Session& session, Object& data) {
     return edited;
 }
 
+bool ProjectSettingsWindow::exportPage(Session& session, Object& data) {
+    const auto settings = bernard::readExportSettings(data);
+    if (!settings) {
+        // Written by hand. Changing any other value would keep the mistake.
+        ImGui::TextWrapped("%s", settings.error().text().c_str());
+        return false;
+    }
+    bool edited = false;
+    const auto text = [&](const char* label, const char* id, const char* key, const std::string& value, const char* hint) {
+        std::string changed;
+        ImGui::TextUnformatted(label);
+        if (finishedText(id, value, changed, hint)) {
+            data.set(key, changed);
+            edited = true;
+        }
+    };
+    text("Version", "##version", "version", settings->version, nullptr);
+    text("Copyright", "##copyright", "copyright", settings->copyright, "\xC2\xA9 2027 Example Studio");
+    ImGui::TextUnformatted("Icon, a square PNG with at least 512 pixels");
+    if (beginCombo("##icon", settings->icon.empty() ? "The engine's own" : settings->icon.c_str())) {
+        if (ImGui::Selectable("The engine's own", settings->icon.empty())) {
+            data.erase("icon");
+            edited = true;
+        }
+        for (const labrador::AssetEntry* entry : session.engine().assets().entriesOfType("Texture")) {
+            if (ImGui::Selectable(entry->path.c_str(), entry->path == settings->icon)) {
+                data.set("icon", entry->path);
+                edited = true;
+            }
+        }
+        ImGui::EndCombo();
+    }
+    if (bool archive = settings->archive; ImGui::Checkbox("All assets in one file", &archive)) {
+        data.set("archive", archive);
+        edited = true;
+    }
+    if (bool all = settings->includeAll; ImGui::Checkbox("Also assets that nothing refers to", &all)) {
+        data.set("include", all ? "all" : "used");
+        edited = true;
+    }
+    ImGui::SeparatorText("Always included files and folders");
+    Array always;
+    for (const std::string& path : settings->alwaysInclude) {
+        always.emplace_back(path);
+    }
+    for (std::size_t i = 0; i < always.size(); ++i) {
+        ImGui::PushID(static_cast<int>(i));
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 24.0f);
+        std::string changed;
+        bool listed = finishedText("##path", *always[i].asString(), changed);
+        if (listed && !changed.starts_with("res://")) {
+            session.notices().warn("a file or folder of the project starts with res://");
+            listed = false;
+        } else if (listed) {
+            always[i] = changed;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("x", {ImGui::GetFrameHeight(), 0})) {
+            always.erase(always.begin() + static_cast<std::ptrdiff_t>(i));
+            listed = true;
+        }
+        ImGui::PopID();
+        if (listed) {
+            data.set("alwaysInclude", std::move(always));
+            return true;
+        }
+    }
+    if (ImGui::Button("Add path")) {
+        always.emplace_back("res://");
+        data.set("alwaysInclude", std::move(always));
+        return true;
+    }
+    ImGui::SetItemTooltip("For assets that scripts load by a name made of several parts");
+    return edited;
+}
+
+void ProjectSettingsWindow::show(std::string_view page) {
+    open = true;
+    const auto found = std::ranges::find(pages, page);
+    page_ = found == pages.end() ? page_ : static_cast<int>(found - pages.begin());
+    ImGui::SetWindowFocus("Project settings");
+}
+
 void ProjectSettingsWindow::draw(Session& session) {
     if (!open) {
         recording_.reset();
@@ -593,9 +679,8 @@ void ProjectSettingsWindow::draw(Session& session) {
         return;
     }
     ImGui::BeginChild("Pages", {unit * 9.0f, 0}, ImGuiChildFlags_Borders);
-    const char* pages[] = {"Project", "Window", "Time", "Rendering", "Resolution", "Physics", "Input", "Audio"};
-    for (int i = 0; i < IM_COUNTOF(pages); ++i) {
-        if (ImGui::Selectable(pages[i], page_ == i)) {
+    for (int i = 0; i < static_cast<int>(pages.size()); ++i) {
+        if (ImGui::Selectable(pages[static_cast<std::size_t>(i)], page_ == i)) {
             page_ = i;
         }
     }
@@ -606,7 +691,7 @@ void ProjectSettingsWindow::draw(Session& session) {
     const auto plain = [&](const char* title, const char* name, const collie::TypeInfo* type) {
         section(session, title, name, [&](Object& data) { return controls_.drawData(session, *type, data); });
     };
-    ImGui::PushID(pages[page_]);
+    ImGui::PushID(page_);
     switch (page_) {
         case 0: projectPage(session); break;
         case 1: plain("Window", "window", windowSettings()); break;
@@ -639,13 +724,17 @@ void ProjectSettingsWindow::draw(Session& session) {
         case 7:
             section(session, "Audio", "audio", [&](Object& data) { return audioPage(session, data); });
             break;
+        case 8:
+            section(session, "Export", "export", [&](Object& data) { return exportPage(session, data); });
+            break;
         default:
             section(session, "Input", "input", [&](Object& data) { return inputPage(session, data); });
             break;
     }
     ImGui::PopID();
     ImGui::Spacing();
-    ImGui::TextDisabled("Changes apply the next time the game is played.");
+    ImGui::TextDisabled(page_ == 8 ? "Changes apply to the next export."
+                                   : "Changes apply the next time the game is played.");
     ImGui::EndChild();
     ImGui::End();
 }

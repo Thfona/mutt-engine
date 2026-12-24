@@ -3,6 +3,11 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <utility>
+
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 
 #include "mutt/basenji/id.h"
 
@@ -54,6 +59,72 @@ Result<std::vector<std::byte>> FileSystem::read(const std::string& path) const {
 Result<std::string> FileSystem::readText(const std::string& path) const {
     MUTT_TRY_ASSIGN(const std::vector<std::byte> bytes, read(path));
     return std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+}
+
+Result<std::vector<std::byte>> FileSystem::readPart(const std::string& path, std::uint64_t position,
+                                                    std::uint64_t size) const {
+    const std::unique_ptr<SDL_IOStream, decltype(&SDL_CloseIO)> stream(SDL_IOFromFile(path.c_str(), "rb"), &SDL_CloseIO);
+    if (!stream) {
+        return sdlError(ErrorCode::NotFound, "could not open " + path);
+    }
+    // Checked first, because a wrong size must not lead to a huge buffer.
+    const Sint64 total = SDL_GetIOSize(stream.get());
+    if (total < 0 || position > static_cast<std::uint64_t>(total) ||
+        size > static_cast<std::uint64_t>(total) - position) {
+        return Error(ErrorCode::InvalidData, path + " is too short");
+    }
+    std::vector<std::byte> result(static_cast<std::size_t>(size));
+    if (size > 0 && (SDL_SeekIO(stream.get(), static_cast<Sint64>(position), SDL_IO_SEEK_SET) < 0 ||
+                     SDL_ReadIO(stream.get(), result.data(), result.size()) != result.size())) {
+        return sdlError(ErrorCode::Io, "could not read " + path);
+    }
+    return result;
+}
+
+Result<std::unique_ptr<FileWriter>> FileSystem::create(const std::string& path) const {
+    SDL_IOStream* stream = SDL_IOFromFile(path.c_str(), "wb");
+    if (!stream) {
+        return sdlError(ErrorCode::Io, "could not write " + path);
+    }
+    return std::unique_ptr<FileWriter>(new FileWriter(path, stream));
+}
+
+FileWriter::~FileWriter() {
+    if (stream_) {
+        SDL_CloseIO(static_cast<SDL_IOStream*>(stream_));
+        SDL_RemovePath(path_.c_str());
+    }
+}
+
+Result<void> FileWriter::write(std::span<const std::byte> bytes) {
+    if (!bytes.empty() && SDL_WriteIO(static_cast<SDL_IOStream*>(stream_), bytes.data(), bytes.size()) != bytes.size()) {
+        return sdlError(ErrorCode::Io, "could not write " + path_);
+    }
+    return {};
+}
+
+Result<void> FileWriter::finish() {
+    auto* stream = static_cast<SDL_IOStream*>(std::exchange(stream_, nullptr));
+    const bool flushed = SDL_FlushIO(stream);
+    std::string reason = flushed ? "" : SDL_GetError();
+    const bool closed = SDL_CloseIO(stream);
+    if (flushed && closed) {
+        return {};
+    }
+    if (flushed) {
+        reason = SDL_GetError();
+    }
+    SDL_RemovePath(path_.c_str());
+    return Error(ErrorCode::Io, "could not write " + path_ + ": " + reason);
+}
+
+Result<void> FileSystem::makeExecutable([[maybe_unused]] const std::string& path) const {
+#ifndef _WIN32
+    if (chmod(path.c_str(), 0755) != 0) {
+        return Error(ErrorCode::Io, "could not make " + path + " a program");
+    }
+#endif
+    return {};
 }
 
 Result<void> FileSystem::writeAtomic(const std::string& path, std::span<const std::byte> bytes) const {

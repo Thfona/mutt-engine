@@ -1,3 +1,16 @@
+# mutt_finish_game_program(<target>)
+#
+# Release builds are what players get. They need no files beside them, and open no console window on Windows. The
+# libraries of the engine carry the same C++ runtime. See docs/specs/bernard.md §4.
+function(mutt_finish_game_program target)
+  if(MSVC)
+    target_link_options(${target} PRIVATE
+      "$<$<CONFIG:Release,MinSizeRel>:/SUBSYSTEM:WINDOWS;/ENTRY:mainCRTStartup>")
+  elseif(NOT APPLE)
+    target_link_options(${target} PRIVATE "$<$<CONFIG:Release,MinSizeRel>:-static-libstdc++;-static-libgcc>")
+  endif()
+endfunction()
+
 # mutt_add_game(<name> [MODULES <library>...] [EDITOR_MODULES <library>...])
 #
 # Defines the program <name>, which runs games like Whippet, and <name>_editor, which is the editor. Both have the C++
@@ -8,6 +21,9 @@
 # if(TARGET mutt::shepherd_ui).
 #
 # See docs/specs/shepherd.md §2.3.
+#
+# The editor exports games with the release build of <name>. It looks for it in the folder "release" beside this build
+# folder, or in MUTT_RELEASE_FOLDER. See docs/specs/bernard.md §6.
 #
 # MUTT_GAME_FILES is the folder with the files that both programs need. Copies of the engine set it, and so does the
 # engine itself.
@@ -37,6 +53,42 @@ function(mutt_add_game name)
     string(APPEND MUTT_CREATIONS "    modules.push_back(mutt_create_${module}());\n")
   endforeach()
 
+  # What the editor needs to know about the release build.
+  if(MUTT_RELEASE_FOLDER)
+    set(release "${MUTT_RELEASE_FOLDER}")
+  elseif(CMAKE_BUILD_TYPE STREQUAL "Release")
+    set(release "${CMAKE_BINARY_DIR}")
+  else()
+    get_filename_component(release "${CMAKE_BINARY_DIR}/../release" ABSOLUTE)
+  endif()
+  file(RELATIVE_PATH inside "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
+  get_filename_component(MUTT_PROGRAM "${release}/${inside}/${name}${CMAKE_EXECUTABLE_SUFFIX}" ABSOLUTE)
+  set(MUTT_BUILD_COMMAND "cmake --build \"${release}\" --target ${name}")
+  if(NOT EXISTS "${release}/CMakeCache.txt")
+    set(configure "cmake -S \"${CMAKE_SOURCE_DIR}\" -B \"${release}\" -G \"${CMAKE_GENERATOR}\" -DCMAKE_BUILD_TYPE=Release")
+    if(Mutt_DIR)
+      string(APPEND configure " \"-DMutt_DIR=${Mutt_DIR}\"")
+    endif()
+    set(MUTT_BUILD_COMMAND "${configure}\n${MUTT_BUILD_COMMAND}")
+  endif()
+  set(folders "")
+  foreach(module IN LISTS ARG_MODULES)
+    get_target_property(sources ${module} SOURCES)
+    get_target_property(folder ${module} SOURCE_DIR)
+    foreach(source IN LISTS sources)
+      if(NOT source MATCHES "^\\$<")
+        get_filename_component(source "${source}" ABSOLUTE BASE_DIR "${folder}")
+        get_filename_component(source "${source}" DIRECTORY)
+        list(APPEND folders "${source}")
+      endif()
+    endforeach()
+  endforeach()
+  list(REMOVE_DUPLICATES folders)
+  set(MUTT_SOURCE_FOLDERS "")
+  foreach(folder IN LISTS folders)
+    string(APPEND MUTT_SOURCE_FOLDERS "R\"mutt(${folder})mutt\", ")
+  endforeach()
+
   set(kinds game)
   if(TARGET mutt::shepherd_ui)
     list(APPEND kinds editor)
@@ -55,6 +107,9 @@ function(mutt_add_game name)
     target_link_libraries(${target} PRIVATE ${ARG_MODULES} ${library})
     if(kind STREQUAL "editor")
       target_link_libraries(${target} PRIVATE ${ARG_EDITOR_MODULES})
+    endif()
+    if(kind STREQUAL "game")
+      mutt_finish_game_program(${target})
     endif()
     if(WIN32)
       # With it, arguments arrive as UTF-8, like every other text in the engine.

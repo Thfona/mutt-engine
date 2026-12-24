@@ -83,6 +83,7 @@ void Editor::closeProject() {
         animationPanel_ = {};
         preview_.clear();
         projectSettings_ = {};
+        exportWindow_ = {};
         statsPanel_ = {};
         // Until the user has decided about them, the copies of the last session stay.
         if (recovery_ && !recovered_) {
@@ -470,6 +471,9 @@ void Editor::handleEvents() {
                 lastDiskCheck_ = 0;
             }
         } else if (const auto* chosen = std::get_if<newfoundland::FolderChosenEvent>(&event)) {
+            if (session_) {
+                exportWindow_.folderChosen(*session_, *chosen);
+            }
             start_.folderChosen(*chosen);
         } else if (const auto* dropped = std::get_if<newfoundland::FilesDroppedEvent>(&event); dropped && session_) {
             session_->later([this, paths = dropped->paths] {
@@ -551,6 +555,12 @@ void Editor::update() {
             }
         }
         projectSettings_.draw(*session_);
+        if (exportWindow_.draw(*session_)) {
+            whenSaved([this] { exportWindow_.start(*session_, options_.host); });
+        }
+        if (std::exchange(exportWindow_.openSettings, false)) {
+            projectSettings_.show("Export");
+        }
         if (preferencesWindow_.draw(preferences_)) {
             notices_.check(savePreferences(platform_.files(), options_.userFolder, preferences_));
             session_->setScriptTimeLimit(preferences_.scriptTimeLimit);
@@ -715,6 +725,13 @@ void Editor::menuBar() {
         if (ImGui::MenuItem("Preferences...")) {
             preferencesWindow_.open = true;
             ImGui::SetWindowFocus("Preferences");
+        }
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Project")) {
+        if (ImGui::MenuItem("Export...")) {
+            exportWindow_.open = true;
+            ImGui::SetWindowFocus("Export");
         }
         ImGui::EndMenu();
     }

@@ -5,6 +5,7 @@
 #include <span>
 #include <string>
 
+#include "mutt/basenji/result.h"
 #include "mutt/corgi/component.h"
 #include "mutt/labrador/asset.h"
 
@@ -20,6 +21,9 @@ struct ScriptAsset {
     std::string source;
     labrador::AssetMemory memoryUse() const { return {.main = source.size()}; }
 };
+
+// Whether Lua can read a script. Nothing in it runs. The path is for the message.
+Result<void> checkSyntax(const std::string& source, const std::string& path);
 
 // Runs a script file on an object. Every component has its own instance. See docs/specs/husky.md §1.
 class Script final : public corgi::Component {

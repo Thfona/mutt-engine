@@ -23,7 +23,11 @@ std::vector<std::unique_ptr<mutt::shepherd::EditorModule>> createEditorModules()
 }
 
 int run(const std::vector<std::string>& arguments) {
-    return mutt::shepherd::runEditor(arguments, {.modules = createModules, .editorModules = createEditorModules});
+    return mutt::shepherd::runEditor(arguments, {.modules = createModules,
+                                                 .editorModules = createEditorModules,
+                                                 .program = {.path = R"mutt(@MUTT_PROGRAM@)mutt",
+                                                             .sourceFolders = {@MUTT_SOURCE_FOLDERS@},
+                                                             .buildCommand = R"mutt(@MUTT_BUILD_COMMAND@)mutt"}});
 }
 
 }  // namespace

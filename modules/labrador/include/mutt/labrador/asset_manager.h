@@ -19,6 +19,7 @@
 #include "mutt/basenji/result.h"
 #include "mutt/collie/serialize.h"
 #include "mutt/collie/value.h"
+#include "mutt/labrador/archive.h"
 #include "mutt/labrador/asset.h"
 #include "mutt/labrador/asset_index.h"
 #include "mutt/labrador/asset_load.h"
@@ -110,6 +111,8 @@ public:
 struct AssetFolders {
     std::string project;  // res://
     std::string user;     // user://
+    // If there is one, res:// is in it, and the project folder is not used.
+    std::shared_ptr<const Archive> archive{};
 };
 
 // What happened to the files of a project. Paths of assets, sorted.

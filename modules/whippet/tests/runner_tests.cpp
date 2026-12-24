@@ -9,6 +9,7 @@
 #include "mutt/collie/value.h"
 #include "mutt/corgi/corgi_module.h"
 #include "mutt/corgi/world.h"
+#include "mutt/labrador/archive.h"
 #include "mutt/labrador/asset_manager.h"
 #include "mutt/newfoundland/file_system.h"
 #include "mutt/newfoundland/platform.h"
@@ -184,4 +185,42 @@ TEST_CASE("a capture needs a number of frames and a file") {
     CHECK_FALSE(parseArguments({"--profile", "0", "capture.json"}, false).ok());
     CHECK_FALSE(parseArguments({"--profile", "5"}, false).ok());
     CHECK_FALSE(parseArguments({"--profile", "5", "capture.json"}, true).ok());
+}
+
+TEST_CASE("the check loads every asset, and fails if one does not load") {
+    Folder folder({{"project.mutt", project}, {"a.scene", emptyScene}, {"b.lua", "return 1 +"}});
+    folder.index();
+    const std::string game = folder.root + "/game";
+    CHECK(folder.run({"--project", game, "--check"}) == BadAssets);
+    CHECK(folder.log->contains("1 of 2 asset(s) did not load"));
+
+    REQUIRE(folder.files.writeAtomic(game + "/b.lua", std::string_view("return 1")).ok());
+    CHECK(folder.run({"--project", game, "--check"}) == Success);
+    CHECK_FALSE(folder.files.isFolder(folder.root + "/user"));
+}
+
+TEST_CASE("a game runs from the archive beside its program") {
+    Folder folder({{"project.mutt", project}, {"a.scene", emptyScene}});
+    folder.index();
+    const std::string game = folder.root + "/game/";
+    const auto index = labrador::AssetIndex::load(folder.files, folder.root + "/game").value();
+    REQUIRE(labrador::writeArchive(folder.files, folder.root + "/program/game.pack",
+                                   {{"project.mutt", game + "project.mutt"}, {"a.scene", game + "a.scene"}}, index)
+                .ok());
+    REQUIRE(folder.files.removeAll(folder.root + "/game").ok());
+
+    CHECK(folder.run({"--check"}) == Success);
+    CHECK(folder.run({"--headless", "--frames", "1"}) == InvalidStart);
+    CHECK(folder.run({"--scene", "res://a.scene"}) == InvalidStart);
+
+    // The same from elsewhere, where frames can be counted.
+    CHECK(folder.run({"--project", folder.root + "/program", "--headless", "--frames", "5"}, "/nothing") == Success);
+    CHECK(folder.log->count(beagle::Severity::Error) == 2);
+}
+
+TEST_CASE("a damaged archive stops the game with an error") {
+    Folder folder;
+    REQUIRE(folder.files.writeAtomic(folder.root + "/program/game.pack", std::string_view("MUTTPACK")).ok());
+    CHECK(folder.run({"--check"}) == InvalidStart);
+    CHECK(folder.log->contains("too short"));
 }

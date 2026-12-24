@@ -17,6 +17,16 @@ const char instancesKey = 0;
 
 }  // namespace
 
+Result<void> checkSyntax(const std::string& source, const std::string& path) {
+    const std::unique_ptr<lua_State, decltype(&lua_close)> state(luaL_newstate(), &lua_close);
+    MUTT_ASSERT_MSG(state, "there is not enough memory for Lua");
+    if (luaL_loadbufferx(state.get(), source.data(), source.size(), ("@" + path).c_str(), "t") != LUA_OK) {
+        const char* message = lua_tostring(state.get(), -1);
+        return Error(ErrorCode::Script, message ? message : "the script cannot be read");
+    }
+    return {};
+}
+
 ScriptService::ScriptService(corgi::World& world) : runtime_(std::make_unique<Runtime>(world)) {}
 
 ScriptService::~ScriptService() {

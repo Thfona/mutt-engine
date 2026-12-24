@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "mutt/bernard/export.h"
 #include "mutt/corgi/module.h"
 #include "mutt/shepherd/editor_module.h"
 
@@ -15,6 +16,8 @@ struct EditorHost {
     // Called whenever a project is opened, because an engine owns its modules.
     std::function<std::vector<std::unique_ptr<corgi::Module>>()> modules{};
     std::function<std::vector<std::unique_ptr<EditorModule>>()> editorModules{};
+    // Its release build, for exports.
+    bernard::GameProgram program{};
 };
 
 // Runs the visual editor until it is closed, and returns the exit code of the program. The arguments do not include the

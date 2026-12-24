@@ -1,5 +1,6 @@
 mutt_add_module(labrador
   SOURCES
+    src/archive.cpp
     src/asset_index.cpp
     src/asset_loading.cpp
     src/asset_manager.cpp
@@ -9,6 +10,7 @@ mutt_add_module(labrador
 
 mutt_add_tests(labrador
   SOURCES
+    tests/archive_tests.cpp
     tests/asset_index_tests.cpp
     tests/asset_loading_tests.cpp
     tests/asset_manager_tests.cpp

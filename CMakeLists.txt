@@ -20,6 +20,12 @@ else()
   set(MUTT_DEVELOPMENT ON)
 endif()
 
+# Players of an exported game do not have to install the C++ runtime. Every library must use the same one.
+set(CMAKE_POLICY_DEFAULT_CMP0091 NEW)
+if(MSVC AND NOT MUTT_DEVELOPMENT)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded)
+endif()
+
 if(MUTT_BUILD_TESTS)
   enable_testing()
 endif()
@@ -48,6 +54,7 @@ add_subdirectory(modules/basset)
 add_subdirectory(engine)
 add_subdirectory(modules/whippet)
 if(MUTT_BUILD_EDITOR)
+  add_subdirectory(modules/bernard)
   add_subdirectory(modules/shepherd)
 endif()
 # mutt_add_game takes its files from here. A copy of the engine has them in one folder.

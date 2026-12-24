@@ -21,6 +21,7 @@ enum ExitCode : int {
     InvalidStart = 1,  // arguments, the project, or a missing asset index
     NoDisplay = 2,     // no usable display or GPU
     NoScene = 3,       // the first scene did not load
+    BadAssets = 4,     // --check found an asset that does not load
 };
 
 struct Arguments {
@@ -29,6 +30,7 @@ struct Arguments {
     bool headless = false;
     std::optional<int> frames;
     bool buildIndex = false;
+    bool check = false;  // load every asset instead of running
     std::string gpu;
     std::optional<beagle::Severity> logLevel;
     struct Profile {

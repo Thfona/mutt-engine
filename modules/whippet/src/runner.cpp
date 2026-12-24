@@ -12,12 +12,15 @@
 #include "mutt/dalmatian/gpu_device.h"
 #include "mutt/engine/engine.h"
 #include "mutt/engine/window_settings.h"
+#include "mutt/husky/script.h"
+#include "mutt/labrador/archive.h"
+#include "mutt/newfoundland/process.h"
 
 namespace mutt::whippet {
 namespace {
 
 constexpr const char* usage =
-    "usage: whippet --project <folder> [--scene <path>] [--headless] [--frames <n>] [--build-index] "
+    "usage: whippet --project <folder> [--scene <path>] [--headless] [--frames <n>] [--build-index] [--check] "
     "[--gpu d3d12|vulkan] [--log-level debug|info|warning|error] [--profile <frames> <file>] "
     "[--resource-report <file>]";
 
@@ -40,15 +43,19 @@ struct Failure {
 // Everything between starting the platform and leaving the loop.
 class Runner {
 public:
-    Runner(const Arguments& arguments, Host host) : arguments_(arguments), host_(std::move(host)) {}
+    Runner(const Arguments& arguments, bool besideGame, Host host)
+        : arguments_(arguments), besideGame_(besideGame), host_(std::move(host)) {}
 
     int run() {
         const std::optional<Failure> failure = start();
+        int code = failure ? failure->code : Success;
         if (failure) {
             MUTT_LOG_ERROR("whippet", "{}", failure->error.text());
             if (platform_ && !withoutWindow()) {
                 platform_->showError(title_, failure->error.text());
             }
+        } else if (arguments_.check) {
+            code = checkAssets();
         } else if (!arguments_.buildIndex) {
             loop();
             writeProfile();
@@ -60,11 +67,13 @@ public:
         if (platform_ && window_ != newfoundland::WindowId::None) {
             platform_->destroyWindow(window_);
         }
-        return failure ? failure->code : Success;
+        return code;
     }
 
 private:
-    bool withoutWindow() const { return arguments_.headless || arguments_.buildIndex; }
+    bool withoutWindow() const { return arguments_.headless || arguments_.buildIndex || arguments_.check; }
+    // Any folder will do for the player's data then, because no game runs.
+    bool withoutGame() const { return arguments_.buildIndex || arguments_.check; }
 
     std::optional<Failure> start() {
         if (withoutWindow()) {
@@ -75,7 +84,10 @@ private:
             return Failure{NoDisplay, std::move(platform).error()};
         }
 
-        auto project = loadProject(platform_->files(), arguments_.project);
+        // An exported game has its assets in one file.
+        const newfoundland::FileSystem& files = platform_->files();
+        const std::string archive = newfoundland::joinPath(arguments_.project, labrador::Archive::fileName);
+        auto project = files.isFile(archive) ? loadPackedProject(files, archive) : loadProject(files, arguments_.project);
         if (!project) {
             return Failure{InvalidStart, std::move(project).error()};
         }
@@ -89,9 +101,14 @@ private:
         options.modules = std::move(host_.modules);
         options.userFolder = host_.userFolder;
         if (arguments_.buildIndex) {
-            // Any folder will do, because no game runs.
-            options.userFolder = arguments_.project;
             options.indexSource = labrador::IndexSource::Scan;
+        } else if (besideGame_ && files.isFile(newfoundland::joinPath(arguments_.project,
+                                                                       labrador::AssetIndex::relativePath))) {
+            // The folder of an exported game stays as it is, in every build type.
+            options.indexSource = labrador::IndexSource::Saved;
+        }
+        if (withoutGame()) {
+            options.userFolder = arguments_.project;
         } else if (auto opened = openLog(*project, options.userFolder); !opened) {
             return Failure{InvalidStart, std::move(opened).error()};
         }
@@ -118,6 +135,34 @@ private:
             return Failure{NoScene, std::move(loaded).error().withContext("the first scene did not load")};
         }
         return std::nullopt;
+    }
+
+    int checkAssets() {
+        labrador::AssetManager& assets = engine_->assets();
+        std::size_t checked = 0;
+        std::size_t failed = 0;
+        for (const auto& [path, entry] : assets.index().entries()) {
+            const auto slot = assets.loadUntyped({entry.id, path}, assets.typeOf(path), "the check");
+            // Scripts load as text, so mistakes in them would only show up in the game.
+            if (assets.typeOf(path) == husky::ScriptAsset::assetTypeName && slot->isLoaded()) {
+                const labrador::AssetRef<husky::ScriptAsset> script(slot);
+                if (const auto read = husky::checkSyntax(script->source, path); !read) {
+                    MUTT_LOG_ERROR("whippet", "{}", read.error().text());
+                    ++failed;
+                }
+            }
+            // Failures are remembered.
+            if (++checked % 64 == 0) {
+                assets.collect();
+            }
+        }
+        failed += assets.failures().size();
+        if (failed > 0) {
+            MUTT_LOG_ERROR("whippet", "{} of {} asset(s) did not load", failed, checked);
+            return BadAssets;
+        }
+        MUTT_LOG_INFO("whippet", "all {} asset(s) of \"{}\" load", checked, title_);
+        return Success;
     }
 
     Result<void> openLog(const Project& project, std::string& userFolder) {
@@ -218,6 +263,7 @@ private:
     }
 
     const Arguments& arguments_;
+    bool besideGame_;
     Host host_;
     std::string title_ = "Mutt";
     bool verticalSync_ = true;
@@ -236,7 +282,7 @@ Result<Arguments> parseArguments(const std::vector<std::string>& arguments, bool
     Arguments result;
     for (std::size_t i = 0; i < arguments.size(); ++i) {
         const std::string& name = arguments[i];
-        if (besideGame && name != "--gpu" && name != "--log-level") {
+        if (besideGame && name != "--gpu" && name != "--log-level" && name != "--check") {
             return invalid(std::format("{} cannot be used in the folder of a game", name));
         }
         const auto value = [&]() -> Result<std::string> {
@@ -273,6 +319,8 @@ Result<Arguments> parseArguments(const std::vector<std::string>& arguments, bool
             MUTT_TRY_ASSIGN(result.resourceReport, value());
         } else if (name == "--build-index") {
             result.buildIndex = true;
+        } else if (name == "--check") {
+            result.check = true;
         } else if (name == "--gpu") {
             MUTT_TRY_ASSIGN(result.gpu, value());
             if (result.gpu != "d3d12" && result.gpu != "vulkan") {
@@ -302,6 +350,7 @@ void switchDebugDrawing(corgi::World& world, std::span<const newfoundland::Platf
 
 int runGame(const std::vector<std::string>& arguments, Host host) {
     basenji::setMainThread();
+    newfoundland::useConsoleOfParent();
     const auto console = std::make_shared<beagle::ConsoleSink>();
     beagle::logger().addSink(console);
     const newfoundland::FileSystem files;
@@ -309,7 +358,7 @@ int runGame(const std::vector<std::string>& arguments, Host host) {
         host.programFolder = files.programFolder();
     }
     const bool besideGame = files.isFile(newfoundland::joinPath(host.programFolder, "project.mutt")) ||
-                            files.isFile(newfoundland::joinPath(host.programFolder, "game.pack"));
+                            files.isFile(newfoundland::joinPath(host.programFolder, labrador::Archive::fileName));
     int code = InvalidStart;
     auto parsed = parseArguments(arguments, besideGame);
     if (!parsed) {
@@ -321,7 +370,7 @@ int runGame(const std::vector<std::string>& arguments, Host host) {
         if (parsed->logLevel) {
             beagle::logger().setMinimumSeverity(*parsed->logLevel);
         }
-        code = Runner(*parsed, std::move(host)).run();
+        code = Runner(*parsed, besideGame, std::move(host)).run();
     }
     beagle::logger().closeFile();
     beagle::logger().removeSink(console.get());
