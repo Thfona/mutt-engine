@@ -51,6 +51,8 @@ World::World(const collie::TypeRegistry& registry, labrador::AssetManager& asset
     addService<SceneService>(*this);
 }
 
+JobSystem& World::jobs() const { return assets_.jobs(); }
+
 World::~World() {
     if (sceneLoad_) {
         sceneLoad_->assets_->cancel();

@@ -50,6 +50,8 @@ public:
     Task& current(lua_State* L, const char* function) const;
     // Begins a wait of the current task. The caller yields.
     void wait(Task& task, Task::Wait wait);
+    // For a method that hands its result to a function. The caller then waits like for an event.
+    std::shared_ptr<collie::Callback> callbackForCurrent();
     void waitForEvent(Task& task, corgi::EventChannel& channel, const std::string& event);
 
     void beginFrame() { ++frame_; }
@@ -63,6 +65,8 @@ private:
     void resume(const std::shared_ptr<Task>& task, Push&& arguments);
     void resume(const std::shared_ptr<Task>& task);
     void end(Task& task);
+    // What the task waits for is there. It may have to wait until the script runs again.
+    void arrive(const std::shared_ptr<Task>& task, const collie::Var& result);
     void deliver(const std::shared_ptr<Task>& task);
     void advance(const std::shared_ptr<Task>& task, const corgi::FrameTime& time);
     void repeat(const std::shared_ptr<Task>& task, double seconds);

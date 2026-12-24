@@ -53,6 +53,24 @@ Result<void> AudioSource::setPitch(float pitch) {
     return {};
 }
 
+Result<void> AudioSource::setMinDistance(float distance) {
+    MUTT_TRY(checkDistance(distance));
+    distance_.minDistance = distance;
+    return {};
+}
+
+Result<void> AudioSource::setMaxDistance(float distance) {
+    MUTT_TRY(checkDistance(distance));
+    distance_.maxDistance = distance;
+    return {};
+}
+
+Result<void> AudioSource::setPanStrength(float strength) {
+    MUTT_TRY(checkPanStrength(strength));
+    distance_.panStrength = strength;
+    return {};
+}
+
 Result<void> AudioSource::play(const std::optional<FadeOptions>& options) {
     MUTT_TRY_ASSIGN(const float fade, fadeOf(options));
     if (!enabled() || !gameObject().activeInHierarchy() || isDestroyed()) {
@@ -140,7 +158,11 @@ Result<void> AudioSource::setTime(double seconds) {
 
 std::string AudioSource::problem() const {
     const AudioService* audio = service();
-    return audio && !audio->hasGroup(group_) ? std::format("There is no audio group \"{}\".", group_) : std::string();
+    if (audio && !audio->hasGroup(group_)) {
+        return std::format("There is no audio group \"{}\".", group_);
+    }
+    return positional_ && distance_.maxDistance <= distance_.minDistance
+               ? "The largest distance must be greater than the smallest one." : std::string();
 }
 
 void AudioSource::OnStart() {

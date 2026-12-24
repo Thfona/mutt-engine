@@ -77,20 +77,31 @@ void Runtime::push(lua_State* L, const Var& var) {
     }
 }
 
+LuaCallback::LuaCallback(Runtime& runtime, LuaRef function, const Script* script)
+    : runtime_(runtime), function_(std::move(function)) {
+    if (script) {
+        script_ = script->lifetime();
+    }
+}
+
 void LuaCallback::call(collie::ComponentRef self, const collie::VarList& arguments) const {
     const Handle<corgi::Component> handle{self.index, self.generation};
-    if (!dynamic_cast<const Script*>(runtime_.world().find(handle))) {
+    const auto* script = dynamic_cast<const Script*>(runtime_.world().find(handle));
+    if (handle ? !script : script_ && script_->expired()) {
         return;
     }
+    const Runtime::ScriptScope scope(runtime_, script);
     MUTT_PROFILE_SCOPE_AS(Script, placeOf(runtime_.currentState(), function_));
     runtime_.run([&](lua_State* L) {
         luaL_checkstack(L, static_cast<int>(arguments.size()) + 2, "too many arguments");
         function_.push(L);
-        Runtime::pushInstance(L, *static_cast<const Script*>(runtime_.world().find(handle)));
+        if (script) {
+            Runtime::pushInstance(L, *script);
+        }
         for (const Var& argument : arguments) {
             runtime_.push(L, argument);
         }
-        lua_call(L, static_cast<int>(arguments.size()) + 1, 0);
+        lua_call(L, static_cast<int>(arguments.size()) + (script ? 1 : 0), 0);
     });
 }
 
@@ -164,7 +175,7 @@ Var Runtime::read(lua_State* L, int index, const PropertyType& type) {
                 return fail();
             }
             lua_pushvalue(L, index);
-            return std::shared_ptr<collie::Opaque>(std::make_shared<LuaCallback>(*this, keep(L)));
+            return std::shared_ptr<collie::Opaque>(std::make_shared<LuaCallback>(*this, keep(L), script_));
         }
         case Kind::Asset: {
             if (actual != LUA_TSTRING) {

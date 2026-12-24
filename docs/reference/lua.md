@@ -182,6 +182,14 @@ One of the scenes that are loaded, or were.
 | `object:roots()` | list of GameObject | Its objects at the top level, in order, without persistent ones. |
 | `object:unload()` | nothing | Destroys its objects in step 6 of the frame. The last scene cannot be unloaded. |
 
+### PathRequest
+
+A search for a path that is going on.
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `object:cancel()` | nothing | Ends the search. Its function is not called. |
+
 ### SceneLoad
 
 A scene that is loaded in the background.
@@ -230,6 +238,10 @@ Plays an animation clip with the SpriteRenderer of its object.
 | `component:set(parameter: string, value: any)` | nothing | Changes a parameter of the states: a number, or true or false. |
 | `component:trigger(parameter: string)` | nothing | Sets a trigger of the states, until a transition uses it or the transitions have been checked. |
 
+### AudioListener
+
+Hears positional sounds, in place of the camera. The one that was enabled last is used.
+
 ### AudioSource
 
 Plays one sound at a time.
@@ -243,6 +255,11 @@ Plays one sound at a time.
 | `loop` | boolean | Repeats until it is stopped |
 | `playOnStart` | boolean | Starts by itself |
 | `priority` | integer | Higher values are kept when too many sounds play |
+| `positional` | boolean | Volume and side depend on the place of the object |
+| `minDistance` | number | World units. A positional sound has its full volume up to here. At least 0 |
+| `maxDistance` | number | World units. A positional sound is silent from here on. At least 0 |
+| `falloff` | AudioFalloff | smooth gets quieter quickly at first |
+| `panStrength` | number | 0 keeps a positional sound in the middle. From 0 to 1 |
 | `time` | number | The position in seconds. 0 without a sound |
 
 | Function | Returns | Meaning |
@@ -366,6 +383,22 @@ What an imported map says about an object: an area, a line, or a place, with val
 | Function | Returns | Meaning |
 |---|---|---|
 | `component:get(name: string)` | any | A value that the map gives to this object, or nil. |
+
+### NavGrid
+
+Finds paths across the tilemaps of its object and everything below it.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `diagonal` | boolean | Allows diagonal steps, which cost 1.41 times as much |
+| `costProperty` | string | The tile property that says how much a step onto the tile costs. 1 without it |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `component:findPath(from: Vec2, to: Vec2, onPath: function, options: FindPathOptions or nil)` | PathRequest | Searches a path in the background, and calls the function with a NavPath in a later frame, or with nil if there is none. |
+| `component:waitForPath(from: Vec2, to: Vec2, options: FindPathOptions or nil)` | NavPath or nil | The same in a task, which waits for the path. |
+| `component:isPathClear(path: NavPath, options: PathUnit or nil)` | boolean | Whether every step of a path is still free. |
+| `component:costAt(position: Vec2)` | number or nil | The cost of a step onto the tile at a world position, or nil if it is blocked. |
 
 ### PolygonCollider
 
@@ -827,6 +860,14 @@ Sent to the object of a UIButton when the pointer moved onto it. Focused is sent
 |---|---|---|
 | `button` | Component | The UIButton |
 
+### NavChanged
+
+Sent to the object of a NavGrid when changed tiles make a difference for paths, once per frame.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `area` | Rect | The world area around the changed tiles |
+
 ### SoundFinished
 
 Sent to the object of an AudioSource when its sound has ended by itself.
@@ -903,6 +944,34 @@ A value that a map gives to one of its objects. Read it with get.
 | `color` | Color or nil | Only for colours |
 | `object` | GameObject | Only for references to other objects |
 
+### FindPathOptions
+
+How NavGrid searches a path.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `size` | integer | How many tiles the unit is wide and high. 1 by default |
+| `nearest` | boolean | Whether a target that cannot be reached is replaced by the nearest place that can |
+| `maxCost` | number or nil | Gives up beyond this cost |
+
+### NavPath
+
+A path that NavGrid has found.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `points` | list of Vec2 | World positions, from the start to the end. Those in a straight line are left out |
+| `cost` | number | The sum of the costs of all steps |
+| `complete` | boolean | False if it only leads near the target |
+
+### PathUnit
+
+Who follows a path.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `size` | integer | How many tiles the unit is wide and high. 1 by default |
+
 ### TileOrientation
 
 How a tile lies in its cell.
@@ -931,6 +1000,11 @@ How Audio.playOnce plays a sound.
 | `pitch` | number | From 0.25 to 4. Also changes the speed |
 | `group` | string | The group that controls its volume |
 | `priority` | integer | Higher values are kept when too many sounds play |
+| `position` | Vec2 or nil | Where the sound is in the world. Without it, the sound is equally loud everywhere |
+| `minDistance` | number | World units. Full volume up to here |
+| `maxDistance` | number | World units. Silent from here on |
+| `falloff` | AudioFalloff | smooth gets quieter quickly at first |
+| `panStrength` | number | From 0, which keeps the sound in the middle, to 1 |
 
 ### MusicOptions
 
@@ -1030,6 +1104,7 @@ Text with one of these values.
 
 | Type | Values |
 |---|---|
+| AudioFalloff | `"linear"`, `"smooth"` |
 | BodyType | `"dynamic"`, `"kinematic"`, `"static"` |
 | TextAlign | `"left"`, `"center"`, `"right"` |
 | FillDirection | `"right"`, `"left"`, `"up"`, `"down"` |

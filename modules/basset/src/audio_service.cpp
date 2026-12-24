@@ -3,11 +3,14 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <functional>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
 
 #include "mixer.h"
+#include "mutt/basset/audio_listener.h"
 #include "mutt/basset/audio_source.h"
 #include "mutt/beagle/log.h"
 #include "mutt/corgi/game_object.h"
@@ -44,12 +47,43 @@ struct AudioService::Impl {
     // How a sound should be heard. Follows the source, if it has one.
     struct Sound {
         ClipRef clip;
-        std::string group;
+        std::string group{};
         float volume = 1.0f;
         float pitch = 1.0f;
         bool loop = false;
         int priority = 0;
         Handle<corgi::Component> source{};
+        std::optional<Vec2> position{};  // of a positional sound
+        DistanceSettings distance{};
+    };
+    // Makes a sound positional. Volumes change over a few milliseconds, because a jump would be heard as a click. The
+    // mixer calls it, and has its lock then.
+    struct Panner {
+        Sides now{};
+        Sides goal{};
+        int remaining = 0;  // samples until the goal
+        bool isNew = false;
+
+        static constexpr int partOfSecond = 100;
+
+        static void SDLCALL callback(void* userdata, MIX_Track*, const SDL_AudioSpec* spec, float* samples, int count) {
+            static_cast<Panner*>(userdata)->process(*spec, std::span(samples, static_cast<std::size_t>(count)));
+        }
+        void process(const SDL_AudioSpec& spec, std::span<float> samples) {
+            if (std::exchange(isNew, false)) {
+                remaining = std::max(spec.freq / partOfSecond, 1);
+            }
+            for (std::size_t i = 0; i + 1 < samples.size(); i += 2) {
+                if (remaining > 0) {
+                    const float part = 1.0f / static_cast<float>(remaining--);
+                    now = {std::lerp(now.left, goal.left, part), std::lerp(now.right, goal.right, part)};
+                }
+                // Each sound comes from one point, also if its file has two sides.
+                const float middle = (samples[i] + samples[i + 1]) * 0.5f;
+                samples[i] = middle * now.left;
+                samples[i + 1] = middle * now.right;
+            }
+        }
     };
     struct Voice {
         MIX_Track* track = nullptr;
@@ -63,6 +97,8 @@ struct AudioService::Impl {
         float pitch = 1.0f;
         bool loops = false;
         bool halted = false;
+        bool positional = false;
+        Panner panner{};
     };
 
     corgi::World& world;
@@ -78,6 +114,8 @@ struct AudioService::Impl {
     std::vector<SoundFinished> finished{};
     std::vector<float> mixed{};
     double framesDue = 0.0;
+    std::function<std::optional<Ear>()> camera{};
+    std::uint64_t listeners = 0;  // enabled so far
 
     std::size_t firstMusic() const { return voices.size() - 2; }
 
@@ -132,6 +170,56 @@ struct AudioService::Impl {
                !(source && source->gameObject().runsWhilePaused());
     }
 
+    static Vec2 drawnPosition(const corgi::Component& component, float alpha) {
+        return component.transform().renderMatrix(alpha).translation;
+    }
+
+    // Without a camera and a listener, positional sounds are heard like the others.
+    std::optional<Ear> ear() const {
+        std::optional<Ear> ear = camera ? camera() : std::nullopt;
+        const AudioListener* used = nullptr;
+        world.each<AudioListener>([&](const AudioListener& listener) {
+            if (!used || listener.enabledAs() > used->enabledAs()) {
+                used = &listener;
+            }
+        });
+        if (used) {
+            ear = Ear{drawnPosition(*used, world.frameTime().alpha), ear ? ear->rotation : 0.0f};
+        }
+        return ear;
+    }
+
+    void follow(Sound& sound, const AudioSource& source) const {
+        sound.group = source.group();
+        sound.volume = source.volume();
+        sound.pitch = source.pitch();
+        sound.loop = source.loop();
+        sound.priority = source.priority();
+        sound.position = source.positional() ? std::optional(drawnPosition(source, world.frameTime().alpha)) : std::nullopt;
+        sound.distance = source.distance();
+    }
+
+    // Tells the mixer how loud each side is.
+    static void place(Voice& voice, const std::optional<Ear>& ear) {
+        const Sound& sound = voice.sound;
+        const bool positional = sound.position && ear;
+        if (positional) {
+            const Sides sides = sidesOf(*sound.position, *ear, sound.distance);
+            if (!voice.positional) {
+                voice.panner = {.now = sides, .goal = sides};
+            } else if (sides != voice.panner.goal) {
+                voice.panner.goal = sides;
+                voice.panner.isNew = true;
+            }
+        }
+        if (positional != voice.positional) {
+            voice.positional = positional;
+            constexpr MIX_StereoGains both{1.0f, 1.0f};
+            MIX_SetTrackStereo(voice.track, positional ? &both : nullptr);
+            MIX_SetTrackCookedCallback(voice.track, positional ? &Panner::callback : nullptr, &voice.panner);
+        }
+    }
+
     // Tells the track what has changed.
     void apply(Voice& voice, bool gamePaused) {
         const Sound& sound = voice.sound;
@@ -172,8 +260,16 @@ struct AudioService::Impl {
         }
     }
 
+    static bool isInReach(const Sound& sound, const std::optional<Ear>& ear) {
+        return !sound.position || !ear || volumeAt(distance(*sound.position, ear->position), sound.distance) > 0.0f;
+    }
+    float loudness(const Sound& sound, const std::optional<Ear>& ear) const {
+        return gainOf(sound) *
+               (sound.position && ear ? volumeAt(distance(*sound.position, ear->position), sound.distance) : 1.0f);
+    }
+
     // nullptr if every voice is busy with something more important.
-    Voice* chooseVoice(const Sound& sound) {
+    Voice* chooseVoice(const Sound& sound, const std::optional<Ear>& ear) {
         const std::span general(voices.data(), firstMusic());
         const auto isFree = [](const Voice& voice) { return !voice.busy; };
         auto found = std::ranges::find_if(general, isFree);
@@ -183,16 +279,17 @@ struct AudioService::Impl {
         }
         if (found == general.end()) {
             found = std::ranges::min_element(general, {}, [&](const Voice& voice) {
-                return std::pair(voice.sound.priority, gainOf(voice.sound));
+                return std::tuple(isInReach(voice.sound, ear), voice.sound.priority, loudness(voice.sound, ear));
             });
-            if (found->sound.priority > sound.priority) {
+            if (std::pair(isInReach(found->sound, ear), found->sound.priority) >
+                std::pair(isInReach(sound, ear), sound.priority)) {
                 return nullptr;
             }
         }
         return &*found;
     }
 
-    Result<void> start(Voice& voice, Sound sound, float fade) {
+    Result<void> start(Voice& voice, Sound sound, float fade, const std::optional<Ear>& ear = {}) {
         const AudioClip* clip = sound.clip.get();
         const MixerLock lock(mixer);
         if (voice.busy) {
@@ -215,6 +312,10 @@ struct AudioService::Impl {
         voice.loops = sound.loop;
         voice.sound = std::move(sound);
         apply(voice, world.frameTime().paused);
+        place(voice, ear);
+        voice.panner.now = voice.panner.goal;  // the voice may have been elsewhere before
+        voice.panner.remaining = 0;
+        voice.panner.isNew = false;
         return {};
     }
 
@@ -269,6 +370,10 @@ AudioService::~AudioService() {
     }
 }
 
+void AudioService::setCamera(std::function<std::optional<Ear>()> camera) { impl_->camera = std::move(camera); }
+
+std::uint64_t AudioService::nextListener() { return ++impl_->listeners; }
+
 bool AudioService::hasGroup(std::string_view name) const { return impl_->settings.groups.contains(name); }
 
 std::span<const float> AudioService::mixed() const { return impl_->mixed; }
@@ -285,13 +390,23 @@ Result<void> AudioService::playOnce(const ClipRef& clip, const std::optional<Pla
     if (!hasGroup(options.group)) {
         return unknownGroup(options.group);
     }
+    if (options.position) {
+        if (!std::isfinite(options.position->x) || !std::isfinite(options.position->y)) {
+            return invalid("a position must be finite");
+        }
+        MUTT_TRY(checkDistance(options.minDistance));
+        MUTT_TRY(checkDistance(options.maxDistance));
+        MUTT_TRY(checkPanStrength(options.panStrength));
+    }
     if (!impl_->mixer || !clip) {
         return {};  // a problem with the file was already logged
     }
     Impl::Sound sound{.clip = clip, .group = options.group, .volume = options.volume, .pitch = options.pitch,
-                      .loop = false, .priority = options.priority};
-    if (Impl::Voice* voice = impl_->chooseVoice(sound)) {
-        return impl_->start(*voice, std::move(sound), 0.0f);
+                      .loop = false, .priority = options.priority, .position = options.position,
+                      .distance = {options.minDistance, options.maxDistance, options.falloff, options.panStrength}};
+    const std::optional<Ear> ear = impl_->ear();
+    if (Impl::Voice* voice = impl_->chooseVoice(sound, ear)) {
+        return impl_->start(*voice, std::move(sound), 0.0f, ear);
     }
     return {};
 }
@@ -369,14 +484,14 @@ Result<VoiceId> AudioService::play(const AudioSource& source, float fade) {
     if (!impl_->mixer || !source.clip()) {
         return VoiceId();
     }
-    Impl::Sound sound{.clip = source.clip(), .group = source.group(), .volume = source.volume(),
-                      .pitch = source.pitch(), .loop = source.loop(), .priority = source.priority(),
-                      .source = source.handle()};
-    Impl::Voice* voice = impl_->chooseVoice(sound);
+    Impl::Sound sound{.clip = source.clip(), .source = source.handle()};
+    impl_->follow(sound, source);
+    const std::optional<Ear> ear = impl_->ear();
+    Impl::Voice* voice = impl_->chooseVoice(sound, ear);
     if (!voice) {
         return VoiceId();
     }
-    MUTT_TRY(impl_->start(*voice, std::move(sound), fade));
+    MUTT_TRY(impl_->start(*voice, std::move(sound), fade, ear));
     return VoiceId{static_cast<std::uint32_t>(voice - impl_->voices.data()), voice->serial};
 }
 
@@ -439,6 +554,7 @@ void AudioService::endFrame(const corgi::FrameTime& time) {
             source.advance(time.unscaledDelta);
         }
     });
+    const std::optional<Ear> ear = impl_->ear();
     {
         const MixerLock lock(impl_->mixer);
         for (Impl::Voice& voice : impl_->voices) {
@@ -446,13 +562,10 @@ void AudioService::endFrame(const corgi::FrameTime& time) {
                 continue;
             }
             if (const auto* source = dynamic_cast<const AudioSource*>(impl_->world.find(voice.sound.source))) {
-                voice.sound.group = source->group();
-                voice.sound.volume = source->volume();
-                voice.sound.pitch = source->pitch();
-                voice.sound.loop = source->loop();
-                voice.sound.priority = source->priority();
+                impl_->follow(voice.sound, *source);
             }
             impl_->apply(voice, time.paused);
+            Impl::place(voice, ear);
         }
         impl_->applyMaster();
     }

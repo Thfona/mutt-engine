@@ -50,7 +50,8 @@ using VarList = std::vector<Var>;
 // A function of a script, given to the engine to be called later.
 class Callback : public Opaque {
 public:
-    // The function receives the component first, which is a script, and then the arguments. Errors are logged. Must not
+    // The function receives the component first, which is a script, and then the arguments. Without a component, it
+    // receives only the arguments, and is not called if the script that gave it is gone. Errors are logged. Must not
     // be called after the component or its world is gone.
     virtual void call(ComponentRef self, const VarList& arguments) const = 0;
 };

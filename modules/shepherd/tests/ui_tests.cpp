@@ -2,6 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <fstream>
 
+#include "mutt/basset/audio_source.h"
 #include "mutt/dalmatian/camera.h"
 #include "mutt/dalmatian/sprite_renderer.h"
 #include "mutt/engine/engine.h"
@@ -770,6 +771,26 @@ TEST_CASE("the bounds of the selected camera are dragged in the Scene view") {
     CHECK(camera.transform().position() == Vec2{1, -1});
     ui.key(ctrl | ImGuiKey_Z);
     CHECK(camera.bounds() == Rect{-6, -3, 12, 6});
+}
+
+TEST_CASE("the distance that a sound reaches is dragged in the Scene view") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    const std::vector<std::string_view> components{"AudioSource"};
+    const Id64 stream = *createObject(ui.document(), "Stream", {}, {}, components);
+    auto& source = *ui.find("Stream").getComponent<basset::AudioSource>();
+    source.setPositional(true);
+    REQUIRE(source.setMaxDistance(4).ok());
+    ui.session().selection.set({stream});
+    ui.frames(2);
+    ui.drag(at(ui, {-4, 0}), at(ui, {-3, 0}));
+    CHECK(source.maxDistance() == Approx(3).margin(0.1));
+    ui.key(ctrl | ImGuiKey_Z);
+    CHECK(source.maxDistance() == 4.0f);
+    // Without its place, it has no distances to show.
+    source.setPositional(false);
+    ui.drag(at(ui, {-4, 0}), at(ui, {-3, 0}));
+    CHECK(source.maxDistance() == 4.0f);
 }
 
 TEST_CASE("the four sides of a UI element are changed one by one, and none can be removed") {

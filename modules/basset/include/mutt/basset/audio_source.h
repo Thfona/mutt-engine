@@ -28,6 +28,18 @@ public:
     void setPlayOnStart(bool play) { playOnStart_ = play; }
     int priority() const { return priority_; }
     void setPriority(int priority) { priority_ = priority; }
+    // Volume and side depend on the place of the object.
+    bool positional() const { return positional_; }
+    void setPositional(bool positional) { positional_ = positional; }
+    const DistanceSettings& distance() const { return distance_; }
+    float minDistance() const { return distance_.minDistance; }
+    Result<void> setMinDistance(float distance);
+    float maxDistance() const { return distance_.maxDistance; }
+    Result<void> setMaxDistance(float distance);
+    Falloff falloff() const { return distance_.falloff; }
+    void setFalloff(Falloff falloff) { distance_.falloff = falloff; }
+    float panStrength() const { return distance_.panStrength; }
+    Result<void> setPanStrength(float strength);
 
     // Always from the beginning.
     Result<void> play(const std::optional<FadeOptions>& options = {});
@@ -71,6 +83,8 @@ private:
     bool loop_ = false;
     bool playOnStart_ = false;
     int priority_ = 0;
+    bool positional_ = false;
+    DistanceSettings distance_;
     std::optional<Fade> fade_;
     VoiceId voice_;
 };

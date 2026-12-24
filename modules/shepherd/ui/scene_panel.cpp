@@ -56,6 +56,13 @@ const dalmatian::Camera* cameraWithBounds(const Session& session) {
     return camera && camera->bounds().width > 0.0f && camera->bounds().height > 0.0f ? camera : nullptr;
 }
 
+// The distances of the selected object that are shown. Empty while a game runs.
+std::vector<Reach> shownReaches(const Session& session) {
+    const std::vector<Id64> selected = session.selection.existing(session.objects());
+    return session.game() || session.painting.on || selected.size() != 1
+               ? std::vector<Reach>() : reachesOf(session.objects(), selected.front());
+}
+
 dachshund::Cell cellAt(const dachshund::Tilemap& tilemap, Vec2 position) {
     const auto [x, y] = tilemap.worldToCell(position);
     return {x, y};
@@ -343,6 +350,12 @@ std::unique_ptr<HandleDrag> ScenePanel::grabHandle(Session& session, Vec2 pointe
             return std::make_unique<BoundsDrag>(document, *camera, *side, pointer);
         }
     }
+    if (!canvas_) {
+        const std::vector<Reach> reaches = shownReaches(session);
+        if (const Reach* reach = reachAt(reaches, handleSize(), pointer)) {
+            return std::make_unique<ReachDrag>(document, *reach);
+        }
+    }
     return nullptr;
 }
 
@@ -628,6 +641,18 @@ void ScenePanel::drawBounds(const Session& session, ImDrawList& list) {
                        hovered && side == AreaHandle{} ? Colors::active : Colors::bounds);
 }
 
+void ScenePanel::drawReaches(const Session& session, ImDrawList& list) {
+    const std::vector<Reach> reaches = shownReaches(session);
+    const Reach* hovered = session.drag || mouse_ != Mouse::None || !ImGui::IsItemHovered()
+                               ? nullptr : reachAt(reaches, handleSize(), toWorld(ImGui::GetMousePos()));
+    const float line = ImGui::GetFontSize() * 0.1f;
+    for (const Reach& reach : reaches) {
+        const bool active = &reach == hovered;
+        list.AddCircle(toWindow(reach.center), reach.radius / unitsPerPoint(), active ? Colors::active : Colors::bounds, 0,
+                       active ? line * 2.0f : line);
+    }
+}
+
 void ScenePanel::drawOverlay(Session& session, ImDrawList& list) {
     if (canvas_) {
         drawCanvasOverlay(session, list);
@@ -688,6 +713,7 @@ void ScenePanel::drawOverlay(Session& session, ImDrawList& list) {
         }
     }
     drawBounds(session, list);
+    drawReaches(session, list);
     drawHandles(session, list);
     drawBox(list);
 }

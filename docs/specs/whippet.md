@@ -50,7 +50,7 @@ If a step fails, Whippet logs the reason, shows a message box unless headless, a
 
 From M2, the release build on Windows does not open a console window. It still writes to the console it was started from.
 
-**Debug drawing.** In development builds, F3 shows or hides the `physics` channel of [debug drawing](beagle.md#2-debug-drawing). The game receives the key as well. Release builds ignore it.
+**Debug drawing.** In development builds, F3 shows or hides the `physics` channel, and from M3 the `navigation` channel, of [debug drawing](beagle.md#2-debug-drawing). The game receives the key as well. Release builds ignore it.
 
 ## 3. The M0 sample
 

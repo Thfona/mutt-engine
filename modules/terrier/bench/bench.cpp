@@ -11,6 +11,7 @@
 #include "allocations.h"
 #include "mutt/basenji/assert.h"
 #include "mutt/beagle/log.h"
+#include "mutt/bloodhound/nav_grid.h"
 #include "mutt/boxer/collider.h"
 #include "mutt/boxer/rigidbody.h"
 #include "mutt/corgi/game_object.h"
@@ -25,7 +26,7 @@
 
 // Measures frames in a real window. Run it by hand in a release build. See docs/specs/terrier.md §4.
 //
-// usage: mutt_bench [sprites_10k | gameplay_1k | tilemap_1m | background_load] [--seconds <n>]
+// usage: mutt_bench [sprites_10k | gameplay_1k | tilemap_1m | paths_100 | background_load] [--seconds <n>]
 
 using namespace mutt;
 
@@ -348,6 +349,99 @@ bool measureLoading(newfoundland::Platform& platform, dalmatian::GpuDevice& gpu)
     return passed;
 }
 
+// 100 searches begin in one frame, on a map of 256 by 256 tiles. No frame may wait for them.
+bool measurePaths(newfoundland::Platform& platform, dalmatian::GpuDevice& gpu, const Project& project, double seconds) {
+    using Clock = std::chrono::steady_clock;
+    constexpr double pathLimitMs = 33.0;
+    constexpr int side = 256;
+    constexpr int searches = 100;
+    struct Answer final : collie::Callback {
+        mutable int count = 0;
+        mutable int found = 0;
+        void call(collie::ComponentRef, const collie::VarList& arguments) const override {
+            ++count;
+            found += arguments[0].isNull() ? 0 : 1;
+        }
+    };
+    EngineOptions options;
+    options.project = project;
+    options.userFolder = project.folder;
+    options.gpu = &gpu;
+    options.modules.push_back(std::make_unique<BenchModule>());
+    const auto engine = orStop(Engine::create(platform, std::move(options)));
+    auto world = engine->createWorld();
+    orStop(world->loadScene(project.startScene));
+    auto& object = create(*world, {0, 0});
+    auto& map = *object.addComponent<dachshund::Tilemap>();
+    map.setTileset(engine->assets().load<dachshund::Tileset>("res://tiles.tileset"));
+    orStop(map.setCellSize(Vec2{1, 1}));
+    std::mt19937 random(1);
+    const auto place = [&] { return static_cast<int>(random() % side); };
+    std::vector<dachshund::CellTile> tiles;
+    for (int i = 0; i < side * side; ++i) {
+        tiles.push_back({{i % side, i / side}, 0});
+    }
+    // Walls that make the paths long.
+    for (int i = 0; i < 250; ++i) {
+        const int x = place();
+        const int y = place();
+        for (int step = 0; step < 24; ++step) {
+            tiles.push_back({i % 2 == 0 ? dachshund::Cell{std::min(side - 1, x + step), y}
+                                        : dachshund::Cell{x, std::min(side - 1, y + step)}, 1});
+        }
+    }
+    orStop(map.setTiles(tiles));
+    auto& grid = *object.addComponent<bloodhound::NavGrid>();
+
+    std::vector<double> frames;
+    std::vector<double> waits;
+    int found = 0;
+    auto last = Clock::now();
+    const auto run = [&] {
+        const auto now = Clock::now();
+        const double elapsed = std::chrono::duration<double>(now - last).count();
+        last = now;
+        frames.push_back(elapsed * 1000.0);
+        if (engine->loop().runFrame(*world, elapsed).quit) {
+            std::fprintf(stderr, "stopped\n");
+            std::exit(1);
+        }
+    };
+    for (int i = 0; i < 500; ++i) {
+        run();
+    }
+    frames.clear();
+    const auto start = Clock::now();
+    while (std::chrono::duration<double>(Clock::now() - start).count() < seconds) {
+        const auto answer = std::make_shared<Answer>();
+        const auto began = Clock::now();
+        // A new tile, so that the searches need a new copy of the grid.
+        orStop(map.setTile(place(), place(), static_cast<int>(waits.size() % 2)));
+        for (int i = 0; i < searches; ++i) {
+            const auto point = [&] { return Vec2{static_cast<float>(place()) + 0.5f, static_cast<float>(place()) + 0.5f}; };
+            const Vec2 from = point();
+            orStop(grid.findPath(from, point(), answer, {}));
+        }
+        while (answer->count < searches) {
+            run();
+        }
+        waits.push_back(std::chrono::duration<double, std::milli>(Clock::now() - began).count());
+        found += answer->found;
+        for (int i = 0; i < 20; ++i) {
+            run();
+        }
+    }
+    world.reset();
+    std::ranges::sort(waits);
+    const double longest = *std::ranges::max_element(frames);
+    const bool passed = longest <= pathLimitMs;
+    std::printf("%-15s %8zu frames   %zu times %d searches, answered after %.1f ms, at most %.1f ms   %.0f%% found   maximum %7.3f ms   %s\n",
+                "paths_100", frames.size(), waits.size(), searches, waits[waits.size() / 2], waits.back(),
+                100.0 * found / (static_cast<double>(waits.size()) * searches), longest, passed ? "passed" : "TOO SLOW");
+    std::fflush(stdout);
+    return passed;
+}
+
 }  // namespace
 
 int main(int count, char** arguments) {
@@ -387,6 +481,10 @@ int main(int count, char** arguments) {
             found = true;
             passed = measure(*platform, *gpu, project, scene, seconds) && passed;
         }
+    }
+    if (only.empty() || only == "paths_100") {
+        found = true;
+        passed = measurePaths(*platform, *gpu, project, seconds) && passed;
     }
     if (only.empty() || only == "background_load") {
         found = true;

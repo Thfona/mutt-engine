@@ -285,10 +285,11 @@ std::unique_ptr<Script::Instance> Runtime::instantiate(const Script& script) {
     return ok ? std::move(instance) : nullptr;
 }
 
-void Runtime::call(const Script::Instance& instance, Callback callback, std::optional<float> argument) {
+void Runtime::call(const Script& script, const Script::Instance& instance, Callback callback, std::optional<float> argument) {
     const LuaRef& function = instance.type->functions[static_cast<std::size_t>(callback)];
     MUTT_PROFILE_SCOPE_AS(Script, std::format("{}: {}", instance.type->path,
                                               callbackNames[static_cast<std::size_t>(callback)]));
+    const ScriptScope scope(*this, &script);
     run([&](lua_State* L) {
         function.push(L);
         instance.table.push(L);

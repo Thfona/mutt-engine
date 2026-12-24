@@ -1,6 +1,9 @@
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
 
+#include "mutt/basset/audio_service.h"
 #include "mutt/boxer/rigidbody.h"
 #include "mutt/corgi/game_object.h"
 #include "mutt/dalmatian/image.h"
@@ -60,6 +63,13 @@ struct Game {
             {"tune.wav", sound(1.0)},
             {"test.lua", script},
             {"empty.lua", "return {}"},
+            {"asker.lua", R"(local Asker = {}
+                function Asker:OnStart()
+                    local grid = Scene.find("Test"):getComponent("NavGrid")
+                    grid:findPath(Vec2(0, 0), Vec2(1, 1), function() error("too late") end)
+                    self.gameObject:destroy()
+                end
+                return Asker)"},
             {"test.scene", R"({"format": "mutt.scene", "version": 1, "objects": [
               {"id": "0000000000000001", "name": "Camera", "components": [{"id": "00000000000000a1", "type": "Camera"}]},
               {"id": "0000000000000002", "name": "Test", "components": [
@@ -107,6 +117,103 @@ TEST_CASE("scripts use tilemaps") {
         end
         return Test)lua");
     game.finish(3);
+}
+
+TEST_CASE("scripts search paths with a function and in a task") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            local map = self.gameObject:addComponent("Tilemap", { tileset = "res://some.tileset", cellSize = Vec2(1, 1) })
+            for x = 0, 6 do
+                for y = 0, 2 do
+                    map:setTile(x, y, x == 3 and y < 2 and 1 or 0)
+                end
+            end
+            local grid = self.gameObject:addComponent("NavGrid", { diagonal = false })
+            assert(grid:costAt(Vec2(0.5, 0.5)) == 1 and grid:costAt(Vec2(3.5, 0.5)) == nil)
+            local from, to = Vec2(0.5, 0.5), Vec2(6.5, 0.5)
+
+            local answers, inThisFrame = 0, true
+            grid:findPath(from, to, function(path)
+                answers = answers + 1
+                self.path = path
+                assert(not inThisFrame)
+            end)
+            grid:findPath(from, Vec2(50, 50), function(path) assert(path == nil) answers = answers + 1 end)
+            grid:findPath(from, to, function() error("cancelled") end):cancel()
+            assert(not pcall(function() grid:findPath(from, to) end))
+            assert(not pcall(function() grid:findPath(from, to, print, { size = 0 }) end))
+            local works, message = pcall(function() grid:waitForPath(from, to) end)
+            assert(not works and message:find("NavGrid:waitForPath only works in a task", 1, true), message)
+
+            -- The one that asked is destroyed before the answer.
+            local other = Scene.createObject("Other")
+            other:addComponent("Script", { script = "res://asker.lua" })
+
+            inThisFrame = false
+            self:subscribe("NavChanged", function(_, event) self.area = event.area end)
+            self:start(function()
+                local path = grid:waitForPath(from, to)
+                assert(answers == 2 and path.complete and path.cost == 10)
+                assert(path.points[1] == from and path.points[#path.points] == to and self.path.cost == 10)
+                assert(grid:isPathClear(path) and not grid:isPathClear(path, { size = 2 }))
+                local near = grid:waitForPath(from, Vec2(3.5, 0.5), { nearest = true })
+                assert(not near.complete and near.points[2] == Vec2(2.5, 0.5))
+                assert(grid:waitForPath(from, Vec2(3.5, 0.5)) == nil)
+                map:setTile(3, 2, 1)
+                assert(not grid:isPathClear(path))
+                Wait.event(self.gameObject, "NavChanged")
+                Wait.frame()
+                assert(self.area == Rect(3, 2, 1, 1))
+                print("done")
+            end)
+        end
+        return Test)lua");
+    game.finish(20);
+}
+
+TEST_CASE("scripts place sounds, which the camera hears") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            Audio.playOnce("res://beep.wav", { position = Vec2(3, 0), maxDistance = 10, falloff = "smooth" })
+            assert(not pcall(Audio.playOnce, "res://beep.wav", { position = Vec2(3, 0), panStrength = 2 }))
+            local source = self.gameObject:addComponent("AudioSource", { clip = "res://tune.wav", positional = true })
+            assert(source.minDistance == 2 and source.maxDistance == 20 and source.falloff == "linear")
+            source.maxDistance = 8
+            source:play()
+            self.gameObject:addComponent("AudioListener")
+            self:start(function()
+                Wait.seconds(0.05)
+                assert(source:isPlaying())
+                print("done")
+            end)
+        end
+        return Test)lua");
+    game.finish(10);
+}
+
+TEST_CASE("the camera in use hears positional sounds, with its turn") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            Audio.playOnce("res://tune.wav", { position = Vec2(5, 0) })
+            print("done")
+        end
+        return Test)lua");
+    const auto sides = [&] {
+        const auto mixed = game.engine.world().service<basset::AudioService>()->mixed();
+        std::array<float, 2> sums{};
+        for (std::size_t i = 0; i < mixed.size(); ++i) {
+            sums[i % 2] += std::abs(mixed[i]);
+        }
+        return sums;
+    };
+    game.finish(4);
+    CHECK(sides()[1] > sides()[0] * 1.2f);
+    game.engine.world().scene().find("Camera")->transform().setRotation(180.0f);
+    game.engine.run(4);
+    CHECK(sides()[0] > sides()[1] * 1.2f);
 }
 
 TEST_CASE("scripts read what a map says about an object") {

@@ -1,15 +1,20 @@
 #include "mutt/engine/engine.h"
 
 #include <algorithm>
+#include <optional>
 #include <ranges>
 
 #include "mutt/basenji/assert.h"
+#include "mutt/basset/audio_service.h"
 #include "mutt/basset/basset_module.h"
 #include "mutt/beagle/log.h"
+#include "mutt/bloodhound/bloodhound_module.h"
 #include "mutt/boxer/boxer_module.h"
 #include "mutt/corgi/corgi_module.h"
 #include "mutt/dachshund/dachshund_module.h"
+#include "mutt/dalmatian/camera.h"
 #include "mutt/dalmatian/dalmatian_module.h"
+#include "mutt/dalmatian/rendering_service.h"
 #include "mutt/greyhound/greyhound_module.h"
 #include "mutt/husky/husky_module.h"
 #include "mutt/labrador/save_service.h"
@@ -42,6 +47,7 @@ Result<void> Engine::start(EngineOptions options) {
     modules_.push_back(std::make_unique<dalmatian::DalmatianModule>(*options.gpu));
     modules_.push_back(std::make_unique<boxer::BoxerModule>());
     modules_.push_back(std::make_unique<dachshund::DachshundModule>());
+    modules_.push_back(std::make_unique<bloodhound::BloodhoundModule>());
     modules_.push_back(std::make_unique<poodle::PoodleModule>());
     modules_.push_back(std::make_unique<vizsla::VizslaModule>(platform_));
     modules_.push_back(std::make_unique<papillon::PapillonModule>());
@@ -131,6 +137,15 @@ std::unique_ptr<corgi::World> Engine::createWorld(corgi::WorldMode mode) {
     for (const auto& module : modules_) {
         module->addSystems(*world);
     }
+    world->service<basset::AudioService>()->setCamera([&world = *world]() -> std::optional<basset::Ear> {
+        const auto* camera = dalmatian::Camera::find(world);
+        if (!camera) {
+            return std::nullopt;
+        }
+        const dalmatian::View view = camera->view(world.frameTime().alpha,
+                                                  world.service<dalmatian::RenderingService>()->lastLayout());
+        return basset::Ear{view.position, view.rotation};
+    });
     // Mistakes in the settings were reported when the window was opened.
     const auto settings = readWindowSettings(project_);
     greyhound::addWindow(*world, platform_, window_, settings ? settings->cursor : greyhound::CursorMode::Visible);

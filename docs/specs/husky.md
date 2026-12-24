@@ -179,6 +179,7 @@ end
 - Cancelling a waiting task ends it at once, which also closes its `<close>` variables. A task that cancels itself runs until its next wait.
 - Tasks end when their component is destroyed or reloaded.
 - An error ends only that task, and is logged with the place where it was started.
+- From M3, a method of a component can wait as well, such as `navGrid:waitForPath`. Its last parameter in C++ is a function that receives the result, which Husky fills in (`TypeBuilder::waitMethod`).
 - Calling a `Wait` function outside a task is an error. So is calling one where the task cannot stop, such as in an event handler that the task caused, and stopping a task with `coroutine.yield`.
 
 `start`, `after`, and `every` are reserved names from M0, so later scripts do not break.

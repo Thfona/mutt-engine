@@ -301,6 +301,7 @@ private:
     void drawHandles(Session& session, ImDrawList& list);
     void drawBox(ImDrawList& list) const;
     void drawBounds(const Session& session, ImDrawList& list);
+    void drawReaches(const Session& session, ImDrawList& list);
 
     dalmatian::GpuDevice& gpu_;
     dalmatian::TextureId texture_ = dalmatian::TextureId::None;
