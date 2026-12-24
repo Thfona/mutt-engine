@@ -1,3 +1,8 @@
+#include <format>
+#include <memory>
+#include <optional>
+#include <string>
+
 #include "mutt/corgi/asset_service.h"
 #include "mutt/corgi/corgi_module.h"
 #include "mutt/corgi/scene_service.h"
@@ -54,12 +59,14 @@ private:
 
 struct LoadSceneOptions {
     std::optional<bool> activate{};
+    std::optional<bool> add{};
 };
 
 struct InstantiateOptions {
     std::optional<Vec2> position{};
     std::optional<float> rotation{};
     Handle<GameObject> parent{};
+    std::optional<std::shared_ptr<LoadedScene>> scene{};
     std::optional<std::string> name{};
 };
 
@@ -92,18 +99,33 @@ void CorgiModule::registerTypes(collie::TypeRegistry& registry) {
         .property("position", &InstantiateOptions::position, Attr::tooltip("In the parent, or in the world without one"))
         .property("rotation", &InstantiateOptions::rotation, Attr::tooltip("In degrees, counterclockwise"))
         .property("parent", &InstantiateOptions::parent, Attr::tooltip("The top level by default"))
+        .property("scene", &InstantiateOptions::scene,
+                  Attr::tooltip("The scene of an object without a parent. The main scene by default"))
         .property("name", &InstantiateOptions::name, Attr::tooltip("That of the prefab by default"));
 
+    registry.object<LoadedScene>("LoadedScene")
+        .description("One of the scenes that are loaded, or were.")
+        .property("path", &LoadedScene::path, Attr::tooltip("Empty for a scene that was not loaded from a file"))
+        .property("error", &LoadedScene::error, Attr::tooltip("Why the scene did not appear"))
+        .method("isLoaded", &LoadedScene::isLoaded, {},
+                "Whether its objects exist. They appear in step 6 of the frame, and are gone after it was unloaded.")
+        .method("roots", &LoadedScene::roots, {}, "Its objects at the top level, in order, without persistent ones.")
+        .method("unload", &LoadedScene::unload, {},
+                "Destroys its objects in step 6 of the frame. The last scene cannot be unloaded.");
     registry.struct_<LoadSceneOptions>("LoadSceneOptions")
-        .description("How a scene is loaded in the background.")
+        .description("How a scene is loaded.")
+        .property("add", &LoadSceneOptions::add,
+                  Attr::tooltip("Whether the scenes that are loaded already stay. False by default"))
         .property("activate", &LoadSceneOptions::activate,
-                  Attr::tooltip("Whether to change to the scene as soon as it is ready. True by default"));
+                  Attr::tooltip("In the background only: whether the scene appears as soon as it is ready. True by "
+                                "default"));
     registry.object<SceneLoad>("SceneLoad")
         .description("A scene that is loaded in the background.")
         .property("progress", &SceneLoad::progress, Attr::tooltip("From 0 to 1. Never goes backwards"))
         .property("ready", &SceneLoad::isReady, Attr::tooltip("Whether the scene can appear without waiting"))
         .property("error", &SceneLoad::error, Attr::tooltip("Why the scene will not appear"))
-        .method("activate", &SceneLoad::activate, {}, "Changes to the scene, once it is ready.");
+        .property("scene", &SceneLoad::added, Attr::tooltip("The new scene, if it is added to the others"))
+        .method("activate", &SceneLoad::activate, {}, "Lets the scene appear, once it is ready.");
 
     registry.object<GameObject>("GameObject")
         .description("An object in a scene.")
@@ -117,6 +139,25 @@ void CorgiModule::registerTypes(collie::TypeRegistry& registry) {
                   Attr::tooltip("Keeps the object and its descendants when the scene changes. Top level only"))
         .property("transform", [](const GameObject& object) { return object.transform().handle(); })
         .property("parent", [](const GameObject& object) { return handleOf(object.parent()); })
+        .property(
+            "scene",
+            [](const GameObject& object) {
+                const GameObject* root = &object;
+                while (root->parent()) {
+                    root = root->parent();
+                }
+                return root->persistent() ? nullptr : object.scene().loaded();
+            },
+            Attr::tooltip("The scene that it belongs to, or nil if it is persistent"))
+        .method(
+            "moveToScene",
+            [](GameObject& object, const std::shared_ptr<LoadedScene>& scene) -> Result<void> {
+                if (!scene->isLoaded()) {
+                    return Error(ErrorCode::InvalidArgument, std::format("the scene {} is not loaded", scene->path()));
+                }
+                return object.moveToScene(*scene->scene());
+            },
+            {"scene"}, "Moves an object of the top level to another scene. It is no longer persistent.")
         .method(
             "getChildren",
             [](GameObject& object) {
@@ -165,15 +206,16 @@ void CorgiModule::registerTypes(collie::TypeRegistry& registry) {
         .method("toLocal", &Transform::toLocal, {"point"}, "Converts a point from world to local space.");
 
     registry.service<SceneService>("Scene")
-        .description("The current scene.")
-        .method("find", &SceneService::find, {"name"}, "The first object with that name in tree order, or nil.")
-        .method("findAll", &SceneService::findAll, {"name"}, "All objects with that name.")
+        .description("The scenes that are loaded. The first one is the main scene.")
+        .method("find", &SceneService::find, {"name"}, "The first object with that name in any scene, in tree order, or nil.")
+        .method("findAll", &SceneService::findAll, {"name"}, "All objects with that name, in all scenes.")
         .method(
             "createObject",
-            [](SceneService& service, const std::string& name, std::optional<Handle<GameObject>> parent) {
-                return service.createObject(name, parent.value_or(Handle<GameObject>{}));
+            [](SceneService& service, const std::string& name, std::optional<Handle<GameObject>> parent,
+               std::optional<std::shared_ptr<LoadedScene>> scene) {
+                return service.createObject(name, parent.value_or(Handle<GameObject>{}), scene.value_or(nullptr));
             },
-            {"name", "parent"}, "Creates an object. OnCreate runs in step 6 of the frame.")
+            {"name", "parent", "scene"}, "Creates an object. OnCreate runs in step 6 of the frame.")
         .method(
             "instantiate",
             [](SceneService& service, const std::string& path,
@@ -183,23 +225,42 @@ void CorgiModule::registerTypes(collie::TypeRegistry& registry) {
                 if (chosen.parent && !parent) {
                     return Error(ErrorCode::InvalidArgument, "the parent no longer exists");
                 }
+                const std::shared_ptr<LoadedScene> scene = chosen.scene.value_or(nullptr);
+                if (scene && !scene->isLoaded()) {
+                    return Error(ErrorCode::InvalidArgument, std::format("the scene {} is not loaded", scene->path()));
+                }
                 MUTT_TRY_ASSIGN(const GameObject* object,
                                 service.world().instantiate(path, {.position = chosen.position.value_or(Vec2()),
                                                                    .rotation = chosen.rotation.value_or(0.0f),
                                                                    .parent = parent,
+                                                                   .scene = scene ? scene->scene() : nullptr,
                                                                    .name = chosen.name}));
                 return object->handle();
             },
             {"path", "options"}, "Creates an instance of a prefab. OnCreate runs in step 6 of the frame.")
-        .method("load", &SceneService::load, {"path"}, "Changes scene in step 6 of the frame.")
+        .method(
+            "load",
+            [](SceneService& service, const std::string& path,
+               std::optional<LoadSceneOptions> options) -> std::shared_ptr<LoadedScene> {
+                if (options && options->add.value_or(false)) {
+                    return service.world().requestAddedScene(path);
+                }
+                service.load(path);
+                return nullptr;
+            },
+            {"path", "options"},
+            "Changes scene in step 6 of the frame. With `add`, the others stay, and the result is the new one.")
+        .method("loaded", &SceneService::loaded, {}, "All loaded scenes, in the order in which they were loaded.")
         .method(
             "loadAsync",
             [](SceneService& service, const std::string& path, std::optional<LoadSceneOptions> options) {
-                return service.world().loadSceneAsync(path, !options || options->activate.value_or(true));
+                const bool activate = !options || options->activate.value_or(true);
+                return options && options->add.value_or(false) ? service.world().addSceneAsync(path, activate)
+                                                               : service.world().loadSceneAsync(path, activate);
             },
             {"path", "options"}, "Loads a scene while the current one keeps running, and then changes to it in step 6 of a frame.")
-        .method("reload", &SceneService::reload, {}, "Loads the current scene again.")
-        .method("path", &SceneService::path, {}, "The path of the current scene.");
+        .method("reload", &SceneService::reload, {}, "Loads the main scene again, in place of all scenes.")
+        .method("path", &SceneService::path, {}, "The path of the main scene.");
 
     using labrador::AssetLoad;
     registry.object<AssetLoad>("AssetLoad")

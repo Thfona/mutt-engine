@@ -112,7 +112,25 @@ Headless runs use a mixer with no device, which advances by the time of each fra
 
 ## 6. Later milestones
 
-- **Positional audio (M3).** An `AudioListener` component, with volume and panning based on distance.
+### 6.1 M3: Positional audio
+
+`AudioListener` marks the object that hears, such as the player. It has no properties. With several, the most recently enabled one is used. Without one, the camera in use hears, so most games need none.
+
+| New `AudioSource` property | Default | Meaning |
+|---|---|---|
+| `positional` | `false` | Volume and side depend on the place of the object |
+| `minDistance` | `2` | World units. Full volume up to here |
+| `maxDistance` | `20` | Silent from here on |
+| `falloff` | `linear` | `linear`, or `smooth`, which drops quickly at first |
+| `panStrength` | `1` | 0 keeps the sound in the middle |
+
+- `Audio.playOnce` takes `position`, and the same settings, as options.
+- For the distance `d`, `t` goes from 0 at `minDistance` to 1 at `maxDistance`. The volume is `1 - t`, or `(1 - t)²` for `smooth`.
+- The side depends on how far the source is to the left or right of the listener as the camera shows it, so a turned camera turns the sound as well. It is fully on one side at `maxDistance`, with equal loudness on the way.
+- Basset calculates the volume of the left and right side itself and sends them to SDL_mixer. Its own 3D positions would use a curve that cannot be set. A positional sound uses the two front speakers only.
+- Volume and side change once per frame, with a short ramp, so fast movement does not click.
+- A sound that is out of reach goes on silently, so that it is at the right place when it can be heard again. It is the first one to be replaced when all voices are busy.
+- There is no Doppler effect, and walls do not dampen sounds.
 
 ## 7. Tests
 
@@ -123,6 +141,7 @@ Headless runs use a mixer with no device, which advances by the time of each fra
 - A crossfade never falls silent and ends with only the new track playing.
 - A ten-minute track uses less than 20 MB.
 - A game pause stops effects and leaves music playing. Destroying a source stops its sound, but not one started with `playOnce`.
+- In M3: the mixed samples of a source that passes the listener rise and fall as calculated, and move from one side to the other. With a turned camera, the sides change.
 - By hand on each platform: sound is audible, and switching devices works.
 
 ## 8. Requirements owned
@@ -137,5 +156,5 @@ Headless runs use a mixer with no device, which advances by the time of each fra
 | AUD-005 | §2.1 |
 | AUD-006 | §3 |
 | AUD-007 | §2 |
-| AUD-008 | §6 |
+| AUD-008 | §6.1 |
 | AUD-009 | §1 |

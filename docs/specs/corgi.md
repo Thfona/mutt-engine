@@ -173,8 +173,6 @@ Both use the same structure. Overrides and nesting are part of version 1, althou
 
 ## 7. Later milestones
 
-- **Nested prefabs and several loaded scenes (M3).** Loaded scenes share one physics simulation, so their objects can collide.
-
 ### 7.1 M1: Component requirements
 
 A type declares what it needs on the same object:
@@ -243,7 +241,6 @@ local arrow = Scene.instantiate("res://arrow.prefab", {
 - To refer to an object inside an instance, a file uses the path from the instance: `{"$object": ["b81e5529c3f04d6a", "44d1f7a2960be35c"]}`.
 - References inside a prefab point to objects of the same instance. A prefab cannot refer to objects in a scene.
 - During play, instances are ordinary objects with no link to the prefab.
-- A prefab that contains another prefab is an error until M3.
 
 **Details.**
 
@@ -282,8 +279,56 @@ loading:activate()
 
 `Scene.load` stays as it was: it waits for the load to finish. For a loading screen, load a small scene first and call `loadAsync` from there.
 
+### 7.6 M3: Nested prefabs
+
+A prefab can contain instances of other prefabs, in the same form as a scene does. No format changes, because version 1 reserved it.
+
+- A path in `target` or in a reference gets one more ID for each level.
+- The name, position, and rotation of an instance belong to whatever contains it: the scene, or the prefab around it.
+- A difference can be applied to the prefab of any level that it is inside of. Unlinking an instance makes its objects ordinary on every level.
+- If a prefab inside another one is missing, an empty object takes its place, and its entry in the file is kept.
+- If a value is changed on several levels, the outermost change counts. An instance in a scene therefore overrides what the outer prefab says about the inner one.
+- An instance can add an instance of a prefab to itself, like any other object.
+- A prefab cannot contain itself, directly or through others. The editor refuses the change that would cause it, and a file that has such a circle is an error that names its members.
+- At most 16 levels are allowed.
+- A changed prefab updates every instance of it in the open scene, on every level.
+- The root of a prefab cannot be an instance itself. Variants of prefabs are therefore not possible.
+
+### 7.7 M3: Several loaded scenes
+
+```lua
+local house = Scene.load("res://house.scene", { add = true })   -- a LoadedScene
+house:unload()
+```
+
+| Lua | Effect |
+|---|---|
+| `Scene.load(path, { add = true })` | Loads a scene and keeps the others. The result is a `LoadedScene`, which is valid at once. The objects appear in step 6 |
+| `Scene.loadAsync(path, { add = true })` | The same in the background. `loading.scene` is the `LoadedScene`, also before the objects appear |
+| `scene:unload()` | Destroys its objects in step 6 |
+| `scene.path`, `scene:isLoaded()`, `scene:roots()` | `roots` leaves out persistent objects |
+| `scene.error` | Why the scene did not appear, or `nil` |
+| `Scene.loaded()` | All loaded scenes, in the order in which they were loaded |
+| `object.scene` | The scene of an object, or `nil` for a persistent one |
+| `object:moveToScene(scene)` | Only for top-level objects. Descendants go along. A persistent object is no longer persistent, because it belongs to that scene |
+
+- Without `add`, `Scene.load` still replaces every scene, as before. It also cancels scenes that were requested earlier and have not appeared. Those requested after it are added to the new scene.
+- The same holds for `Scene.loadAsync`. A scene that is added in the background after such a change waits for it, unless the change is not activated yet. The result therefore does not depend on which is ready first.
+- A scene that is unloaded before its objects appear never appears.
+- `Scene.find` and `Scene.findAll` search all scenes, in the order in which they were loaded. `Scene.path` and `Scene.reload` mean the main scene, and `reload` replaces all scenes.
+- Scenes share physics, cameras, audio, and input. The camera with the highest `priority` is used, whichever scene it is in.
+- The first scene is the main one. `Scene.instantiate` and `Scene.createObject` without a parent put objects there, or into another scene: `scene` in the options of `instantiate`, and the third argument of `createObject`. If the main scene is unloaded, the next one takes its place. The last scene cannot be unloaded.
+- Placing an object below one of another scene moves it to that scene.
+- The same scene can be loaded twice. Each has its own objects, and DEC-056 still prevents a second copy of a persistent one.
+- References between scenes are possible while the game runs, and cannot be saved in files.
+- Objects of different scenes update in the order in which the scenes were loaded.
+- An asset is unloaded once no loaded scene uses it, at the end of a scene change.
+- The editor still opens one scene at a time (DEC-037). While playing, the Hierarchy shows each loaded scene as a group.
+
 ## 8. Tests
 
+- In M3: a change to an inner prefab appears in instances of the outer one, except where a level overrides it. A circle of prefabs is refused.
+- In M3: two scenes run together, and their objects collide. Unloading one leaves the objects, assets, and subscriptions of the other as they were.
 - In M2: a prefab with overrides, additions, and removals survives a round trip. Changing the prefab updates only values that are not overridden.
 - In M2: two instances of one prefab keep their internal references separate.
 - In M2: a persistent object keeps its state through a scene change, and returning to its scene does not duplicate it.
@@ -337,10 +382,10 @@ loading:activate()
 | SCN-013 | §7.5 |
 | SCN-014 | §7.3 |
 | SCN-015 | §7.3 |
-| SCN-016 | §6, §7 |
+| SCN-016 | §6, §7.6 |
 | SCN-017 | §6, §7.3 |
 | SCN-018 | §7.3 |
-| SCN-019 | §7 |
+| SCN-019 | §7.7 |
 | DAT-001 | §6 |
 | DAT-002 | §6 |
 | DAT-004 | §6, §7.3 |

@@ -141,16 +141,17 @@ public:
 private:
     // nullptr if the prefab does not have it any more.
     Object* find(const std::vector<Id64>& target) {
-        if (target.size() > 1) {
-            return nullptr;  // inside a nested prefab
-        }
-        const auto it = byId_.find(target.empty() ? root_ : target.front());
+        const auto it = byId_.find(target.empty() ? root_ : idAt(target));
         return it != byId_.end() && !gone_[it->second] ? &result.objects[it->second] : nullptr;
+    }
+    static bool isPart(const Object& component, Id64 inPrefab) {
+        return component.contains(prefabIdKey) &&
+               idIn(component, component.contains(innerKey) ? innerKey : prefabIdKey) == inPrefab;
     }
     Object* findComponent(Object& object, Id64 inPrefab) {
         Value* components = object.find("components");
         for (Value& item : components && components->asArray() ? *components->asArray() : none_) {
-            if (Object* data = item.asObject(); data && idIn(*data, prefabIdKey) == inPrefab) {
+            if (Object* data = item.asObject(); data && isPart(*data, inPrefab)) {
                 return data;
             }
         }
@@ -183,12 +184,12 @@ private:
         }
         if (isComponent) {
             std::erase_if(*object->find("components")->asArray(), [&](const Value& value) {
-                return value.asObject() && idIn(*value.asObject(), prefabIdKey) == component;
+                return value.asObject() && isPart(*value.asObject(), component);
             });
             return {};
         }
         // With everything below it. Parents can come after their children in the file.
-        gone_[byId_.at(target.front())] = true;
+        gone_[byId_.at(idAt(target))] = true;
         for (bool changed = true; changed;) {
             changed = false;
             for (std::size_t i = 0; i < result.objects.size(); ++i) {
@@ -381,8 +382,11 @@ Result<void> checkPrefabFile(const Object& file) {
             return invalid("every object of a prefab needs an \"id\" of 16 lowercase hex digits");
         }
         if (object->contains("prefab")) {
-            return Error(ErrorCode::Unsupported,
-                         "it contains another prefab, which this version of the engine does not support");
+            MUTT_TRY(!object->find("prefab")->asObject() ? Result<void>(invalid("\"prefab\" must be an object"))
+                                                         : checkInstance(*object->find("prefab")->asObject()));
+            if (!object->contains("parent")) {
+                return Error(ErrorCode::Unsupported, "the root of a prefab cannot be an instance of another prefab");
+            }
         }
         if (++ids[idIn(*object)] > 1) {
             return invalid(std::format("two objects have the ID {}", idIn(*object).toString()));
@@ -414,6 +418,262 @@ Result<Expansion> expandPrefab(const Object& file, const Object* entry, Id64 ins
         MUTT_TRY(expander.apply(*entry));
     }
     return std::move(expander.result);
+}
+
+Result<Expansion> expandInstance(const Object& object, const Object* file, Id64 instance, std::string_view where) {
+    const Object& entry = *object.find("prefab")->asObject();
+    Expansion expansion;
+    if (file) {
+        MUTT_TRY_ASSIGN(expansion, expandPrefab(*file, &entry, instance, where));
+    } else {
+        expansion.objects.emplace_back().set("id", instance.toString());
+        expansion.unusedOverrides = listIn(entry, "overrides");
+        expansion.unusedAdded = listIn(entry, "added");
+        expansion.unusedRemoved = listIn(entry, "removed");
+    }
+    Object& root = expansion.objects.front();
+    for (const std::string_view key : {"name", "active", "runWhilePaused", "persistent", "parent"}) {
+        if (const Value* value = object.find(key)) {
+            root.set(key, *value);
+        }
+    }
+    if (object.contains("parent") && !object.contains("persistent")) {
+        root.erase("persistent");  // what the prefab says is for instances at the top level
+    }
+    // The position and rotation of the prefab itself do not matter.
+    Object transform;
+    if (const Value* own = root.find("transform"); own && own->asObject()) {
+        if (const Value* scale = own->asObject()->find("scale")) {
+            transform.set("scale", *scale);
+        }
+    }
+    if (const Value* given = object.find("transform")) {
+        if (!given->asObject()) {
+            return invalid("\"transform\" must be an object");
+        }
+        for (const auto& [key, value] : *given->asObject()) {
+            transform.set(key, value);
+        }
+    }
+    root.set("transform", std::move(transform));
+    return expansion;
+}
+
+// --- Prefabs inside prefabs ---------------------------------------------------------------------------------------
+
+std::vector<Id64> readPath(const Value& value) {
+    const auto read = [](const Value& item) {
+        return item.asString() ? Id64::parse(*item.asString()).value_or(Id64{}) : Id64{};
+    };
+    std::vector<Id64> path;
+    if (const Array* list = value.asArray()) {
+        for (const Value& item : *list) {
+            path.push_back(read(item));
+        }
+    } else {
+        path.push_back(read(value));
+    }
+    return path;
+}
+
+Id64 idAt(std::span<const Id64> path) {
+    if (path.empty()) {
+        return {};
+    }
+    Id64 id = path.back();
+    for (std::size_t i = path.size() - 1; i > 0; --i) {
+        id = idInInstance(path[i - 1], id);
+    }
+    return id;
+}
+
+Id64 innerIdOf(const Object& component) { return idIn(component, component.contains(innerKey) ? innerKey : "id"); }
+
+namespace {
+
+class Flattener {
+public:
+    explicit Flattener(labrador::AssetManager& assets) : assets_(assets) {}
+
+    Result<std::shared_ptr<const FlatPrefab>> run(const labrador::AssetRef<PrefabAsset>& prefab) {
+        const bool isCircle = std::ranges::find(open_, prefab.path()) != open_.end();
+        open_.push_back(prefab.path());
+        const auto names = [&] {
+            std::string text;
+            for (const std::string& path : open_) {
+                text += (text.empty() ? "" : " > ") + path;
+            }
+            return text;
+        };
+        const auto tooDeep = [&] {
+            return invalid(std::format("more than {} levels of prefabs: {}", maximumPrefabLevels, names()));
+        };
+        if (isCircle) {
+            return invalid("a prefab contains itself: " + names());
+        }
+        if (open_.size() > maximumPrefabLevels) {
+            return tooDeep();
+        }
+        auto result = build(prefab);
+        // One that was built before did not go through every level now.
+        if (result && open_.size() - 1 + (*result)->levels > maximumPrefabLevels) {
+            return tooDeep();
+        }
+        open_.pop_back();
+        return result;
+    }
+
+private:
+    static bool isCurrent(const FlatPrefab& flat) {
+        return std::ranges::all_of(flat.parts, [](const auto& part) {
+            return (part.first ? part.first->version : 0) == part.second;
+        });
+    }
+
+    Result<std::shared_ptr<const FlatPrefab>> build(const labrador::AssetRef<PrefabAsset>& prefab) {
+        if (prefab->flat && isCurrent(*prefab->flat)) {
+            return prefab->flat;
+        }
+        auto flat = std::make_shared<FlatPrefab>();
+        const Array& list = listIn(*prefab->file, "objects");
+        if (std::ranges::none_of(list, [](const Value& item) { return item.asObject()->contains("prefab"); })) {
+            flat->file = prefab->file;
+            flat->version = prefab->version;
+            prefab->flat = flat;
+            return prefab->flat;
+        }
+        Array objects;
+        for (const Value& item : list) {
+            const Object& object = *item.asObject();
+            if (!object.contains("prefab")) {
+                objects.push_back(item);
+                continue;
+            }
+            MUTT_TRY(addInstance(object, prefab.path(), *flat, objects));
+        }
+        connect(objects);
+        Object file = *prefab->file;
+        file.set("objects", std::move(objects));
+        MUTT_TRY_ASSIGN(flat->version, versionOf(file));
+        flat->file = std::make_shared<const Object>(std::move(file));
+        prefab->flat = flat;
+        return prefab->flat;
+    }
+
+    Result<void> addInstance(const Object& object, const std::string& outer, FlatPrefab& flat, Array& objects) {
+        const Id64 id = idIn(object);
+        const Value* name = object.find("name");
+        const std::string where =
+            std::format("\"{}\" in {}", name && name->asString() ? *name->asString() : id.toString(), outer);
+        const Value& asset = *object.find("prefab")->asObject()->find("asset");
+        MUTT_TRY_ASSIGN(const collie::AssetReference reference, collie::readAssetReference(asset));
+        const auto inner = assets_.load<PrefabAsset>(reference, where);
+        flat.parts.emplace_back(inner, inner ? inner->version : 0);
+        std::shared_ptr<const FlatPrefab> content;
+        if (inner) {
+            MUTT_TRY_ASSIGN(content, run(inner));
+            flat.levels = std::max(flat.levels, content->levels + 1);
+            flat.parts.insert(flat.parts.end(), content->parts.begin(), content->parts.end());
+        }
+        auto expansion = expandInstance(object, content ? content->file.get() : nullptr, id, where);
+        if (!expansion) {
+            return std::move(expansion).error().withContext(where);
+        }
+        for (Object& item : expansion->objects) {
+            const bool isRoot = &item == &expansion->objects.front();
+            const Id64 inPrefab = idIn(item, prefabIdKey);
+            if (isRoot) {
+                item.set(pathKey, Array{id.toString()});
+                item.set(nestedKey, asset);
+            } else if (inPrefab) {
+                Array path{id.toString()};
+                const Value* deeper = item.find(pathKey);
+                if (deeper) {
+                    path.insert(path.end(), deeper->asArray()->begin(), deeper->asArray()->end());
+                } else {
+                    path.emplace_back(inPrefab.toString());
+                }
+                item.set(pathKey, std::move(path));
+            }
+            item.erase(prefabIdKey);
+            item.erase(prefabParentKey);
+            Value* components = item.find("components");
+            for (Value& component : components && components->asArray() ? *components->asArray() : none_) {
+                Object* data = component.asObject();
+                if (const Id64 own = data ? idIn(*data, prefabIdKey) : Id64{}) {
+                    if (!data->contains(innerKey)) {
+                        data->set(innerKey, own.toString());
+                    }
+                    data->erase(prefabIdKey);
+                }
+            }
+            objects.emplace_back(std::move(item));
+        }
+        return {};
+    }
+
+    // Parents and references name what they mean by a path. Everything has one ID now.
+    static void connect(Array& objects) {
+        std::unordered_map<Id64, std::unordered_map<Id64, Id64>> known;  // the components by both of their IDs
+        for (const Value& item : objects) {
+            auto& components = known[idIn(*item.asObject())];
+            for (const Value& component : listIn(*item.asObject(), "components")) {
+                if (const Object* data = component.asObject()) {
+                    components.emplace(idIn(*data), idIn(*data));
+                    components.emplace(innerIdOf(*data), idIn(*data));
+                }
+            }
+        }
+        const auto find = [&](const Value& value) {
+            const std::vector<Id64> path = readPath(value);
+            const Id64 id = idAt(path);
+            return known.contains(id) || path.empty() ? id : path.back();
+        };
+        const auto visit = [&](const auto& self, Value& value) -> void {
+            if (Array* list = value.asArray()) {
+                for (Value& item : *list) {
+                    self(self, item);
+                }
+            } else if (Object* object = value.asObject()) {
+                if (const Value* target = object->find("$object")) {
+                    const Id64 id = find(*target);
+                    object->set("$object", id.toString());
+                    const Value* component = object->find("component");
+                    if (const auto owner = known.find(id); component && owner != known.end()) {
+                        const auto it = owner->second.find(idIn(*object, "component"));
+                        if (it != owner->second.end()) {
+                            object->set("component", it->second.toString());
+                        }
+                    }
+                    return;
+                }
+                for (auto& [key, item] : *object) {
+                    self(self, item);
+                }
+            }
+        };
+        for (Value& item : objects) {
+            Object& object = *item.asObject();
+            if (const Value* parent = object.find("parent")) {
+                object.set("parent", find(*parent).toString());
+            }
+            Value* components = object.find("components");
+            if (components) {
+                visit(visit, *components);
+            }
+        }
+    }
+
+    labrador::AssetManager& assets_;
+    std::vector<std::string> open_;  // the prefabs that contain the current one
+    Array none_;
+};
+
+}  // namespace
+
+Result<std::shared_ptr<const FlatPrefab>> flatten(labrador::AssetManager& assets,
+                                                  const labrador::AssetRef<PrefabAsset>& prefab) {
+    return Flattener(assets).run(prefab);
 }
 
 }  // namespace mutt::corgi

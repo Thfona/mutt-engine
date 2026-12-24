@@ -14,15 +14,6 @@ using collie::Array;
 using collie::Object;
 using collie::Value;
 
-// The nearest instance that the object is in, or is the root of.
-const GameObject* instanceOf(const GameObject& object) {
-    const GameObject* root = &object;
-    while (root && !root->prefab()) {
-        root = root->parent();
-    }
-    return root;
-}
-
 Array idList(const std::vector<Id64>& ids) {
     Array list;
     for (const Id64 id : ids) {
@@ -50,6 +41,12 @@ Result<Object> SceneWriter::instanceEntry(const GameObject& root) const {
     return std::move(*list.front().asObject());
 }
 
+Result<Array> SceneWriter::tree(const GameObject& root) const {
+    Array list;
+    MUTT_TRY(writeTree(root, list));
+    return list;
+}
+
 Result<Object> SceneWriter::file(const char* format) const {
     Array list;
     for (const auto& root : scene.roots()) {
@@ -64,7 +61,7 @@ Result<void> SceneWriter::writeTree(const GameObject& object, Array& list) const
     if (object.isDestroyed()) {
         return {};
     }
-    if (object.prefab()) {
+    if (object.prefab() && &object != baked) {
         auto written = writeInstance(object, list);
         return written ? std::move(written)
                        : Result<void>(std::move(written).error().withContext(std::format("object \"{}\"", object.name())));
@@ -209,6 +206,44 @@ const SceneWriter::Parts& SceneWriter::partsOf(const GameObject& root) const {
     return result;
 }
 
+const GameObject* SceneWriter::instanceOf(const GameObject& object) const {
+    const GameObject* root = &object;
+    while (root && !root->prefab() && root != baked) {
+        root = root->parent();
+    }
+    return root == baked ? nullptr : root;
+}
+
+const SceneWriter::Names& SceneWriter::namesOf(const PrefabLink& link) const {
+    const auto [it, isNew] = names.try_emplace(link.file.get());
+    if (isNew && link.file) {
+        for (const Value& item : listIn(*link.file, "objects")) {
+            const Object& object = *item.asObject();
+            if (const Value* path = object.find(pathKey)) {
+                it->second.paths.emplace(idIn(object), readPath(*path));
+            }
+            for (const Value& component : listIn(object, "components")) {
+                if (component.asObject()) {
+                    it->second.components.emplace(idIn(*component.asObject()), innerIdOf(*component.asObject()));
+                }
+            }
+        }
+    }
+    return it->second;
+}
+
+std::vector<Id64> SceneWriter::pathInPrefab(const GameObject& root, Id64 id) const {
+    const Names& known = namesOf(*root.prefab());
+    const auto it = known.paths.find(id);
+    return it != known.paths.end() ? it->second : std::vector{id};
+}
+
+Id64 SceneWriter::innerId(const GameObject& root, Id64 component) const {
+    const Names& known = namesOf(*root.prefab());
+    const auto it = known.components.find(component);
+    return it != known.components.end() ? it->second : component;
+}
+
 std::vector<Id64> SceneWriter::pathTo(const GameObject& object) const {
     const GameObject* root = form == Form::File ? instanceOf(object) : nullptr;
     if (!root || root == &object) {
@@ -216,7 +251,12 @@ std::vector<Id64> SceneWriter::pathTo(const GameObject& object) const {
     }
     const Parts& known = partsOf(*root);
     const auto it = known.find(object.prefabId_);
-    return {root->fileId(), it != known.end() && it->second == &object ? object.prefabId_ : object.fileId()};
+    if (it == known.end() || it->second != &object) {
+        return {root->fileId(), object.fileId()};
+    }
+    std::vector<Id64> path = pathInPrefab(*root, object.prefabId_);
+    path.insert(path.begin(), root->fileId());
+    return path;
 }
 
 Id64 SceneWriter::idOf(const Component& component) const {
@@ -233,7 +273,8 @@ Id64 SceneWriter::idOf(const Component& component) const {
     const auto first = std::ranges::find_if(object.components_, [&](const auto& other) {
         return other->prefabId_ == component.prefabId_ && !other->isDestroyed();
     });
-    return first != object.components_.end() && first->get() == &component ? component.prefabId_ : component.fileId();
+    return first != object.components_.end() && first->get() == &component ? innerId(*root, component.prefabId_)
+                                                                              : component.fileId();
 }
 
 // An object that the prefab does not have, with its descendants.
@@ -307,7 +348,7 @@ Result<void> SceneWriter::writeInstance(const GameObject& root, Array& list) con
 
     const auto visit = [&](const auto& self, const GameObject& object, const GameObject* before) -> Result<void> {
         const bool isRoot = &object == &root;
-        const Array target = isRoot ? Array() : Array{object.prefabId_.toString()};
+        const Array target = isRoot ? Array() : idList(pathInPrefab(root, object.prefabId_));
         if (before) {
             Object fields;
             Object oldFields;
@@ -351,7 +392,7 @@ Result<void> SceneWriter::writeInstance(const GameObject& root, Array& list) con
                 added.emplace_back(std::move(entry));
                 continue;
             }
-            const Id64 id = component->prefabId_;
+            const Id64 id = innerId(root, component->prefabId_);
             if (component->enabled() != old->enabled()) {
                 Object now;
                 now.set("enabled", component->enabled());
@@ -373,14 +414,14 @@ Result<void> SceneWriter::writeInstance(const GameObject& root, Array& list) con
                 if (component->prefabId_ && !componentIn(object, component->prefabId_)) {
                     Object entry;
                     entry.set("target", target);
-                    entry.set("component", component->prefabId_.toString());
+                    entry.set("component", innerId(root, component->prefabId_).toString());
                     removed.emplace_back(std::move(entry));
                 }
             }
             for (const auto& child : before->children()) {
                 if (!known.contains(child->prefabId_)) {
                     Object entry;
-                    entry.set("target", Array{child->prefabId_.toString()});
+                    entry.set("target", idList(pathInPrefab(root, child->prefabId_)));
                     removed.emplace_back(std::move(entry));
                 }
             }

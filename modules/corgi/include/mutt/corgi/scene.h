@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "mutt/corgi/game_object.h"
+#include "mutt/corgi/loaded_scene.h"
 #include "mutt/corgi/prefab.h"
 #include "mutt/labrador/asset_manager.h"
 
@@ -31,6 +32,8 @@ public:
     GameObject* find(std::string_view name) const;
     std::vector<GameObject*> findAll(std::string_view name) const;
     std::size_t objectCount() const;
+    // What scripts see of this scene.
+    const std::shared_ptr<LoadedScene>& loaded() const { return loaded_; }
 
 private:
     friend class GameObject;
@@ -39,10 +42,11 @@ private:
     friend struct SceneReader;
     friend struct SceneWriter;
 
-    Scene(World& world, std::string path) : world_(world), path_(std::move(path)) {}
+    Scene(World& world, std::string path, std::shared_ptr<LoadedScene> loaded = nullptr);
 
     World& world_;
     std::string path_;
+    std::shared_ptr<LoadedScene> loaded_;
     std::vector<std::unique_ptr<GameObject>> roots_;
     // A scene that is being loaded is not live yet: its objects are not known to systems.
     bool live_ = false;

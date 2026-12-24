@@ -167,6 +167,8 @@ Contacts found while moving produce the usual collision events. Box2D's own cont
 
 The `physics` channel shows collider outlines coloured by body type, triggers, contacts, and character ground normals. It can be toggled while a development build runs, with [F3 in Whippet](whippet.md#2-startup). Outlines come from component properties, so they also appear in [edit mode](mutt.md#23-edit-mode). `colliderOutlines` returns them as plain lines, which the editor draws in release builds too. Contacts and ground normals need a running simulation.
 
+`distanceToGround` tells how far an object can go straight down until it rests on something solid. It follows the rules of the simulation for layers, triggers, one-way shapes, outlines, and the gap below a character, but also calculates only with component properties. The editor uses it for [Drop to ground](shepherd.md#97-m3-drop-to-ground).
+
 ## 7. Later milestones
 
 ### 7.1 M1: Materials
@@ -260,6 +262,7 @@ Doing this after the step has two benefits. The order in which the platform's sc
 - The same scene simulated at 30 FPS and 144 FPS gives the same result after the same number of fixed steps.
 - Transform ownership matches §2.1 for every body type.
 - In M2: a character walks up and down a slope at constant speed without losing contact, stands still on it without creeping, and slides down a steeper one. Jumping from a slope works.
+- In M3: a character that is placed with `distanceToGround` stays there when the game runs, on flat ground and on slopes.
 - In M2: with `hasGround` off, a character slides along a slanted wall the same way in every direction.
 - In M2: a character jumps up through a one-way platform, lands on it, and drops through it. A crate thrown from below passes through and then lands. Walking into its side has no effect.
 - In M1: a body slides further with lower friction and bounces higher with higher restitution.

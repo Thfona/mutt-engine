@@ -1,7 +1,10 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <utility>
+#include <vector>
 
 #include "mutt/basenji/id.h"
 #include "mutt/collie/value.h"
@@ -11,21 +14,33 @@
 
 namespace mutt::corgi {
 
+struct PrefabAsset;
+
+// The content of a prefab in which the instances of other prefabs are replaced by their objects.
+struct FlatPrefab {
+    std::shared_ptr<const collie::Object> file;
+    std::uint64_t version = 0;  // the same for files with the same content, and never 0
+    std::size_t levels = 1;     // of prefabs, with this one
+    // The prefabs inside, on every level, with the version that was used. 0 if one did not load.
+    std::vector<std::pair<labrador::AssetRef<PrefabAsset>, std::uint64_t>> parts;
+};
+
 // The content of a .prefab file. It has the structure of a scene with exactly one root.
 struct PrefabAsset {
     static constexpr const char* assetTypeName = "Prefab";
     using Decoded = collie::Object;
-    // Instances keep the version that they were built from.
     std::shared_ptr<const collie::Object> file;
     // The same for files with the same content, and never 0.
     std::uint64_t version = 0;
     labrador::AssetMemory memoryUse() const;
+    // Built when it is needed. See flatten in prefab_file.h.
+    mutable std::shared_ptr<const FlatPrefab> flat{};
 };
 
 // What the root object of an instance knows in edit mode, where instances keep their link to the prefab.
 struct PrefabLink {
     labrador::AssetRef<PrefabAsset> asset;
-    // nullptr if the prefab did not load. The instance is then an empty object that keeps its entry in the file.
+    // With the prefabs inside it, see FlatPrefab. nullptr if the prefab did not load. The instance is then an empty object that keeps its entry in the file.
     std::shared_ptr<const collie::Object> file;
     std::uint64_t version = 0;  // of that file
     // Entries of the file that match nothing in the prefab. They are kept until someone removes them.

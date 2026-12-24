@@ -118,53 +118,25 @@ Result<void> SceneReader::addInstance(const Object& object, std::size_t number) 
     MUTT_TRY_ASSIGN(const collie::AssetReference reference, collie::readAssetReference(asset));
     const auto prefab = scene.world().assets().load<PrefabAsset>(reference, where());
 
-    Expansion expansion;
+    std::shared_ptr<const FlatPrefab> flat;
     if (prefab) {
-        auto result = expandPrefab(*prefab->file, entry, *id, where());
-        if (!result) {
-            return std::move(result).error().withContext(where());
-        }
-        expansion = std::move(result).value();
-    } else {
-        // An empty object takes its place, so that the rest of the scene can be used.
-        expansion.objects.emplace_back().set("id", id->toString());
-        for (const auto& [key, list] : {std::pair("overrides", &expansion.unusedOverrides),
-                                        std::pair("added", &expansion.unusedAdded),
-                                        std::pair("removed", &expansion.unusedRemoved)}) {
-            MUTT_TRY_ASSIGN(const Array* items, readArray(*entry, key));
-            *list = *items;
+        if (auto result = flatten(scene.world().assets(), prefab)) {
+            flat = std::move(result).value();
+        } else {
+            MUTT_LOG_ERROR("corgi", "{}: {}", where(), result.error().text());
         }
     }
-
+    // Without the prefab, an empty object takes its place, so that the rest of the scene can be used.
+    auto expanding = expandInstance(object, flat ? flat->file.get() : nullptr, *id, where());
+    if (!expanding) {
+        return std::move(expanding).error().withContext(where());
+    }
+    Expansion& expansion = *expanding;
     Object& root = expansion.objects.front();
-    for (const std::string_view key : {"name", "active", "runWhilePaused", "persistent", "parent"}) {
-        if (const Value* value = object.find(key)) {
-            root.set(key, *value);
-        }
-    }
-    if (object.contains("parent") && !object.contains("persistent")) {
-        root.erase("persistent");  // what the prefab says is for instances at the top level
-    }
-    // The position and rotation of the prefab itself do not matter.
-    Object transform;
-    if (const Value* own = root.find("transform"); own && own->asObject()) {
-        if (const Value* scale = own->asObject()->find("scale")) {
-            transform.set("scale", *scale);
-        }
-    }
-    if (const Value* given = object.find("transform")) {
-        if (!given->asObject()) {
-            return Error(ErrorCode::InvalidData, "\"transform\" must be an object").withContext(where());
-        }
-        for (const auto& [key, value] : *given->asObject()) {
-            transform.set(key, value);
-        }
-    }
-    root.set("transform", std::move(transform));
     if (scene.world().isEditMode()) {
         Object link;
         link.set("asset", asset);
-        link.set("missing", !prefab);
+        link.set("missing", !flat);
         link.set("overrides", std::move(expansion.unusedOverrides));
         link.set("added", std::move(expansion.unusedAdded));
         link.set("removed", std::move(expansion.unusedRemoved));
@@ -179,22 +151,15 @@ Result<void> SceneReader::addInstance(const Object& object, std::size_t number) 
 // An object of an instance is named by a path, like in a reference.
 Result<Id64> SceneReader::readParent(const Entry& entry) const {
     const Value& value = *entry.object->find("parent");
-    const Array* path = value.asArray();
-    if (!path) {
+    if (!value.asArray()) {
         return readId(*entry.object, "parent");
     }
-    std::vector<Id64> ids;
-    for (const Value& item : *path) {
-        ids.push_back(item.asString() ? Id64::parse(*item.asString()).value_or(Id64{}) : Id64{});
-    }
-    if (ids.empty() || ids.size() > 2 || std::ranges::find(ids, Id64{}) != ids.end()) {
+    const std::vector<Id64> ids = readPath(value);
+    if (ids.empty() || ids.size() > maximumPrefabLevels + 1 || std::ranges::find(ids, Id64{}) != ids.end()) {
         return Error(ErrorCode::InvalidData, "\"parent\" must be an ID, or the IDs of an instance and an object in it");
     }
-    if (ids.size() == 1) {
-        return ids.front();
-    }
-    const Id64 inside = idInInstance(ids[0], ids[1]);
-    return indices.contains(inside) ? inside : ids[1];
+    const Id64 inside = idAt(ids);
+    return indices.contains(inside) ? inside : ids.back();
 }
 
 Result<void> SceneReader::build(GameObject* outer) {
@@ -274,7 +239,8 @@ Result<void> SceneReader::readProperties() {
 Result<GameObject*> SceneReader::instantiate(const labrador::AssetRef<PrefabAsset>& prefab,
                                              const InstanceOptions& options) {
     const Id64 id = Id64::random();
-    MUTT_TRY_ASSIGN(Expansion expansion, expandPrefab(*prefab->file, nullptr, id, prefab.path()));
+    MUTT_TRY_ASSIGN(const auto flat, flatten(scene.world().assets(), prefab));
+    MUTT_TRY_ASSIGN(Expansion expansion, expandPrefab(*flat->file, nullptr, id, prefab.path()));
     Object& root = expansion.objects.front();
     if (options.name) {
         root.set("name", *options.name);
@@ -348,9 +314,11 @@ void SceneReader::setLink(GameObject& object, const Object& data) {
                 object.prefab_->file = known->second;
                 object.prefab_->version = known->first;
             } else if (prefab) {
-                object.prefab_->file = prefab->file;
-                object.prefab_->version = prefab->version;
-                versions.emplace(prefab->version, prefab->file);
+                if (const auto flat = flatten(scene.world().assets(), prefab)) {
+                    object.prefab_->file = (*flat)->file;
+                    object.prefab_->version = (*flat)->version;
+                    versions.emplace((*flat)->version, (*flat)->file);
+                }
             }
         }
     }
@@ -405,7 +373,7 @@ Result<void> SceneReader::createObject(const Entry& entry, GameObject* parent) {
     const Object& data = *entry.object;
     warnAboutUnknownKeys(
         data, {"id", "name", "active", "runWhilePaused", "persistent", "parent", "transform", "components", linkKey,
-               prefabIdKey, prefabParentKey},
+               prefabIdKey, prefabParentKey, pathKey, nestedKey},
         std::format("object \"{}\"", entry.name));
     GameObject* object = scene.createObject(entry.name, parent);
     object->fileId_ = entry.id;
@@ -440,7 +408,7 @@ Result<void> SceneReader::createComponent(GameObject& object, const Value& value
         return Error(ErrorCode::InvalidData, "a component needs an \"id\" and a \"type\"");
     }
     const std::string& name = *typeName->asString();
-    warnAboutUnknownKeys(*data, {"id", "type", "enabled", "properties", prefabIdKey},
+    warnAboutUnknownKeys(*data, {"id", "type", "enabled", "properties", prefabIdKey, innerKey},
                          std::format("{} on \"{}\"", name, object.name()));
     MUTT_TRY_ASSIGN(const Id64 id, readId(*data, "id"));
     MUTT_TRY_ASSIGN(const bool enabled, readBool(*data, "enabled", true));
@@ -479,11 +447,9 @@ Result<void> SceneReader::createComponent(GameObject& object, const Value& value
 }
 
 Result<collie::Var> SceneReader::object(const collie::FileReference& reference) {
-    auto it = reference.path.size() == 1 ? objects.find(reference.path.front()) : objects.end();
-    if (reference.path.size() == 2) {
-        // Inside an instance: an object of the prefab, or one that was added.
-        it = objects.find(idInInstance(reference.path[0], reference.path[1]));
-        it = it == objects.end() ? objects.find(reference.path[1]) : it;
+    auto it = objects.find(idAt(reference.path));
+    if (it == objects.end() && reference.path.size() > 1) {
+        it = objects.find(reference.path.back());  // one that was added to an instance
     }
     if (it == objects.end()) {
         return Error(ErrorCode::NotFound, std::format("{} refers to an object that is not in the file ({})", requester,
@@ -500,11 +466,15 @@ Result<collie::Var> SceneReader::component(const collie::FileReference& referenc
     // A Transform has no ID of its own in the file, so a reference to it names only the object.
     const Component* found = &owner->transform();
     if (reference.component) {
-        auto it = components.find(*reference.component);
-        if (it == components.end()) {
-            it = components.find(idInInstance(reference.path.front(), *reference.component));
+        // It can come from any level of the prefabs on the way, or from the scene.
+        found = nullptr;
+        for (std::size_t levels = 0; levels <= reference.path.size() && !found; ++levels) {
+            std::vector<Id64> path(reference.path.begin(),
+                                   reference.path.begin() + static_cast<std::ptrdiff_t>(levels));
+            path.push_back(*reference.component);
+            const auto it = components.find(idAt(path));
+            found = it != components.end() && &it->second->gameObject() == owner ? it->second : nullptr;
         }
-        found = it != components.end() && &it->second->gameObject() == owner ? it->second : nullptr;
     }
     if (!found) {
         return Error(ErrorCode::NotFound, std::format("{} refers to a component that \"{}\" does not have ({})",

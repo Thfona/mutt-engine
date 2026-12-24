@@ -25,9 +25,9 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 | [Bloodhound](bloodhound.md) | 0 | 0 | 0 | 2 | 2 |
 | [Bernard](bernard.md) | 0 | 0 | 6 | 0 | 6 |
 | [Whippet](whippet.md) | 1 | 0 | 0 | 0 | 1 |
-| [Shepherd](shepherd.md) | 0 | 23 | 3 | 0 | 26 |
+| [Shepherd](shepherd.md) | 0 | 23 | 3 | 1 | 27 |
 | [Terrier](terrier.md) | 6 | 0 | 0 | 0 | 6 |
-| **Total** | 128 | 39 | 62 | 14 | 243 |
+| **Total** | 128 | 39 | 62 | 15 | 244 |
 
 ## M0
 
@@ -291,6 +291,7 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 | UI-010* | Text Input | [Papillon](papillon.md) |
 | NAV-001* | Grid Pathfinding | [Bloodhound](bloodhound.md) |
 | NAV-002* | Pathfinding from Scripts | [Bloodhound](bloodhound.md) |
+| EDT-027* | Drop to Ground | [Shepherd](shepherd.md) |
 
 ## Retired requirements
 

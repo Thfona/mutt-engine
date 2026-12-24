@@ -40,6 +40,12 @@ inline constexpr std::uint64_t characterBit = std::uint64_t{1} << 63;  // charac
 inline constexpr std::uint64_t oneWayBit = std::uint64_t{1} << 62;     // characters that look for one-way colliders
 inline constexpr std::uint64_t queryBit = std::uint64_t{1} << 61;      // queries by gameplay code
 
+// The space left between the capsule of a character and a surface. Without it, the movement cast stops at every joint
+// between two shapes that form one flat surface.
+inline constexpr float restingGap = 0.0025f;
+// The top of a one-way platform faces its up direction at least this much.
+inline constexpr float oneWayFacing = 0.7f;
+
 // One Box2D body: a Rigidbody, the hidden body of a character, or a collider without either.
 struct Body {
     enum class Owner { Rigidbody, Character, Collider } owner = Owner::Collider;

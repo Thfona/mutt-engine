@@ -2,6 +2,7 @@
 #include <cstring>
 
 #include "imgui_internal.h"
+#include "mutt/shepherd/asset_commands.h"
 #include "mutt/shepherd/object_commands.h"
 #include "panels.h"
 
@@ -83,9 +84,7 @@ void HierarchyPanel::prefabMenu(Session& session, const GameObject& object) {
         for (const corgi::PrefabDifference& difference : session.differences(instance->fileId())) {
             if (difference.kind == corgi::PrefabDifference::Kind::AddedObject && difference.object == id) {
                 ImGui::Separator();
-                if (ImGui::MenuItem("Apply to prefab")) {
-                    session.apply(instance->fileId(), {difference});
-                }
+                applyItem(session, *instance, difference);
             }
         }
     }
@@ -294,8 +293,10 @@ void HierarchyPanel::draw(Session& session) {
     ImGui::InputTextWithHint("##search", "Search", &search_);
     shown_.clear();
     if (!search_.empty()) {
-        for (const auto& root : objects.scene().roots()) {
-            matches(*root);
+        for (const auto& scene : objects.world().scenes()) {
+            for (const auto& root : scene->roots()) {
+                matches(*root);
+            }
         }
     }
 
@@ -326,13 +327,25 @@ void HierarchyPanel::draw(Session& session) {
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {ImGui::GetStyle().ItemSpacing.x, 0.0f});
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {ImGui::GetStyle().FramePadding.x, 2.0f});
     nextOrder_.clear();
+    // While playing, every loaded scene is a group.
+    const auto scenes = objects.world().scenes();
     const auto roots = objects.scene().roots();
-    for (std::size_t i = 0; i < roots.size(); ++i) {
-        row(session, *roots[i], i);
+    for (std::size_t s = 0; s < scenes.size(); ++s) {
+        const std::string& path = scenes[s]->path();
+        const std::string label = (path.empty() ? "Scene" : nameOf(path)) + "###scene";
+        ImGui::PushID(static_cast<int>(s));
+        if (scenes.size() == 1 ||
+            ImGui::CollapsingHeader(label.c_str(), ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_AllowOverlap)) {
+            const auto inScene = scenes[s]->roots();
+            for (std::size_t i = 0; i < inScene.size(); ++i) {
+                row(session, *inScene[i], i);
+            }
+        }
+        ImGui::PopID();
     }
     order_.swap(nextOrder_);
     ImGui::PopStyleVar(2);
-    if (roots.empty()) {
+    if (roots.empty() && scenes.size() == 1) {
         ImGui::TextDisabled("The scene is empty.");
     }
 

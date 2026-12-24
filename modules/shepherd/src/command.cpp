@@ -300,8 +300,12 @@ Id64 CommandScope::createInstance(const std::string& prefab, Id64 parentId, Vec2
         return {};
     }
     if (document_->isPrefab()) {
-        fail(Error(ErrorCode::Unsupported, "a prefab cannot contain other prefabs yet"));
-        return {};
+        labrador::AssetManager& assets = scene_.world().assets();
+        if (auto allowed = corgi::checkNesting(assets, document_->path(), assets.load<corgi::PrefabAsset>(prefab));
+            !allowed) {
+            fail(std::move(allowed).error());
+            return {};
+        }
     }
     GameObject* parent = parentId ? scene_.find(parentId) : nullptr;
     rememberPlaces();

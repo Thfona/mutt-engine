@@ -2,6 +2,7 @@
 
 #include "mutt/dalmatian/sprite_renderer.h"
 #include "mutt/shepherd/object_commands.h"
+#include "mutt/shepherd/prefab_commands.h"
 #include "ui_driver.h"
 
 using namespace mutt;
@@ -191,4 +192,37 @@ TEST_CASE("the editor remembers the scene and not the prefab that is open") {
     ui.start(ui.path("game"));
     ui.frames(3);
     CHECK(ui.document().path() == "res://main.scene");
+}
+
+TEST_CASE("the Inspector offers the prefab of every level, and shows what an outer one changed") {
+    PrefabUi ui;
+    ui.create("Squad");
+    ui.create("Tank", {"SpriteRenderer"});
+    const Id64 tank = ui.find("Tank").fileId();
+    const Id64 squad = ui.find("Squad").fileId();
+    REQUIRE(createPrefab(ui.document(), tank, "res://").ok());
+    REQUIRE(moveObjects(ui.document(), std::vector{tank}, squad).ok());
+    REQUIRE(createPrefab(ui.document(), squad, "res://").ok());
+    CommandScope edit(ui.document(), "Change Order");
+    edit.object(tank).set("SpriteRenderer.order", 4);
+    REQUIRE(edit.commit().ok());
+    ui.session().selection.set({tank});
+    ui.frames(3);
+    // The component gets a new ID when the instances are made again.
+    const auto changedIn = [&] {
+        const auto* sprite = ui.document().find(tank)->getComponent<dalmatian::SpriteRenderer>();
+        return ui.session().changedIn(squad, tank, sprite->fileId(), "order");
+    };
+    CHECK(changedIn().empty());
+
+    ui.openMenuOfOrder();
+    ui.click("Apply to prefab");
+    ui.frames(2);
+    CHECK(ui.has("Tank.prefab", ""));
+    ui.click("Squad.prefab", "");
+    ui.frames(3);
+
+    CHECK(ui.session().differences(squad).empty());
+    CHECK(changedIn() == "res://Squad.prefab");
+    CHECK(ui.order(*ui.document().find(tank)) == 4);
 }

@@ -43,11 +43,11 @@ std::vector<const PrefabDifference*> InspectorPanel::differencesOf(Session& sess
 namespace {
 
 // Beside the control that was drawn last.
-void drawPrefabMark() {
+void drawPrefabMark(float alpha = 1.0f) {
     const ImVec2 low = ImGui::GetItemRectMin();
     const float width = std::max(2.0f, ImGui::GetFontSize() * 0.15f);
     ImGui::GetWindowDrawList()->AddRectFilled({low.x - width * 2.0f, low.y}, {low.x - width, ImGui::GetItemRectMax().y},
-                                              Colors::prefab);
+                                              ImGui::GetColorU32(Colors::prefab, alpha));
 }
 
 }  // namespace
@@ -64,20 +64,36 @@ void InspectorPanel::prefabMark(Session& session, const std::vector<const Prefab
 }
 
 void InspectorPanel::prefabItems(Session& session, const std::vector<const PrefabDifference*>& differences) {
-    const auto each = [&](auto action) {
+    if (ImGui::MenuItem("Revert")) {
         for (const PrefabDifference* difference : differences) {
-            const Id64 owner = difference->object;
-            if (const GameObject* instance = instanceOf(session.document(), owner)) {
-                (session.*action)(instance->fileId(), {*difference});
+            if (const GameObject* instance = instanceOf(session.document(), difference->object)) {
+                session.revert(instance->fileId(), {*difference});
             }
         }
-    };
-    if (ImGui::MenuItem("Revert")) {
-        each(&Session::revert);
     }
-    // Several objects cannot all give the prefab their value.
-    if (ImGui::MenuItem("Apply to prefab", nullptr, false, differences.size() == 1)) {
-        each(&Session::apply);
+    const GameObject* instance = instanceOf(session.document(), differences.front()->object);
+    if (differences.size() == 1 && instance) {
+        applyItem(session, *instance, *differences.front());
+    } else {
+        ImGui::MenuItem("Apply to prefab", nullptr, false, false);  // several objects cannot all give it their value
+    }
+}
+
+void applyItem(Session& session, const GameObject& instance, const PrefabDifference& difference) {
+    const std::vector<std::string> paths = prefabPathsOf(instance, difference);
+    if (paths.size() < 2) {
+        if (ImGui::MenuItem("Apply to prefab")) {
+            session.apply(instance.fileId(), {difference});
+        }
+    } else if (ImGui::BeginMenu("Apply to prefab")) {
+        for (std::size_t level = paths.size(); level-- > 0;) {
+            ImGui::PushID(static_cast<int>(level));
+            if (ImGui::MenuItem(nameOf(paths[level]).c_str())) {
+                session.apply(instance.fileId(), {difference}, level);
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndMenu();
     }
 }
 
@@ -150,7 +166,21 @@ void InspectorPanel::drawProperty(Session& session, const ComponentGroup& group,
         ImGui::SetItemTooltip("%s", property.tooltip.c_str());
     }
     const bool own = group.own && group.own->findProperty(property.name) == &property;
-    prefabMark(session, differencesOf(session, group, (own ? "properties." : "") + property.name));
+    const std::string name = (own ? "properties." : "") + property.name;
+    if (const auto differences = differencesOf(session, group, name); !differences.empty()) {
+        prefabMark(session, differences);
+    } else if (group.targets.size() == 1 && !session.game()) {
+        // An outer prefab says it, and not the one that the object comes from.
+        const auto& target = group.targets.front();
+        const GameObject* instance = instanceOf(session.document(), target.object);
+        const std::string prefab = !instance ? std::string()
+                                             : session.changedIn(instance->fileId(), target.object,
+                                                                 group.isTransform ? Id64{} : target.component, name);
+        if (!prefab.empty()) {
+            drawPrefabMark(0.45f);
+            ImGui::SetItemTooltip("Changed in %s", nameOf(prefab).c_str());
+        }
+    }
     ImGui::TableNextColumn();
     if (open) {
         ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x);

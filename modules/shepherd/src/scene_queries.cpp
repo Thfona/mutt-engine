@@ -61,14 +61,17 @@ std::vector<SceneIcon> sceneIcons(const SceneObjects& scene, const Rect& area) {
         }
     }
     std::vector<SceneIcon> icons;
-    for (const auto& root : scene.scene().roots()) {
-        forEachInTree(*root, [&](const GameObject& object) {
-            const Vec2 position = object.transform().worldPosition();
-            // An element of a canvas is not in the world.
-            if (object.activeInHierarchy() && !object.hasComponent<papillon::UIRect>() && area.contains(position) && !drawn.contains(object.fileId())) {
-                icons.push_back({object.fileId(), position, kindOf(object)});
-            }
-        });
+    for (const auto& loaded : scene.world().scenes()) {
+        for (const auto& root : loaded->roots()) {
+            forEachInTree(*root, [&](const GameObject& object) {
+                const Vec2 position = object.transform().worldPosition();
+                // An element of a canvas is not in the world.
+                if (object.activeInHierarchy() && !object.hasComponent<papillon::UIRect>() && area.contains(position) &&
+                    !drawn.contains(object.fileId())) {
+                    icons.push_back({object.fileId(), position, kindOf(object)});
+                }
+            });
+        }
     }
     return icons;
 }
