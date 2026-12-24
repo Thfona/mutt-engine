@@ -197,8 +197,8 @@ TEST_CASE("the menus and levels of Good Boy look right") {
     HeadlessEngine engine(std::move(options));
     const auto check = [&](const char* name) {
         INFO(name);
-        // The size that the menus are made for. At others, edges of buttons can lie on the centres of pixels, where
-        // each graphics card rounds in its own way.
+        // The size that the menus are made for. At others, edges of buttons and of picture pixels can lie on the centres
+        // of screen pixels, where each graphics card rounds in its own way.
         CHECK(compareWithReference(drawFrame(engine, **gpu, {1280, 720}), name) == "");
     };
     const auto press = [&](const char* input) {
