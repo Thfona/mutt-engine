@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <filesystem>
 
 #include "headless_editor.h"
 #include "mutt/dalmatian/sprite_renderer.h"
@@ -268,7 +269,11 @@ TEST_CASE("a prefab that another program changed cannot get its old commands bac
     const labrador::AssetManager& assets = editor.document.engine().assets();
     std::string text = editor.file("tank.prefab");
     text.replace(text.find("\"Turret\""), 8, "\"Cannon\"");
-    REQUIRE(assets.files().writeAtomic(assets.folders().project + "/tank.prefab", std::string_view(text)).ok());
+    // The same size and time as before, as after two changes in quick succession.
+    const std::filesystem::path path = assets.folders().project + "/tank.prefab";
+    const auto time = std::filesystem::last_write_time(path);
+    REQUIRE(assets.files().writeAtomic(path.generic_string(), std::string_view(text)).ok());
+    std::filesystem::last_write_time(path, time);
     CHECK_FALSE(editor.document.undo().ok());
     CHECK(editor.document.isPrefab());
     CHECK(editor.document.scene().find("Cannon"));
