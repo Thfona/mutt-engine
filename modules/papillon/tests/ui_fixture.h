@@ -4,7 +4,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <filesystem>
-#include <fstream>
 #include <map>
 #include <memory>
 #include <string>
@@ -131,7 +130,7 @@ struct Ui {
     UiService& service() { return *world->service<UiService>(); }
     TextService& text() { return *world->service<TextService>(); }
     void writeFile(const std::string& name, const std::string& text) {
-        std::ofstream(folder + "/" + name, std::ios::binary) << text;
+        REQUIRE(platform.files().writeAtomic(folder + "/" + name, std::string_view(text)).ok());
     }
     vizsla::InputService& controlsService() { return *world->service<vizsla::InputService>(); }
 
