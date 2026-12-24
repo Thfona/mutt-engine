@@ -71,6 +71,10 @@ Result<void> NullPlatform::setClipboardText(const std::string& text) {
     return {};
 }
 
+void NullPlatform::openFileDialog(WindowId, const std::string&, const std::string&, const std::vector<std::string>&) {
+    push(FileChosenEvent{{}, "there is no display"});
+}
+
 void NullPlatform::openFolderDialog(WindowId, const std::string&) {
     push(FolderChosenEvent{{}, "there is no display"});
 }

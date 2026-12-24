@@ -259,6 +259,7 @@ Edits tilemaps and tilesets.
 | Rectangle | U | Fills a dragged rectangle |
 | Fill | G | Replaces connected cells holding the same tile |
 | Pick | I | Takes a tile or block from the map |
+| From M3: mirror and turn | X, Y, Z | Changes the chosen block as one picture. Z turns to the left, and only square tiles can be turned |
 
 - The Tiles panel has a page for painting and one for the tileset. Choosing a tool or a tile starts painting. The mouse then paints in the Scene view instead of selecting objects, until the user chooses a transform tool, presses Escape, or leaves the page. The keys of the tools work while the panel can be seen.
 - The palette shows the image of the tileset. Dragging over it chooses a block, which repeats its pattern in strokes, rectangles, and fills. The pointer is at the top left of the block, and the Scene view shows what a click would paint.
@@ -467,11 +468,12 @@ Selecting an object under a `Canvas` switches the Scene view to that canvas, sho
 | Inspector | Controls for ranges, a list of colours, and materials, whose values come from the inputs of their shader |
 | Log | Mistakes in shaders, with a double-click that opens the file at the line |
 | Assets | "Import Tiled map" and "Import again" ([dachshund.md §5.7](dachshund.md#57-m3-importing-maps-from-tiled)). New materials, shaders, and string tables are made from templates |
-| Tiles | Turning and mirroring the brush, with X, Y, and Z |
+| Tiles | Turning and mirroring the brush, with X, Y, and Z. The palette of a combined tileset shows one of its parts at a time |
 | Project settings | Sorting and lighting of each layer, and a page for languages |
 | Strings | A table of all keys and languages, which marks missing texts. It opens from a `.strings` file |
 | Hierarchy | While playing, one group for each loaded scene |
 
+- "Import Tiled map" is in the **+** menu of the Assets panel. It imports into the folder that is shown, unless another one is chosen. "Import again" is in the menu of a prefab that was made this way. It only opens the dialog if something is wrong, or if files would be lost.
 - An emitter that plays in the editor uses its own time. It never changes the scene, and undo does not know about it.
 - As in M1, a control for a value of a material changes the file at once and can be undone.
 

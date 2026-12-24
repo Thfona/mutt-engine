@@ -76,6 +76,8 @@ public:
     void destroyWindow(newfoundland::WindowId) override {}
     void setWindowTitle(newfoundland::WindowId, const std::string&) override {}
     void openFolderDialog(newfoundland::WindowId, const std::string&) override {}
+    void openFileDialog(newfoundland::WindowId, const std::string&, const std::string&,
+                        const std::vector<std::string>&) override {}
     Result<void> openExternally(const std::string&) override;
     Result<void> runCommand(const std::vector<std::string>&) override;
 

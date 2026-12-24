@@ -146,7 +146,7 @@ void TilesPanel::showLayers(Session& session) const {
     for (const TileLayer& layer : layers_) {
         if (Tilemap* tilemap = findTilemap(session.document(), layer.object, layer.component)) {
             const bool other = painting && layer.component != session.painting.layer.component;
-            tilemap->setOpacity(!other || others_ == Others::Show ? 1.0f : others_ == Others::Dim ? 0.3f : 0.0f);
+            tilemap->setDimming(!other || others_ == Others::Show ? 1.0f : others_ == Others::Dim ? 0.3f : 0.0f);
         }
     }
 }

@@ -170,8 +170,9 @@ Cell chunkOfGroup(std::uint64_t group) {
 
 struct Tilemap::Solid {
     Outlines outlines;
-    // Those that are not a whole cell are there in all eight orientations.
+    // The first is the whole cell. Others are there in all eight orientations.
     std::vector<TileShape> shapes;
+    bool all = false;  // whether tiles without a shape are solid
     struct Place {
         std::uint32_t first = 0;
         bool isSolid = false;
@@ -188,8 +189,11 @@ struct Tilemap::Solid {
 
     const TileShape* shapeOf(std::int32_t code) const {
         const auto index = static_cast<std::size_t>(numberOf(code));
-        if (code < 0 || index >= places.size() || !places[index].isSolid) {
+        if (code < 0) {
             return nullptr;
+        }
+        if (index >= places.size() || !places[index].isSolid) {
+            return all && !isOneWay(code) ? &shapes.front() : nullptr;
         }
         return &shapes[places[index].first + (places[index].turns ? orientationOf(code) : 0)];
     }
@@ -259,12 +263,19 @@ void Tilemap::setTileset(labrador::AssetRef<Tileset> tileset) {
     tileset_ = std::move(tileset);
     usedVersion_ = tileset_.version();
     forgetSprites();
+    collisionChanged();
+}
+
+void Tilemap::collisionChanged() {
     solid_->outlines.clear();
     solid_->shapes.clear();
     solid_->places.clear();
     solid_->oneWay.clear();
     solid_->oneWayRows.clear();
     ++solid_->version;
+    solid_->all = isSolid_ && tileset_;
+    constexpr std::int64_t unit = TileShape::unit;
+    solid_->shapes.emplace_back(std::vector<TilePoint>{{0, 0}, {unit, 0}, {unit, unit}, {0, unit}});
     if (tileset_) {
         const auto [width, height] = tileset_->tileSize();
         for (const Tileset::Part& part : tileset_->parts()) {
@@ -283,13 +294,11 @@ void Tilemap::setTileset(labrador::AssetRef<Tileset> tileset) {
                     continue;
                 }
                 solid_->places.resize(std::max(solid_->places.size(), index + 1));
-                solid_->places[index] = {static_cast<std::uint32_t>(solid_->shapes.size()), true,
-                                         tile.collision == Tile::Collision::Polygon};
-                constexpr std::int64_t unit = TileShape::unit;
                 if (tile.collision == Tile::Collision::Full) {
-                    solid_->shapes.emplace_back(std::vector<TilePoint>{{0, 0}, {unit, 0}, {unit, unit}, {0, unit}});
+                    solid_->places[index] = {0, true, false};
                     continue;
                 }
+                solid_->places[index] = {static_cast<std::uint32_t>(solid_->shapes.size()), true, true};
                 float area = 0.0f;
                 std::vector<TilePoint> points;
                 for (std::size_t i = 0; i < tile.polygon.size(); ++i) {
@@ -508,6 +517,20 @@ void Tilemap::setOpacity(float opacity) {
     }
 }
 
+void Tilemap::setDimming(float dimming) {
+    if (dimming != dimming_) {
+        dimming_ = dimming;
+        forgetSprites();
+    }
+}
+
+void Tilemap::setSolid(bool solid) {
+    if (solid != isSolid_) {
+        isSolid_ = solid;
+        collisionChanged();
+    }
+}
+
 std::tuple<int, int> Tilemap::worldToCell(Vec2 position) const {
     const auto inverse = transform().worldMatrix().inverse();
     if (!inverse) {
@@ -678,7 +701,7 @@ void Tilemap::rebuildSprites(Cell position, const Chunk& chunk, const Affine2& m
             const std::size_t orientation = orientationOf(code);
             auto& sprites = chunk.batches[known - 1].sprites;
             sprites.push_back(dalmatian::makeSprite(matrix, local, region, *tileset.texture(),
-                                                    {1.0f, 1.0f, 1.0f, opacity_}, (orientation & 1) != 0));
+                                                    {1.0f, 1.0f, 1.0f, opacity_ * dimming_}, (orientation & 1) != 0));
             turn(sprites.back(), orientation / 2);
         }
     }
@@ -700,7 +723,7 @@ bool Tilemap::isUpToDate(const Chunk& chunk) const {
 
 void Tilemap::draw(const Affine2& matrix, const Rect& visible, const dalmatian::SortKey& key,
                    dalmatian::RenderList& list) const {
-    if (!tileset_ || opacity_ <= 0.0f) {
+    if (!tileset_ || opacity_ * dimming_ <= 0.0f) {
         return;
     }
     const Vec2 size = usedCellSize();

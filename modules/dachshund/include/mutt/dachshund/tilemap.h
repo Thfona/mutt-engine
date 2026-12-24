@@ -134,9 +134,16 @@ public:
               dalmatian::RenderList& list) const;
     const dalmatian::LayerName& renderLayerName() const { return renderLayer_; }
 
-    // For the editor, which dims or hides the other layers while one is painted. 0 hides the tiles. Never saved.
+    // From 0 to 1. Tiles that cannot be seen are still solid.
     void setOpacity(float opacity);
     float opacity() const { return opacity_; }
+    // Whether tiles without a collision shape are solid too.
+    void setSolid(bool solid);
+    bool isSolid() const { return isSolid_; }
+    // For the editor, which dims or hides the other layers while one is painted. 1 changes nothing, and 0 hides the
+    // tiles. Never saved.
+    void setDimming(float dimming);
+    float dimming() const { return dimming_; }
 
 private:
     // The tiles of a chunk that come from the same image, in rows from the bottom up. rows holds where each begins, and
@@ -168,6 +175,8 @@ private:
     bool isUpToDate(const Chunk& chunk) const;
     void rebuildSprites(Cell position, const Chunk& chunk, const Affine2& matrix, Vec2 cellSize) const;
     void forgetSprites();
+    // After a change of what each tile means.
+    void collisionChanged();
 
     labrador::AssetRef<Tileset> tileset_;
     std::uint32_t usedVersion_ = 0;
@@ -176,6 +185,8 @@ private:
     int order_ = 0;
     Vec2 sortOffset_;
     float opacity_ = 1.0f;
+    float dimming_ = 1.0f;
+    bool isSolid_ = false;
     std::map<Cell, Chunk> chunks_;
     // What is solid. Brought up to date when the simulation asks for the shapes.
     struct Solid;

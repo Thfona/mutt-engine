@@ -109,6 +109,23 @@ TEST_CASE("scripts use tilemaps") {
     game.finish(3);
 }
 
+TEST_CASE("scripts read what a map says about an object") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            local object = self.gameObject:addComponent("MapObject", { kind = "chest", size = Vec2(1, 2) })
+            object.properties = { { name = "gold", number = 5 }, { name = "owner", object = self.gameObject },
+                                  { name = "open", flag = true }, { name = "label", text = "old" } }
+            assert(object.kind == "chest" and object.size == Vec2(1, 2) and not object.closed)
+            assert(object:get("gold") == 5 and math.type(object:get("gold")) == "integer")
+            assert(object:get("owner") == self.gameObject and object:get("open") and object:get("label") == "old")
+            assert(object:get("other") == nil)
+            print("done")
+        end
+        return Test)lua");
+    game.finish(3);
+}
+
 TEST_CASE("scripts use animators") {
     Game game(R"lua(
         local Test = {}

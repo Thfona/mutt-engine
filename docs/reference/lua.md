@@ -351,6 +351,22 @@ Base of everything that is solid or a trigger.
 | `friction` | number | How much it slows down what slides on it. 0 is ice. From 0 to 1e+06 |
 | `restitution` | number | How strongly it bounces. 0 does not bounce, and 1 keeps all speed. From 0 to 1 |
 
+### MapObject
+
+What an imported map says about an object: an area, a line, or a place, with values for scripts.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `kind` | string | What the object stands for, such as chest |
+| `size` | Vec2 | In world units. The object is in the middle |
+| `points` | list of Vec2 | The corners of a line or a polygon |
+| `closed` | boolean | Whether the last point is joined to the first |
+| `properties` | list of MapProperty | Values for scripts |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `component:get(name: string)` | any | A value that the map gives to this object, or nil. |
+
 ### PolygonCollider
 
 A convex shape.
@@ -441,6 +457,8 @@ It is also a Collider, and has everything listed there.
 | `renderLayer` | string | A render layer |
 | `order` | integer | Higher values are drawn on top within a layer |
 | `sortOffset` | Vec2 | From the bottom of each row to its foot, in a layer that is sorted by height |
+| `opacity` | number | 0 hides the tiles, which stay solid. From 0 to 1 |
+| `solid` | boolean | Makes tiles solid that have no collision in their tileset |
 
 | Function | Returns | Meaning |
 |---|---|---|
@@ -871,6 +889,19 @@ What happened when a character moved.
 | `hitCeiling` | boolean |  |
 | `groundNormal` | Vec2 | Zero if the character is in the air |
 | `groundVelocity` | Vec2 | Of the surface under the character. Zero if it does not move |
+
+### MapProperty
+
+A value that a map gives to one of its objects. Read it with get.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | string | The name that get finds it by |
+| `text` | string or nil | Only for text, and for files, which are paths in the project |
+| `number` | number or nil | Only for numbers |
+| `flag` | boolean or nil | Only for true and false |
+| `color` | Color or nil | Only for colours |
+| `object` | GameObject | Only for references to other objects |
 
 ### TileOrientation
 

@@ -15,6 +15,7 @@ constexpr const char* root = "res://";
 constexpr const char* nameTitle = "Name of the file";
 constexpr const char* deleteTitle = "Delete files";
 constexpr const char* usesTitle = "Uses";
+constexpr const char* mapTitle = "Import Tiled map";
 
 std::string inside(const std::string& path) { return path.substr(std::string_view(root).size()); }
 
@@ -158,12 +159,23 @@ void AssetsPanel::createMenu(Session& session) {
             ask(session, task);
         }
     }
+    ImGui::Separator();
+    if (ImGui::MenuItem("Import Tiled map...")) {
+        mapPrefab_.clear();
+        mapFolder_ = folder_;
+        mapPlan_.reset();
+        problem_.clear();
+        opening_ = mapTitle;
+    }
 }
 
 void AssetsPanel::fileMenu(Session& session, const std::string& path) {
     const std::string type = session.engine().assets().typeOf(path);
     if (ImGui::MenuItem(type == basset::AudioClip::assetTypeName ? "Play" : "Open")) {
         open(session, path);
+    }
+    if (!mapOfPrefab(session.document(), path).empty() && ImGui::MenuItem("Import again")) {
+        session.later([this, &session, path] { importMapAgain(session, path); });
     }
     if (ImGui::MenuItem("Rename...", "F2", false, session.selectedAssets.size() == 1)) {
         askToRename(session);
@@ -524,6 +536,115 @@ void AssetsPanel::usesDialog(Session& session) {
     ImGui::EndPopup();
 }
 
+// --- Maps of Tiled ---
+
+void AssetsPanel::fileChosen(const newfoundland::FileChosenEvent& event) {
+    if (!event.error.empty()) {
+        problem_ = event.error + ". Type the path of the map instead.";
+    } else if (event.path) {
+        problem_.clear();
+        map_ = *event.path;
+    }
+}
+
+void AssetsPanel::importMapAgain(Session& session, const std::string& prefab) {
+    map_ = mapOfPrefab(session.document(), prefab);
+    mapPrefab_ = prefab;
+    mapPlan_.reset();
+    if (!importMap(session)) {
+        opening_ = mapTitle;
+    }
+}
+
+bool AssetsPanel::importMap(Session& session) {
+    session.finishChange();
+    problem_.clear();
+    if (map_.empty()) {
+        problem_ = "Choose a map first.";
+        return false;
+    }
+    auto plan = planTiledImport(session.document(), map_,
+                                mapPrefab_.empty() ? prefabForMap(map_, mapFolder_) : mapPrefab_);
+    if (!plan) {
+        problem_ = plan.error().text();
+        return false;
+    }
+    if (!plan->changed.empty()) {
+        mapPlan_ = std::move(plan).value();
+        return false;
+    }
+    finishMap(session, *plan);
+    return true;
+}
+
+void AssetsPanel::finishMap(Session& session, const TiledPlan& plan) {
+    if (!session.notices().check(importTiledMap(session.document(), plan))) {
+        return;
+    }
+    if (!plan.warning.empty()) {
+        session.notices().warn(plan.warning);
+    }
+    show(session, plan.prefab);
+}
+
+void AssetsPanel::mapDialog(Session& session) {
+    if (!beginDialog(mapTitle)) {
+        return;
+    }
+    const float unit = ImGui::GetFontSize();
+    if (mapPlan_) {
+        dialogText("The import replaces these files, which this map did not make, or which were changed since then:");
+        ImGui::BeginChild("Changed", {unit * 28.0f, unit * 8.0f}, ImGuiChildFlags_Borders);
+        for (const std::string& path : mapPlan_->changed) {
+            ImGui::TextUnformatted(path.c_str());
+        }
+        ImGui::EndChild();
+        ImGui::Separator();
+        if (dialogButton("Replace")) {
+            session.later([this, &session, plan = *mapPlan_] { finishMap(session, plan); });
+            ImGui::CloseCurrentPopup();
+        }
+    } else {
+        ImGui::TextUnformatted("Map, a .tmj file");
+        ImGui::SetNextItemWidth(unit * 28.0f);
+        ImGui::InputText("##map", &map_);
+        ImGui::SameLine();
+        if (ImGui::Button("Choose...")) {
+            session.platform().openFileDialog(newfoundland::WindowId::None,
+                                              map_.empty() ? session.engine().project().folder : folderOf(map_),
+                                              "Tiled map", {"tmj", "json"});
+        }
+        if (mapPrefab_.empty()) {
+            ImGui::TextUnformatted("Folder in the project");
+            ImGui::SetNextItemWidth(unit * 28.0f);
+            if (beginCombo("##map folder", mapFolder_.c_str(), ImGuiComboFlags_HeightLarge)) {
+                if (ImGui::Selectable(root, mapFolder_ == root)) {
+                    mapFolder_ = root;
+                }
+                for (const std::string& folder : session.engine().assets().listing().folders) {
+                    if (ImGui::Selectable((root + folder).c_str(), mapFolder_ == root + folder)) {
+                        mapFolder_ = root + folder;
+                    }
+                }
+                ImGui::EndCombo();
+            }
+        }
+        if (!problem_.empty()) {
+            ImGui::PushTextWrapPos(unit * 34.0f);
+            ImGui::TextColored(Colors::error, "%s", problem_.c_str());
+            ImGui::PopTextWrapPos();
+        }
+        ImGui::Separator();
+        if (dialogButton("Import") && importMap(session)) {
+            ImGui::CloseCurrentPopup();
+        }
+    }
+    if (dialogButton("Cancel") || escape()) {
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
 // --- Panel ---
 
 void AssetsPanel::draw(Session& session, const TextureLookup& textures) {
@@ -575,6 +696,7 @@ void AssetsPanel::draw(Session& session, const TextureLookup& textures) {
     nameDialog(session);
     deleteDialog(session);
     usesDialog(session);
+    mapDialog(session);
 }
 
 }  // namespace mutt::shepherd::ui

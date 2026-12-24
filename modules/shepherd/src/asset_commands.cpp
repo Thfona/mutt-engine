@@ -40,12 +40,8 @@ bool exists(const Document& document, std::string_view path) {
     return filesOf(document).isFile(full) || filesOf(document).isFolder(full);
 }
 
-// A new folder in the trash, as a path in the project. Its name says when it was made.
-std::string newTrashFolder() {
-    const auto now = std::chrono::duration_cast<std::chrono::seconds>(
-        std::chrono::system_clock::now().time_since_epoch());
-    return std::format("{}/{}-{}", trash, now.count(), Id64::random().toString());
-}
+// A new folder in the trash, as a path in the project.
+std::string newTrashFolder() { return joinPath(trash, newTrashName()); }
 
 std::string withExtension(std::string name, std::string_view extension) {
     return labrador::extensionOf(name) == extension ? name : name + std::string(extension);
@@ -329,6 +325,12 @@ Result<Picture> findPicture(Document& document, const std::string& path, dalmati
 }  // namespace
 
 // --- Paths ---
+
+std::string newTrashName() {
+    const auto now = std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::system_clock::now().time_since_epoch());
+    return std::format("{}-{}", now.count(), Id64::random().toString());
+}
 
 std::string nameOf(std::string_view path) {
     const std::string inside = relative(path);

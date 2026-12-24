@@ -185,7 +185,7 @@ TEST_CASE("changing a tile concerns only the chunks around it") {
     CHECK(changed(before) == 2);
     before = map.shapeGroups();
     REQUIRE(map.setTile(5, 0, 3).ok());  // just as solid as the one before
-    CHECK(changed(before) == 1);
+    CHECK(changed(before) == 0);
     REQUIRE(map.setCellSize(Vec2{2, 2}).ok());
     CHECK(changed(before) == 8);
 }

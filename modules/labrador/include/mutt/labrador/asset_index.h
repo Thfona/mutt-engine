@@ -18,11 +18,19 @@
 
 namespace mutt::labrador {
 
+// Which file of another program an asset was made of, for importing it again. Only known while a project is developed.
+struct AssetOrigin {
+    std::string file{};  // seen from the project folder. Empty for an asset that was not made of another file
+    std::string hash{};  // of the asset when it was made
+    friend bool operator==(const AssetOrigin&, const AssetOrigin&) = default;
+};
+
 struct AssetEntry {
     Id128 id;  // empty if another asset has the same ID
     std::string path;
     std::string importer;
     collie::Object settings;
+    AssetOrigin origin{};
     friend bool operator==(const AssetEntry&, const AssetEntry&) = default;
 };
 

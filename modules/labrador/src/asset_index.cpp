@@ -46,6 +46,15 @@ Result<AssetEntry> readEntry(const collie::Object& object) {
         }
         entry.settings = *settings->asObject();
     }
+    if (const collie::Value* origin = object.find("origin")) {
+        const collie::Object* fields = origin->asObject();
+        const collie::Value* file = fields ? fields->find("file") : nullptr;
+        const collie::Value* hash = fields ? fields->find("hash") : nullptr;
+        if (!file || !file->asString() || !hash || !hash->asString()) {
+            return Error(ErrorCode::InvalidData, "\"origin\" must have \"file\" and \"hash\"");
+        }
+        entry.origin = {*file->asString(), *hash->asString()};
+    }
     return entry;
 }
 
@@ -78,6 +87,12 @@ std::string metaText(const AssetEntry& entry) {
     meta.set("id", entry.id.toString());
     meta.set("importer", entry.importer);
     meta.set("settings", entry.settings);
+    if (!entry.origin.file.empty()) {
+        collie::Object origin;
+        origin.set("file", entry.origin.file);
+        origin.set("hash", entry.origin.hash);
+        meta.set("origin", std::move(origin));
+    }
     // Settings came from a file or from properties, so they can be written.
     return collie::write(std::move(meta)).value();
 }

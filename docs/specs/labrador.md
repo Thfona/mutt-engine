@@ -33,6 +33,7 @@ Each asset has a sidecar file: `hero.png` has `hero.png.meta`.
 ```
 
 - The ID is 128 random bits. Scenes refer to it, so an asset can be renamed or moved along with its `.meta` file.
+- From M3, an asset that was made of a file of another program has an entry `origin` with that `file` and the `hash` of the asset as it was made, for [importing it again](dachshund.md#57-m3-importing-maps-from-tiled). It is not part of the index, so exported games do not contain it.
 - Creating a missing `.meta` file happens during a scan (§2.1). These files belong in version control.
 - Two assets with the same ID, usually from copying a file with its sidecar, are reported as an error naming both. The first path alphabetically keeps the ID until this is fixed.
 

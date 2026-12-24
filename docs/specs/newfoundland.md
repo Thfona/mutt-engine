@@ -61,7 +61,7 @@ SDL provides both parts: `SDL_FlushIO` flushes to disk, and `SDL_RenamePath` rep
 | `FileSystem::lock` | Holds a file until it is released or the program ends, so that a second copy of the editor is noticed |
 | `WindowDesc::icon` | Picture of the window. On Windows, an icon in the program file is used instead, because it has every size |
 | `setWindowTitle` | Shows the scene and project |
-| `openFolderDialog` | The system's own dialog. SDL may answer on another thread, so the result is passed on as a platform event |
+| `openFolderDialog`, and `openFileDialog` from M3 | The system's own dialogs, the second for one file of a certain kind. SDL may answer on another thread, so the result is passed on as a platform event |
 | `FilesDroppedEvent` | Files that the user dropped on a window from another program |
 | `openExternally` | Opens a file in its default program |
 | `runCommand` | Starts a program set in the user's preferences, without a shell, so file names cannot run commands. Windows runs `.cmd` and `.bat` files with its shell regardless, so for these an argument with one of `& \| < > ^ % "` is refused |
