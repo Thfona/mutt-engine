@@ -4,6 +4,7 @@
 cbuffer MuttFrame : register(b0, space3) {
     float2 muttTargetSize;
     float time;  // of the game, in seconds
+    float muttZero;
 };
 
 Texture2D muttImage : register(t0, space2);
@@ -46,5 +47,6 @@ float4 main(MuttInput input) : SV_Target0 {
     sprite.localUv = (input.uv - input.bounds.xy) / max(input.bounds.zw - input.bounds.xy, 1e-6);
     sprite.texel = 1.0 / size;
     sprite.tint = input.color;
-    return shade(sprite);
+    // The compiler leaves out what a shader does not use, and then the rest no longer fits the vertex shader.
+    return shade(sprite) + muttZero * (input.uv.x + input.bounds.x + input.color.x);
 }

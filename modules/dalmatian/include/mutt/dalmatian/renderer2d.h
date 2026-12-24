@@ -56,7 +56,7 @@ private:
         float width = 0.0f;
         float height = 0.0f;
         float time = 0.0f;
-        float unused = 0.0f;
+        float zero = 0.0f;  // which the compiler of the shaders cannot know
     };
     explicit Renderer2D(GpuDevice& gpu) : gpu_(gpu) {}
     FrameValues frameFor(PixelSize target) const;
