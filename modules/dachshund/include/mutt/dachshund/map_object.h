@@ -13,12 +13,12 @@ namespace mutt::dachshund {
 
 // A value with a name. Only the field that fits its kind is set. None of them is for a reference to nothing.
 struct MapProperty {
-    std::string name;
-    std::optional<std::string> text;
-    std::optional<double> number;
-    std::optional<bool> flag;
-    std::optional<Color> color;
-    Handle<corgi::GameObject> object;
+    std::string name{};
+    std::optional<std::string> text{};
+    std::optional<double> number{};
+    std::optional<bool> flag{};
+    std::optional<Color> color{};
+    Handle<corgi::GameObject> object{};
 };
 
 // Data for scripts. The position of the object is the middle of its area, or the first point if it has no size.
