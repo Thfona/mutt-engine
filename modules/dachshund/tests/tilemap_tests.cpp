@@ -66,7 +66,8 @@ TEST_CASE("cells with mistakes are refused and change nothing") {
     const std::string text = GENERATE(R"([])", R"({"0": "1024x1"})", R"({"0,0,0": "1024x1"})", R"({"0,0": [1, 2]})",
                                       R"({"99999999999,0": "1024x1"})", R"({"0,0": "1023x1"})", R"({"0,0": "1025x1"})",
                                       R"({"0,0": "1000x1 24"})", R"({"0,0": "1024x-2"})", R"({"0,0": "0x1 1024x1"})",
-                                      R"({"0,0": "1024x1f"})", R"({"0,0": "-5x1 1024x1"})", R"({"0,0": "99999999999x1"})",
+                                      R"({"0,0": "1024x1x"})", R"({"0,0": "1024x1r45"})", R"({"0,0": "1024x1r"})",
+                                      R"({"0,0": "1024x1r90f"})", R"({"0,0": "1024x-1f"})", R"({"0,0": "1024x16777216"})", R"({"0,0": "-5x1 1024x1"})", R"({"0,0": "99999999999x1"})",
                                       R"({"0,0": ""})", R"({"0,0": "1x"})");
     Tiles tiles;
     Tilemap& map = tiles.map();
@@ -74,6 +75,94 @@ TEST_CASE("cells with mistakes are refused and change nothing") {
     const auto value = std::make_shared<const collie::Value>(*collie::parse(text));
     CHECK_FALSE(map.setCells(value).ok());
     CHECK(map.getTile(3, 3) == 1);
+}
+
+TEST_CASE("a tile in each orientation is drawn, and survives a round trip") {
+    Tiles tiles;
+    Tilemap& map = tiles.map();
+    struct Expected {
+        TileOrientation orientation;
+        const char* mark;
+        Vec2 topLeft;     // where these corners of the image are in the cell
+        Vec2 bottomLeft;
+    };
+    const std::vector<Expected> all{{{false, 0}, "", {0, 1}, {0, 0}},       {{true, 0}, "f", {1, 1}, {1, 0}},
+                                    {{false, 90}, "r90", {0, 0}, {1, 0}},   {{true, 90}, "fr90", {0, 1}, {1, 1}},
+                                    {{false, 180}, "r180", {1, 0}, {1, 1}}, {{true, 180}, "fr180", {0, 0}, {0, 1}},
+                                    {{false, 270}, "r270", {1, 1}, {0, 1}}, {{true, 270}, "fr270", {1, 0}, {0, 0}}};
+    std::string text;
+    for (int x = 0; x < 8; ++x) {
+        const auto& [orientation, mark, topLeft, bottomLeft] = all[static_cast<std::size_t>(x)];
+        REQUIRE(map.setTile(x, 0, 5, orientation).ok());
+        CHECK(map.getTile(x, 0) == 5);
+        CHECK(map.getTileOrientation(x, 0) == orientation);
+        text += std::format("5{} ", mark);
+    }
+    CHECK_FALSE(map.getTileOrientation(8, 0));
+    CHECK(*map.cells()->asObject()->find("0,0")->asString() == text + "1016x-1");
+    Tilemap& copy = tiles.map({0, 5});
+    REQUIRE(copy.setCells(map.cells()).ok());
+    CHECK(*copy.cells() == *map.cells());
+
+    dalmatian::RenderList list;
+    tiles.frame();
+    copy.draw(Affine2{}, {-100, -100, 200, 200}, {}, list);
+    REQUIRE(list.instances().size() == 8);
+    for (std::size_t x = 0; x < 8; ++x) {
+        CAPTURE(x);
+        const dalmatian::SpriteInstance& sprite = list.instances()[x];
+        // The left side of the instance shows the right side of the image if it is mirrored.
+        const bool mirrored = sprite.left > sprite.right;
+        CHECK(mirrored == all[x].orientation.flipX);
+        const Vec2 low = sprite.position + (mirrored ? sprite.xAxis : Vec2{}) - Vec2{static_cast<float>(x), 0};
+        CHECK(length(low - all[x].bottomLeft) < 1e-5f);
+        CHECK(length(low + sprite.yAxis - all[x].topLeft) < 1e-5f);
+    }
+}
+
+TEST_CASE("only right angles are accepted, and only square tiles lie on their side") {
+    Tiles tiles;
+    Tilemap& map = tiles.map();
+    CHECK_FALSE(map.setTile(0, 0, 1, TileOrientation{false, 45}).ok());
+    CHECK_FALSE(map.setTile(0, 0, 1, TileOrientation{false, 360}).ok());
+    CHECK(map.getTile(0, 0) == -1);
+    tiles.write("wide.tileset", R"({"format": "mutt.tileset", "version": 1, "texture": {"path": "res://tiles.png"},
+        "tileSize": [32, 16]})");
+    map.setTileset(tiles.tileset("wide.tileset"));
+    CHECK(map.setTile(0, 0, 1, TileOrientation{true, 180}).ok());
+    CHECK_FALSE(map.setTile(0, 0, 1, TileOrientation{false, 90}).ok());
+}
+
+TEST_CASE("a map uses the images and the properties of a combined tileset") {
+    Tiles tiles;
+    Tilemap& map = tiles.map();
+    map.setTileset(tiles.combined());
+    for (const auto& [x, tile] : {std::pair{0, 1}, std::pair{1, 101}, std::pair{2, 5}, std::pair{3, 105}}) {
+        REQUIRE(map.setTile(x, 0, tile).ok());
+    }
+    CHECK_FALSE(map.setTile(9, 0, 50).ok());
+    CHECK_FALSE(map.setTile(9, 0, 164).ok());
+    CHECK(map.findTiles("kind", std::string("door")) == std::vector<Cell>{{3, 0}});
+    CHECK(map.getTileProperty(3, 0, "kind") == collie::Var(std::string("door")));
+
+    tiles.world->scene().createObject("Camera")->addComponent<dalmatian::Camera>();
+    tiles.frame();
+    // One call for each image.
+    REQUIRE(tiles.gpu.passes().at(0).draws.size() == 2);
+    CHECK(tiles.gpu.passes()[0].draws[0].count == 2);
+    CHECK(tiles.gpu.passes()[0].draws[1].count == 2);
+
+    // A part that changes on disk is taken over.
+    tiles.write("other.tileset", R"({"format": "mutt.tileset", "version": 1, "texture": {"path": "res://large.png"},
+        "tileSize": [16, 16], "tiles": {"1": {"properties": {"kind": "door"}}}})");
+    tiles.run(Phase::Input);
+    CHECK(map.findTiles("kind", std::string("door")) == std::vector<Cell>{{1, 0}});
+    // If it no longer fits, the map stays as it was, and can still be drawn.
+    tiles.write("other.tileset", R"({"format": "mutt.tileset", "version": 1, "texture": {"path": "res://large.png"},
+        "tileSize": [8, 8]})");
+    tiles.run(Phase::Input);
+    tiles.frame();
+    CHECK(tiles.log->errorCount() > 0);
 }
 
 TEST_CASE("only tiles in view are drawn, with one call for each map") {
@@ -141,6 +230,40 @@ TEST_CASE("maps draw in the order of their render layers") {
     CHECK(tiles.pixelOf(front, sprites[1]) == Vec2{16, 0});
 }
 
+TEST_CASE("in a layer that is sorted by height, a character walks between the rows of a tilemap") {
+    Tiles tiles;
+    auto& rendering = *tiles.world->service<dalmatian::RenderingService>();
+    dalmatian::RenderingSettings settings = rendering.settings();
+    settings.verticalLayers = {"default"};
+    rendering.setSettings(settings);
+    Tilemap& map = tiles.map();
+    for (int y = 0; y < 3; ++y) {
+        REQUIRE(map.setTile(0, y, 1).ok());
+        REQUIRE(map.setTile(40, y, 1).ok());  // in another chunk
+    }
+    auto& character = *tiles.world->scene().createObject("Character");
+    auto* sprite = character.addComponent<dalmatian::SpriteRenderer>();
+    sprite->setSprite(tiles.assets->load<dalmatian::Texture>("res://tiles.png"));
+    sprite->setRegion(Rect{0, 0, 8, 8});  // half the size of a tile
+    tiles.world->scene().createObject("Camera")->addComponent<dalmatian::Camera>()->setHeight(100);
+    // How many tiles are drawn before the character.
+    const auto behind = [&](float y) {
+        character.transform().setPosition({0.5f, y});
+        tiles.frame();
+        const auto& bytes = tiles.gpu.passes().at(0).vertices;
+        std::vector<dalmatian::SpriteInstance> sprites(bytes.size() / sizeof(dalmatian::SpriteInstance));
+        std::memcpy(sprites.data(), bytes.data(), bytes.size());
+        REQUIRE(sprites.size() == 7);
+        return std::ranges::find(sprites, 0.5f, [](const auto& item) { return item.xAxis.x; }) - sprites.begin();
+    };
+    CHECK(behind(2.5f) == 0);
+    CHECK(behind(1.5f) == 2);
+    CHECK(behind(0.5f) == 4);
+    CHECK(behind(-0.5f) == 6);
+    map.setSortOffset({0, -1});
+    CHECK(behind(1.5f) == 0);
+}
+
 TEST_CASE("a tilemap takes over a tileset and an image that were changed on disk") {
     Tiles tiles;
     Tilemap& map = tiles.map();
@@ -151,7 +274,7 @@ TEST_CASE("a tilemap takes over a tileset and an image that were changed on disk
     const auto drawn = [&] {
         tiles.frame();
         dalmatian::RenderList list;
-        map.draw(Affine2{}, {-100, -100, 200, 200}, 0, list);
+        map.draw(Affine2{}, {-100, -100, 200, 200}, {}, list);
         REQUIRE(list.instances().size() == 2);
         return tiles.pixelOf(map, list.instances()[1]);
     };

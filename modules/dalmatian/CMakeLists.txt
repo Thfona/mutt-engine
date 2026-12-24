@@ -15,6 +15,7 @@ mutt_add_module(dalmatian
     src/resolution.cpp
     src/screen_service.cpp
     src/sdl_gpu_device.cpp
+    src/sort_group.cpp
     src/sprite_renderer.cpp
     src/text.cpp
     src/text_fonts.cpp

@@ -166,7 +166,7 @@ TEST_CASE("an item with many instances keeps its place between two single sprite
                 sprites.push_back(makeSprite(Affine2{}, {static_cast<float>(x) - 0.5f, 0, 1, 1}, {0, 0, 8, 8},
                                              *image, Color::white()));
             }
-            list.add({1, 0, creation}, Material::of(*image), sprites);
+            list.add({.layer = 1, .creation = creation}, Material::of(*image), sprites);
         }
     };
     scene.sprite(image, {1, 0});
@@ -224,6 +224,61 @@ TEST_CASE("the old name of a renamed layer still leads to it") {
     CHECK(scene.log->count(beagle::Severity::Error) == 0);
 }
 
+namespace {
+constexpr const char* seenFromAbove = R"({"layers": ["ground", {"name": "default", "sort": "vertical"}, "roofs"]})";
+}
+
+TEST_CASE("in a layer that is sorted by height, whatever is lower is drawn on top") {
+    Scene scene(seenFromAbove);
+    scene.camera();
+    const auto image = scene.texture("image.png", solid(8, 8, Color::white()));
+    scene.sprite(image, {0, -1});
+    SpriteRenderer& tree = scene.sprite(image, {1, 1});
+    scene.sprite(image, {2, 0});
+    scene.sprite(image, {3, 0});
+    scene.sprite(image, {4, 2}).setOrder(1);
+    CHECK(scene.order() == Order{1, 2, 3, 0, 4});
+    tree.setSortOffset({0, -1.5f});
+    CHECK(scene.order() == Order{2, 3, 1, 0, 4});
+    // The offset is in the units of the object.
+    tree.gameObject().transform().setScale({1, 2});
+    CHECK(scene.order() == Order{2, 3, 0, 1, 4});
+
+    // Other layers stay as they are.
+    scene.sprite(image, {5, -3}).setLayer("ground");
+    scene.sprite(image, {6, 3}).setLayer("ground");
+    scene.sprite(image, {7, -3}).setLayer("roofs");
+    scene.sprite(image, {8, 3}).setLayer("roofs");
+    CHECK(scene.order() == Order{5, 6, 2, 3, 0, 1, 4, 7, 8});
+}
+
+TEST_CASE("a figure of several sprites is sorted as one item") {
+    Scene scene(seenFromAbove);
+    scene.camera();
+    const auto image = scene.texture("image.png", solid(8, 8, Color::white()));
+    auto& figure = scene.object("Figure");
+    scene.sprite(image, {1, 2}, &figure).setOrder(2);   // the hat
+    scene.sprite(image, {2, 1}, &figure).setOrder(-1);  // the body
+    scene.sprite(image, {3, 1.5f});
+    CHECK(scene.order() == Order{2, 3, 1});
+
+    auto& group = *figure.addComponent<SortGroup>();
+    CHECK(scene.order() == Order{3, 2, 1});
+    group.setSortOffset({0, 3});
+    CHECK(scene.order() == Order{2, 1, 3});
+    group.setSortOffset({});
+    group.setOrder(-1);
+    CHECK(scene.order() == Order{2, 1, 3});
+
+    // The outermost group counts.
+    group.setOrder(0);
+    scene.object("Hand", {4, 5}, &figure).addComponent<SortGroup>();
+    scene.sprite(image, {4, 5}, scene.world->scene().find("Hand")).gameObject().transform().setPosition({0, 0});
+    CHECK(scene.order() == Order{3, 2, 4, 1});
+    group.setEnabled(false);
+    CHECK(scene.order() == Order{2, 4, 3, 1});
+}
+
 TEST_CASE("a new order of the layers applies to what is there already") {
     Scene scene;
     scene.camera();
@@ -248,13 +303,23 @@ TEST_CASE("invalid rendering settings are refused") {
     NullGpuDevice gpu;
     const auto configure = [&](const char* text) {
         DalmatianModule module(gpu);
+        corgi::CorgiModule core;
         collie::TypeRegistry registry;
+        core.registerTypes(registry);
         module.registerTypes(registry);
-        return module.configure(*collie::parse(text)).ok();
+        REQUIRE(registry.finish().ok());
+        const auto result = module.configure(*collie::parse(text));
+        UNSCOPED_INFO((result ? "" : result.error().text()));
+        return result.ok();
     };
     CHECK(configure("{}"));
+    CHECK(configure(R"({"layers": ["a", "b"]})"));
     CHECK_FALSE(configure(R"({"layers": []})"));
     CHECK_FALSE(configure(R"({"layers": ["a", "a"]})"));
+    CHECK(configure(R"({"layers": [{"name": "a", "sort": "vertical"}, {"name": "b", "sort": "order"}, {"name": "c"}]})"));
+    CHECK_FALSE(configure(R"({"layers": [{"name": "a", "sort": "sideways"}]})"));
+    CHECK_FALSE(configure(R"({"layers": [{"sort": "vertical"}]})"));
+    CHECK_FALSE(configure(R"({"layers": ["a", {"name": "a", "sort": "vertical"}]})"));
     CHECK_FALSE(configure(R"({"layers": ["a"], "aliases": {"old": "b"}})"));
     CHECK(gpu.programCount() == 0);
 }

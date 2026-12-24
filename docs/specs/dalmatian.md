@@ -242,7 +242,9 @@ In a view from above, whatever is lower on the screen is nearer. A layer can sor
 - `SpriteRenderer`, `TextRenderer`, and `ParticleEmitter` gain `sortOffset`, a `Vec2` in the object's own units, `[0, 0]` by default. The sort point is the object's drawn position plus this offset. For a tree whose pivot is its centre, it is moved to the foot of the trunk.
 - The height is measured in the world, also if the camera is turned.
 - In a sorted layer, each row of a tilemap is an item of its own. Its sort point is the bottom of the row plus the `sortOffset` of the `Tilemap`.
-- `SortGroup` makes a figure of several sprites one item. Everything drawn by its object and descendants shares the group's sort point and `order`, and is sorted normally within the group. Without it, a hat could be sorted apart from its head.
+- `SortGroup` makes a figure of several sprites one item. Everything drawn by its object and descendants in the same layer shares the group's sort point and `order`, and is sorted by its own `order` within the group. Without it, a hat could be sorted apart from its head.
+- `SortGroup` has its own `order` and `sortOffset`. If groups are inside each other, the outermost counts. In layers that are not sorted by height, a group has no effect. A tilemap in a group is one item as a whole.
+- A layer without `"sort"`, or with `"order"`, stays as it was. The project settings have a box **Sort by height** for each layer.
 
 ### 7.8 M3: Particles
 

@@ -185,7 +185,7 @@ TEST_CASE("changing a tile concerns only the chunks around it") {
     CHECK(changed(before) == 2);
     before = map.shapeGroups();
     REQUIRE(map.setTile(5, 0, 3).ok());  // just as solid as the one before
-    CHECK(changed(before) == 1);
+    CHECK(changed(before) == 0);
     REQUIRE(map.setCellSize(Vec2{2, 2}).ok());
     CHECK(changed(before) == 8);
 }
@@ -211,12 +211,16 @@ TEST_CASE("solid tiles block a character, and others do not") {
     CHECK(player->transform().worldPosition().x == Approx(2.6f).margin(0.01));
 }
 
-TEST_CASE("a character and a sliding box cross 100 tiles without catching") {
+TEST_CASE("a character and a sliding box cross 100 tiles without catching, also from two tilesets") {
+    const bool isCombined = GENERATE(false, true);
     Tiles tiles;
     Tilemap& map = tiles.map({0, -1});
     // Two solid tiles take turns, and three chunks meet along the way.
+    if (isCombined) {
+        map.setTileset(tiles.combined());
+    }
     for (int x = 0; x < 110; ++x) {
-        REQUIRE(map.setTile(x, 0, x % 2 == 0 ? 1 : 3).ok());
+        REQUIRE(map.setTile(x, 0, x % 2 == 0 ? 1 : isCombined ? 101 : 3).ok());
     }
 
     SECTION("a character") {
@@ -277,6 +281,35 @@ TEST_CASE("a slope is solid in its own shape") {
     REQUIRE(map.setTile(3, 0, 2).ok());
     REQUIRE(map.setCellSize(Vec2{2, 2}).ok());
     CHECK(outlinesOf(map) == std::vector<std::vector<std::pair<float, float>>>{{{6.0f, 0.0f}, {8.0f, 0.0f}, {8.0f, 2.0f}}});
+}
+
+TEST_CASE("the shape of a tile is mirrored and turned with it") {
+    Tiles tiles;
+    Tilemap& map = tiles.map();
+    // The slope leaves out the top left corner of its cell.
+    const auto [orientation, empty] = GENERATE(table<TileOrientation, Vec2>({{{false, 0}, {0, 1}},
+                                                                            {{true, 0}, {1, 1}},
+                                                                            {{false, 90}, {0, 0}},
+                                                                            {{true, 90}, {0, 1}},
+                                                                            {{false, 180}, {1, 0}},
+                                                                            {{true, 180}, {0, 0}},
+                                                                            {{false, 270}, {1, 1}},
+                                                                            {{true, 270}, {1, 0}}}));
+    REQUIRE(map.setTile(0, 0, 2, orientation).ok());
+    const auto shapes = map.shapes();
+    REQUIRE(shapes.size() == 1);
+    REQUIRE(shapes[0].points.size() == 3);
+    CHECK(std::ranges::find(shapes[0].points, empty) == shapes[0].points.end());
+    CHECK(summarize(map).area == Approx(0.5f));
+}
+
+TEST_CASE("a tile that is turned in its place has the new shape in the next step") {
+    Tiles tiles;
+    Tilemap& map = tiles.map();
+    REQUIRE(map.setTile(0, 0, 2).ok());
+    const auto before = map.shapes().at(0).points;
+    REQUIRE(map.setTile(0, 0, 2, TileOrientation{false, 180}).ok());
+    CHECK(map.shapes().at(0).points != before);
 }
 
 TEST_CASE("slopes join the outlines of their neighbours") {

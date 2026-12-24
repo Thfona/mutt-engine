@@ -87,6 +87,12 @@ TEST_CASE("scripts use tilemaps") {
             local map = self.gameObject:addComponent("Tilemap", { tileset = "res://some.tileset" })
             map:setTile(2, -1, 1)
             assert(map:getTile(2, -1) == 1 and map:getTile(0, 0) == -1)
+            map:setTile(7, 7, 1, { flipX = true, rotation = 90 })
+            local placed = map:getTileOrientation(7, 7)
+            assert(map:getTile(7, 7) == 1 and placed.flipX and placed.rotation == 90)
+            assert(map:getTileOrientation(2, -1).rotation == 0 and map:getTileOrientation(0, 0) == nil)
+            assert(not pcall(map.setTile, map, 7, 7, 1, { rotation = 45 }))
+            map:setTile(7, 7, -1)
             local x, y = map:worldToCell(Vec2(2.5, -0.5))
             assert(x == 2 and y == -1 and math.type(x) == "integer")
             assert(not pcall(function() map:setTile(0, 0, 99) end))
@@ -97,6 +103,23 @@ TEST_CASE("scripts use tilemaps") {
                 assert(#cells == 1 and cells[1].x == 2 and cells[1].y == -1)
             end
             assert(#map:findTiles("damage", 6) == 0)
+            print("done")
+        end
+        return Test)lua");
+    game.finish(3);
+}
+
+TEST_CASE("scripts read what a map says about an object") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            local object = self.gameObject:addComponent("MapObject", { kind = "chest", size = Vec2(1, 2) })
+            object.properties = { { name = "gold", number = 5 }, { name = "owner", object = self.gameObject },
+                                  { name = "open", flag = true }, { name = "label", text = "old" } }
+            assert(object.kind == "chest" and object.size == Vec2(1, 2) and not object.closed)
+            assert(object:get("gold") == 5 and math.type(object:get("gold")) == "integer")
+            assert(object:get("owner") == self.gameObject and object:get("open") and object:get("label") == "old")
+            assert(object:get("other") == nil)
             print("done")
         end
         return Test)lua");

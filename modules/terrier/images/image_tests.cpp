@@ -38,7 +38,8 @@ std::string testImage() {
     return {reinterpret_cast<const char*>(bytes->data()), bytes->size()};
 }
 
-std::string checkScene(const std::string& name, const std::string& objects) {
+std::string checkScene(const std::string& name, const std::string& objects,
+                       const std::string& layers = R"(["back", "default", "front"])") {
     basenji::setMainThread();
     const auto gpu = createOffscreenGpuDevice();
     REQUIRE(gpu.ok());
@@ -46,7 +47,9 @@ std::string checkScene(const std::string& name, const std::string& objects) {
     options.gpu = gpu->get();
     options.files = {
         {"project.mutt", R"({"format": "mutt.project", "version": 1, "name": "Images", "sections": {
-            "rendering": {"pixelsPerUnit": 16, "layers": ["back", "default", "front"]}}})"},
+            "rendering": {"pixelsPerUnit": 16, "layers": )" + layers + "}}}"},
+        {"image.tileset", R"({"format": "mutt.tileset", "version": 1, "texture": {"path": "res://image.png"},
+                              "tileSize": [16, 16]})"},
         {"image.png", testImage()},
         {"image.png.meta", R"({"format": "mutt.meta", "version": 1, "id": "000000000000000000000000000000aa",
                                "importer": "texture"})"},
@@ -171,6 +174,35 @@ TEST_CASE("layers and order decide what is on top") {
                          sprite(3, "[-1.75, 0.5]", square + R"(, "layer": "back", "tint": "#00FF00FF")") + "," +
                          sprite(4, "[1.5, 0]", arrow + R"(, "order": 1)") + "," + sprite(5, "[2, 0]", square) + "," +
                          sprite(6, "[1.75, 0.5]", arrow + R"(, "order": -1)")) == "");
+}
+
+TEST_CASE("in a view from above, characters are in front of and behind trees, rows of tiles, and figures") {
+    // The arrows are characters. Three are in front of something, and three behind it.
+    const std::string tree = square + R"(, "tint": "#40C040FF")";
+    const std::string figure = R"({"id": "0000000000000050", "name": "Figure", "transform": {"position": [2, -1]},
+        "components": [{"id": "0000000000000051", "type": "SortGroup"}]},)";
+    const std::string part = R"("parent": "0000000000000050", )";
+    std::string hat = sprite(5, "[0, 1]", tree + R"(, "order": 1)");
+    std::string body = sprite(6, "[0, 0]", square + R"(, "tint": "#C04040FF")");
+    hat.insert(1, part);
+    body.insert(1, part);
+    CHECK(checkScene("view_from_above",
+                     sprite(1, "[-2.5, 2.25]", arrow) + "," + sprite(2, "[-2, 2]", tree) + "," +
+                         sprite(3, "[1.5, 1.75]", arrow) + "," + sprite(4, "[2, 2]", tree) + "," + figure + hat + "," +
+                         body + "," + sprite(7, "[1.75, -0.5]", arrow) + "," + sprite(8, "[2.5, -1.5]", arrow) + "," +
+                         sprite(9, "[-2.5, -0.75]", arrow) + "," + sprite(10, "[-1.5, -3.25]", arrow) +
+                         R"(, {"id": "0000000000000060", "name": "Hedges", "transform": {"position": [-4, -3]},
+                          "components": [{"id": "0000000000000061", "type": "Tilemap", "properties": {
+                              "tileset": {"path": "res://image.tileset"},
+                              "cells": {"0,0": "3x1 29x-1 3x1 29x-1 3x1 957x-1"}}}]})",
+                     R"([{"name": "default", "sort": "vertical"}])") == "");
+}
+
+TEST_CASE("mirrored and turned tiles look right") {
+    // Mirrored ones are in the upper row. Both rows are turned further from left to right.
+    CHECK(checkScene("turned_tiles", R"({"id": "0000000000000060", "name": "Map", "transform": {"position": [-2, -1]},
+        "components": [{"id": "0000000000000061", "type": "Tilemap", "properties": {"tileset": {"path": "res://image.tileset"},
+            "cells": {"0,0": "0 0r90 0r180 0r270 28x-1 0f 0fr90 0fr180 0fr270 988x-1"}}}]})") == "");
 }
 
 TEST_CASE("the level of the sample game looks right") {

@@ -94,6 +94,12 @@ struct FolderChosenEvent {
     std::string error{};              // set if the system could not show a dialog
 };
 
+// The answer to openFileDialog.
+struct FileChosenEvent {
+    std::optional<std::string> path;
+    std::string error{};
+};
+
 // Files or folders from another program, which were dropped on the window together.
 struct FilesDroppedEvent {
     std::vector<std::string> paths;
@@ -102,7 +108,8 @@ struct FilesDroppedEvent {
 
 using PlatformEvent = std::variant<QuitEvent, WindowResizedEvent, WindowFocusEvent, KeyEvent, MouseMoveEvent,
                                    MouseButtonEvent, MouseWheelEvent, GamepadButtonEvent, GamepadAxisEvent,
-                                   GamepadConnectedEvent, GamepadDisconnectedEvent, FolderChosenEvent, FilesDroppedEvent>;
+                                   GamepadConnectedEvent, GamepadDisconnectedEvent, FolderChosenEvent, FileChosenEvent,
+                                   FilesDroppedEvent>;
 
 class Platform {
 public:
@@ -143,6 +150,10 @@ public:
     virtual Result<void> setClipboardText(const std::string& text) = 0;
     // Returns at once. The answer arrives as a FolderChosenEvent. The folder is where the dialog starts, if possible.
     virtual void openFolderDialog(WindowId window, const std::string& folder) = 0;
+    // The same for one file, with a FileChosenEvent. The kind describes the files to choose from, such as "Tiled map",
+    // and their extensions have no dot.
+    virtual void openFileDialog(WindowId window, const std::string& folder, const std::string& kind,
+                                const std::vector<std::string>& extensions) = 0;
     // Opens a file in the program that the system uses for its kind.
     virtual Result<void> openExternally(const std::string& path) = 0;
     // Starts a program with its arguments, and does not wait for it. No shell is involved, so that the name of a file
@@ -171,8 +182,10 @@ public:
     void setWindowTitle(WindowId window, const std::string& title) override;
     std::string clipboardText() override { return clipboard_; }
     Result<void> setClipboardText(const std::string& text) override;
-    // Reports that there is no dialog, as on a system without one.
+    // Both report that there is no dialog, as on a system without one.
     void openFolderDialog(WindowId window, const std::string& folder) override;
+    void openFileDialog(WindowId window, const std::string& folder, const std::string& kind,
+                        const std::vector<std::string>& extensions) override;
     // Both only remember what they were asked to do.
     Result<void> openExternally(const std::string& path) override;
     Result<void> runCommand(const std::vector<std::string>& arguments) override;

@@ -229,3 +229,45 @@ TEST_CASE("a map without a parent gets its next layer as a child") {
     CHECK(object->parent() == p.document.find(p.layer.object));
     CHECK(object->transform().position() == Vec2{0, 0});
 }
+
+TEST_CASE("a block is mirrored and turned as one picture") {
+    using dachshund::PlacedTile;
+    // 1 2 3 are above 4 5 6.
+    const TileBlock block{3, 2, {4, 5, 6, 1, 2, 3}};
+    TileBlock changed = block;
+    changed.mirrorX();
+    CHECK(changed == TileBlock{3, 2, {{6, {true, 0}}, {5, {true, 0}}, {4, {true, 0}}, {3, {true, 0}}, {2, {true, 0}}, {1, {true, 0}}}});
+    changed.mirrorX();
+    CHECK(changed == block);
+    changed.turn();
+    // 3 6 are above 2 5 and 1 4.
+    CHECK(changed == TileBlock{2, 3, {{1, {false, 90}}, {4, {false, 90}}, {2, {false, 90}}, {5, {false, 90}}, {3, {false, 90}}, {6, {false, 90}}}});
+    for (int i = 0; i < 3; ++i) {
+        changed.turn();
+    }
+    CHECK(changed == block);
+
+    // Mirroring in both directions is half a turn.
+    changed.mirrorX();
+    changed.mirrorY();
+    TileBlock other = block;
+    other.turn();
+    other.turn();
+    CHECK(changed == other);
+}
+
+TEST_CASE("a stroke keeps the orientation of its tiles, also when it is undone and picked") {
+    Painting p;
+    const dachshund::TileOrientation across{true, 90};
+    p.stroke(TileTool::Brush, {{0, 0}, {2, 0}}, {1, 1, {{3, across}}});
+    CHECK(p.map().placedTile({1, 0}) == dachshund::PlacedTile(3, across));
+    CHECK(blockOfMap(p.map(), {{0, 0}, {0, 0}}) == TileBlock{1, 1, {{3, across}}});
+    p.stroke(TileTool::Brush, {{1, 0}}, {1, 1, {3}});
+    CHECK(p.map().placedTile({1, 0}) == dachshund::PlacedTile(3));
+    REQUIRE(p.document.undo().ok());
+    CHECK(p.map().placedTile({1, 0}) == dachshund::PlacedTile(3, across));
+    // Filling goes by the number.
+    p.stroke(TileTool::Brush, {{1, 0}}, {1, 1, {3}});
+    p.stroke(TileTool::Fill, {{0, 0}}, {1, 1, {4}});
+    CHECK(p.picture({{0, 0}, {3, 0}}) == "444.");
+}

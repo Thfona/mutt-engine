@@ -115,6 +115,42 @@ TEST_CASE("tiles are picked from the map and painted again") {
     CHECK(ui.session().painting.tool == TileTool::Pick);
 }
 
+TEST_CASE("the chosen tiles are mirrored and turned with keys") {
+    TilesUi ui;
+    ui.createTilemap();
+    ui.drag(ui.tile(2, 0), ui.tile(3, 0));
+    ui.key(ImGuiKey_X);
+    CHECK(ui.session().painting.block == TileBlock{2, 1, {{3, {true, 0}}, {2, {true, 0}}}});
+    ui.key(ImGuiKey_Z);
+    CHECK(ui.session().painting.block.height == 2);
+    ui.clickAt(ui.cell(0, 1));
+    CHECK(ui.map().placedTile({0, 1}) == dachshund::PlacedTile(2, {true, 90}));
+    CHECK(ui.map().placedTile({0, 0}) == dachshund::PlacedTile(3, {true, 90}));
+    ui.click("Mirror Y", "Tiles");
+    CHECK(ui.session().painting.block.at(0, 0) == dachshund::PlacedTile(2, {false, 90}));
+    CHECK(ui.problems() == 0);
+}
+
+TEST_CASE("the palette shows the parts of a combined tileset, and paints with their numbers") {
+    TilesUi ui;
+    ui.createTilemap();
+    REQUIRE(createTileset(ui.document(), "res://", "other", "res://tiles.png", {16, 16}).ok());
+    REQUIRE(ui.platform().files().writeAtomic(ui.session().engine().project().folder + "/all.tileset",
+        R"({"format": "mutt.tileset", "version": 2, "tilesets": [{"first": 0, "tileset": {"path": "res://ground.tileset"}},
+            {"first": 100, "tileset": {"path": "res://other.tileset"}}]})").ok());
+    REQUIRE(ui.session().engine().assets().openIndex(labrador::IndexSource::Scan).ok());
+    ui.map().setTileset(ui.session().engine().assets().load<dachshund::Tileset>("res://all.tileset"));
+    ui.frames(2);
+    ui.click("##part", "Tiles");
+    ui.click("res://other.tileset");
+    ui.frames(2);
+    ui.clickAt(ui.tile(2, 1));
+    CHECK(ui.session().painting.block == TileBlock{1, 1, {106}});
+    ui.clickAt(ui.cell(0, 0));
+    CHECK(ui.map().getTile(0, 0) == 106);
+    CHECK(ui.log().errorCount() == 0);
+}
+
 TEST_CASE("Escape gives up a stroke, and then ends painting") {
     TilesUi ui;
     ui.createTilemap();
@@ -158,16 +194,16 @@ TEST_CASE("other layers are dimmed while one is painted, and that is not saved")
     ui.frames(2);
     Tilemap& second = ui.map();
     REQUIRE(&second != &first);
-    CHECK(first.opacity() < 0.5f);
-    CHECK(second.opacity() == 1.0f);
+    CHECK(first.dimming() < 0.5f);
+    CHECK(second.dimming() == 1.0f);
     ui.click("Hide", "Tiles");
-    CHECK(first.opacity() == 0.0f);
+    CHECK(first.dimming() == 0.0f);
     ui.clickAt(ui.cell(0, 0));
     CHECK(second.getTile(0, 0) == 0);
     CHECK(first.getTile(0, 0) == Tilemap::empty);
     ui.key(ImGuiKey_Escape);
     ui.frames(1);
-    CHECK(first.opacity() == 1.0f);
+    CHECK(first.dimming() == 1.0f);
     ui.key(ctrl | ImGuiKey_Z);
     ui.key(ctrl | ImGuiKey_Z);
     CHECK(ui.document().text().value() == before);

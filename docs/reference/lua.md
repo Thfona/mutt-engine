@@ -351,6 +351,22 @@ Base of everything that is solid or a trigger.
 | `friction` | number | How much it slows down what slides on it. 0 is ice. From 0 to 1e+06 |
 | `restitution` | number | How strongly it bounces. 0 does not bounce, and 1 keeps all speed. From 0 to 1 |
 
+### MapObject
+
+What an imported map says about an object: an area, a line, or a place, with values for scripts.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `kind` | string | What the object stands for, such as chest |
+| `size` | Vec2 | In world units. The object is in the middle |
+| `points` | list of Vec2 | The corners of a line or a polygon |
+| `closed` | boolean | Whether the last point is joined to the first |
+| `properties` | list of MapProperty | Values for scripts |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `component:get(name: string)` | any | A value that the map gives to this object, or nil. |
+
 ### PolygonCollider
 
 A convex shape.
@@ -386,6 +402,15 @@ Lets physics move an object, or lets an object push others.
 | `component:applyTorque(torque: number)` | nothing | Turns the body for one fixed step. |
 | `component:applyAngularImpulse(impulse: number)` | nothing | Changes the angular velocity at once. |
 
+### SortGroup
+
+Sorts everything that this object and the objects below draw as one figure, in a layer that is sorted by height.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `order` | integer | Higher values are drawn on top within a layer |
+| `sortOffset` | Vec2 | From the position to the foot, in a layer that is sorted by height |
+
 ### SpriteRenderer
 
 Draws an image.
@@ -400,6 +425,7 @@ Draws an image.
 | `pivot` | Vec2 | The point at the position of the object. [0, 0] is the bottom left |
 | `layer` | string | A render layer |
 | `order` | integer | Higher values are drawn on top within a layer |
+| `sortOffset` | Vec2 | From the position to the foot, in a layer that is sorted by height |
 
 ### TextRenderer
 
@@ -416,6 +442,7 @@ Draws text in the world.
 | `pivot` | Vec2 | The point at the position of the object. [0, 0] is the bottom left |
 | `layer` | string | A render layer |
 | `order` | integer | Higher values are drawn on top within a layer |
+| `sortOffset` | Vec2 | From the position to the foot, in a layer that is sorted by height |
 
 ### Tilemap
 
@@ -429,11 +456,15 @@ It is also a Collider, and has everything listed there.
 | `cellSize` | Vec2 or nil | World units per tile. The size of the tile in pixels decides if empty |
 | `renderLayer` | string | A render layer |
 | `order` | integer | Higher values are drawn on top within a layer |
+| `sortOffset` | Vec2 | From the bottom of each row to its foot, in a layer that is sorted by height |
+| `opacity` | number | 0 hides the tiles, which stay solid. From 0 to 1 |
+| `solid` | boolean | Makes tiles solid that have no collision in their tileset |
 
 | Function | Returns | Meaning |
 |---|---|---|
 | `component:getTile(x: integer, y: integer)` | integer | The number of the tile in a cell, or -1 if it is empty. |
-| `component:setTile(x: integer, y: integer, tile: integer)` | nothing | Changes a cell. -1 empties it. Collision changes before the next physics step. |
+| `component:setTile(x: integer, y: integer, tile: integer, orientation: TileOrientation or nil)` | nothing | Changes a cell. -1 empties it. The orientation is optional, such as { flipX = true, rotation = 90 }. Collision changes before the next physics step. |
+| `component:getTileOrientation(x: integer, y: integer)` | TileOrientation or nil | How the tile in a cell is mirrored and turned, or nil if it is empty. |
 | `component:worldToCell(position: Vec2)` | integer, integer | The column and the row of the cell at a world position. |
 | `component:getTileProperty(x: integer, y: integer, name: string)` | any | A value that the tileset gives to the tile in a cell, or nil. |
 | `component:findTiles(name: string, value: any)` | list of Cell | Every cell whose tile has this value, in rows from the bottom up. |
@@ -858,6 +889,28 @@ What happened when a character moved.
 | `hitCeiling` | boolean |  |
 | `groundNormal` | Vec2 | Zero if the character is in the air |
 | `groundVelocity` | Vec2 | Of the surface under the character. Zero if it does not move |
+
+### MapProperty
+
+A value that a map gives to one of its objects. Read it with get.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | string | The name that get finds it by |
+| `text` | string or nil | Only for text, and for files, which are paths in the project |
+| `number` | number or nil | Only for numbers |
+| `flag` | boolean or nil | Only for true and false |
+| `color` | Color or nil | Only for colours |
+| `object` | GameObject | Only for references to other objects |
+
+### TileOrientation
+
+How a tile lies in its cell.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `flipX` | boolean | Mirrors left and right, before it is turned |
+| `rotation` | integer | Counterclockwise: 0, 90, 180, or 270 degrees. Only square tiles can lie on their side |
 
 ### Cell
 

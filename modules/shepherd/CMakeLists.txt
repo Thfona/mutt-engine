@@ -24,6 +24,7 @@ mutt_add_module(shepherd
     src/selection.cpp
     src/statistic_rows.cpp
     src/tile_tools.cpp
+    src/tiled_import.cpp
     src/transform_tool.cpp
   DEPENDS engine bernard)
 
@@ -123,6 +124,7 @@ if(MUTT_BUILD_TESTS)
       tests/scene_query_tests.cpp
       tests/statistic_tests.cpp
       tests/tile_tool_tests.cpp
+      tests/tiled_import_tests.cpp
       tests/transform_tool_tests.cpp
       tests/undo_tests.cpp
     LIBRARIES mutt_terrier)

@@ -10,6 +10,7 @@
 #include "misc/cpp/imgui_stdlib.h"
 #include "mutt/basenji/id.h"
 #include "mutt/basenji/math.h"
+#include "mutt/dachshund/tilemap.h"
 #include "mutt/dalmatian/gpu_device.h"
 #include "mutt/dalmatian/texture.h"
 #include "mutt/labrador/asset.h"
@@ -49,6 +50,8 @@ private:
     bool sharp_;
 };
 // A part of an image, in pixels from its top left, between corners that begin at its top left and go clockwise.
+// Where the corners of a picture are when it lies like this in an area. All are clockwise from the top left.
+std::array<ImVec2, 4> orientedCorners(const std::array<ImVec2, 4>& corners, const dachshund::TileOrientation& orientation);
 void drawPart(ImDrawList& list, const TextureLookup& textures, const labrador::AssetRef<dalmatian::Texture>& texture,
               const Rect& part, const std::array<ImVec2, 4>& corners, ImU32 tint = IM_COL32_WHITE);
 

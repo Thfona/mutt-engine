@@ -9,7 +9,7 @@ How to make a 2D game with Mutt. If you are new, start with [your first game](..
 | [Scenes and prefabs](scenes.md) | Creating objects, changing scenes, and pausing |
 | [Sprites, cameras, and text](sprites.md) | Everything that is drawn in the world |
 | [Animation](animation.md) | Clips, states, and events |
-| [Tilemaps](tilemaps.md) | Painting levels, collision, slopes, and tile properties |
+| [Tilemaps](tilemaps.md) | Painting levels, collision, slopes, tile properties, and maps from Tiled |
 | [Physics](physics.md) | Bodies, characters, triggers, and queries |
 | [Input](input.md) | Actions, gamepads, contexts, and changing keys |
 | [Menus and displays](ui.md) | Buttons, layout, and health bars |

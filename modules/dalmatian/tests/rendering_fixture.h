@@ -15,6 +15,7 @@
 #include "mutt/corgi/game_object.h"
 #include "mutt/dalmatian/camera.h"
 #include "mutt/dalmatian/dalmatian_module.h"
+#include "mutt/dalmatian/sort_group.h"
 #include "mutt/dalmatian/screen_service.h"
 
 namespace mutt::dalmatian::test {

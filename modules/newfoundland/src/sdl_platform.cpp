@@ -120,20 +120,29 @@ SDL_GamepadButton fromButton(GamepadButton button) {
 // SDL may answer a dialog on another thread, or after the platform is gone.
 struct DialogAnswers {
     std::mutex mutex;
-    std::vector<FolderChosenEvent> events;
+    std::vector<PlatformEvent> events;
 };
 
-void SDLCALL onFolderChosen(void* user, const char* const* files, int) {
-    const std::unique_ptr<std::shared_ptr<DialogAnswers>> answers(static_cast<std::shared_ptr<DialogAnswers>*>(user));
-    FolderChosenEvent event;
+// What SDL needs until the dialog is answered.
+struct DialogRequest {
+    std::shared_ptr<DialogAnswers> answers;
+    std::string kind{};
+    std::string pattern{};
+    SDL_DialogFileFilter filter{};
+};
+
+template <class Event>
+void SDLCALL onChosen(void* user, const char* const* files, int) {
+    const std::unique_ptr<DialogRequest> request(static_cast<DialogRequest*>(user));
+    Event event;
     if (!files) {
         event.error = SDL_GetError();
     } else if (*files) {
         event.path = *files;
         std::ranges::replace(*event.path, '\\', '/');
     }
-    const std::lock_guard lock((*answers)->mutex);
-    (*answers)->events.push_back(std::move(event));
+    const std::lock_guard lock(request->answers->mutex);
+    request->answers->events.push_back(std::move(event));
 }
 
 // Whether the program file has an icon, which SDL gives to every window.
@@ -334,7 +343,7 @@ public:
             translate(event);
         }
         const std::lock_guard lock(answers_->mutex);
-        for (FolderChosenEvent& answer : answers_->events) {
+        for (PlatformEvent& answer : answers_->events) {
             events_.push_back(std::move(answer));
         }
         answers_->events.clear();
@@ -372,8 +381,21 @@ public:
 
     void openFolderDialog(WindowId window, const std::string& folder) override {
         MUTT_ASSERT_MAIN_THREAD();
-        SDL_ShowOpenFolderDialog(onFolderChosen, new std::shared_ptr<DialogAnswers>(answers_), find(window),
+        SDL_ShowOpenFolderDialog(onChosen<FolderChosenEvent>, new DialogRequest{answers_}, find(window),
                                  folder.empty() ? nullptr : folder.c_str(), false);
+    }
+    void openFileDialog(WindowId window, const std::string& folder, const std::string& kind,
+                        const std::vector<std::string>& extensions) override {
+        MUTT_ASSERT_MAIN_THREAD();
+        auto* request = new DialogRequest{answers_, kind};
+        for (const std::string& extension : extensions) {
+            request->pattern += (request->pattern.empty() ? "" : ";") + extension;
+        }
+        request->filter = {request->kind.c_str(), request->pattern.c_str()};
+        // SDL wants a slash at the end if the place is a folder.
+        const std::string place = folder.empty() || folder.ends_with('/') ? folder : folder + "/";
+        SDL_ShowOpenFileDialog(onChosen<FileChosenEvent>, request, find(window), &request->filter, 1,
+                               place.empty() ? nullptr : place.c_str(), false);
     }
 
     std::string keyLabel(Key key) const override {

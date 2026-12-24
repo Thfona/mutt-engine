@@ -26,6 +26,12 @@ Result<void> changeSection(Document& document, std::string name, std::string_vie
 
 // The old name becomes an alias, so that scenes and scripts can go on using it.
 Result<void> renameLayer(collie::Object& section, const std::string& from, const std::string& to);
+std::vector<std::string> layerNames(const collie::Object& section);
+// Whether a layer of the rendering section is sorted by height.
+bool isVerticalLayer(const collie::Object& rendering, std::string_view name);
+void setVerticalLayer(collie::Object& rendering, std::string_view name, bool vertical);
+// Moves a layer to another place in the list.
+void moveLayer(collie::Object& section, std::size_t from, std::size_t to);
 // Together with what refers to it. The last layer has to stay.
 Result<void> removeLayer(collie::Object& section, const std::string& name);
 // Whether two layers of the physics section interact.

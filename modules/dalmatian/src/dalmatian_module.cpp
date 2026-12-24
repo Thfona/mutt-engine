@@ -11,6 +11,7 @@
 #include "mutt/corgi/game_object.h"
 #include "mutt/dalmatian/camera.h"
 #include "mutt/dalmatian/screen_service.h"
+#include "mutt/dalmatian/sort_group.h"
 #include "mutt/dalmatian/text_renderer.h"
 
 namespace mutt::dalmatian {
@@ -130,7 +131,9 @@ void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
                   Attr::tooltip("The point at the position of the object. [0, 0] is the bottom left"))
         .property("layer", &SpriteRenderer::layer, &SpriteRenderer::setLayer, Attr::tooltip("A render layer"), Attr::choices("renderLayers"))
         .property("order", &SpriteRenderer::order, &SpriteRenderer::setOrder,
-                  Attr::tooltip("Higher values are drawn on top within a layer"));
+                  Attr::tooltip("Higher values are drawn on top within a layer"))
+        .property("sortOffset", &SpriteRenderer::sortOffset, &SpriteRenderer::setSortOffset,
+                  Attr::tooltip("From the position to the foot, in a layer that is sorted by height"));
 
     registry.enum_<TextAlign>("TextAlign")
         .description("The side on which the lines of a text are even.")
@@ -153,7 +156,18 @@ void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
                   Attr::tooltip("The point at the position of the object. [0, 0] is the bottom left"))
         .property("layer", &TextRenderer::layer, &TextRenderer::setLayer, Attr::tooltip("A render layer"), Attr::choices("renderLayers"))
         .property("order", &TextRenderer::order, &TextRenderer::setOrder,
-                  Attr::tooltip("Higher values are drawn on top within a layer"));
+                  Attr::tooltip("Higher values are drawn on top within a layer"))
+        .property("sortOffset", &TextRenderer::sortOffset, &TextRenderer::setSortOffset,
+                  Attr::tooltip("From the position to the foot, in a layer that is sorted by height"));
+
+    registry.component<SortGroup>("SortGroup")
+        .category("Rendering")
+        .description("Sorts everything that this object and the objects below draw as one figure, in a layer that is "
+                     "sorted by height.")
+        .property("order", &SortGroup::order, &SortGroup::setOrder,
+                  Attr::tooltip("Higher values are drawn on top within a layer"))
+        .property("sortOffset", &SortGroup::sortOffset, &SortGroup::setSortOffset,
+                  Attr::tooltip("From the position to the foot, in a layer that is sorted by height"));
 
     registry.component<Camera>("Camera")
         .category("Rendering")

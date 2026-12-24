@@ -11,6 +11,7 @@
 #include "mutt/beagle/log.h"
 #include "mutt/corgi/game_object.h"
 #include "mutt/dalmatian/camera.h"
+#include "mutt/dalmatian/sort_group.h"
 #include "mutt/dalmatian/text_renderer.h"
 
 namespace mutt::dalmatian {
@@ -31,7 +32,8 @@ public:
             if (!context.visible.overlaps(matrix.transformBounds(local))) {
                 return;
             }
-            list.add({service_.layerIndex(sprite.layerName(), sprite), sprite.order(), sprite.creationIndex()},
+            list.add(service_.sortKey(sprite.layerName(), sprite, sprite.order(),
+                                      matrix.transformPoint(sprite.sortOffset()), context.alpha),
                      Material::of(*texture),
                      makeSprite(matrix, local, sprite.usedRegion(), *texture, sprite.tint(), sprite.flipX(),
                                 sprite.flipY()));
@@ -56,7 +58,8 @@ public:
             if (!context.visible.overlaps(matrix.transformBounds(local))) {
                 return;
             }
-            const SortKey key{service_.layerIndex(text.layerName(), text), text.order(), text.creationIndex()};
+            const SortKey key = service_.sortKey(text.layerName(), text, text.order(),
+                                                 matrix.transformPoint(text.sortOffset()), context.alpha);
             if (context.unitPixels > 0.0f) {
                 text.draw(service_.fonts(), key, matrix, context.unitPixels, list);
             } else {
@@ -93,11 +96,43 @@ bool touches(const SpriteInstance& sprite, const Rect& area) {
     return true;
 }
 
+// Leaves only the names in the list of layers, and returns those that are sorted by height.
+Result<std::vector<std::string>> takeVerticalLayers(collie::Object& data) {
+    std::vector<std::string> vertical;
+    collie::Value* layers = data.find("layers");
+    if (!layers || !layers->asArray()) {
+        return vertical;
+    }
+    for (collie::Value& layer : *layers->asArray()) {
+        const collie::Object* object = layer.asObject();
+        if (!object) {
+            continue;
+        }
+        std::string name;
+        for (const auto& [key, value] : *object) {
+            const std::string* text = value.asString();
+            if (key == "name" && text) {
+                name = *text;
+            } else if (key != "sort" || !text || (*text != "vertical" && *text != "order")) {
+                return Error(ErrorCode::InvalidData,
+                             "a layer in rendering.layers must be a name, or an object with a \"name\" and a \"sort\", "
+                             "which is \"order\" or \"vertical\"");
+            }
+        }
+        if (const collie::Value* sort = object->find("sort"); sort && *sort->asString() == "vertical") {
+            vertical.push_back(name);
+        }
+        layer = std::move(name);
+    }
+    return vertical;
+}
+
 }  // namespace
 
 RenderingService::RenderingService(corgi::World& world, Renderer2D& renderer, TextFonts& fonts,
                                    const RenderingSettings& settings)
     : world_(world), renderer_(renderer), fonts_(fonts), settings_(settings) {
+    findVerticalLayers();
     addSource(std::make_unique<SpriteSource>(*this));
     addSource(std::make_unique<TextSource>(*this));
 }
@@ -116,6 +151,7 @@ Result<RenderingSettings> readRenderingSettings(const collie::TypeRegistry& regi
     if (!aliases) {
         return std::move(aliases).error().withContext("rendering");
     }
+    MUTT_TRY_ASSIGN(std::vector<std::string> verticalLayers, takeVerticalLayers(data));
     std::optional<labrador::SettingsReader> references;
     if (assets) {
         references.emplace(*assets, "the project settings");
@@ -124,6 +160,7 @@ Result<RenderingSettings> readRenderingSettings(const collie::TypeRegistry& regi
                     collie::readStruct<RenderingSettings>(registry, object ? collie::Value(std::move(data)) : section,
                                                           "rendering", references ? &*references : nullptr));
     settings.aliases = std::move(aliases).value();
+    settings.verticalLayers = std::move(verticalLayers);
     const auto& layers = settings.layers;
     if (layers.empty()) {
         return Error(ErrorCode::InvalidData, "rendering.layers must have at least one name");
@@ -150,6 +187,31 @@ Result<RenderingSettings> readRenderingSettings(const collie::TypeRegistry& regi
 void RenderingService::setSettings(const RenderingSettings& settings) {
     settings_ = settings;
     ++settingsVersion_;
+    findVerticalLayers();
+}
+
+void RenderingService::findVerticalLayers() {
+    isVertical_.clear();
+    for (const std::string& layer : settings_.layers) {
+        isVertical_.push_back(std::ranges::find(settings_.verticalLayers, layer) != settings_.verticalLayers.end());
+    }
+}
+
+SortKey RenderingService::sortKey(const LayerName& layer, const corgi::Component& user, int order, Vec2 point,
+                                  float alpha) const {
+    SortKey key{.layer = layerIndex(layer, user), .order = order, .creation = user.creationIndex()};
+    if (!isVertical_[static_cast<std::size_t>(key.layer)]) {
+        return key;
+    }
+    key.item = key.creation;
+    if (const SortGroup* group = SortGroup::of(user)) {
+        point = group->transform().renderMatrix(alpha).transformPoint(group->sortOffset());
+        key.item = group->creationIndex();
+        key.orderInItem = order;
+        key.order = group->order();
+    }
+    key.depth = depthAt(point);
+    return key;
 }
 
 int RenderingService::layerIndex(const LayerName& layer, const corgi::Component& user) const {

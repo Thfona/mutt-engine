@@ -12,18 +12,51 @@ using corgi::GameObject;
 using dachshund::Cell;
 using dachshund::CellArea;
 using dachshund::CellTile;
+using dachshund::PlacedTile;
 using dachshund::Tilemap;
 
-int TileBlock::at(std::int64_t x, std::int64_t y) const {
+const PlacedTile& TileBlock::at(std::int64_t x, std::int64_t y) const {
     const auto wrap = [](std::int64_t value, int size) { return static_cast<std::size_t>(((value % size) + size) % size); };
     return tiles[wrap(y, height) * static_cast<std::size_t>(width) + wrap(x, width)];
 }
 
 bool TileBlock::isEmpty() const {
-    return std::ranges::all_of(tiles, [](int tile) { return tile == Tilemap::empty; });
+    return std::ranges::all_of(tiles, [](const PlacedTile& tile) { return tile.number == Tilemap::empty; });
 }
 
-TileBlock blockOfPalette(int first, int last, int columns) {
+void TileBlock::mirrorX() {
+    for (auto row = tiles.begin(); row != tiles.end(); row += width) {
+        std::reverse(row, row + width);
+    }
+    for (PlacedTile& tile : tiles) {
+        tile = {tile.number, tile.orientation.mirroredX()};
+    }
+}
+
+void TileBlock::mirrorY() {
+    std::vector<PlacedTile> mirrored;
+    for (int row = height - 1; row >= 0; --row) {
+        for (int column = 0; column < width; ++column) {
+            const PlacedTile& tile = at(column, row);
+            mirrored.emplace_back(tile.number, tile.orientation.mirroredY());
+        }
+    }
+    tiles = std::move(mirrored);
+}
+
+void TileBlock::turn() {
+    std::vector<PlacedTile> turned;
+    for (int row = 0; row < width; ++row) {
+        for (int column = 0; column < height; ++column) {
+            const PlacedTile& tile = at(row, height - 1 - column);
+            turned.emplace_back(tile.number, tile.orientation.turned());
+        }
+    }
+    tiles = std::move(turned);
+    std::swap(width, height);
+}
+
+TileBlock blockOfPalette(int first, int last, int columns, int start) {
     const int left = std::min(first % columns, last % columns);
     const int right = std::max(first % columns, last % columns);
     const int top = std::min(first / columns, last / columns);
@@ -31,7 +64,7 @@ TileBlock blockOfPalette(int first, int last, int columns) {
     TileBlock block{.width = right - left + 1, .height = bottom - top + 1, .tiles = {}};
     for (int row = bottom; row >= top; --row) {
         for (int column = left; column <= right; ++column) {
-            block.tiles.push_back(row * columns + column);
+            block.tiles.emplace_back(start + row * columns + column);
         }
     }
     return block;
@@ -40,7 +73,7 @@ TileBlock blockOfPalette(int first, int last, int columns) {
 TileBlock blockOfMap(const Tilemap& tilemap, const CellArea& area) {
     TileBlock block{.width = static_cast<int>(area.width()), .height = static_cast<int>(area.height()), .tiles = {}};
     for (const Cell cell : cellsInRect(area)) {
-        block.tiles.push_back(tilemap.getTile(cell.x, cell.y));
+        block.tiles.push_back(tilemap.placedTile(cell));
     }
     return block;
 }
@@ -174,9 +207,9 @@ void TileStroke::stamp(Cell cell) {
     for (int row = 0; row < block_.height; ++row) {
         for (int column = 0; column < block_.width; ++column) {
             const Cell target{cell.x + column, cell.y - row};
-            const int tile = block_.at(std::int64_t{target.x} - start_.x,
+            const PlacedTile& tile = block_.at(std::int64_t{target.x} - start_.x,
                                        std::int64_t{target.y} - start_.y + block_.height - 1);
-            if (tile != Tilemap::empty) {
+            if (tile.number != Tilemap::empty) {
                 cells.push_back({target, tile});
             }
         }
@@ -198,10 +231,10 @@ void TileStroke::drawRectangle() {
     }
     std::vector<CellTile> cells;
     for (const Cell cell : cellsInRect(covers)) {
-        const int tile = block_.at(std::int64_t{cell.x} - covers.low.x,
+        const PlacedTile& tile = block_.at(std::int64_t{cell.x} - covers.low.x,
                                    std::int64_t{cell.y} - covers.high.y + block_.height - 1);
-        if (tile != Tilemap::empty) {
-            covered_.push_back({cell, tilemap->getTile(cell.x, cell.y)});
+        if (tile.number != Tilemap::empty) {
+            covered_.push_back({cell, tilemap->placedTile(cell)});
             cells.push_back({cell, tile});
         }
     }
@@ -222,9 +255,9 @@ void TileStroke::fill(const CellArea& visible) {
     }
     std::vector<CellTile> cells;
     for (const Cell cell : *connected) {
-        const int tile = block_.at(std::int64_t{cell.x} - start_.x,
+        const PlacedTile& tile = block_.at(std::int64_t{cell.x} - start_.x,
                                    std::int64_t{cell.y} - start_.y + block_.height - 1);
-        if (tile != Tilemap::empty) {
+        if (tile.number != Tilemap::empty) {
             cells.push_back({cell, tile});
         }
     }

@@ -124,6 +124,9 @@ TEST_CASE("every property can be read, changed, reset, and undone") {
                 return editor.asset(entries.front()->path.c_str(), type.assetType.c_str());
             }
             case collie::Kind::Array:
+                if (type.element->kind == collie::Kind::Struct) {
+                    return collie::VarList{initialValue(*type.element)};
+                }
                 if (type.element->kind == collie::Kind::Float) {
                     return collie::VarList{1.0, 2.0, 3.0, 4.0};
                 }

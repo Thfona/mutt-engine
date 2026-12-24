@@ -22,6 +22,14 @@ Array& layersOf(Object& section) {
     return *layers->asArray();
 }
 
+// A layer is a name, or an object with one.
+std::string_view nameOf(const Value& layer) {
+    const Object* object = layer.asObject();
+    const Value* name = object ? object->find("name") : &layer;
+    return name && name->asString() ? std::string_view(*name->asString()) : std::string_view();
+}
+Array::iterator findLayer(Array& layers, std::string_view name) { return std::ranges::find(layers, name, nameOf); }
+
 // Removes an entry that has become empty, so that the file stays short.
 template <class Is>
 void eraseIfEmpty(Object& section, std::string_view key, Is is) {
@@ -68,7 +76,7 @@ Result<void> changeSection(Document& document, std::string name, std::string_vie
 
 Result<void> renameLayer(Object& section, const std::string& from, const std::string& to) {
     Array& layers = layersOf(section);
-    const auto layer = std::ranges::find(layers, Value(from));
+    const auto layer = findLayer(layers, from);
     if (layer == layers.end()) {
         return Error(ErrorCode::NotFound, std::format("there is no layer \"{}\"", from));
     }
@@ -78,10 +86,14 @@ Result<void> renameLayer(Object& section, const std::string& from, const std::st
     if (to.empty()) {
         return Error(ErrorCode::InvalidArgument, "a layer needs a name");
     }
-    if (std::ranges::find(layers, Value(to)) != layers.end()) {
+    if (findLayer(layers, to) != layers.end()) {
         return Error(ErrorCode::AlreadyExists, std::format("there is already a layer \"{}\"", to));
     }
-    *layer = to;
+    if (Object* object = layer->asObject()) {
+        object->set("name", to);
+    } else {
+        *layer = to;
+    }
     Object aliases;
     if (const Value* old = section.find("aliases"); old && old->asObject()) {
         aliases = *old->asObject();
@@ -104,12 +116,59 @@ Result<void> renameLayer(Object& section, const std::string& from, const std::st
     return {};
 }
 
+std::vector<std::string> layerNames(const Object& section) {
+    std::vector<std::string> names;
+    const Value* layers = section.find("layers");
+    if (const Array* list = layers ? layers->asArray() : nullptr) {
+        for (const Value& layer : *list) {
+            names.emplace_back(nameOf(layer));
+        }
+    }
+    return names.empty() ? std::vector<std::string>{"default"} : names;
+}
+
+bool isVerticalLayer(const Object& rendering, std::string_view name) {
+    const Value* layers = rendering.find("layers");
+    const Array* list = layers ? layers->asArray() : nullptr;
+    return list && std::ranges::any_of(*list, [&](const Value& layer) {
+        const Value* sort = layer.asObject() ? layer.asObject()->find("sort") : nullptr;
+        return sort && *sort == Value("vertical") && nameOf(layer) == name;
+    });
+}
+
+void setVerticalLayer(Object& rendering, std::string_view name, bool vertical) {
+    Array& layers = layersOf(rendering);
+    const auto layer = findLayer(layers, name);
+    if (layer == layers.end()) {
+        return;
+    }
+    const std::string kept(name);
+    if (vertical) {
+        Object entry;
+        entry.set("name", kept);
+        entry.set("sort", "vertical");
+        *layer = std::move(entry);
+    } else {
+        *layer = kept;
+    }
+}
+
+void moveLayer(Object& section, std::size_t from, std::size_t to) {
+    Array& layers = layersOf(section);
+    if (from >= layers.size() || to >= layers.size()) {
+        return;
+    }
+    Value layer = std::move(layers[from]);
+    layers.erase(layers.begin() + static_cast<std::ptrdiff_t>(from));
+    layers.insert(layers.begin() + static_cast<std::ptrdiff_t>(to), std::move(layer));
+}
+
 Result<void> removeLayer(Object& section, const std::string& name) {
     Array& layers = layersOf(section);
     if (layers.size() <= 1) {
         return Error(ErrorCode::InvalidArgument, "the last layer cannot be removed");
     }
-    std::erase(layers, Value(name));
+    std::erase_if(layers, [&](const Value& layer) { return nameOf(layer) == name; });
     if (Value* aliases = section.find("aliases"); aliases && aliases->asObject()) {
         Object kept;
         for (const auto& [alias, current] : *aliases->asObject()) {

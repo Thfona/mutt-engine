@@ -77,7 +77,7 @@ A map with several layers is a parent GameObject with one child per layer, each 
 
 - `setTiles` changes many cells at once and rebuilds outlines once. If one tile is refused, nothing changes. `restoreTiles` does not check the tiles, because undo must also work after a tileset has become smaller.
 - `usedArea` is the area around everything that is not empty.
-- `setOpacity` dims or hides the tiles for the editor. It is not a property and is never saved.
+- `setDimming` dims or hides the tiles for the editor. It is not a property and is never saved, unlike `opacity` (§5.7).
 - `cellsInLine`, `cellsInRect`, and `connectedCells` provide the shapes for the [tile tools](shepherd.md#46-tiles).
 - When a tileset's collision data changes, every tilemap using it rebuilds its outlines.
 
@@ -114,7 +114,9 @@ The chunks are independent, so all of them are calculated on every worker at onc
 - In files, a mark follows the tile number: `7f` is mirrored left to right, `7r90` is turned, and `7fr90` is both. `4x7f` is four such tiles in a row. The marks belong to the text format that M2 introduces (§5.5), so M3 needs no new version. An M2 engine reports a marked tile as an error that names the cell.
 - Lua uses `setTile(x, y, tile, { flipX = true, rotation = 90 })`. Without the last argument, the tile is placed normally. `getTile` still returns only the number, and `getTileOrientation(x, y)` returns the rest.
 - Collision shapes turn with the tile. A one-way tile always blocks from above.
-- Only square tiles can turn by 90 or 270 degrees.
+- Only square tiles can turn by 90 or 270 degrees. `setTile` refuses others, and a file with them logs an error.
+- `getTileOrientation` returns `nil` for an empty cell. Another rotation than 0, 90, 180, and 270 is an error.
+- In the editor, X and Y mirror the chosen tiles as one picture, and Z turns them to the left. Fill goes by the number of a tile and ignores its orientation.
 - The importer converts Tiled's three flip flags to this form.
 
 **Several tilesets (DEC-071).** A tileset can be made of other tilesets instead of an image:
@@ -134,6 +136,10 @@ The chunks are independent, so all of them are calculated on every worker at onc
 - The importer creates one combined tileset for each map. A `Tilemap` still has exactly one tileset, so painting, scripts, collision, and pathfinding work without changes.
 - Collision and tile properties stay in the smaller tilesets, and maps that share a tileset share its data.
 - All parts must have the same tile size. A combined tileset cannot contain another combined one.
+- The number of a tile must be below 16,777,216. A tile that lies between the ranges does not exist. If a tileset has more tiles than fit before the next range, the rest is left out, with a warning.
+- A part that is missing leaves its tiles empty. The others stay as they are.
+- A tileset with an image is still written as version 1, because nothing about it changed.
+- In the editor, the palette shows one part at a time. Collision and properties are edited in the parts.
 - A chunk that uses several images is drawn with one call for each. Tiles in a layer never overlap, so their order does not matter.
 
 ### 5.7 M3: Importing maps from Tiled
@@ -144,10 +150,10 @@ The chunks are independent, so all of them are calculated on every worker at onc
 |---|---|
 | Orthogonal maps of a fixed size, and infinite ones | Isometric and hexagonal maps |
 | Tiles as numbers or uncompressed Base64 | Compressed tiles |
-| Tilesets in the map or in files of their own | Tilesets made of separate images |
-| Tile, object, and group layers | |
+| Tilesets in the map or in files of their own | Tilesets made of separate images, or of another image than a PNG |
+| Tile, object, and group layers | Objects made from a template. Tiled can detach them when it exports |
 
-Image layers, text objects, animated tiles, and parallax are left out, and one warning lists them.
+Image layers, text objects, animated tiles, parallax, tint colours, and blend modes are left out, and one warning lists them.
 
 **Result.** Assets > Import Tiled map asks for the `.tmj` file and a folder in the project, and writes:
 
@@ -157,16 +163,18 @@ Image layers, text objects, animated tiles, and parallax are left out, and one w
 | `<tileset>.tileset` | One for each tileset, with collision shapes and properties. The image is copied beside it if it is not in the project yet |
 | `<map>.tileset` | The combined tileset (§5.6), if there are several |
 
-- **Layers.** Each tile layer is a child with a `Tilemap`, in the order of the map, and each group is an object with its layers as children. Offsets, opacity, and visibility are kept. An `opacity` property is added to `Tilemap` for this.
-- **Place.** The bottom left corner of the map is at the origin of the prefab. Rows are flipped, because Tiled counts downwards. A pixel is one pixel of `pixelsPerUnit`.
-- **Collision.** The first shape in Tiled's collision editor becomes the tile's `collision`: a rectangle that covers the tile is `full`, and others must be convex with at most 8 points. The boolean property `solid` of a tile or a tile layer makes its tiles `full` without a shape. Layers without solid tiles get no collision.
-- **Objects.** Each object is a child with a `MapObject` component, which has `kind` (Tiled's class), `size`, `points` for polygons and lines, and `properties`. Tile objects also get a `SpriteRenderer`.
-- **Prefabs for objects.** If the text property `prefab` of an object is the path of a prefab, the object becomes an instance of it. Other properties with the name of a property that a script on its root declares are set there.
-- **Properties** can be text, numbers, `true` and `false`, colours, files, and references to other objects. Lua reads them with `mapObject:get("name")`. A property that is a class is refused with a warning.
+- **Layers.** Each tile layer is a child with a `Tilemap`, in the order of the map, and each group is an object with its layers as children. Offsets, opacity, and visibility are kept. An `opacity` property is added to `Tilemap` for this. Layers of tiles and of objects get increasing values of `order`.
+- **Hidden layers.** What is hidden in Tiled is not drawn, but it is still solid, and scripts still find it. Many maps have such a layer only for collision.
+- **Place.** The bottom left corner of the map is at the origin of the prefab. Rows are flipped, because Tiled counts downwards. A pixel is one pixel of `pixelsPerUnit`. An infinite map has no corner, so its origin is that of Tiled, and does not move when the map grows.
+- **Tilesets.** Layers of tiles can only use tilesets whose tiles are as large as those of the map. All of these are in the combined tileset. A tile's class becomes its property `kind`. If an earlier import made a tileset from the same file, it is used and updated, wherever it is in the project, so several maps can share it.
+- **Collision.** The first shape in Tiled's collision editor becomes the tile's `collision`: a rectangle that covers the tile is `full`, and others must be convex with at most 8 points. The boolean property `solid` of a tile makes it `full` if it has no shape. The same property of a tile layer sets `solid` of its `Tilemap`, which does this for all of its tiles, so that the tileset and other maps that use it stay as they are. Layers without solid tiles get no collision.
+- **Objects.** Each object is a child with a `MapObject` component, which has `kind` (Tiled's class), `size`, `points` for polygons and lines, and `properties`. Tile objects also get a `SpriteRenderer`, and the class and the properties of their tile, unless they have their own. The object is in the middle of its area, and an ellipse counts as the rectangle around it. `closed` tells a polygon from a line. A map, a group, or a layer that has a class or properties gets a `MapObject` too.
+- **Prefabs for objects.** If the text property `prefab` of an object is the path of a prefab, the object becomes an instance of it. Other properties with the name of a property that a script on its root declares are set there, if the type fits. The rest is left out, with a warning. The instance gets the place and the rotation of the object, and not its size.
+- **Properties** can be text, numbers, `true` and `false`, colours, files, and references to other objects. Lua reads them with `mapObject:get("name")`. A property that is a class or a list is left out with a warning, and so is a file outside of the project.
 
-**Again.** Importing the same map again updates these files. File IDs are made from the IDs that Tiled gives to layers and objects, so changes to an instance in a scene, and references to its objects, are kept. Files that someone has changed since the last import are listed in a question before they are replaced. The whole import is one undo step.
+**Again.** Importing the same map again updates these files. File IDs are made from the IDs that Tiled gives to layers and objects, so changes to an instance in a scene, and references to its objects, are kept. Files that someone has changed since the last import, or that this map did not make, are listed in a question before they are replaced. Ends of lines do not count, because version control changes them. The whole import is one undo step.
 
-The map file is not needed by the game and is not an asset. The prefab's `.meta` file remembers where it was, relative to the project if possible, for **Import again** in the menu of the prefab.
+The map file is not needed by the game and is not an asset. The `.meta` file of everything that an import makes has an [`origin`](labrador.md#2-asset-identity): the file it was made of, relative to the project if possible, and a hash of what was written. The prefab uses it for **Import again** in the menu of the prefab.
 
 ## 6. Tests
 

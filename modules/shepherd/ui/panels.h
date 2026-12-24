@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <functional>
 #include <map>
 #include <memory>
@@ -22,6 +23,7 @@
 #include "mutt/shepherd/preferences.h"
 #include "imgui_internal.h"
 #include "mutt/shepherd/scene_queries.h"
+#include "mutt/shepherd/tiled_import.h"
 #include "property_controls.h"
 #include "session.h"
 #include "mutt/vizsla/actions.h"
@@ -69,6 +71,8 @@ public:
     // Both open a dialog for the selected files.
     void askToRename(Session& session);
     void askToDelete(Session& session);
+    // The answer of the system's dialog for a Tiled map.
+    void fileChosen(const newfoundland::FileChosenEvent& event);
 
 private:
     enum class Task { Folder, Scene, Script, Tileset, Clip, States, Rename };
@@ -93,6 +97,12 @@ private:
     void deleteDialog(Session& session);
     void usesDialog(Session& session);
     void userList(Session& session);
+    // Asks for a map, and for permission to replace files that someone has changed.
+    void mapDialog(Session& session);
+    void importMapAgain(Session& session, const std::string& prefab);
+    // Returns whether it is done. Otherwise the dialog shows why, or which files would be lost.
+    bool importMap(Session& session);
+    void finishMap(Session& session, const TiledPlan& plan);
 
     std::string folder_ = "res://";
     std::string lastFolder_;
@@ -114,6 +124,11 @@ private:
     std::string problem_;
     std::vector<std::string> users_;
     bool leaveUsers_ = false;
+
+    std::string map_;
+    std::string mapPrefab_;  // that is imported again. Empty for a new one
+    std::string mapFolder_;
+    std::optional<TiledPlan> mapPlan_;  // that waits for permission
 };
 
 // See docs/specs/shepherd.md §2.2.
@@ -358,6 +373,12 @@ private:
     void drawTile(Session& session, const TextureLookup& textures);
     void tileProperties(Session& session);
     void tilesetCombo(Session& session);
+    // Mirrors or turns the tiles that are painted.
+    struct Change;
+    static const std::array<Change, 3> changes;
+    void changeBlock(Session& session, const Change& change);
+    // Which part of a combined tileset the palette shows.
+    const dachshund::Tileset::Part& choosePart(const dachshund::Tileset& tileset);
     // Loads tileset_ again if it has changed. Returns nullptr if it cannot be shown.
     const dachshund::Tileset* load(Session& session);
     // All tiles as in the image. Returns the tile under the pointer, or -1.
@@ -373,6 +394,7 @@ private:
 
     std::string tileset_;
     std::string layerTileset_;
+    std::size_t part_ = 0;
     std::string search_;
     bool showTileset_ = false;
     labrador::AssetRef<dachshund::Tileset> loaded_;

@@ -1,6 +1,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <format>
 
 #include "headless_editor.h"
 #include "mutt/beagle/log.h"
@@ -50,6 +51,59 @@ struct AssetsUi : UiDriver {
 };
 
 }  // namespace
+
+TEST_CASE("a Tiled map is imported, changed, and imported again") {
+    AssetsUi ui;
+    const auto map = [](int tile) {
+        return std::format(R"({{"type": "map", "orientation": "orthogonal", "infinite": false, "width": 1, "height": 1,
+            "tilewidth": 32, "tileheight": 32, "layers": [{{"id": 1, "name": "Ground", "type": "tilelayer", "data": [{}]}},
+              {{"id": 2, "name": "Sky", "type": "imagelayer"}}],
+            "tilesets": [{{"firstgid": 1, "name": "Tiles", "image": "game/square.png", "imagewidth": 32, "imageheight": 32,
+              "columns": 1, "tilecount": 1, "tilewidth": 32, "tileheight": 32}}]}})", tile);
+    };
+    const auto save = [&](const std::string& text) {
+        REQUIRE(ui.files().writeAtomic(ui.path("cave.tmj"), std::string_view(text)).ok());
+    };
+    save(map(5));
+    ui.click("+", "Assets");
+    ui.click("Import Tiled map...");
+    ui.frames(2);
+    // This system has no dialog, so the path is typed.
+    ui.click("Choose...", "Import Tiled map");
+    ui.frames(2);
+    ui.fill("##map", ui.path("cave.tmj"), "Import Tiled map");
+    ui.click("Import", "Import Tiled map");
+    CHECK(ui.has("Import", "Import Tiled map"));  // because there is no tile 5
+    CHECK_FALSE(ui.exists("cave.prefab"));
+    save(map(1));
+    ui.click("Import", "Import Tiled map");
+    ui.frames(2);
+    CHECK_FALSE(ui.has("Import", "Import Tiled map"));
+    CHECK(ui.exists("cave.prefab"));
+    CHECK(ui.exists("Tiles.tileset"));
+    CHECK(ui.session().selectedAssets == Paths{"res://cave.prefab"});
+    REQUIRE(ui.editor().notices().list().size() == 1);
+    CHECK(ui.editor().notices().list().front().text.find("image layers") != std::string::npos);
+
+    const std::string imported = ui.read("cave.prefab");
+    save(map(0));
+    ui.rightClick("cave.prefab", "Files");
+    ui.click("Import again");
+    ui.frames(3);
+    CHECK(ui.read("cave.prefab") != imported);
+
+    // A file that someone changed is only replaced after a question.
+    ui.write("cave.prefab", imported + "\n");
+    ui.rightClick("cave.prefab", "Files");
+    ui.click("Import again");
+    ui.frames(3);
+    CHECK(ui.read("cave.prefab") == imported + "\n");
+    ui.click("Replace", "Import Tiled map");
+    ui.frames(3);
+    CHECK(ui.read("cave.prefab") != imported + "\n");
+    ui.key(ctrl | ImGuiKey_Z);
+    CHECK(ui.read("cave.prefab") == imported + "\n");
+}
 
 TEST_CASE("files are created, renamed, moved by dragging, and deleted in the Assets panel") {
     AssetsUi ui;
@@ -215,6 +269,22 @@ TEST_CASE("layers are added, renamed, and removed in the project settings") {
         ui.key(ctrl | ImGuiKey_Z);
     }
     CHECK(ui.section("rendering") == collie::Value(collie::Object()));
+    CHECK(ui.log().errorCount() == 0);
+}
+
+TEST_CASE("a drawing layer is sorted by height with a click") {
+    AssetsUi ui;
+    ui.openSettings("Rendering");
+    ui.click("Sort by height", "Page");
+    ui.frames(2);
+    CHECK(ui.section("rendering") == collie::parse(R"({"layers": [{"name": "default", "sort": "vertical"}]})").value());
+    ui.click("Add layer", "Page");
+    ui.frames(2);
+    CHECK(namedChoices(ui.session().engine(), "renderLayers") == Paths{"default", "layer"});
+    ui.key(ctrl | ImGuiKey_Z);
+    ui.click("Sort by height", "Page");
+    ui.frames(2);
+    CHECK(ui.section("rendering") == collie::parse(R"({"layers": ["default"]})").value());
     CHECK(ui.log().errorCount() == 0);
 }
 

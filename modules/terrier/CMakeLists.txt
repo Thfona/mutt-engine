@@ -15,7 +15,8 @@ mutt_add_tests(terrier
     tests/lua_reference_tests.cpp
     tests/manual_tests.cpp
     tests/script_api_tests.cpp
-    tests/sample_tests.cpp)
+    tests/sample_tests.cpp
+    tests/view_from_above_tests.cpp)
 target_compile_definitions(mutt_terrier_tests PRIVATE
   MUTT_SOURCE_FOLDER="${PROJECT_SOURCE_DIR}"
   MUTT_MANUAL_FOLDER="${PROJECT_SOURCE_DIR}/docs/manual"

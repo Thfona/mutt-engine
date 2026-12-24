@@ -533,12 +533,15 @@ void ScenePanel::drawPainting(Session& session, const TextureLookup& textures, I
         // What a click would paint. While the button is held, the map shows it already.
         const dachshund::Tileset* tileset = tilemap->tileset().get();
         if (!painting.stroke && tileset && area.count() <= 1024) {
-            const ImageFilter filter(list, tileset->texture());
             for (int row = 0; row < block.height; ++row) {
                 for (int column = 0; column < block.width; ++column) {
                     const dachshund::Cell target{area.low.x + column, area.low.y + row};
-                    if (const int tile = block.at(column, row); tile != dachshund::Tilemap::empty) {
-                        drawPart(list, textures, tileset->texture(), tileset->region(tile), onScreen({target, target}),
+                    const dachshund::PlacedTile& tile = block.at(column, row);
+                    if (const auto place = tileset->placeOf(tile.number)) {
+                        const auto& texture = tileset->parts()[place->part].tileset().texture();
+                        const ImageFilter filter(list, texture);
+                        drawPart(list, textures, texture, tileset->region(tile.number),
+                                 orientedCorners(onScreen({target, target}), tile.orientation),
                                  IM_COL32(255, 255, 255, 170));
                     }
                 }

@@ -124,8 +124,8 @@ private:
     std::unordered_set<Id64> touched_;
     // The cells that changed before their object was touched, by object and component.
     struct Cells {
-        int before;
-        int after;
+        dachshund::PlacedTile before;
+        dachshund::PlacedTile after;
     };
     std::map<std::pair<Id64, Id64>, std::map<dachshund::Cell, Cells>> tiles_;
     std::unordered_set<Id64> moved_;

@@ -475,6 +475,8 @@ void Editor::handleEvents() {
                 exportWindow_.folderChosen(*session_, *chosen);
             }
             start_.folderChosen(*chosen);
+        } else if (const auto* file = std::get_if<newfoundland::FileChosenEvent>(&event)) {
+            assetsPanel_.fileChosen(*file);
         } else if (const auto* dropped = std::get_if<newfoundland::FilesDroppedEvent>(&event); dropped && session_) {
             session_->later([this, paths = dropped->paths] {
                 assetsPanel_.import(*session_, paths);

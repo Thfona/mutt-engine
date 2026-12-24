@@ -114,8 +114,8 @@ TEST_CASE("the tutorial leads from an empty project to a character that runs and
     ui.frames(2);
     REQUIRE(ui.find("dog").hasComponent<boxer::CharacterController>());
     const auto body = [&] { return ui.find("dog").getComponent<boxer::CharacterController>(); };
-    ui.fillNumber("##X", 4, "0.7", "Inspector");
-    ui.fillNumber("##Y", 4, "1", "Inspector");
+    ui.fillNumber("##X", 5, "0.7", "Inspector");
+    ui.fillNumber("##Y", 5, "1", "Inspector");
     CHECK(body()->size() == Vec2(0.7f, 1.0f));
 
     // 6. Choose the keys

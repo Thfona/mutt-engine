@@ -18,17 +18,22 @@ enum class TileTool { Brush, Eraser, Rectangle, Fill, Pick };
 struct TileBlock {
     int width = 1;
     int height = 1;
-    std::vector<int> tiles = {0};
+    std::vector<dachshund::PlacedTile> tiles = {0};
 
     // Repeats itself in every direction.
-    int at(std::int64_t x, std::int64_t y) const;
+    const dachshund::PlacedTile& at(std::int64_t x, std::int64_t y) const;
+    void mirrorX();
+    void mirrorY();
+    // Counterclockwise.
+    void turn();
     // Whether there is anything to paint with.
     bool isEmpty() const;
     friend bool operator==(const TileBlock&, const TileBlock&) = default;
 };
 
-// Of the palette, where tiles are numbered from the top left. The corners can be given in any order.
-TileBlock blockOfPalette(int first, int last, int columns);
+// Of the palette, where tiles are numbered from the top left. The corners can be given in any order. The palette can be a
+// part of a tileset, whose numbers begin at `start`.
+TileBlock blockOfPalette(int first, int last, int columns, int start = 0);
 // Of the map.
 TileBlock blockOfMap(const dachshund::Tilemap& tilemap, const dachshund::CellArea& area);
 

@@ -36,17 +36,6 @@ const collie::TypeInfo* windowSettings() {
     return registry->findByName("WindowSettings");
 }
 
-std::vector<std::string> layersOf(const Object& section) {
-    std::vector<std::string> names;
-    const Value* layers = section.find("layers");
-    if (const Array* list = layers ? layers->asArray() : nullptr) {
-        for (const Value& layer : *list) {
-            names.push_back(layer.asString() ? *layer.asString() : std::string());
-        }
-    }
-    return names.empty() ? std::vector<std::string>{"default"} : names;
-}
-
 std::string freeName(const std::vector<std::string>& taken, const std::string& stem) {
     for (int number = 1;; ++number) {
         std::string name = number == 1 ? stem : std::format("{} {}", stem, number);
@@ -166,7 +155,7 @@ void ProjectSettingsWindow::projectPage(Session& session) {
 }
 
 bool ProjectSettingsWindow::layers(Session& session, Object& data, bool ordered, std::size_t most) {
-    const std::vector<std::string> names = layersOf(data);
+    const std::vector<std::string> names = layerNames(data);
     const float button = ImGui::GetFrameHeight();
     const float gap = ImGui::GetStyle().ItemInnerSpacing.x;
     bool edited = false;
@@ -182,12 +171,8 @@ bool ProjectSettingsWindow::layers(Session& session, Object& data, bool ordered,
             if (ImGui::BeginDragDropTarget()) {
                 if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("LAYER")) {
                     const std::size_t from = *static_cast<const std::size_t*>(payload->Data);
-                    std::vector<std::string> moved = names;
-                    if (from < moved.size()) {
-                        std::string layer = std::move(moved[from]);
-                        moved.erase(moved.begin() + static_cast<std::ptrdiff_t>(from));
-                        moved.insert(moved.begin() + static_cast<std::ptrdiff_t>(i), std::move(layer));
-                        data.set("layers", Array(moved.begin(), moved.end()));
+                    if (from < names.size()) {
+                        moveLayer(data, from, i);
                         edited = true;
                     }
                 }
@@ -200,6 +185,15 @@ bool ProjectSettingsWindow::layers(Session& session, Object& data, bool ordered,
             edited = session.notices().check(renameLayer(data, names[i], name)) || edited;
         }
         ImGui::SameLine(0.0f, gap);
+        if (ordered) {
+            bool vertical = isVerticalLayer(data, names[i]);
+            if (ImGui::Checkbox("Sort by height", &vertical)) {
+                setVerticalLayer(data, names[i], vertical);
+                edited = true;
+            }
+            ImGui::SetItemTooltip("Whatever is lower in the world is drawn on top, for games seen from above");
+            ImGui::SameLine(0.0f, gap);
+        }
         ImGui::BeginDisabled(names.size() == 1);
         if (ImGui::Button("x", {button, 0})) {
             edited = session.notices().check(removeLayer(data, names[i])) || edited;
@@ -213,7 +207,8 @@ bool ProjectSettingsWindow::layers(Session& session, Object& data, bool ordered,
     }
     ImGui::BeginDisabled(names.size() >= most);
     if (ImGui::Button("Add layer")) {
-        Array all(names.begin(), names.end());
+        const Value* layers = data.find("layers");
+        Array all = layers && layers->asArray() ? *layers->asArray() : Array(names.begin(), names.end());
         all.emplace_back(freeName(names, "layer"));
         data.set("layers", std::move(all));
         edited = true;
@@ -223,7 +218,7 @@ bool ProjectSettingsWindow::layers(Session& session, Object& data, bool ordered,
 }
 
 bool ProjectSettingsWindow::interactions(Object& data) {
-    const std::vector<std::string> names = layersOf(data);
+    const std::vector<std::string> names = layerNames(data);
     const int count = static_cast<int>(names.size());
     bool edited = false;
     ImGui::SeparatorText("Layers that interact");

@@ -256,6 +256,21 @@ ImageFilter::~ImageFilter() {
     }
 }
 
+std::array<ImVec2, 4> orientedCorners(const std::array<ImVec2, 4>& corners,
+                                      const dachshund::TileOrientation& orientation) {
+    std::array<ImVec2, 4> result = corners;
+    // A quarter turn counterclockwise moves the top left of the picture to the bottom left.
+    const auto turns = static_cast<std::size_t>(orientation.rotation / 90);
+    for (std::size_t i = 0; i < result.size(); ++i) {
+        result[i] = corners[(i + 4 - turns) % 4];
+    }
+    if (orientation.flipX) {
+        std::swap(result[0], result[1]);
+        std::swap(result[2], result[3]);
+    }
+    return result;
+}
+
 void drawPart(ImDrawList& list, const TextureLookup& textures, const labrador::AssetRef<dalmatian::Texture>& texture,
               const Rect& part, const std::array<ImVec2, 4>& corners, ImU32 tint) {
     if (!texture || !textures) {

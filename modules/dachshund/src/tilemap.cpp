@@ -9,6 +9,7 @@
 #include <set>
 #include <utility>
 
+#include "mutt/beagle/log.h"
 #include "mutt/corgi/game_object.h"
 #include "mutt/corgi/world.h"
 #include "mutt/dalmatian/rendering_service.h"
@@ -18,6 +19,50 @@ namespace mutt::dachshund {
 namespace {
 
 Error invalid(std::string text) { return Error(ErrorCode::InvalidData, std::move(text)); }
+
+// A tile and its orientation in one number, which is negative for an empty cell.
+constexpr int orientationShift = 24;
+static_assert(Tileset::mostTiles == 1 << orientationShift);
+constexpr int numberOf(std::int32_t code) { return code < 0 ? Tilemap::empty : code & (Tileset::mostTiles - 1); }
+// From 0 to 7: whether it is mirrored, and twice the number of quarter turns.
+constexpr std::size_t orientationOf(std::int32_t code) {
+    return code < 0 ? 0 : static_cast<std::size_t>(code >> orientationShift);
+}
+constexpr bool liesAcross(std::int32_t code) { return (orientationOf(code) & 2) != 0; }
+std::int32_t codeOf(const PlacedTile& tile) {
+    return tile.number < 0 ? Tilemap::empty
+                           : tile.number | ((tile.orientation.flipX ? 1 : 0) + tile.orientation.rotation / 90 * 2)
+                                               << orientationShift;
+}
+PlacedTile placedOf(std::int32_t code) {
+    const auto orientation = static_cast<int>(orientationOf(code));
+    return {numberOf(code), {(orientation & 1) != 0, orientation / 2 * 90}};
+}
+
+// The corners of a shape, in the same direction.
+std::vector<TilePoint> oriented(std::vector<TilePoint> points, std::size_t orientation) {
+    constexpr std::int64_t unit = TileShape::unit;
+    if ((orientation & 1) != 0) {
+        for (TilePoint& point : points) {
+            point.x = unit - point.x;
+        }
+        std::ranges::reverse(points);
+    }
+    for (std::size_t turn = 0; turn < orientation / 2; ++turn) {
+        for (TilePoint& point : points) {
+            point = {unit - point.y, point.x};
+        }
+    }
+    return points;
+}
+
+// Turns a sprite within its rectangle.
+void turn(dalmatian::SpriteInstance& sprite, std::size_t quarters) {
+    for (std::size_t i = 0; i < quarters; ++i) {
+        sprite.position += sprite.xAxis;
+        sprite.xAxis = std::exchange(sprite.yAxis, -sprite.xAxis);
+    }
+}
 
 std::optional<Cell> readChunkName(std::string_view name) {
     Cell cell;
@@ -58,13 +103,27 @@ Result<void> readTiles(std::string_view text, std::span<std::int32_t> tiles) {
             rest.remove_prefix(1);
             tile = readNumber(rest);
         }
-        if (!tile || !rest.empty() || *tile < Tilemap::empty || count < 1) {
-            return invalid(std::format("\"{}\" is not the number of a tile, or a group of them such as \"4x7\"", item));
+        TileOrientation orientation;
+        if (tile && *tile >= 0 && rest.starts_with('f')) {
+            orientation.flipX = true;
+            rest.remove_prefix(1);
+        }
+        if (tile && *tile >= 0 && rest.starts_with('r')) {
+            rest.remove_prefix(1);
+            orientation.rotation = readNumber(rest).value_or(0);
+            if (orientation.rotation != 90 && orientation.rotation != 180 && orientation.rotation != 270) {
+                tile.reset();
+            }
+        }
+        if (!tile || !rest.empty() || *tile < Tilemap::empty || *tile >= Tileset::mostTiles || count < 1) {
+            return invalid(std::format(
+                "\"{}\" is not the number of a tile, a turned one such as \"7fr90\", or a group of them such as \"4x7\"",
+                item));
         }
         if (static_cast<std::size_t>(count) > tiles.size() - filled) {
             return invalid(std::format("there are more than {} tiles", tiles.size()));
         }
-        std::ranges::fill(tiles.subspan(filled, static_cast<std::size_t>(count)), *tile);
+        std::ranges::fill(tiles.subspan(filled, static_cast<std::size_t>(count)), codeOf({*tile, orientation}));
         filled += static_cast<std::size_t>(count);
         text.remove_prefix(std::min(text.size(), item.size() + 1));
     }
@@ -111,8 +170,16 @@ Cell chunkOfGroup(std::uint64_t group) {
 
 struct Tilemap::Solid {
     Outlines outlines;
-    std::vector<std::optional<TileShape>> shapes;  // by tile number, for those that are solid
-    std::vector<bool> oneWay;                      // the same
+    // The first is the whole cell. Others are there in all eight orientations.
+    std::vector<TileShape> shapes;
+    bool all = false;  // whether tiles without a shape are solid
+    struct Place {
+        std::uint32_t first = 0;
+        bool isSolid = false;
+        bool turns = false;
+    };
+    std::vector<Place> places;  // of the shapes, by tile number
+    std::vector<bool> oneWay;   // by tile number
     struct Row {
         std::set<std::int32_t> columns;
         std::uint32_t version = 0;
@@ -120,17 +187,23 @@ struct Tilemap::Solid {
     std::map<std::int32_t, Row> oneWayRows;
     std::uint32_t version = 0;  // never repeats, also if a row comes back
 
-    const TileShape* shapeOf(int tile) const {
-        const auto index = static_cast<std::size_t>(tile);
-        return tile >= 0 && index < shapes.size() && shapes[index] ? &*shapes[index] : nullptr;
+    const TileShape* shapeOf(std::int32_t code) const {
+        const auto index = static_cast<std::size_t>(numberOf(code));
+        if (code < 0) {
+            return nullptr;
+        }
+        if (index >= places.size() || !places[index].isSolid) {
+            return all && !isOneWay(code) ? &shapes.front() : nullptr;
+        }
+        return &shapes[places[index].first + (places[index].turns ? orientationOf(code) : 0)];
     }
-    bool isOneWay(int tile) const {
-        const auto index = static_cast<std::size_t>(tile);
-        return tile >= 0 && index < oneWay.size() && oneWay[index];
+    bool isOneWay(std::int32_t code) const {
+        const auto index = static_cast<std::size_t>(numberOf(code));
+        return code >= 0 && index < oneWay.size() && oneWay[index];
     }
 };
 
-std::string writeTiles(std::span<const std::int32_t> tiles) {
+std::string writeTiles(std::span<const PlacedTile> tiles) {
     std::string text;
     for (std::size_t i = 0; i < tiles.size();) {
         std::size_t end = i + 1;
@@ -143,7 +216,13 @@ std::string writeTiles(std::span<const std::int32_t> tiles) {
         if (end - i > 1) {
             text += std::to_string(end - i) + 'x';
         }
-        text += std::to_string(tiles[i]);
+        text += std::to_string(tiles[i].number);
+        if (tiles[i].orientation.flipX) {
+            text += 'f';
+        }
+        if (tiles[i].orientation.rotation != 0) {
+            text += 'r' + std::to_string(tiles[i].orientation.rotation);
+        }
         i = end;
     }
     return text;
@@ -169,7 +248,7 @@ std::size_t Tilemap::indexIn(Cell cell) {
     return static_cast<std::size_t>((cell.y & (chunkSize - 1)) * chunkSize + (cell.x & (chunkSize - 1)));
 }
 
-int Tilemap::tileAt(Cell cell) const {
+std::int32_t Tilemap::codeAt(Cell cell) const {
     const auto it = chunks_.find(chunkOf(cell));
     return it == chunks_.end() ? empty : it->second.tiles[indexIn(cell)];
 }
@@ -184,46 +263,65 @@ void Tilemap::setTileset(labrador::AssetRef<Tileset> tileset) {
     tileset_ = std::move(tileset);
     usedVersion_ = tileset_.version();
     forgetSprites();
+    collisionChanged();
+}
+
+void Tilemap::collisionChanged() {
     solid_->outlines.clear();
     solid_->shapes.clear();
+    solid_->places.clear();
     solid_->oneWay.clear();
     solid_->oneWayRows.clear();
     ++solid_->version;
+    solid_->all = isSolid_ && tileset_;
+    constexpr std::int64_t unit = TileShape::unit;
+    solid_->shapes.emplace_back(std::vector<TilePoint>{{0, 0}, {unit, 0}, {unit, unit}, {0, unit}});
     if (tileset_) {
         const auto [width, height] = tileset_->tileSize();
-        for (const auto& [number, tile] : tileset_->tiles()) {
-            const auto index = static_cast<std::size_t>(number);
-            if (tile.oneWay) {
-                solid_->oneWay.resize(std::max(solid_->oneWay.size(), index + 1));
-                solid_->oneWay[index] = true;
-                continue;
+        for (const Tileset::Part& part : tileset_->parts()) {
+            for (const auto& [number, tile] : part.tileset().tiles()) {
+                const std::int64_t global = std::int64_t{part.first} + number;
+                if (global >= part.end) {
+                    break;
+                }
+                const auto index = static_cast<std::size_t>(global);
+                if (tile.oneWay) {
+                    solid_->oneWay.resize(std::max(solid_->oneWay.size(), index + 1));
+                    solid_->oneWay[index] = true;
+                    continue;
+                }
+                if (tile.collision == Tile::Collision::None) {
+                    continue;
+                }
+                solid_->places.resize(std::max(solid_->places.size(), index + 1));
+                if (tile.collision == Tile::Collision::Full) {
+                    solid_->places[index] = {0, true, false};
+                    continue;
+                }
+                solid_->places[index] = {static_cast<std::uint32_t>(solid_->shapes.size()), true, true};
+                float area = 0.0f;
+                std::vector<TilePoint> points;
+                for (std::size_t i = 0; i < tile.polygon.size(); ++i) {
+                    const Vec2 point = tile.polygon[i];
+                    area += cross(point, tile.polygon[(i + 1) % tile.polygon.size()]);
+                    points.push_back({std::llround(static_cast<double>(point.x) / width * unit),
+                                      std::llround(static_cast<double>(point.y) / height * unit)});
+                }
+                if (area < 0.0f) {
+                    std::ranges::reverse(points);
+                }
+                for (std::size_t orientation = 0; orientation < 8; ++orientation) {
+                    solid_->shapes.emplace_back(oriented(points, orientation));
+                }
             }
-            std::vector<Vec2> polygon = tile.polygon;
-            if (tile.collision == Tile::Collision::Full) {
-                const Vec2 size{static_cast<float>(width), static_cast<float>(height)};
-                polygon = {{0, 0}, {size.x, 0}, size, {0, size.y}};
-            }
-            if (tile.collision == Tile::Collision::None) {
-                continue;
-            }
-            float area = 0.0f;
-            std::vector<TilePoint> points;
-            for (std::size_t i = 0; i < polygon.size(); ++i) {
-                area += cross(polygon[i], polygon[(i + 1) % polygon.size()]);
-                points.push_back({std::llround(static_cast<double>(polygon[i].x) / width * TileShape::unit),
-                                  std::llround(static_cast<double>(polygon[i].y) / height * TileShape::unit)});
-            }
-            if (area < 0.0f) {
-                std::ranges::reverse(points);
-            }
-            solid_->shapes.resize(std::max(solid_->shapes.size(), index + 1));
-            solid_->shapes[index].emplace(points);
         }
+        bool isStretched = false;
         for (const auto& [position, chunk] : chunks_) {
             bool hasSolid = false;
             for (int i = 0; i < chunkSize * chunkSize; ++i) {
-                const int tile = chunk.tiles[static_cast<std::size_t>(i)];
+                const std::int32_t tile = chunk.tiles[static_cast<std::size_t>(i)];
                 hasSolid = hasSolid || solid_->shapeOf(tile);
+                isStretched = isStretched || (width != height && liesAcross(tile));
                 if (solid_->isOneWay(tile)) {
                     Solid::Row& row = solid_->oneWayRows[position.y * chunkSize + i / chunkSize];
                     row.columns.insert(position.x * chunkSize + i % chunkSize);
@@ -233,6 +331,10 @@ void Tilemap::setTileset(labrador::AssetRef<Tileset> tileset) {
             if (hasSolid) {
                 solid_->outlines.touchChunk(position);
             }
+        }
+        if (isStretched) {
+            MUTT_LOG_ERROR("dachshund", "a tilemap has tiles of {} that are turned by 90 or 270 degrees, which only looks "
+                                        "right if tiles are square", tileset_.path());
         }
     }
     shapesChanged();
@@ -263,8 +365,10 @@ std::shared_ptr<const collie::Value> Tilemap::cells() const {
         return nullptr;
     }
     collie::Object object;
+    std::vector<PlacedTile> tiles(chunkSize * chunkSize);
     for (const auto& [position, chunk] : chunks_) {
-        object.set(std::format("{},{}", position.x, position.y), writeTiles(chunk.tiles));
+        std::ranges::transform(chunk.tiles, tiles.begin(), placedOf);
+        object.set(std::format("{},{}", position.x, position.y), writeTiles(tiles));
     }
     return std::make_shared<const collie::Value>(std::move(object));
 }
@@ -300,23 +404,43 @@ Result<void> Tilemap::setCells(std::shared_ptr<const collie::Value> cells) {
     return {};
 }
 
-int Tilemap::getTile(int x, int y) const { return tileAt({x, y}); }
+int Tilemap::getTile(int x, int y) const { return numberOf(codeAt({x, y})); }
 
-Result<void> Tilemap::checkTile(int tile) const {
+PlacedTile Tilemap::placedTile(Cell cell) const { return placedOf(codeAt(cell)); }
+
+std::optional<TileOrientation> Tilemap::getTileOrientation(int x, int y) const {
+    const PlacedTile tile = placedTile({x, y});
+    return tile.number == empty ? std::nullopt : std::optional(tile.orientation);
+}
+
+Result<void> Tilemap::checkTile(const PlacedTile& tile) const {
+    const auto [number, orientation] = tile;
+    const int rotation = orientation.rotation;
+    if (rotation != 0 && rotation != 90 && rotation != 180 && rotation != 270) {
+        return Error(ErrorCode::InvalidArgument, std::format("the rotation of a tile must be 0, 90, 180, or 270, not {}", rotation));
+    }
+    if (number == empty) {
+        return {};
+    }
     const auto count = tileset_ ? tileset_->tileCount() : std::nullopt;
-    if (tile < empty || (count && tile >= *count)) {
+    if (number < empty || number >= Tileset::mostTiles || (count && !tileset_->contains(number))) {
+        if (count && number >= 0 && number < *count) {
+            return Error(ErrorCode::InvalidArgument, std::format("there is no tile {} in the tileset", number));
+        }
         return Error(ErrorCode::InvalidArgument,
-                     count ? std::format("there is no tile {}. The tileset has {} tiles, and {} is an empty cell", tile,
+                     count ? std::format("there is no tile {}. The tileset has {} tiles, and {} is an empty cell", number,
                                          *count, empty)
-                           : std::format("{} is not the number of a tile", tile));
+                           : std::format("{} is not the number of a tile", number));
+    }
+    if (rotation % 180 != 0 && tileset_ && tileset_->tileSize().width != tileset_->tileSize().height) {
+        return Error(ErrorCode::InvalidArgument, "only square tiles can be turned by 90 or 270 degrees");
     }
     return {};
 }
 
-Result<void> Tilemap::setTile(int x, int y, int tile) {
-    MUTT_TRY(checkTile(tile));
-    replace({x, y}, tile);
-    return {};
+Result<void> Tilemap::setTile(int x, int y, int tile, const std::optional<TileOrientation>& orientation) {
+    const CellTile cell{{x, y}, {tile, orientation.value_or(TileOrientation())}};
+    return setTiles({&cell, 1});
 }
 
 Result<void> Tilemap::setTiles(std::span<const CellTile> cells) {
@@ -329,30 +453,30 @@ Result<void> Tilemap::setTiles(std::span<const CellTile> cells) {
 
 void Tilemap::restoreTiles(std::span<const CellTile> cells) {
     for (const CellTile& cell : cells) {
-        replace(cell.cell, cell.tile);
+        replace(cell.cell, codeOf(cell.tile));
     }
 }
 
 // Outlines are only marked here, and calculated once when the simulation or the editor asks for them.
-void Tilemap::replace(Cell cell, int tile) {
+void Tilemap::replace(Cell cell, std::int32_t code) {
     auto it = chunks_.find(chunkOf(cell));
     if (it == chunks_.end()) {
-        if (tile == empty) {
+        if (code == empty) {
             return;
         }
         it = chunks_.try_emplace(chunkOf(cell)).first;
     }
     Chunk& chunk = it->second;
     std::int32_t& current = chunk.tiles[indexIn(cell)];
-    if (current == tile) {
+    if (current == code) {
         return;
     }
     const TileShape* before = solid_->shapeOf(current);
-    const TileShape* after = solid_->shapeOf(tile);
+    const TileShape* after = solid_->shapeOf(code);
     const bool wasOneWay = solid_->isOneWay(current);
-    const bool isOneWay = solid_->isOneWay(tile);
-    chunk.used += (tile != empty ? 1 : 0) - (current != empty ? 1 : 0);
-    current = tile;
+    const bool isOneWay = solid_->isOneWay(code);
+    chunk.used += (code != empty ? 1 : 0) - (current != empty ? 1 : 0);
+    current = code;
     chunk.drawn = false;
     if (chunk.used == 0) {
         chunks_.erase(it);
@@ -393,6 +517,20 @@ void Tilemap::setOpacity(float opacity) {
     }
 }
 
+void Tilemap::setDimming(float dimming) {
+    if (dimming != dimming_) {
+        dimming_ = dimming;
+        forgetSprites();
+    }
+}
+
+void Tilemap::setSolid(bool solid) {
+    if (solid != isSolid_) {
+        isSolid_ = solid;
+        collisionChanged();
+    }
+}
+
 std::tuple<int, int> Tilemap::worldToCell(Vec2 position) const {
     const auto inverse = transform().worldMatrix().inverse();
     if (!inverse) {
@@ -420,7 +558,7 @@ Vec2 Tilemap::usedCellSize() const {
 }
 
 const Tilemap::Solid& Tilemap::solid() const {
-    solid_->outlines.update([this](Cell cell) { return solid_->shapeOf(tileAt(cell)); }, world().assets().jobs());
+    solid_->outlines.update([this](Cell cell) { return solid_->shapeOf(codeAt(cell)); }, world().assets().jobs());
     return *solid_;
 }
 
@@ -495,7 +633,7 @@ std::vector<boxer::ColliderShape> Tilemap::shapes() const {
 }
 
 collie::Var Tilemap::getTileProperty(int x, int y, const std::string& name) const {
-    const int tile = tileAt({x, y});
+    const int tile = getTile(x, y);
     if (tile == empty || !tileset_) {
         return {};
     }
@@ -512,10 +650,13 @@ std::vector<Cell> Tilemap::findTiles(const std::string& name, const collie::Var&
     const std::int64_t* whole = std::get_if<std::int64_t>(&value.data);
     const collie::Var searched = whole ? collie::Var(static_cast<double>(*whole)) : value;
     std::set<int> wanted;
-    for (const auto& [number, tile] : tileset_->tiles()) {
-        const auto it = tile.properties.find(name);
-        if (it != tile.properties.end() && propertyValue(it->second) == searched) {
-            wanted.insert(number);
+    for (const Tileset::Part& part : tileset_->parts()) {
+        for (const auto& [number, tile] : part.tileset().tiles()) {
+            const auto it = tile.properties.find(name);
+            const std::int64_t global = std::int64_t{part.first} + number;
+            if (global < part.end && it != tile.properties.end() && propertyValue(it->second) == searched) {
+                wanted.insert(static_cast<int>(global));
+            }
         }
     }
     if (wanted.empty()) {
@@ -523,7 +664,7 @@ std::vector<Cell> Tilemap::findTiles(const std::string& name, const collie::Var&
     }
     for (const auto& [position, chunk] : chunks_) {
         for (int i = 0; i < chunkSize * chunkSize; ++i) {
-            if (wanted.contains(chunk.tiles[static_cast<std::size_t>(i)])) {
+            if (wanted.contains(numberOf(chunk.tiles[static_cast<std::size_t>(i)]))) {
                 cells.push_back({position.x * chunkSize + i % chunkSize, position.y * chunkSize + i / chunkSize});
             }
         }
@@ -533,34 +674,58 @@ std::vector<Cell> Tilemap::findTiles(const std::string& name, const collie::Var&
 }
 
 void Tilemap::rebuildSprites(Cell position, const Chunk& chunk, const Affine2& matrix, Vec2 cellSize) const {
-    const Tileset& tileset = *tileset_;
-    const dalmatian::Texture& image = *tileset.texture();
-    chunk.sprites.clear();
+    chunk.batches.clear();
+    std::vector<std::size_t> batchOf(tileset_->parts().size(), std::size_t{0});  // 0 for none, or one more than its place
     for (int row = 0; row < chunkSize; ++row) {
-        chunk.rows[static_cast<std::size_t>(row)] = static_cast<std::uint32_t>(chunk.sprites.size());
+        for (Batch& batch : chunk.batches) {
+            batch.rows[static_cast<std::size_t>(row)] = static_cast<std::uint32_t>(batch.sprites.size());
+        }
         for (int column = 0; column < chunkSize; ++column) {
-            const int tile = chunk.tiles[static_cast<std::size_t>(row * chunkSize + column)];
-            const Rect region = tile == empty ? Rect{} : tileset.region(tile);
-            if (region.width <= 0) {
+            const std::int32_t code = chunk.tiles[static_cast<std::size_t>(row * chunkSize + column)];
+            const auto place = code < 0 ? std::nullopt : tileset_->placeOf(numberOf(code));
+            if (!place) {
                 continue;
+            }
+            const Tileset& tileset = tileset_->parts()[place->part].tileset();
+            const Rect region = tileset.region(place->number);
+            if (region.width <= 0 || !tileset.texture()) {
+                continue;
+            }
+            std::size_t& known = batchOf[place->part];
+            if (known == 0) {
+                chunk.batches.push_back({.part = place->part, .place = tileset.texture()->place()});
+                known = chunk.batches.size();
             }
             const Rect local{static_cast<float>(position.x * chunkSize + column) * cellSize.x,
                              static_cast<float>(position.y * chunkSize + row) * cellSize.y, cellSize.x, cellSize.y};
-            chunk.sprites.push_back(dalmatian::makeSprite(matrix, local, region, image, {1.0f, 1.0f, 1.0f, opacity_}));
+            const std::size_t orientation = orientationOf(code);
+            auto& sprites = chunk.batches[known - 1].sprites;
+            sprites.push_back(dalmatian::makeSprite(matrix, local, region, *tileset.texture(),
+                                                    {1.0f, 1.0f, 1.0f, opacity_ * dimming_}, (orientation & 1) != 0));
+            turn(sprites.back(), orientation / 2);
         }
     }
-    chunk.rows[chunkSize] = static_cast<std::uint32_t>(chunk.sprites.size());
+    for (Batch& batch : chunk.batches) {
+        batch.rows[chunkSize] = static_cast<std::uint32_t>(batch.sprites.size());
+    }
     chunk.matrix = matrix;
     chunk.cellSize = cellSize;
-    chunk.place = image.place();
     chunk.drawn = true;
 }
 
-void Tilemap::draw(const Affine2& matrix, const Rect& visible, int layer, dalmatian::RenderList& list) const {
-    if (!tileset_ || !tileset_->texture() || opacity_ <= 0.0f) {
+// Whether every image is still at the same place on the GPU.
+bool Tilemap::isUpToDate(const Chunk& chunk) const {
+    return chunk.drawn && std::ranges::all_of(chunk.batches, [&](const Batch& batch) {
+               const auto& texture = tileset_->parts()[batch.part].tileset().texture();
+               return texture && batch.place == texture->place();
+           });
+}
+
+void Tilemap::draw(const Affine2& matrix, const Rect& visible, const dalmatian::SortKey& key,
+                   dalmatian::RenderList& list) const {
+    if (!tileset_ || opacity_ * dimming_ <= 0.0f) {
         return;
     }
-    const dalmatian::Texture& texture = *tileset_->texture();
     const Vec2 size = usedCellSize();
     const Vec2 area = size * static_cast<float>(chunkSize);
     for (const auto& [position, chunk] : chunks_) {
@@ -569,10 +734,24 @@ void Tilemap::draw(const Affine2& matrix, const Rect& visible, int layer, dalmat
         if (!visible.overlaps(matrix.transformBounds(local))) {
             continue;
         }
-        if (!chunk.drawn || chunk.matrix != matrix || chunk.cellSize != size || chunk.place != texture.place()) {
+        if (!isUpToDate(chunk) || chunk.matrix != matrix || chunk.cellSize != size) {
             rebuildSprites(position, chunk, matrix, size);
         }
-        list.add({layer, order_, creationIndex()}, dalmatian::Material::of(texture), chunk.sprites);
+        for (const Batch& batch : chunk.batches) {
+            const auto material = dalmatian::Material::of(*tileset_->parts()[batch.part].tileset().texture());
+            if (key.item != creationIndex()) {
+                list.add(key, material, batch.sprites);
+                continue;
+            }
+            for (int row = 0; row < chunkSize; ++row) {
+                const auto index = static_cast<std::size_t>(row);
+                dalmatian::SortKey rowKey = key;
+                const float bottom = static_cast<float>(position.y * chunkSize + row) * size.y;
+                rowKey.depth = dalmatian::depthAt(matrix.transformPoint(sortOffset_ + Vec2{0, bottom}));
+                list.add(rowKey, material,
+                         std::span(batch.sprites).subspan(batch.rows[index], batch.rows[index + 1] - batch.rows[index]));
+            }
+        }
     }
 }
 

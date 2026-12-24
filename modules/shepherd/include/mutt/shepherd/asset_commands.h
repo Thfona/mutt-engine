@@ -50,6 +50,8 @@ Result<void> deleteAssets(Document& document, std::span<const std::string> paths
 // Deletes what has been in the trash for more than 30 days. The time is in seconds since 1970.
 void emptyTrash(const newfoundland::FileSystem& files, const std::string& projectFolder, std::int64_t now);
 
+// A new name for a folder in the trash. It says when it was made.
+std::string newTrashName();
 // Writes a new file into the trash, and returns the command that moves it to its place. Refused if there is something.
 Result<Command> stageFile(const Document& document, const std::string& path, std::string_view text);
 
