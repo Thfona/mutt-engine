@@ -51,6 +51,9 @@ public:
     void setLayer(std::string layer) { layer_.set(std::move(layer)); }
     int order() const { return order_; }
     void setOrder(int order) { order_ = order; }
+    // From the position of the object to its foot, for layers that are sorted by height. In the space of the object.
+    Vec2 sortOffset() const { return sortOffset_; }
+    void setSortOffset(Vec2 offset) { sortOffset_ = offset; }
 
     const LayerName& layerName() const { return layer_; }
     // The region in use. Empty size without a sprite.
@@ -70,6 +73,7 @@ private:
     Vec2 pivot_{0.5f, 0.5f};
     LayerName layer_;
     int order_ = 0;
+    Vec2 sortOffset_;
 };
 
 }  // namespace mutt::dalmatian

@@ -19,8 +19,11 @@ public:
     void collect(corgi::World& world, const dalmatian::CollectContext& context, dalmatian::RenderList& list) override {
         world.each<Tilemap>([&](Tilemap& tilemap) {
             tilemap.updateTileset();
-            tilemap.draw(tilemap.transform().renderMatrix(context.alpha), context.visible,
-                         service_.layerIndex(tilemap.renderLayerName(), tilemap), list);
+            const Affine2 matrix = tilemap.transform().renderMatrix(context.alpha);
+            tilemap.draw(matrix, context.visible,
+                         service_.sortKey(tilemap.renderLayerName(), tilemap, tilemap.order(),
+                                          matrix.transformPoint(tilemap.sortOffset()), context.alpha),
+                         list);
         });
     }
 
@@ -119,6 +122,8 @@ void DachshundModule::registerTypes(collie::TypeRegistry& registry) {
                   Attr::tooltip("A render layer"), Attr::choices("renderLayers"))
         .property("order", &Tilemap::order, &Tilemap::setOrder,
                   Attr::tooltip("Higher values are drawn on top within a layer"))
+        .property("sortOffset", &Tilemap::sortOffset, &Tilemap::setSortOffset,
+                  Attr::tooltip("From the bottom of each row to its foot, in a layer that is sorted by height"))
         .property("cells", &Tilemap::cells, &Tilemap::setCells)
         .method("getTile", &Tilemap::getTile, {"x", "y"}, "The number of the tile in a cell, or -1 if it is empty.")
         .method("setTile", &Tilemap::setTile, {"x", "y", "tile"},

@@ -386,6 +386,15 @@ Lets physics move an object, or lets an object push others.
 | `component:applyTorque(torque: number)` | nothing | Turns the body for one fixed step. |
 | `component:applyAngularImpulse(impulse: number)` | nothing | Changes the angular velocity at once. |
 
+### SortGroup
+
+Sorts everything that this object and the objects below draw as one figure, in a layer that is sorted by height.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `order` | integer | Higher values are drawn on top within a layer |
+| `sortOffset` | Vec2 | From the position to the foot, in a layer that is sorted by height |
+
 ### SpriteRenderer
 
 Draws an image.
@@ -400,6 +409,7 @@ Draws an image.
 | `pivot` | Vec2 | The point at the position of the object. [0, 0] is the bottom left |
 | `layer` | string | A render layer |
 | `order` | integer | Higher values are drawn on top within a layer |
+| `sortOffset` | Vec2 | From the position to the foot, in a layer that is sorted by height |
 
 ### TextRenderer
 
@@ -416,6 +426,7 @@ Draws text in the world.
 | `pivot` | Vec2 | The point at the position of the object. [0, 0] is the bottom left |
 | `layer` | string | A render layer |
 | `order` | integer | Higher values are drawn on top within a layer |
+| `sortOffset` | Vec2 | From the position to the foot, in a layer that is sorted by height |
 
 ### Tilemap
 
@@ -429,6 +440,7 @@ It is also a Collider, and has everything listed there.
 | `cellSize` | Vec2 or nil | World units per tile. The size of the tile in pixels decides if empty |
 | `renderLayer` | string | A render layer |
 | `order` | integer | Higher values are drawn on top within a layer |
+| `sortOffset` | Vec2 | From the bottom of each row to its foot, in a layer that is sorted by height |
 
 | Function | Returns | Meaning |
 |---|---|---|

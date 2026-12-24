@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <compare>
 #include <cstdint>
 #include <span>
@@ -13,10 +14,18 @@
 
 namespace mutt::dalmatian {
 
+// The depth of a point in a layer that is sorted by height. Every item needs one that can be compared.
+inline float depthAt(Vec2 point) { return std::isnan(point.y) ? 0.0f : -point.y; }
+
 // The only place where drawing order is decided. Lower keys are drawn first.
 struct SortKey {
     int layer = 0;
     int order = 0;
+    // Only in a layer that is sorted by height. What is lower in the world has a higher depth.
+    float depth = 0.0f;
+    // The creation index of what is sorted as one item: a SortGroup, or the component itself. 0 in other layers.
+    std::uint64_t item = 0;
+    int orderInItem = 0;
     // The creation index of the component. It keeps the order of equal items stable.
     std::uint64_t creation = 0;
     friend auto operator<=>(const SortKey&, const SortKey&) = default;

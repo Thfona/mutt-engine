@@ -556,7 +556,8 @@ void Tilemap::rebuildSprites(Cell position, const Chunk& chunk, const Affine2& m
     chunk.drawn = true;
 }
 
-void Tilemap::draw(const Affine2& matrix, const Rect& visible, int layer, dalmatian::RenderList& list) const {
+void Tilemap::draw(const Affine2& matrix, const Rect& visible, const dalmatian::SortKey& key,
+                   dalmatian::RenderList& list) const {
     if (!tileset_ || !tileset_->texture() || opacity_ <= 0.0f) {
         return;
     }
@@ -572,7 +573,18 @@ void Tilemap::draw(const Affine2& matrix, const Rect& visible, int layer, dalmat
         if (!chunk.drawn || chunk.matrix != matrix || chunk.cellSize != size || chunk.place != texture.place()) {
             rebuildSprites(position, chunk, matrix, size);
         }
-        list.add({layer, order_, creationIndex()}, dalmatian::Material::of(texture), chunk.sprites);
+        if (key.item != creationIndex()) {
+            list.add(key, dalmatian::Material::of(texture), chunk.sprites);
+            continue;
+        }
+        for (int row = 0; row < chunkSize; ++row) {
+            const auto index = static_cast<std::size_t>(row);
+            dalmatian::SortKey rowKey = key;
+            const float bottom = static_cast<float>(position.y * chunkSize + row) * size.y;
+            rowKey.depth = dalmatian::depthAt(matrix.transformPoint(sortOffset_ + Vec2{0, bottom}));
+            list.add(rowKey, dalmatian::Material::of(texture),
+                     std::span(chunk.sprites).subspan(chunk.rows[index], chunk.rows[index + 1] - chunk.rows[index]));
+        }
     }
 }
 

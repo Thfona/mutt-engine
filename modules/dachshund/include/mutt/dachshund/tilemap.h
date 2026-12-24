@@ -72,6 +72,9 @@ public:
     void setRenderLayer(std::string layer) { renderLayer_.set(std::move(layer)); }
     int order() const { return order_; }
     void setOrder(int order) { order_ = order; }
+    // From the bottom of each row to its foot, for layers that are sorted by height. In the space of the object.
+    Vec2 sortOffset() const { return sortOffset_; }
+    void setSortOffset(Vec2 offset) { sortOffset_ = offset; }
 
     // The cells as they are written in a file.
     std::shared_ptr<const collie::Value> cells() const;
@@ -99,7 +102,10 @@ public:
     std::vector<boxer::ColliderShape> shapesIn(std::uint64_t group) const override;
 
     // Adds the chunks inside the visible area of the world.
-    void draw(const Affine2& matrix, const Rect& visible, int layer, dalmatian::RenderList& list) const;
+    // The key is that of the object. In a layer that is sorted by height, each row is an item of its own, unless the
+    // tilemap belongs to a group.
+    void draw(const Affine2& matrix, const Rect& visible, const dalmatian::SortKey& key,
+              dalmatian::RenderList& list) const;
     const dalmatian::LayerName& renderLayerName() const { return renderLayer_; }
 
     // For the editor, which dims or hides the other layers while one is painted. 0 hides the tiles. Never saved.
@@ -133,6 +139,7 @@ private:
     std::optional<Vec2> cellSize_;
     dalmatian::LayerName renderLayer_;
     int order_ = 0;
+    Vec2 sortOffset_;
     float opacity_ = 1.0f;
     std::map<Cell, Chunk> chunks_;
     // What is solid. Brought up to date when the simulation asks for the shapes.

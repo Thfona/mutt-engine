@@ -218,6 +218,22 @@ TEST_CASE("layers are added, renamed, and removed in the project settings") {
     CHECK(ui.log().errorCount() == 0);
 }
 
+TEST_CASE("a drawing layer is sorted by height with a click") {
+    AssetsUi ui;
+    ui.openSettings("Rendering");
+    ui.click("Sort by height", "Page");
+    ui.frames(2);
+    CHECK(ui.section("rendering") == collie::parse(R"({"layers": [{"name": "default", "sort": "vertical"}]})").value());
+    ui.click("Add layer", "Page");
+    ui.frames(2);
+    CHECK(namedChoices(ui.session().engine(), "renderLayers") == Paths{"default", "layer"});
+    ui.key(ctrl | ImGuiKey_Z);
+    ui.click("Sort by height", "Page");
+    ui.frames(2);
+    CHECK(ui.section("rendering") == collie::parse(R"({"layers": ["default"]})").value());
+    CHECK(ui.log().errorCount() == 0);
+}
+
 TEST_CASE("collision layers are switched off for each other in a grid") {
     AssetsUi ui;
     ui.openSettings("Physics");

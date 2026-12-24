@@ -32,6 +32,14 @@ return Hurt
 
 For pixel art, choose **nearest** as the filter in the import settings of an image, so that it stays sharp.
 
+## A view from above
+
+In a game that is seen from above, whatever is lower on the screen is nearer. Turn on **Sort by height** for a layer in the project settings, on the page **Rendering**. In this layer, `order` still comes first, and then the height decides.
+
+- A tall sprite is sorted by its position, which is often its middle. Set **Sort Offset** so that it leads from there to the foot, such as `(0, -1)` for a tree that is two units high.
+- A figure made of several sprites needs a **Sort Group** on the object around them. Otherwise, somebody could step between a head and its hat.
+- Each row of a tilemap is sorted on its own, so characters walk between trees that are made of tiles.
+
 ## Cameras
 
 A scene needs an object with a **Camera**. `height` is how much of the world it shows from bottom to top.

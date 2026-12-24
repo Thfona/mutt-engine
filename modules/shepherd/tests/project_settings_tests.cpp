@@ -88,6 +88,24 @@ TEST_CASE("renaming and removing layers updates what refers to them") {
     CHECK_FALSE(removeLayer(section, "b").ok());
 }
 
+TEST_CASE("a layer that is sorted by height stays so when it is renamed or moved") {
+    auto section = data(R"({"layers": ["ground", "world"]})");
+    setVerticalLayer(section, "world", true);
+    CHECK(section == data(R"({"layers": ["ground", {"name": "world", "sort": "vertical"}]})"));
+    CHECK(isVerticalLayer(section, "world"));
+    CHECK_FALSE(isVerticalLayer(section, "ground"));
+    REQUIRE(renameLayer(section, "world", "town").ok());
+    CHECK_FALSE(renameLayer(section, "ground", "town").ok());
+    moveLayer(section, 1, 0);
+    CHECK(layerNames(section) == std::vector<std::string>{"town", "ground"});
+    CHECK(isVerticalLayer(section, "town"));
+    setVerticalLayer(section, "town", false);
+    CHECK(section == data(R"({"layers": ["town", "ground"], "aliases": {"world": "town"}})"));
+    setVerticalLayer(section, "town", true);
+    REQUIRE(removeLayer(section, "town").ok());
+    CHECK(section == data(R"({"layers": ["ground"]})"));
+}
+
 TEST_CASE("pairs of layers are switched on and off in either order") {
     auto section = data(R"({"layers": ["a", "b"]})");
     CHECK(layersInteract(section, "a", "b"));

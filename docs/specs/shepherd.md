@@ -62,7 +62,7 @@ One window has a page for each section of `project.mutt`:
 |---|---|
 | Project | Name and first scene |
 | Window, Time | Ordinary property controls |
-| Rendering | Drawing layers, reordered by dragging |
+| Rendering | Drawing layers, reordered by dragging, and from M3 which of them are [sorted by height](dalmatian.md#77-m3-vertical-sorting) |
 | Resolution | The [reference size](dalmatian.md#75-m2-game-resolution) and mode, which can be switched off (M2) |
 | Physics | Gravity, collision layers, and a grid showing which layers interact |
 | Input | Actions and bindings. **Press a key** records the next key, mouse button, or gamepad input |

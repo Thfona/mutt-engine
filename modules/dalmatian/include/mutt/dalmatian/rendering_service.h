@@ -22,6 +22,9 @@ namespace mutt::dalmatian {
 struct RenderingSettings {
     float pixelsPerUnit = 32.0f;
     std::vector<std::string> layers{"default"};
+    // The layers in which whatever is lower in the world is drawn on top. In the file, they are entries of "layers" such
+    // as {"name": "world", "sort": "vertical"}.
+    std::vector<std::string> verticalLayers{};
     std::optional<Resolution> resolution{};
     // For text without a font. Without one, it is the engine's own.
     labrador::AssetRef<Font> defaultFont{};
@@ -61,6 +64,9 @@ public:
     void setSettings(const RenderingSettings& settings);
     // The place of a layer in the drawing order. An unknown name is reported once and becomes "default".
     int layerIndex(const LayerName& layer, const corgi::Component& user) const;
+    // The place of a component in the drawing order. In a layer that is sorted by height, the point decides, or the group
+    // that the component belongs to.
+    SortKey sortKey(const LayerName& layer, const corgi::Component& user, int order, Vec2 point, float alpha) const;
     void addSource(std::unique_ptr<RenderSource> source) { sources_.push_back(std::move(source)); }
     Renderer2D& renderer() const { return renderer_; }
     TextFonts& fonts() const { return fonts_; }
@@ -97,6 +103,7 @@ public:
 
 private:
     void collect(const CollectContext& context);
+    void findVerticalLayers();
     Result<void> drawLabels(const View& view, const RenderTarget& target);
     Result<void> drawWorld(float alpha);
     // Chooses where the picture is drawn, and the bars around it.
@@ -109,6 +116,7 @@ private:
     TextFonts& fonts_;
     RenderingSettings settings_;
     int settingsVersion_ = 0;
+    std::vector<bool> isVertical_;  // by the index of the layer
     std::vector<std::unique_ptr<RenderSource>> sources_;
     RenderList list_;
     // Labels of debug drawing that were there in the last picture, because most stay the same.

@@ -141,6 +141,40 @@ TEST_CASE("maps draw in the order of their render layers") {
     CHECK(tiles.pixelOf(front, sprites[1]) == Vec2{16, 0});
 }
 
+TEST_CASE("in a layer that is sorted by height, a character walks between the rows of a tilemap") {
+    Tiles tiles;
+    auto& rendering = *tiles.world->service<dalmatian::RenderingService>();
+    dalmatian::RenderingSettings settings = rendering.settings();
+    settings.verticalLayers = {"default"};
+    rendering.setSettings(settings);
+    Tilemap& map = tiles.map();
+    for (int y = 0; y < 3; ++y) {
+        REQUIRE(map.setTile(0, y, 1).ok());
+        REQUIRE(map.setTile(40, y, 1).ok());  // in another chunk
+    }
+    auto& character = *tiles.world->scene().createObject("Character");
+    auto* sprite = character.addComponent<dalmatian::SpriteRenderer>();
+    sprite->setSprite(tiles.assets->load<dalmatian::Texture>("res://tiles.png"));
+    sprite->setRegion(Rect{0, 0, 8, 8});  // half the size of a tile
+    tiles.world->scene().createObject("Camera")->addComponent<dalmatian::Camera>()->setHeight(100);
+    // How many tiles are drawn before the character.
+    const auto behind = [&](float y) {
+        character.transform().setPosition({0.5f, y});
+        tiles.frame();
+        const auto& bytes = tiles.gpu.passes().at(0).vertices;
+        std::vector<dalmatian::SpriteInstance> sprites(bytes.size() / sizeof(dalmatian::SpriteInstance));
+        std::memcpy(sprites.data(), bytes.data(), bytes.size());
+        REQUIRE(sprites.size() == 7);
+        return std::ranges::find(sprites, 0.5f, [](const auto& item) { return item.xAxis.x; }) - sprites.begin();
+    };
+    CHECK(behind(2.5f) == 0);
+    CHECK(behind(1.5f) == 2);
+    CHECK(behind(0.5f) == 4);
+    CHECK(behind(-0.5f) == 6);
+    map.setSortOffset({0, -1});
+    CHECK(behind(1.5f) == 0);
+}
+
 TEST_CASE("a tilemap takes over a tileset and an image that were changed on disk") {
     Tiles tiles;
     Tilemap& map = tiles.map();
@@ -151,7 +185,7 @@ TEST_CASE("a tilemap takes over a tileset and an image that were changed on disk
     const auto drawn = [&] {
         tiles.frame();
         dalmatian::RenderList list;
-        map.draw(Affine2{}, {-100, -100, 200, 200}, 0, list);
+        map.draw(Affine2{}, {-100, -100, 200, 200}, {}, list);
         REQUIRE(list.instances().size() == 2);
         return tiles.pixelOf(map, list.instances()[1]);
     };
