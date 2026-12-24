@@ -18,7 +18,8 @@ struct Scene : Rendering<GpuDevice> {
     static std::unique_ptr<GpuDevice> open() {
         basenji::setMainThread();
         auto device = createOffscreenGpuDevice();
-        REQUIRE(device.ok());
+        INFO((device ? std::string() : device.error().text()));
+    REQUIRE(device.ok());
         return std::move(device).value();
     }
     explicit Scene(const std::string& settings = "{}") : Rendering(open(), settings) {}

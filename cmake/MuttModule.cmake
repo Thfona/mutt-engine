@@ -26,6 +26,9 @@ endfunction()
 # Defines a test program. Every test gets the breed as a label, so `ctest -L boxer` runs one module's tests. More labels
 # are joined to it, as in "dalmatian-gpu", because catch_discover_tests keeps only the first of a list. CTest looks for
 # text inside labels, so `-L dalmatian` and `-LE gpu` both work.
+#
+# Tests with the label "gpu" count as three processors for `ctest -j`, because a graphics driver can refuse to create
+# a device while many programs do the same.
 function(mutt_add_tests breed)
   if(NOT MUTT_BUILD_TESTS)
     return()
@@ -46,8 +49,12 @@ function(mutt_add_tests breed)
   else()
     set(labels "${breed}")
   endif()
+  set(processors)
+  if("gpu" IN_LIST ARG_LABELS)
+    set(processors PROCESSORS 3)
+  endif()
   catch_discover_tests(${ARG_TARGET} TEST_PREFIX "${breed}: " DISCOVERY_MODE PRE_TEST
-    PROPERTIES LABELS "${labels}")
+    PROPERTIES LABELS "${labels}" ${processors})
 endfunction()
 
 # mutt_embed_file(<file> <name> <header variable>)
