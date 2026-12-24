@@ -87,6 +87,9 @@ Result<void> run(const std::vector<std::string>& given) {
                                             }
                                             return true;
                                         }}));
+    for (const std::string& warning : plan.warnings) {
+        MUTT_LOG_WARN("bernard", "{}", warning);
+    }
     for (const std::string& path : plan.leftOut) {
         MUTT_LOG_INFO("bernard", "{} is not used, so it was left out", path);
     }

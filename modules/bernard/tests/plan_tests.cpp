@@ -203,3 +203,11 @@ TEST_CASE("a release build that is missing or older than its code is refused, wi
     REQUIRE_FALSE(old.ok());
     CHECK(old.error().text().find("a.cpp") != std::string::npos);
 }
+
+TEST_CASE("a project without an identifier gets a warning") {
+    Project project;
+    CHECK(project.plan()->warnings.size() == 1);
+    project.write("project.mutt", R"({"format": "mutt.project", "version": 1, "name": "Good Boy",
+        "identifier": "org.mutt.goodboy", "startScene": "res://start.scene"})");
+    CHECK(project.plan()->warnings.empty());
+}

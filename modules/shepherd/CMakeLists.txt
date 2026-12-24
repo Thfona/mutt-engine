@@ -159,10 +159,12 @@ if(MUTT_BUILD_TESTS)
     add_dependencies(${target} mutt_shepherd_resources)
   endforeach()
   add_dependencies(mutt_shepherd_ui_tests whippet)
+  add_dependencies(mutt_shepherd_picture_tests whippet)
   target_compile_definitions(mutt_shepherd_ui_tests PRIVATE
     MUTT_WHIPPET="$<TARGET_FILE:whippet>"
     MUTT_ENGINE_FONT="${PROJECT_SOURCE_DIR}/modules/dalmatian/resources/Anta-Regular.ttf")
   target_compile_definitions(mutt_shepherd_picture_tests PRIVATE
+    MUTT_WHIPPET="$<TARGET_FILE:whippet>"
     MUTT_ENGINE_FONT="${PROJECT_SOURCE_DIR}/modules/dalmatian/resources/Anta-Regular.ttf"
     MUTT_TUTORIAL_FOLDER="${PROJECT_SOURCE_DIR}/docs/tutorial"
     MUTT_OUTPUT_FOLDER="${CMAKE_BINARY_DIR}/test-output")

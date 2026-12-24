@@ -1,8 +1,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <chrono>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <optional>
+#include <thread>
 
 #include "mutt/bernard/export.h"
 #include "mutt/corgi/game_object.h"
@@ -202,4 +205,23 @@ TEST_CASE("the command line exports a game, and says why it cannot") {
     const auto bad = run({"--project", project, "--out", exports.out, "--program", MUTT_WHIPPET});
     CHECK(bad.exitCode == 1);
     CHECK(bad.output.find("res://a.scene refers to res://dog.lua") != std::string::npos);
+}
+
+TEST_CASE("an export waits for a program that has a file of the earlier one open for a moment") {
+    Exports exports(smallGame());
+    REQUIRE(exports.make().ok());
+    // Such as a virus scanner. Windows cannot rename the folder in the meantime.
+    std::ifstream open(exports.out + "/game.pack", std::ios::binary);
+    REQUIRE(open);
+    std::optional<std::jthread> scanner;
+    const auto result = exports.make(true, MUTT_WHIPPET, [&](float done, std::string_view) {
+        if (done > 0.9f && !scanner) {
+            scanner.emplace([&] {
+                std::this_thread::sleep_for(std::chrono::milliseconds(300));
+                open.close();
+            });
+        }
+        return true;
+    });
+    CHECK(result.ok());
 }

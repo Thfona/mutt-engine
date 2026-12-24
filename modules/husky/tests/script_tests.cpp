@@ -299,3 +299,10 @@ TEST_CASE("a mistake in the requirements of a script is an error") {
     CHECK_THAT(scene.errorOf("Scene.find('A'):addScript('res://text.lua')"), ContainsSubstring("did not load"));
     CHECK(scene.log->contains("requires must be a list of component names"));
 }
+
+TEST_CASE("the syntax of a script is checked without running it") {
+    CHECK(checkSyntax("error('this must not run')", "res://a.lua").ok());
+    const auto broken = checkSyntax("local x = 1\nreturn {", "res://a.lua");
+    REQUIRE_FALSE(broken.ok());
+    CHECK(broken.error().text().find("res://a.lua:2") != std::string::npos);
+}

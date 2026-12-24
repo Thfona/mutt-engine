@@ -104,6 +104,9 @@ bool ExportWindow::draw(Session& session) {
         if (ImGui::Button("Open folder")) {
             session.notices().check(session.platform().openExternally(made.program.substr(0, made.program.rfind('/'))));
         }
+        for (const std::string& warning : job_->plan().warnings) {
+            ImGui::TextWrapped("%s.", warning.c_str());
+        }
         const std::vector<std::string>& leftOut = job_->plan().leftOut;
         if (!leftOut.empty()) {
             ImGui::Spacing();

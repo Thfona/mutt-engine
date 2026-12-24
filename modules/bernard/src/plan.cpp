@@ -68,6 +68,12 @@ public:
             return Error(ErrorCode::InvalidData, "the project has no name");
         }
         plan.name = *name->asString();
+        const Value* identifier = project.find("identifier");
+        if (!identifier || !identifier->asString() || identifier->asString()->empty()) {
+            plan.warnings.push_back(
+                "The project has no identifier, so saves are kept under its name, and are lost when the name changes. "
+                "Choose an identifier in the project settings before you publish the game");
+        }
         if (Value* sections = project.find("sections"); sections && sections->asObject()) {
             if (const Value* section = sections->asObject()->find("export")) {
                 MUTT_TRY_ASSIGN(plan.settings, readExportSettings(*section));

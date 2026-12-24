@@ -28,6 +28,9 @@ struct ExportUi : UiDriver {
         frames(3);
         REQUIRE(editor().exportWindow().job());
         editor().exportWindow().job()->wait();
+        const auto& result = editor().exportWindow().job()->result();
+        INFO((*result ? std::string() : result->error().text()));
+        CHECK(result->ok());
         frames(3);
     }
     bool isExported(const std::string& folder) {

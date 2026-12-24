@@ -37,6 +37,7 @@ struct ExportPlan {
     std::string projectText;         // project.mutt, without what only matters to the editor
     std::vector<std::string> files;  // such as "sprites/hero.png", sorted
     labrador::AssetIndex index;
+    std::vector<std::string> warnings{};  // what the developer should change before players get the game
     std::vector<std::string> leftOut;  // paths of assets, such as "res://old.png", sorted
 };
 // Checks the references of the project's assets and chooses those that the game needs. The assets must have been opened

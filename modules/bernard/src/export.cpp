@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <format>
 #include <optional>
 #include <set>
+#include <thread>
 
 #include "default_icon.h"
 #include "mutt/basenji/id.h"
@@ -268,20 +270,33 @@ private:
         return bytes;
     }
 
+    // Windows cannot move a folder while a program has a file in it open. A virus scanner does that for a moment,
+    // most of all with a new program.
+    Result<void> moveSoon(const std::string& from, const std::string& to) const {
+        constexpr int attempts = 20;
+        for (int attempt = 1;; ++attempt) {
+            auto moved = files_.move(from, to);
+            if (moved || !isWindows || moved.error().code() != ErrorCode::Io || attempt == attempts) {
+                return moved;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+    }
+
     Result<void> replace() {
         // The folder could have changed while this was working.
         MUTT_TRY(checkTarget(files_, target_));
         std::string old;
         if (files_.isFolder(target_)) {
             old = target_ + "." + Id64::random().toString() + ".old";
-            if (auto moved = files_.move(target_, old); !moved) {
+            if (auto moved = moveSoon(target_, old); !moved) {
                 return std::move(moved).error().withContext(
                     "the earlier export cannot be replaced. Is the game still running?");
             }
         }
-        if (auto moved = files_.move(work_, target_); !moved) {
+        if (auto moved = moveSoon(work_, target_); !moved) {
             if (!old.empty()) {
-                if (const auto back = files_.move(old, target_); !back) {
+                if (const auto back = moveSoon(old, target_); !back) {
                     MUTT_LOG_ERROR("bernard", "the earlier export is now in {}", old);
                 }
             }
