@@ -42,12 +42,14 @@ If dragging does not work on your system, copy the two files into the folder of 
 A level is painted with tiles. A tileset says how a picture is cut into tiles, and which of them are solid.
 
 1. Click `tiles.png` in the Assets panel.
-2. Click **+** at the top of the Assets panel, and choose **Tileset**. The name `tiles`, the picture, and the size of 32 by 32 pixels are already right.
+2. Click **+** at the top of the Assets panel, at the bottom of the window, and choose **Tileset**. The Hierarchy on the left has a **+** as well, but that one adds objects to the scene. The name `tiles`, the picture, and the size of 32 by 32 pixels are already right.
 3. Click **Create**.
 4. Double-click `tiles.tileset`. The Tiles panel opens on its **Tileset** page.
 5. Under **Collision**, click each of the four tiles in the upper row. They are now marked as solid, so the dog can stand on them.
 
 ## 4. Paint a level
+
+The level itself is a **tilemap**: an object in the scene that you paint with the tiles of a tileset.
 
 1. In the Tiles panel, open the **Paint** page.
 2. Choose `res://tiles.tileset` from the list, and click **Create tilemap**.
@@ -83,7 +85,7 @@ The game asks for actions, such as "jump", and not for keys. You decide which ke
 ## 7. Write the script
 
 1. In the Assets panel, open the folder `scripts` in the list on the left.
-2. Click **+**, choose **Script**, name it `player`, and click **Create**.
+2. Click **+** at the top of the Assets panel, choose **Script**, name it `player`, and click **Create**.
 3. Double-click `player.lua`. It opens in the program that your system uses for `.lua` files. If there is none, open the file with any text editor. It is in the folder `scripts` of your project.
 4. Replace everything in the file with this, and save it:
 
@@ -159,5 +161,6 @@ build/dev/modules/whippet/whippet --project <folder of your project>
 
 - **Animate the dog.** `samples/platformer_editor/art/dog.png` has pictures of it running and jumping. Create an **Animation clip** from it in the Assets panel, and add an **Animator** to the dog.
 - **Look at a finished level.** Open `samples/platformer_editor` in the editor. Everything in it was made with the same tools, and its `player.lua` has a better feeling jump.
-- **Look things up.** The [Lua reference](../reference/lua.md) lists everything that scripts can use.
+- **See a complete game.** `samples/good_boy` has menus, three levels, music, and saves.
+- **Look things up.** The [manual](../manual/README.md) has a page for each topic, and the [Lua reference](../reference/lua.md) lists everything that scripts can use.
 - **Use C++.** `samples/cpp_module` is a project that adds its own component and builds its own editor.
