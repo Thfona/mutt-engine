@@ -5,9 +5,9 @@
 |---|---|
 | Document | Software Requirements Specification |
 | Project | 2D Game Engine |
-| Version | 1.11 |
+| Version | 1.12 |
 | Status | Approved for M0 to M3 |
-| Last updated | December 23, 2026 |
+| Last updated | December 24, 2026 |
 | Target platforms | Windows, Linux |
 
 ---
@@ -1039,6 +1039,16 @@ The editor shall export a runnable game for the platform it is running on. Expor
 The editor shall support creating a prefab from existing GameObjects and editing prefab assets.
 
 *Verification:* A prefab is created from scene objects, edited, and saved, with undo.
+
+**EDT-027 — Drop to Ground**
+
+- Priority: Should
+- Status: Confirmed
+- Milestone: M3
+
+The editor should support moving the selected GameObjects straight down until each rests on the first solid surface below it.
+
+*Verification:* A dropped character stands where it would stand in the running game, and one undo step restores every moved object.
 
 ---
 
@@ -2901,6 +2911,7 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-079 | Result of a Tiled import | A prefab and tilesets, which importing again updates | Confirmed | M3 |
 | DEC-080 | Language tables | One file per language, with values to insert and without rules for plurals | Confirmed | M3 |
 | DEC-081 | M3 sample game | Night Watch, a small role-playing game about a sheepdog at night | Confirmed | M3 |
+| DEC-082 | Drop to ground | The bottom of an object's character controller or colliders, or else of its picture, lands on solid tiles, solid colliders, and one-way platforms of layers it collides with | Confirmed | M3 |
 
 ---
 
@@ -2995,6 +3006,10 @@ All requirements are confirmed, and so are their decisions. Changes to them foll
 ---
 
 # 27. Revision History
+
+## Version 1.12
+
+- Added EDT-027 (drop to ground) to M3, and DEC-082, both confirmed.
 
 ## Version 1.11
 

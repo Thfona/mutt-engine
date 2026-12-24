@@ -343,6 +343,69 @@ TEST_CASE("scripts create prefab instances, keep objects, and change scene in th
     }
 }
 
+TEST_CASE("scripts add scenes, move objects between them, and unload them") {
+    HeadlessOptions options = Game::options(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            self.frames = 0
+            self.main = self.gameObject.scene
+            assert(self.main.path == "res://test.scene" and self.main:isLoaded() and #Scene.loaded() == 1)
+            assert(not pcall(self.main.unload, self.main))
+            self.house = Scene.load("res://house.scene", { add = true })
+            assert(self.house.path == "res://house.scene" and not self.house:isLoaded() and not self.house.error)
+            assert(not pcall(Scene.createObject, "Early", nil, self.house))
+            self.loading = Scene.loadAsync("res://house.scene", { add = true, activate = false })
+            assert(self.loading.scene and not self.loading.scene:isLoaded())
+            self.missing = Scene.load("res://missing.scene", { add = true })
+        end
+        function Test:OnUpdate()
+            self.frames = self.frames + 1
+            if self.frames == 2 then
+                assert(self.house:isLoaded() and self.missing.error and not self.missing:isLoaded())
+                assert(#self.house:roots() == 1 and self.house:roots()[1] == Scene.find("Lamp"))
+                assert(Scene.find("Lamp").scene.path == self.house.path and Scene.path() == "res://test.scene")
+                local coin = Scene.instantiate("res://coin.prefab", { scene = self.house })
+                assert(coin.scene == self.house and #self.house:roots() == 2)
+                assert(Scene.createObject("Rug", nil, self.house).scene == self.house)
+                coin:moveToScene(self.main)
+                assert(coin.scene == self.main and coin.scene ~= self.house)
+                local child = Scene.createObject("Child", coin)
+                assert(not pcall(child.moveToScene, child, self.house))
+                coin.persistent = true
+                assert(coin.scene == nil and child.scene == nil)
+                self.house:unload()
+            elseif self.frames == 3 then
+                assert(not self.house:isLoaded() and #self.house:roots() == 0)
+                assert(not Scene.find("Rug") and Scene.find("Coin"))
+            elseif self.frames > 3 and self.loading.ready then
+                if not self.active then
+                    self.active = true
+                    self.loading:activate()
+                else
+                    assert(self.loading.scene:isLoaded() and #Scene.loaded() == 2)
+                    print("done")
+                    Game.quit()
+                end
+            end
+        end
+        return Test)lua");
+    options.files["coin.prefab"] = R"({"format": "mutt.prefab", "version": 1, "objects": [
+        {"id": "0000000000000001", "name": "Coin"}]})";
+    options.files["house.scene"] = R"({"format": "mutt.scene", "version": 1, "objects": [
+        {"id": "0000000000000001", "name": "Lamp"}]})";
+    HeadlessEngine engine(std::move(options));
+    engine.loadScene("res://test.scene");
+
+    engine.run(30);
+
+    CHECK(engine.log().contains("done"));
+    for (const auto& message : engine.log().messages()) {
+        INFO(message.text);
+        CHECK((message.severity < beagle::Severity::Warning ||
+               message.text.find("missing.scene") != std::string::npos));
+    }
+}
+
 TEST_CASE("the body of a persistent object keeps moving through a scene change") {
     HeadlessOptions options = Game::options("return {}");
     options.files["test.scene"] = R"({"format": "mutt.scene", "version": 1, "objects": [

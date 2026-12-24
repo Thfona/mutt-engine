@@ -64,6 +64,7 @@ struct InstanceOptions {
     Vec2 position{};  // in the parent
     float rotation = 0.0f;
     GameObject* parent = nullptr;
+    Scene* scene = nullptr;  // where an object without a parent belongs. The main scene by default
     std::optional<std::string> name{};  // that of the prefab's root if empty
 };
 
@@ -83,9 +84,15 @@ public:
 
     // --- Scenes ---
 
-    // Always present. Only one in M0, but code that needs an object's scene should ask the object.
+    // The main scene, which is always present. Code that needs an object's scene should ask the object.
     Scene& scene() const { return *scenes_.front(); }
-    // Replaces the current scene at once, so it must not be called from a callback. If the new one cannot be loaded, the current one is kept.
+    // The main scene first, then the others in the order in which they were loaded.
+    std::span<const std::unique_ptr<Scene>> scenes() const { return scenes_; }
+    // The first object with this name, in tree order, in the order of the scenes.
+    GameObject* findByName(std::string_view name) const;
+    // Changes when all scenes are replaced, and not when one is added or unloaded.
+    std::uint64_t sceneChanges() const { return sceneChanges_; }
+    // Replaces all scenes at once, so it must not be called from a callback. If the new one cannot be loaded, the current one is kept.
     Result<void> loadScene(const std::string& path);
     // The same with the text of a file, for tests and tools. The path is used in messages only.
     Result<void> loadSceneText(std::string_view text, const std::string& path);
@@ -93,10 +100,15 @@ public:
     Result<void> loadPrefabText(std::string_view text, const std::string& path);
     // Changes scene in step 6 of the frame. The last request in a frame wins.
     void requestScene(const std::string& path);
+    // Loads a scene in step 6 of the frame and keeps the others. A request to change scene cancels the ones before it.
+    std::shared_ptr<LoadedScene> requestAddedScene(const std::string& path);
 
     // Loads a scene and its assets in the background, and changes to it in step 6 once it is ready and activated.
     // Another request to change scene cancels it.
     std::shared_ptr<SceneLoad> loadSceneAsync(const std::string& path, bool activate = true);
+    // The same for a scene that is added to the others. Several can load at the same time. One that is requested after a
+    // change of scene that activates itself waits for it, so the result does not depend on which is ready first.
+    std::shared_ptr<SceneLoad> addSceneAsync(const std::string& path, bool activate = true);
     // Hands out the results of background work, at the start of every frame.
     void updateLoading();
 
@@ -198,6 +210,7 @@ public:
 private:
     friend class Component;
     friend class GameObject;
+    friend class LoadedScene;
     friend class Scene;
     friend struct PrefabEdits;
     friend struct SceneReader;
@@ -218,6 +231,14 @@ private:
     void refreshRunning(GameObject& object);
 
     Result<void> replaceScene(const collie::Object& file, const std::string& path);
+    Result<std::unique_ptr<Scene>> readScene(const collie::Object& file, const std::string& path,
+                                             std::shared_ptr<LoadedScene> loaded);
+    Result<void> addScene(const std::shared_ptr<LoadedScene>& loaded);
+    // Moves the persistent objects of a scene to the beginning of another one.
+    static void keepPersistent(Scene& from, Scene& to);
+    Result<void> unloadScene(LoadedScene& loaded);
+    // Whether there was something to do.
+    bool applySceneRequests();
     static void addMissingRequirements(GameObject& root);
     // Objects that were kept from another scene run already, so they are not in the list.
     void makeLive(Scene& scene, std::span<GameObject* const> roots);
@@ -238,6 +259,8 @@ private:
     void runUpdate(const FrameTime& time);
     void runStructure();
     void cancelSceneLoad(const std::string& next);
+    // Cancels the scenes that would have been added to the ones that are replaced.
+    void cancelAdditions(const std::string& next, const SceneLoad* change);
     bool applyRound();
 
     const std::vector<const collie::TypeInfo*>& typesDerivedFrom(std::type_index type);
@@ -267,8 +290,12 @@ private:
     // In edit mode, every version of a prefab that an instance was built from, because undo can bring it back.
     std::unordered_map<std::uint64_t, std::shared_ptr<const collie::Object>> prefabVersions_;
     std::vector<std::unique_ptr<Scene>> scenes_;
+    std::uint64_t sceneChanges_ = 1;
     std::string requestedScene_;
+    std::vector<std::shared_ptr<LoadedScene>> requestedAdditions_;
+    std::vector<std::shared_ptr<LoadedScene>> pendingUnloads_;
     std::shared_ptr<SceneLoad> sceneLoad_;  // until its scene appears, or it fails
+    std::vector<std::shared_ptr<SceneLoad>> addedLoads_;
 
     std::vector<Handle<Component>> pendingCreate_;
     std::vector<Handle<Component>> pendingStart_;

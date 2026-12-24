@@ -942,14 +942,9 @@ struct Surface {
 
 // Surfaces are noticed from this distance.
 constexpr float noticeDistance = 0.01f;
-// The space left between the capsule and a surface. Without it, the movement cast stops at every joint between two
-// shapes that form one flat surface.
-constexpr float restingGap = 0.0025f;
 
 // How far a character may be inside a one-way platform and still stand on it.
 constexpr float oneWayTolerance = 0.01f;
-// The top of a one-way platform faces its up direction at least this much.
-constexpr float oneWayFacing = 0.7f;
 
 std::vector<Surface> findSurfaces(b2WorldId world, b2Pos origin, b2Capsule capsule, b2QueryFilter filter) {
     std::vector<Surface> surfaces;

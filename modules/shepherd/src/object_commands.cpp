@@ -1,11 +1,16 @@
 #include "mutt/shepherd/object_commands.h"
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <unordered_map>
 #include <unordered_set>
 
+#include "mutt/boxer/ground.h"
 #include "mutt/corgi/prefab.h"
+#include "mutt/corgi/prefab_edit.h"
+#include "mutt/dalmatian/rendering_service.h"
+#include "mutt/papillon/layout.h"
 #include "mutt/shepherd/asset_commands.h"
 #include "mutt/shepherd/selection.h"
 
@@ -183,6 +188,41 @@ Result<std::vector<Id64>> placeAssets(Document& document, std::span<const std::s
     return created;
 }
 
+Result<std::vector<std::string>> dropToGround(Document& document, std::span<const Id64> ids) {
+    Engine& engine = document.engine();
+    MUTT_TRY_ASSIGN(const boxer::PhysicsSettings settings,
+                    boxer::readPhysicsSettings(engine.registry(), engine.project().section("physics")));
+    const std::vector<Id64> top = topmost(document, ids);
+    std::vector<Handle<GameObject>> selected;
+    for (const Id64 id : top) {
+        selected.push_back(document.find(id)->handle());
+    }
+    auto& rendering = *document.world().service<dalmatian::RenderingService>();
+    std::vector<std::string> stay;
+    CommandScope edit(document, describe(document, "Drop", top));
+    for (const Id64 id : top) {
+        GameObject& object = *document.find(id);
+        const Vec2 position = object.transform().worldPosition();
+        std::vector<Handle<GameObject>> tree;
+        forEachInTree(object, [&](GameObject& item) { tree.push_back(item.handle()); });
+        const Rect picture = rendering.drawnBounds(tree).value_or(Rect{position.x, position.y, 0, 0});
+        // An element of a canvas is not in the world.
+        const auto distance = object.hasComponent<papillon::UIRect>()
+                                  ? std::nullopt
+                                  : boxer::distanceToGround(document.world(), object, settings,
+                                                            {.ignored = selected, .picture = picture});
+        if (!distance) {
+            stay.push_back(object.name());
+        } else if (constexpr float smallest = 1e-4f; std::abs(*distance) > smallest) {
+            const Vec2 target{position.x, position.y - *distance};
+            const GameObject* parent = object.parent();
+            edit.object(id).set("transform.position", parent ? parent->transform().toLocal(target) : target);
+        }
+    }
+    MUTT_TRY(edit.commit());
+    return stay;
+}
+
 Result<void> deleteObjects(Document& document, std::span<const Id64> ids) {
     const std::vector<Id64> top = topmost(document, ids);
     CommandScope edit(document, describe(document, "Delete", top));
@@ -279,7 +319,14 @@ Result<std::vector<Id64>> pasteObjects(Document& document, std::string_view text
         };
         const bool isInstance = object->contains("instance");
         if (isInstance && document.isPrefab()) {
-            return Error(ErrorCode::Unsupported, "a prefab cannot contain other prefabs yet");
+            labrador::AssetManager& assets = document.engine().assets();
+            const Value* link = object->find("instance");
+            const Value* asset = link->asObject() ? link->asObject()->find("asset") : nullptr;
+            MUTT_TRY_ASSIGN(const collie::AssetReference reference,
+                            asset ? collie::readAssetReference(*asset)
+                                  : Error(ErrorCode::InvalidData, "a copied instance has no prefab"));
+            MUTT_TRY(corgi::checkNesting(assets, document.path(),
+                                         assets.load<corgi::PrefabAsset>(reference, "the clipboard")));
         }
         MUTT_TRY_ASSIGN(const Id64 fresh, remapper.add(old, isInstance ? Id64{} : wish(*object, outer)));
         const Id64 instance = isInstance ? fresh : outer;

@@ -113,6 +113,7 @@ These points were open when the specs for each milestone were first written. All
 | DEC-079 | What does an import from Tiled produce? | A prefab and tilesets, which importing again updates | The map can be used like anything else, and changes made in Mutt survive. |
 | DEC-080 | How far do language tables go? | One file for each language with values to insert. No rules for plurals | Rules for plurals differ in every language and need a large table. |
 | DEC-081 | What is the M3 sample game? | Night Watch, a small role-playing game about a sheepdog at night | It uses every M3 feature and is of another kind than Good Boy, as SER-003 asks. |
+| DEC-082 | What does an object rest on when it is dropped to the ground? | Its character controller or colliders, or else its picture, on what it would collide with in the game | The object then stands where it will stand while playing, without testing it by eye. |
 
 A later choice that the SRS does not cover should be raised here first, then added to the register once it is accepted.
 

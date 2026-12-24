@@ -241,7 +241,6 @@ local arrow = Scene.instantiate("res://arrow.prefab", {
 - To refer to an object inside an instance, a file uses the path from the instance: `{"$object": ["b81e5529c3f04d6a", "44d1f7a2960be35c"]}`.
 - References inside a prefab point to objects of the same instance. A prefab cannot refer to objects in a scene.
 - During play, instances are ordinary objects with no link to the prefab.
-- A prefab that contains another prefab is an error until M3.
 
 **Details.**
 
@@ -285,6 +284,9 @@ loading:activate()
 A prefab can contain instances of other prefabs, in the same form as a scene does. No format changes, because version 1 reserved it.
 
 - A path in `target` or in a reference gets one more ID for each level.
+- The name, position, and rotation of an instance belong to whatever contains it: the scene, or the prefab around it.
+- A difference can be applied to the prefab of any level that it is inside of. Unlinking an instance makes its objects ordinary on every level.
+- If a prefab inside another one is missing, an empty object takes its place, and its entry in the file is kept.
 - If a value is changed on several levels, the outermost change counts. An instance in a scene therefore overrides what the outer prefab says about the inner one.
 - An instance can add an instance of a prefab to itself, like any other object.
 - A prefab cannot contain itself, directly or through others. The editor refuses the change that would cause it, and a file that has such a circle is an error that names its members.
@@ -302,16 +304,20 @@ house:unload()
 | Lua | Effect |
 |---|---|
 | `Scene.load(path, { add = true })` | Loads a scene and keeps the others. The result is a `LoadedScene`, which is valid at once. The objects appear in step 6 |
-| `Scene.loadAsync(path, { add = true })` | The same in the background. `loading.scene` is the `LoadedScene` once it is active |
+| `Scene.loadAsync(path, { add = true })` | The same in the background. `loading.scene` is the `LoadedScene`, also before the objects appear |
 | `scene:unload()` | Destroys its objects in step 6 |
-| `scene.path`, `scene:isLoaded()`, `scene:roots()` | |
+| `scene.path`, `scene:isLoaded()`, `scene:roots()` | `roots` leaves out persistent objects |
+| `scene.error` | Why the scene did not appear, or `nil` |
 | `Scene.loaded()` | All loaded scenes, in the order in which they were loaded |
 | `object.scene` | The scene of an object, or `nil` for a persistent one |
-| `object:moveToScene(scene)` | Only for top-level objects. Descendants go along |
+| `object:moveToScene(scene)` | Only for top-level objects. Descendants go along. A persistent object is no longer persistent, because it belongs to that scene |
 
-- Without `add`, `Scene.load` still replaces every scene, as before.
+- Without `add`, `Scene.load` still replaces every scene, as before. It also cancels scenes that were requested earlier and have not appeared. Those requested after it are added to the new scene.
+- The same holds for `Scene.loadAsync`. A scene that is added in the background after such a change waits for it, unless the change is not activated yet. The result therefore does not depend on which is ready first.
+- A scene that is unloaded before its objects appear never appears.
+- `Scene.find` and `Scene.findAll` search all scenes, in the order in which they were loaded. `Scene.path` and `Scene.reload` mean the main scene, and `reload` replaces all scenes.
 - Scenes share physics, cameras, audio, and input. The camera with the highest `priority` is used, whichever scene it is in.
-- The first scene is the main one. `Scene.instantiate` and `Scene.create` without a parent put objects there, or into the scene given as `scene` in their options. If the main scene is unloaded, the next one takes its place. The last scene cannot be unloaded.
+- The first scene is the main one. `Scene.instantiate` and `Scene.createObject` without a parent put objects there, or into another scene: `scene` in the options of `instantiate`, and the third argument of `createObject`. If the main scene is unloaded, the next one takes its place. The last scene cannot be unloaded.
 - Placing an object below one of another scene moves it to that scene.
 - The same scene can be loaded twice. Each has its own objects, and DEC-056 still prevents a second copy of a persistent one.
 - References between scenes are possible while the game runs, and cannot be saved in files.

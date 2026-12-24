@@ -148,9 +148,11 @@ An object in a scene.
 | `persistent` | boolean | Keeps the object and its descendants when the scene changes. Top level only |
 | `transform` | Component | Read-only |
 | `parent` | GameObject | Read-only |
+| `scene` | LoadedScene | The scene that it belongs to, or nil if it is persistent. Read-only |
 
 | Function | Returns | Meaning |
 |---|---|---|
+| `object:moveToScene(scene: LoadedScene)` | nothing | Moves an object of the top level to another scene. It is no longer persistent. |
 | `object:getChildren()` | list of GameObject | Direct children, in order. |
 | `object:findChild(name: string)` | GameObject | The first match among all descendants, or nil. |
 | `object:setParent(parent: GameObject, options: ReparentOptions or nil)` | nothing | Moves the object into another one, or to the top level with nil. It stays where it is in the world. |
@@ -165,6 +167,21 @@ An object in a scene.
 | `object:subscribe(self, event, handler)` | | Calls handler(self, event) for events of this object. Returns the subscription. |
 | `object:isValid()` | | False once the object is gone. |
 
+### LoadedScene
+
+One of the scenes that are loaded, or were.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `path` | string | Empty for a scene that was not loaded from a file. Read-only |
+| `error` | string or nil | Why the scene did not appear. Read-only |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `object:isLoaded()` | boolean | Whether its objects exist. They appear in step 6 of the frame, and are gone after it was unloaded. |
+| `object:roots()` | list of GameObject | Its objects at the top level, in order, without persistent ones. |
+| `object:unload()` | nothing | Destroys its objects in step 6 of the frame. The last scene cannot be unloaded. |
+
 ### SceneLoad
 
 A scene that is loaded in the background.
@@ -174,10 +191,11 @@ A scene that is loaded in the background.
 | `progress` | number | From 0 to 1. Never goes backwards. Read-only |
 | `ready` | boolean | Whether the scene can appear without waiting. Read-only |
 | `error` | string or nil | Why the scene will not appear. Read-only |
+| `scene` | LoadedScene | The new scene, if it is added to the others. Read-only |
 
 | Function | Returns | Meaning |
 |---|---|---|
-| `object:activate()` | nothing | Changes to the scene, once it is ready. |
+| `object:activate()` | nothing | Lets the scene appear, once it is ready. |
 
 ## Components
 
@@ -615,18 +633,19 @@ What the player keeps between two runs of the game.
 
 ### Scene
 
-The current scene.
+The scenes that are loaded. The first one is the main scene.
 
 | Function | Returns | Meaning |
 |---|---|---|
-| `Scene.find(name: string)` | GameObject | The first object with that name in tree order, or nil. |
-| `Scene.findAll(name: string)` | list of GameObject | All objects with that name. |
-| `Scene.createObject(name: string, parent: GameObject or nil)` | GameObject | Creates an object. OnCreate runs in step 6 of the frame. |
+| `Scene.find(name: string)` | GameObject | The first object with that name in any scene, in tree order, or nil. |
+| `Scene.findAll(name: string)` | list of GameObject | All objects with that name, in all scenes. |
+| `Scene.createObject(name: string, parent: GameObject or nil, scene: LoadedScene or nil)` | GameObject | Creates an object. OnCreate runs in step 6 of the frame. |
 | `Scene.instantiate(path: string, options: InstantiateOptions or nil)` | GameObject | Creates an instance of a prefab. OnCreate runs in step 6 of the frame. |
-| `Scene.load(path: string)` | nothing | Changes scene in step 6 of the frame. |
+| `Scene.load(path: string, options: LoadSceneOptions or nil)` | LoadedScene | Changes scene in step 6 of the frame. With `add`, the others stay, and the result is the new one. |
+| `Scene.loaded()` | list of LoadedScene | All loaded scenes, in the order in which they were loaded. |
 | `Scene.loadAsync(path: string, options: LoadSceneOptions or nil)` | SceneLoad | Loads a scene while the current one keeps running, and then changes to it in step 6 of a frame. |
-| `Scene.reload()` | nothing | Loads the current scene again. |
-| `Scene.path()` | string | The path of the current scene. |
+| `Scene.reload()` | nothing | Loads the main scene again, in place of all scenes. |
+| `Scene.path()` | string | The path of the main scene. |
 
 ### Screen
 
@@ -929,15 +948,17 @@ How an instance of a prefab is created.
 | `position` | Vec2 or nil | In the parent, or in the world without one |
 | `rotation` | number or nil | In degrees, counterclockwise |
 | `parent` | GameObject | The top level by default |
+| `scene` | LoadedScene or nil | The scene of an object without a parent. The main scene by default |
 | `name` | string or nil | That of the prefab by default |
 
 ### LoadSceneOptions
 
-How a scene is loaded in the background.
+How a scene is loaded.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `activate` | boolean or nil | Whether to change to the scene as soon as it is ready. True by default |
+| `add` | boolean or nil | Whether the scenes that are loaded already stay. False by default |
+| `activate` | boolean or nil | In the background only: whether the scene appears as soon as it is ready. True by default |
 
 ## Names
 

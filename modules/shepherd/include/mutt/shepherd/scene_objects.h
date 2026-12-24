@@ -20,7 +20,7 @@ public:
 
     corgi::World& world() const { return *world_; }
     corgi::Scene& scene() const { return world_->scene(); }
-    // nullptr if there is none with this ID.
+    // nullptr if there is none with this ID. If the running game has loaded a scene twice, the first one counts.
     corgi::GameObject* find(Id64 id) const;
 
 protected:

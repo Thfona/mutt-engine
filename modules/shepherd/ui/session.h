@@ -154,6 +154,7 @@ public:
     void cutSelection();
     void paste();
     void selectAll();
+    void dropSelection();
     void undo();
     void redo();
     // Shows a result of a command that creates objects by selecting them.
@@ -166,7 +167,10 @@ public:
     using Differences = std::vector<corgi::PrefabDifference>;
     // Both run at the end of the frame.
     void revert(Id64 instance, Differences differences);
-    void apply(Id64 instance, Differences differences);
+    // The level is an index into prefabPathsOf the differences.
+    void apply(Id64 instance, Differences differences, std::size_t level = 0);
+    // The prefab that says this about something inside an instance, if it is not the innermost one. Empty otherwise.
+    std::string changedIn(Id64 instance, Id64 object, Id64 component, std::string_view property);
     void createPrefabs(const std::vector<Id64>& objects, const std::string& folder);
 
     // The Hierarchy starts to rename this object.
@@ -216,6 +220,7 @@ private:
     struct KnownDifferences {
         std::uint64_t revision = 0;
         std::vector<corgi::PrefabDifference> list;
+        std::vector<corgi::InsideChange> inside;
     };
     std::map<Id64, KnownDifferences> differences_;
 };

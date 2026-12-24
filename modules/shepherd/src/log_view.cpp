@@ -101,7 +101,7 @@ Id64 objectNamedIn(const SceneObjects& scene, std::string_view text) {
     for (std::size_t start = text.find('"'); start != std::string_view::npos; start = text.find('"', start + 1)) {
         for (std::size_t end = text.find('"', start + 1); end != std::string_view::npos;
              end = text.find('"', end + 1)) {
-            if (const auto* object = scene.scene().find(text.substr(start + 1, end - start - 1))) {
+            if (const auto* object = scene.world().findByName(text.substr(start + 1, end - start - 1))) {
                 return object->fileId();
             }
         }

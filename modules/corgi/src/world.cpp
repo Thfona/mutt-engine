@@ -3,7 +3,11 @@
 #include <algorithm>
 #include <format>
 #include <iterator>
+#include <memory>
+#include <optional>
+#include <ranges>
 #include <tuple>
+#include <utility>
 
 #include "mutt/beagle/log.h"
 #include "mutt/beagle/profiler.h"
@@ -43,6 +47,7 @@ World::World(const collie::TypeRegistry& registry, labrador::AssetManager& asset
     MUTT_ASSERT_MSG(registry.isFinished(), "type registration must be finished before a world is created");
     scenes_.push_back(std::unique_ptr<Scene>(new Scene(*this, "")));
     scenes_.front()->live_ = true;
+    scenes_.front()->loaded_->scene_ = scenes_.front().get();
     addService<SceneService>(*this);
 }
 
@@ -51,6 +56,10 @@ World::~World() {
         sceneLoad_->assets_->cancel();
         sceneLoad_->finish("the game ended");
         sceneLoad_.reset();
+    }
+    for (const auto& load : std::exchange(addedLoads_, {})) {
+        load->assets_->cancel();
+        load->finish("the game ended");
     }
     for (const auto& scene : scenes_) {
         destroyAll(*scene);
@@ -434,45 +443,104 @@ void World::makeLive(Scene& scene, std::span<GameObject* const> roots) {
     }
 }
 
-Result<void> World::replaceScene(const collie::Object& file, const std::string& path) {
-    MUTT_ASSERT_MAIN_THREAD();
-    // The new scene is complete before the old one is touched, so a failure keeps the old one.
-    std::unique_ptr<Scene> scene(new Scene(*this, path));
+Result<std::unique_ptr<Scene>> World::readScene(const collie::Object& file, const std::string& path,
+                                                std::shared_ptr<LoadedScene> loaded) {
+    std::unique_ptr<Scene> scene(new Scene(*this, path, std::move(loaded)));
     if (auto result = SceneReader(*scene).read(file); !result) {
         destroyAll(*scene);
         return std::move(result).error().withContext("could not load the scene " + path);
     }
+    return scene;
+}
+
+void World::keepPersistent(Scene& from, Scene& to) {
+    std::vector<std::unique_ptr<GameObject>> kept;
+    for (auto& root : from.roots_) {
+        if (root->persistent_ && !root->destroyed_) {
+            forEachInTree(*root, [&](GameObject& object) { object.scene_ = &to; });
+            kept.push_back(std::move(root));
+        }
+    }
+    std::erase(from.roots_, nullptr);
+    to.roots_.insert(to.roots_.begin(), std::make_move_iterator(kept.begin()), std::make_move_iterator(kept.end()));
+}
+
+Result<void> World::replaceScene(const collie::Object& file, const std::string& path) {
+    MUTT_ASSERT_MAIN_THREAD();
+    // The new scene is complete before the old ones are touched, so a failure keeps them.
+    MUTT_TRY_ASSIGN(std::unique_ptr<Scene> scene, readScene(file, path, nullptr));
     std::vector<GameObject*> fresh;
     for (const auto& root : scene->roots_) {
         fresh.push_back(root.get());
     }
     if (!isEditMode()) {
-        // Persistent objects move to the new scene, where they come first.
-        Scene& old = *scenes_.front();
-        std::vector<std::unique_ptr<GameObject>> kept;
-        for (auto& root : old.roots_) {
-            if (root->persistent_ && !root->destroyed_) {
-                forEachInTree(*root, [&](GameObject& object) { object.scene_ = scene.get(); });
-                kept.push_back(std::move(root));
-            }
+        // Persistent objects move to the new scene, where they come first and keep their order.
+        for (const auto& old : std::views::reverse(scenes_)) {
+            keepPersistent(*old, *scene);
         }
-        std::erase(old.roots_, nullptr);
-        scene->roots_.insert(scene->roots_.begin(), std::make_move_iterator(kept.begin()),
-                             std::make_move_iterator(kept.end()));
     }
-    destroyAll(*scenes_.front());
-    scenes_.front() = std::move(scene);
-    makeLive(*scenes_.front(), fresh);
+    for (const auto& old : scenes_) {
+        destroyAll(*old);
+    }
+    scenes_.clear();
+    scenes_.push_back(std::move(scene));
+    pendingUnloads_.clear();
+    ++sceneChanges_;
+    Scene& current = *scenes_.front();
+    current.loaded_->scene_ = &current;
+    makeLive(current, fresh);
     return {};
+}
+
+Result<void> World::addScene(const std::shared_ptr<LoadedScene>& loaded) {
+    const std::string& path = loaded->path_;
+    const auto asset = assets_.load<SceneAsset>(path);
+    if (!asset) {
+        return Error(ErrorCode::NotFound, "could not load the scene " + path);
+    }
+    MUTT_TRY_ASSIGN(std::unique_ptr<Scene> read, readScene(asset->file, path, loaded));
+    std::vector<GameObject*> fresh;
+    for (const auto& root : read->roots_) {
+        fresh.push_back(root.get());
+    }
+    Scene& scene = *read;
+    scenes_.push_back(std::move(read));
+    loaded->scene_ = &scene;
+    makeLive(scene, fresh);
+    return {};
+}
+
+Result<void> World::unloadScene(LoadedScene& loaded) {
+    MUTT_ASSERT_MAIN_THREAD();
+    if (loaded.unloading_) {
+        return {};
+    }
+    if (std::ranges::count_if(scenes_, [](const auto& scene) { return !scene->loaded_->unloading_; }) <= 1) {
+        return Error(ErrorCode::Unavailable, "the last scene cannot be unloaded. Load another one in its place");
+    }
+    loaded.unloading_ = true;
+    pendingUnloads_.push_back(loaded.scene_->loaded_);
+    return {};
+}
+
+GameObject* World::findByName(std::string_view name) const {
+    for (const auto& scene : scenes_) {
+        if (GameObject* object = scene->find(name)) {
+            return object;
+        }
+    }
+    return nullptr;
 }
 
 GameObject* World::findPersistent(Id64 id, const std::string& path) const {
     if (isEditMode() || path.empty()) {
         return nullptr;
     }
-    for (const auto& root : scene().roots_) {
-        if (root->persistent_ && !root->destroyed_ && root->fileId_ == id && root->origin_ == path) {
-            return root.get();
+    for (const auto& scene : scenes_) {
+        for (const auto& root : scene->roots_) {
+            if (root->persistent_ && !root->destroyed_ && root->fileId_ == id && root->origin_ == path) {
+                return root.get();
+            }
         }
     }
     return nullptr;
@@ -487,7 +555,7 @@ Result<GameObject*> World::instantiate(const std::string& path, const InstanceOp
     if (options.parent && options.parent->isDestroyed()) {
         return Error(ErrorCode::InvalidArgument, "the parent of the new object is being destroyed");
     }
-    Scene& target = options.parent ? options.parent->scene() : scene();
+    Scene& target = options.parent ? options.parent->scene() : options.scene ? *options.scene : scene();
     auto result = SceneReader(target).instantiate(prefab, options);
     if (!result) {
         return std::move(result).error().withContext("could not create an instance of " + path);
@@ -540,6 +608,22 @@ void World::requestScene(const std::string& path) {
     }
     requestedScene_ = path;
     cancelSceneLoad(path);
+    cancelAdditions(path, nullptr);
+}
+
+std::shared_ptr<LoadedScene> World::requestAddedScene(const std::string& path) {
+    MUTT_ASSERT_MAIN_THREAD();
+    return requestedAdditions_.emplace_back(std::make_shared<LoadedScene>(path));
+}
+
+std::shared_ptr<SceneLoad> World::addSceneAsync(const std::string& path, bool activate) {
+    MUTT_ASSERT_MAIN_THREAD();
+    auto load = std::make_shared<SceneLoad>(path, activate, std::make_shared<LoadedScene>(path));
+    load->assets_ = assets_.loadAsync(std::span(&path, 1));
+    if (sceneLoad_ && sceneLoad_->activated_) {
+        load->after_ = sceneLoad_;
+    }
+    return addedLoads_.emplace_back(std::move(load));
 }
 
 std::shared_ptr<SceneLoad> World::loadSceneAsync(const std::string& path, bool activate) {
@@ -558,19 +642,45 @@ void World::cancelSceneLoad(const std::string& next) {
     }
 }
 
+void World::cancelAdditions(const std::string& next, const SceneLoad* change) {
+    const auto reason = [&](const std::string& path) {
+        return std::format("the load of {} was cancelled by a load of {}", path, next);
+    };
+    if (!change) {
+        for (const auto& loaded : std::exchange(requestedAdditions_, {})) {
+            loaded->error_ = reason(loaded->path_);
+        }
+    }
+    std::erase_if(addedLoads_, [&](const auto& load) {
+        if (change && load->after_.get() == change) {
+            return false;
+        }
+        load->assets_->cancel();
+        load->finish(reason(load->path_));
+        return true;
+    });
+}
+
 void World::updateLoading() {
     assets_.updateLoading();
-    if (!sceneLoad_ || sceneLoad_->ready_ || !sceneLoad_->assets_->isReady()) {
-        return;
+    // Returns whether the load failed.
+    const auto update = [&](SceneLoad& load) {
+        if (load.ready_ || !load.assets_->isReady()) {
+            return false;
+        }
+        // Other assets can fail. The scene then shows placeholders, as always.
+        if (assets_.load<SceneAsset>(load.path_)) {
+            load.ready_ = true;
+            return false;
+        }
+        const auto& errors = load.assets_->errors();
+        load.finish(errors.empty() ? "could not load the scene " + load.path_ : errors.front());
+        return true;
+    };
+    if (sceneLoad_ && update(*sceneLoad_)) {
+        sceneLoad_.reset();
     }
-    // Other assets can fail. The scene then shows placeholders, as always.
-    if (assets_.load<SceneAsset>(sceneLoad_->path_)) {
-        sceneLoad_->ready_ = true;
-        return;
-    }
-    const auto& errors = sceneLoad_->assets_->errors();
-    sceneLoad_->finish(errors.empty() ? "could not load the scene " + sceneLoad_->path_ : errors.front());
-    sceneLoad_.reset();
+    std::erase_if(addedLoads_, [&](const auto& load) { return update(*load); });
 }
 
 // --- Phases -----------------------------------------------------------------------------------------------------
@@ -672,26 +782,69 @@ void World::runUpdate(const FrameTime& time) {
     }
 }
 
-bool World::applyRound() {
-    if (pendingCreate_.empty() && pendingDestroyObjects_.empty() && pendingDestroyComponents_.empty()) {
-        if (requestedScene_.empty() && sceneLoad_ && sceneLoad_->ready_ && sceneLoad_->activated_) {
-            const std::shared_ptr<SceneLoad> load = std::exchange(sceneLoad_, nullptr);
-            std::optional<std::string> error;
-            if (auto result = loadScene(load->path_); !result) {
-                error = result.error().text();
-                MUTT_LOG_ERROR("corgi", "{}. The current scene is kept", *error);
-            }
-            load->finish(std::move(error));
-            return true;
+bool World::applySceneRequests() {
+    if (!pendingUnloads_.empty()) {
+        for (const auto& loaded : std::exchange(pendingUnloads_, {})) {
+            const auto it = std::ranges::find(scenes_, loaded->scene_, &std::unique_ptr<Scene>::get);
+            const std::unique_ptr<Scene> scene = std::move(*it);
+            scenes_.erase(it);
+            keepPersistent(*scene, *scenes_.front());
+            destroyAll(*scene);
         }
-        if (requestedScene_.empty()) {
-            return false;
+        assets_.collect();
+        return true;
+    }
+    const auto keepOnFailure = [](const Result<void>& result) -> std::optional<std::string> {
+        if (result) {
+            return std::nullopt;
         }
-        const std::string path = std::exchange(requestedScene_, {});
-        if (auto result = loadScene(path); !result) {
-            MUTT_LOG_ERROR("corgi", "{}. The current scene is kept", result.error().text());
+        MUTT_LOG_ERROR("corgi", "{}. The current scene is kept", result.error().text());
+        return result.error().text();
+    };
+    if (!requestedScene_.empty()) {
+        keepOnFailure(loadScene(std::exchange(requestedScene_, {})));
+        return true;
+    }
+    if (sceneLoad_ && sceneLoad_->ready_ && sceneLoad_->activated_) {
+        const std::shared_ptr<SceneLoad> load = std::exchange(sceneLoad_, nullptr);
+        auto error = keepOnFailure(loadScene(load->path_));
+        if (!error) {
+            cancelAdditions(load->path_, load.get());
+        }
+        load->finish(std::move(error));
+        return true;
+    }
+    const auto add = [&](const std::shared_ptr<LoadedScene>& loaded) -> std::optional<std::string> {
+        // It was unloaded before it appeared.
+        return loaded->unloading_ ? std::nullopt : keepOnFailure(addScene(loaded));
+    };
+    if (!requestedAdditions_.empty()) {
+        for (const auto& loaded : std::exchange(requestedAdditions_, {})) {
+            loaded->error_ = add(loaded);
         }
         return true;
+    }
+    const auto ready = std::ranges::find_if(addedLoads_, [&](const auto& load) {
+        const bool waits = load->after_ && load->after_ == sceneLoad_;
+        return (load->ready_ && load->activated_ && !waits) || load->added_->unloading_;
+    });
+    if (ready == addedLoads_.end()) {
+        return false;
+    }
+    const std::shared_ptr<SceneLoad> load = std::move(*ready);
+    addedLoads_.erase(ready);
+    if (load->added_->unloading_) {
+        load->assets_->cancel();
+        load->finish("the scene was unloaded before it appeared");
+    } else {
+        load->finish(add(load->added_));
+    }
+    return true;
+}
+
+bool World::applyRound() {
+    if (pendingCreate_.empty() && pendingDestroyObjects_.empty() && pendingDestroyComponents_.empty()) {
+        return applySceneRequests();
     }
 
     std::vector<Component*> created;

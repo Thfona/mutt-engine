@@ -311,6 +311,28 @@ TEST_CASE("menus inside the tree can change the tree") {
     CHECK(rootNames(ui.document()) == Names{"Camera"});
 }
 
+TEST_CASE("the End key drops the selection to the ground, and the menu says what has none") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    const std::string_view components[] = {"BoxCollider"};
+    REQUIRE(createObject(ui.document(), "Ground", {}, {}, components).ok());
+    const auto crate = createObject(ui.document(), "Crate", {}, {0, 4}, components);
+    REQUIRE(crate.ok());
+    ui.session().selection.set({*crate});
+    ui.key(ImGuiKey_End);
+    ui.frames(2);
+    CHECK(ui.find("Crate").transform().position().y == Approx(1.0f).margin(1e-4));
+    ui.key(ctrl | ImGuiKey_Z);
+    CHECK(ui.find("Crate").transform().position() == Vec2{0, 4});
+
+    ui.session().selection.set({ui.find("Ground").fileId()});
+    ui.click("Edit", "MainMenuBar");
+    ui.click("Drop to ground");
+    ui.frames(2);
+    REQUIRE_FALSE(ui.editor().notices().list().empty());
+    CHECK(ui.editor().notices().list().back().text == "There is no ground below \"Ground\".");
+}
+
 TEST_CASE("unsaved changes are saved, given up, or kept open before quitting") {
     UiDriver ui;
     ui.start(ui.makeProject());
@@ -551,6 +573,37 @@ TEST_CASE("a scene is played, paused, stepped, and stopped with the keyboard") {
         INFO(message.text);
         CHECK(message.severity != beagle::Severity::Error);
     }
+}
+
+TEST_CASE("every scene that the running game has loaded is a group in the Hierarchy") {
+    UiDriver ui;
+    startWithRunner(ui);
+    REQUIRE(ui.document().saveAs("res://second.scene").ok());
+    // New files are looked for once a second, and used when they no longer change.
+    for (int i = 0; i < 3; ++i) {
+        ui.platform().advance(1'000'000'000);
+        ui.frames();
+    }
+    ui.key(ImGuiKey_F5);
+    ui.frames(2);
+    REQUIRE(ui.session().game());
+    CHECK_FALSE(ui.has("second.scene###scene", "Hierarchy"));
+    corgi::World& world = ui.session().game()->world();
+    const auto request = world.requestAddedScene("res://second.scene");
+    for (int i = 0; i < 200 && world.scenes().size() < 2; ++i) {
+        ui.frames();
+    }
+    INFO(request->error().value_or("no error"));
+    REQUIRE(world.scenes().size() == 2);
+    corgi::GameObject* added = world.scenes()[1]->find("Hero");
+    REQUIRE(added);
+    added->setName("Added");
+    ui.frames(2);
+    CHECK(ui.has("Hero###object", "Hierarchy"));
+    CHECK(ui.has("Added###object", "Hierarchy"));
+    ui.clickLast("second.scene###scene", "Hierarchy");
+    ui.frames(2);
+    CHECK_FALSE(ui.has("Added###object", "Hierarchy"));
 }
 
 TEST_CASE("the game gets the keyboard only while its view has the focus") {

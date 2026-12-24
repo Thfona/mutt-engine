@@ -316,18 +316,17 @@ TEST_CASE("an instance can be created during play") {
     CHECK_FALSE(f.world->instantiate("res://missing.prefab").ok());
 }
 
-TEST_CASE("a prefab with two roots or another prefab inside is refused") {
+TEST_CASE("a prefab with two roots, or a root that is an instance itself, is refused") {
     Prefabs f;
     f.write("two.prefab", R"({"format": "mutt.prefab", "version": 1, "objects": [
         {"id": "0000000000000001"}, {"id": "0000000000000002"}]})");
     f.write("nested.prefab", R"({"format": "mutt.prefab", "version": 1, "objects": [
-        {"id": "0000000000000001"}, {"id": "0000000000000002", "parent": "0000000000000001",
-         "prefab": {"asset": {"path": "res://tank.prefab"}}}]})");
+        {"id": "0000000000000001", "prefab": {"asset": {"path": "res://tank.prefab"}}}]})");
     REQUIRE(f.assets.openIndex(labrador::IndexSource::Scan).ok());
     CHECK_FALSE(f.world->instantiate("res://two.prefab").ok());
     CHECK(f.log->contains("must have one object without a parent, but this one has 2"));
     CHECK_FALSE(f.world->instantiate("res://nested.prefab").ok());
-    CHECK(f.log->contains("contains another prefab"));
+    CHECK(f.log->contains("the root of a prefab cannot be an instance"));
 }
 
 TEST_CASE("a malformed instance is an error that names the object") {

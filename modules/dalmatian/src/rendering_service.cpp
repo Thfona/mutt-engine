@@ -178,12 +178,14 @@ void RenderingService::collect(const CollectContext& context) {
 
 std::unordered_map<std::uint64_t, Handle<corgi::GameObject>> RenderingService::owners() const {
     std::unordered_map<std::uint64_t, Handle<corgi::GameObject>> result;
-    for (const auto& root : world_.scene().roots()) {
-        forEachInTree(*root, [&](corgi::GameObject& object) {
-            for (const corgi::Component* component : object.allComponents()) {
-                result.emplace(component->creationIndex(), object.handle());
-            }
-        });
+    for (const auto& scene : world_.scenes()) {
+        for (const auto& root : scene->roots()) {
+            forEachInTree(*root, [&](corgi::GameObject& object) {
+                for (const corgi::Component* component : object.allComponents()) {
+                    result.emplace(component->creationIndex(), object.handle());
+                }
+            });
+        }
     }
     return result;
 }

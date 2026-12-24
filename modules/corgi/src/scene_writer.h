@@ -1,6 +1,7 @@
 #pragma once
 
 #include <unordered_map>
+#include <vector>
 
 #include "mutt/collie/serialize.h"
 #include "mutt/corgi/scene.h"
@@ -19,6 +20,8 @@ struct SceneWriter final : private collie::ReferenceWriter {
     Result<collie::Object> file(const char* format = "mutt.scene") const;
     // The entry of a prefab instance.
     Result<collie::Object> instanceEntry(const GameObject& root) const;
+    // The entries of an object and its descendants.
+    Result<collie::Array> tree(const GameObject& root) const;
     // Without its parent.
     Result<collie::Object> writeObject(const GameObject& object) const;
     // Only those that differ from their defaults, and those that the type does not know.
@@ -27,8 +30,22 @@ struct SceneWriter final : private collie::ReferenceWriter {
     // The objects of an instance that came from its prefab and are still in their place, by their ID in the prefab.
     using Parts = std::unordered_map<Id64, const GameObject*>;
     const Parts& partsOf(const GameObject& root) const;
+    // How files name what came from the prefab of an instance: the path to an object, and the ID of a component.
+    std::vector<Id64> pathInPrefab(const GameObject& root, Id64 id) const;
+    Id64 innerId(const GameObject& root, Id64 component) const;
+
+    // Writes everything below this object as if it were not in an instance, except for instances further down.
+    const GameObject* baked = nullptr;
 
 private:
+    // What a flat file says about its objects and components, by their IDs.
+    struct Names {
+        std::unordered_map<Id64, std::vector<Id64>> paths;
+        std::unordered_map<Id64, Id64> components;
+    };
+    const Names& namesOf(const PrefabLink& link) const;
+    // The nearest instance that the object is in, or is the root of.
+    const GameObject* instanceOf(const GameObject& object) const;
 
     Result<void> writeTree(const GameObject& object, collie::Array& list) const;
     Result<void> writeInstance(const GameObject& root, collie::Array& list) const;
@@ -46,6 +63,7 @@ private:
     Form form;
     const Parts* compared = nullptr;
     mutable std::unordered_map<const GameObject*, Parts> parts;
+    mutable std::unordered_map<const collie::Object*, Names> names;
 };
 
 }  // namespace mutt::corgi

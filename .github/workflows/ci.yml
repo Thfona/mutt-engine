@@ -25,7 +25,7 @@ jobs:
   headers:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 cmake/check_public_headers.py
 
   build:
@@ -36,7 +36,7 @@ jobs:
         preset: [dev, release]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Linux packages
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $LINUX_PACKAGES
@@ -52,7 +52,7 @@ jobs:
           # The runner also has Clang and MinGW, which CMake would otherwise prefer.
           "CC=cl", "CXX=cl" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - name: Restore the shader compiler
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/tools/*/bin
           key: shadercross-${{ matrix.os }}-${{ hashFiles('cmake/shadercross/CMakeLists.txt', 'cmake/MuttPins.cmake') }}
@@ -83,7 +83,7 @@ jobs:
           exit $game.ExitCode
       - name: Keep the exported game
         if: matrix.preset == 'release'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: good-boy-${{ runner.os }}
           path: |
@@ -97,7 +97,7 @@ jobs:
           cmake --build --preset release
       - name: Keep test output
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-output-${{ matrix.os }}-${{ matrix.preset }}
           path: |
@@ -119,10 +119,10 @@ jobs:
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
       TSAN_OPTIONS: halt_on_error=1:suppressions=${{ github.workspace }}/cmake/tsan_suppressions.txt
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang $LINUX_PACKAGES
       - name: Restore the shader compiler
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/tools/*/bin
           key: shadercross-clang-${{ hashFiles('cmake/shadercross/CMakeLists.txt', 'cmake/MuttPins.cmake') }}

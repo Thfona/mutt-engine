@@ -30,7 +30,11 @@ Result<void> revertToPrefab(Document& document, Id64 instance, std::span<const c
 // Moves the differences into the prefab, which is saved at once and changes all other instances. Returns those that stay
 // because they refer to objects outside of the prefab. Fails if none can be moved.
 Result<std::vector<corgi::PrefabDifference>> applyToPrefab(Document& document, Id64 instance,
-                                                           std::span<const corgi::PrefabDifference> differences);
+                                                           std::span<const corgi::PrefabDifference> differences,
+                                                           std::size_t level = 0);
+// The paths of the prefabs that a difference can be applied to, for `level`. The first is that of the instance, and each
+// of the others is inside the one before it.
+std::vector<std::string> prefabPathsOf(const corgi::GameObject& instance, const corgi::PrefabDifference& difference);
 // Turns the instance into ordinary objects.
 Result<void> unlinkPrefab(Document& document, Id64 instance);
 

@@ -714,6 +714,9 @@ void Editor::menuBar() {
         if (ImGui::MenuItem("Show selection", "F", false, any)) {
             session.frameSelection = true;
         }
+        if (ImGui::MenuItem("Drop to ground", "End", false, any && !playing)) {
+            session.later([&session] { session.dropSelection(); });
+        }
         if (ImGui::MenuItem("Find asset...", "Ctrl+P")) {
             openDialog_ = findAssetTitle;
         }
@@ -812,6 +815,8 @@ void Editor::shortcuts() {
     } else if (pressed(ImGuiKey_F2) && !session.game()) {
         const std::vector<Id64> selected = session.selection.existing(session.document());
         session.renaming = selected.empty() ? Id64{} : selected.back();
+    } else if (pressed(ImGuiKey_End)) {
+        session.later([&session] { session.dropSelection(); });
     } else if (pressed(ImGuiKey_F)) {
         session.frameSelection = true;
     } else if (!session.isBusy()) {

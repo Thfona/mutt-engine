@@ -1,5 +1,6 @@
 #include "mutt/dalmatian/dalmatian_module.h"
 
+#include <cstdint>
 #include <algorithm>
 #include <format>
 #include <utility>
@@ -22,8 +23,8 @@ class CameraSystem final : public corgi::System {
 public:
     Phase phase() const override { return Phase::Camera; }
     void run(corgi::World& world, const corgi::FrameTime& time) override {
-        // Cameras that stay when the scene changes. The scenes are compared, but never used through this pointer.
-        const bool isNewScene = std::exchange(lastScene_, &world.scene()) != &world.scene();
+        // Cameras that stay when the scene changes.
+        const bool isNewScene = std::exchange(sceneChanges_, world.sceneChanges()) != world.sceneChanges();
         world.each<Camera>([&](Camera& camera) {
             if (isNewScene) {
                 camera.snap();
@@ -34,7 +35,7 @@ public:
     }
 
 private:
-    const void* lastScene_ = nullptr;
+    std::uint64_t sceneChanges_ = 0;
 };
 
 class RenderSystem final : public corgi::System {
