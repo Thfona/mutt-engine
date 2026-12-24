@@ -72,7 +72,7 @@ public:
     // The compiler is only needed for shaders that are not in the cache.
     ShaderLoader(GpuDevice& gpu, newfoundland::FileSystem& files) : gpu_(gpu), files_(files) {}
 
-    int importVersion() const override { return 2; }
+    int importVersion() const override { return 3; }
     Result<std::vector<std::byte>> import(std::span<const std::byte> bytes, const collie::Value& settings,
                                           labrador::ImportContext& context) override;
     Result<std::vector<std::byte>> forGames(std::vector<std::byte> imported) override;

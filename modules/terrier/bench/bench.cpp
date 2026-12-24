@@ -19,6 +19,8 @@
 #include "mutt/dalmatian/camera.h"
 #include "mutt/dalmatian/gpu_device.h"
 #include "mutt/dalmatian/image.h"
+#include "mutt/dalmatian/lights.h"
+#include "mutt/dalmatian/particle_emitter.h"
 #include "mutt/dalmatian/rendering_service.h"
 #include "mutt/engine/engine.h"
 #include "mutt/engine/window_settings.h"
@@ -26,7 +28,8 @@
 
 // Measures frames in a real window. Run it by hand in a release build. See docs/specs/terrier.md §4.
 //
-// usage: mutt_bench [sprites_10k | gameplay_1k | tilemap_1m | paths_100 | background_load] [--seconds <n>]
+// usage: mutt_bench [sprites_10k | gameplay_1k | tilemap_1m | particles_10k | lights_100 | paths_100 | background_load]
+//                   [--seconds <n>]
 
 using namespace mutt;
 
@@ -109,6 +112,51 @@ void createSprites(corgi::World& world, labrador::AssetManager& assets) {
     for (int i = 0; i < 10'000; ++i) {
         addSprite(create(world, {static_cast<float>(i % 125) * 0.55f - 34.0f, static_cast<float>(i / 125) * 0.48f - 19.0f}),
                   texture);
+    }
+}
+
+// As many as one emitter can have, with everything that a particle can do.
+void createParticles(corgi::World& world, labrador::AssetManager& assets) {
+    using Clock = std::chrono::steady_clock;
+    auto& emitter = *create(world, {0, -10}).addComponent<dalmatian::ParticleEmitter>();
+    emitter.setSprite(assets.load<dalmatian::Texture>("res://coin.png"));
+    emitter.setMaxParticles(dalmatian::ParticleEmitter::mostParticles);
+    emitter.setRate(8'000);
+    emitter.setLifetime({1.5f, 2.5f});
+    emitter.setSpeed({5, 20});
+    emitter.setSpread(90);
+    emitter.setRotation({0, 360});
+    emitter.setSpin({-180, 180});
+    emitter.setGravity({0, -9});
+    emitter.setDrag(0.3f);
+    emitter.setSizeOverLife({1, 0.2f});
+    orStop(emitter.setColors({Color::white(), {1, 0.5f, 0, 1}, {0.5f, 0, 0, 0}}));
+    emitter.play();
+    std::vector<dalmatian::SpriteInstance> sprites;
+    double total = 0.0;
+    constexpr int warmUp = 600;
+    constexpr int frames = 600;
+    for (int i = 0; i < warmUp + frames; ++i) {
+        const auto start = Clock::now();
+        emitter.advance(1.0f / 144.0f, 1.0f);
+        sprites.clear();
+        static_cast<void>(emitter.draw(emitter.sprite().get(), emitter.transform().renderMatrix(1.0f), sprites));
+        if (i >= warmUp) {
+            total += std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+        }
+    }
+    std::printf("%-15s moving %zu particles takes %.3f ms\n", "particles_10k", sprites.size(), total / frames);
+}
+
+// All of them are in view, and overlap.
+void createLights(corgi::World& world, labrador::AssetManager& assets) {
+    createSprites(world, assets);
+    create(world, {0, 0}).addComponent<dalmatian::AmbientLight>()->setIntensity(0.2f);
+    for (int i = 0; i < 100; ++i) {
+        auto& light = *create(world, {static_cast<float>(i % 10) * 7.0f - 31.5f, static_cast<float>(i / 10) * 4.0f - 18.0f})
+                           .addComponent<dalmatian::PointLight>();
+        light.setRadius(8);
+        light.setIntensity(0.5f);
     }
 }
 
@@ -238,7 +286,8 @@ struct Scene {
     const char* name;
     void (*create)(corgi::World&, labrador::AssetManager&);
 };
-constexpr Scene scenes[] = {{"sprites_10k", createSprites}, {"gameplay_1k", createGameplay}, {"tilemap_1m", createTilemap}};
+constexpr Scene scenes[] = {{"sprites_10k", createSprites}, {"gameplay_1k", createGameplay}, {"tilemap_1m", createTilemap},
+                            {"particles_10k", createParticles}, {"lights_100", createLights}};
 
 // Returns whether the scene stayed within its limit.
 bool measure(newfoundland::Platform& platform, dalmatian::GpuDevice& gpu, const Project& project, const Scene& scene,

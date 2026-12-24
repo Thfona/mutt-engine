@@ -409,6 +409,22 @@ TEST_CASE("something whose material cannot be used is magenta") {
     CHECK(same(scene.at(pixels, 8, 8), {255, 0, 255, 255}));
 }
 
+TEST_CASE("a shader works whichever parts of the sprite it uses") {
+    ShaderScene scene;
+    const auto image = scene.texture("white.png", solid(16, 16, Color::white()));
+    const auto [name, result] =
+        GENERATE(std::pair("float4(1, 1, 1, 1)", 255), std::pair("sprite.tint", 255), std::pair("sampleSprite(0)", 255),
+                 std::pair("float4(1 - sprite.uv * 0.001, 0, 1)", 255), std::pair("float4(sprite.localUv, 0, 1)", 128));
+    CAPTURE(name);
+    scene.sprite(image, {}).setMaterial(scene.material(
+        "part", std::string("#include \"mutt/sprite.hlsli\"\nfloat4 shade(Sprite sprite) { return ") + name + "; }\n",
+        ""));
+
+    const auto pixels = scene.draw({16, 16});
+
+    CHECK(std::abs(scene.at(pixels, 8, 8).r - result) <= 8);
+}
+
 TEST_CASE("effects change the picture of the world, but not the bars beside it") {
     const std::string mode = GENERATE("letterbox", "integer");
     CAPTURE(mode);
@@ -533,22 +549,6 @@ float4 shade(Sprite sprite) { return sampleTexture(other, sprite.localUv); }
     scene.object("Ambient").addComponent<AmbientLight>()->setColor({1, 0.4f, 0, 1});
     pixels = scene.draw({16, 16});
     CHECK(same(scene.at(pixels, 8, 8), {255, 102, 0, 255}));
-}
-
-TEST_CASE("a shader works whichever parts of the sprite it uses") {
-    ShaderScene scene;
-    const auto image = scene.texture("white.png", solid(16, 16, Color::white()));
-    const auto [name, result] = GENERATE(std::pair("float4(1, 1, 1, 1)", 255), std::pair("sprite.tint", 255),
-                                         std::pair("sampleSprite(0)", 255), std::pair("float4(1 - sprite.uv * 0.001, 0, 1)", 255),
-                                         std::pair("float4(sprite.localUv, 0, 1)", 128));
-    CAPTURE(name);
-    scene.sprite(image, {}).setMaterial(scene.material(
-        "part", std::string("#include \"mutt/sprite.hlsli\"\nfloat4 shade(Sprite sprite) { return ") + name + "; }\n",
-        ""));
-
-    const auto pixels = scene.draw({16, 16});
-
-    CHECK(std::abs(scene.at(pixels, 8, 8).r - result) <= 8);
 }
 
 // --- Particles ---------------------------------------------------------------------------------------------------
