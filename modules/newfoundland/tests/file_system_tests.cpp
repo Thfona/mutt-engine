@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
 
 #include "mutt/basenji/id.h"
@@ -103,6 +104,21 @@ TEST_CASE_METHOD(FolderFixture, "the stamp of a file differs after it was change
     CHECK(files.stamp(path("a.txt")) == before);
     REQUIRE(files.writeAtomic(path("a.txt"), std::string_view("three")).ok());
     CHECK(files.stamp(path("a.txt")) != before);
+}
+
+TEST_CASE_METHOD(FolderFixture, "a new version of a file has a later time, whatever the clock says") {
+    REQUIRE(files.writeAtomic(path("a.txt"), std::string_view("one")).ok());
+    // As if the clock stood still, or had been set back.
+    const auto ahead = std::filesystem::file_time_type::clock::now() + std::chrono::hours(1);
+    std::filesystem::last_write_time(root / "a.txt", ahead);
+    for (const char* text : {"two", "six"}) {
+        const auto before = files.stamp(path("a.txt"));
+        REQUIRE(files.writeAtomic(path("a.txt"), std::string_view(text)).ok());
+        const auto after = files.stamp(path("a.txt"));
+        REQUIRE(before);
+        REQUIRE(after);
+        CHECK(after->modifiedNs > before->modifiedNs);
+    }
 }
 
 TEST_CASE_METHOD(FolderFixture, "only one holder can lock a file at a time") {

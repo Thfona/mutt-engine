@@ -41,7 +41,7 @@ Greyhound calls `pumpEvents` once per frame, and other modules read `events`.
 `FileSystem` works with real paths. Virtual paths such as `res://` belong to Labrador.
 
 - Paths are UTF-8 with forward slashes on every platform.
-- `writeAtomic` writes a temporary file in the same folder, flushes it to disk, then renames it over the target. If the process stops at any point, the old file or the new file is intact.
+- `writeAtomic` writes a temporary file in the same folder, flushes it to disk, then renames it over the target. If the process stops at any point, the old file or the new file is intact. The new file always has a later time than the one that it replaces, also if the clock of the file system has not moved on, because [changed files](labrador.md#41-m1-import-and-reimport) are found by their size and time.
 - `userDataFolder` returns the platform's folder for the game's saves and logs.
 
 SDL provides both parts: `SDL_FlushIO` flushes to disk, and `SDL_RenamePath` replaces the target.
