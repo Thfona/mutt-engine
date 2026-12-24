@@ -30,6 +30,9 @@ std::vector<std::string> layerNames(const collie::Object& section);
 // Whether a layer of the rendering section is sorted by height.
 bool isVerticalLayer(const collie::Object& rendering, std::string_view name);
 void setVerticalLayer(collie::Object& rendering, std::string_view name, bool vertical);
+// Whether lights change what is on a layer of the rendering section.
+bool isLitLayer(const collie::Object& rendering, std::string_view name);
+void setLitLayer(collie::Object& rendering, std::string_view name, bool lit);
 // Moves a layer to another place in the list.
 void moveLayer(collie::Object& section, std::size_t from, std::size_t to);
 // Together with what refers to it. The last layer has to stay.

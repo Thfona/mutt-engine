@@ -1,6 +1,8 @@
 #include <format>
 
 #include "mutt/dalmatian/material.h"
+#include "mutt/dalmatian/lights.h"
+#include "mutt/dalmatian/particle_emitter.h"
 #include "mutt/dalmatian/text_renderer.h"
 #include "rendering_fixture.h"
 
@@ -447,4 +449,142 @@ float4 shade(float2 uv) { return sampleScreen(float2(1 - uv.x, uv.y)).grba; }
     pixels = scene.drawWindow({96, 64});
     CHECK(same(scene.at(pixels, 24, 32), {255, 0, 0, 255}));
     CHECK(same(scene.at(pixels, 72, 32), {0, 0, 0, 255}));
+}
+
+// --- Lights ------------------------------------------------------------------------------------------------------
+
+namespace {
+
+PointLight& addLight(Scene& scene, Vec2 position, Color color, float radius) {
+    PointLight& light = *scene.object("Light", position).addComponent<PointLight>();
+    light.setColor(color);
+    light.setRadius(radius);
+    return light;
+}
+
+}  // namespace
+
+TEST_CASE("lights are added up, and what they do not reach is dark") {
+    Scene scene;
+    const auto image = scene.texture("white.png", solid(16, 16, Color::white()));
+    scene.sprite(image, {}).transform().setScale({8, 8});
+    // The picture shows 4 by 2 units, from -2 to 2.
+    PointLight& red = addLight(scene, {-1, 0}, {1, 0, 0, 1}, 1);
+    addLight(scene, {1, 0}, {0, 1, 0, 1}, 1);
+    addLight(scene, {1, 0}, {0, 0, 0.5f, 1}, 1);
+
+    auto pixels = scene.draw({128, 64});
+    CHECK(same(scene.at(pixels, 32, 32), {255, 0, 0, 255}, 2));
+    CHECK(same(scene.at(pixels, 96, 32), {0, 255, 128, 255}, 2));
+    // Half the radius away, (1 - 0.25) is left.
+    CHECK(same(scene.at(pixels, 48, 32), {191, 0, 0, 255}, 5));
+    CHECK(same(scene.at(pixels, 32, 48), {191, 0, 0, 255}, 5));
+    CHECK(same(scene.at(pixels, 64, 2), {0, 0, 0, 255}));
+
+    red.setFalloff(2);
+    pixels = scene.draw({128, 64});
+    CHECK(same(scene.at(pixels, 48, 32), {143, 0, 0, 255}, 6));
+    // What is above white is cut off.
+    red.setFalloff(1);
+    red.setIntensity(8);
+    pixels = scene.draw({128, 64});
+    CHECK(same(scene.at(pixels, 48, 32), {255, 0, 0, 255}));
+
+    auto& ambient = *scene.object("Ambient").addComponent<AmbientLight>();
+    ambient.setColor({0, 0, 1, 1});
+    ambient.setIntensity(0.5f);
+    pixels = scene.draw({128, 64});
+    CHECK(same(scene.at(pixels, 64, 2), {0, 0, 128, 255}));
+    CHECK(same(scene.at(pixels, 48, 32), {255, 0, 128, 255}));
+}
+
+TEST_CASE("the light is in the right place in a picture with bars or odd sizes") {
+    Scene scene(R"({"resolution": {"size": [32, 32], "mode": "letterbox", "barColor": "#0000FF"}})");
+    const auto image = scene.texture("white.png", solid(16, 16, Color::white()));
+    scene.sprite(image, {}).transform().setScale({40, 40});
+    scene.camera().setHeight(8);
+    addLight(scene, {2, 2}, Color::white(), 2);
+
+    const auto pixels = scene.drawWindow({161, 81});
+
+    // The picture is 81 pixels wide and begins at 40, so a unit is about 10 pixels.
+    CHECK(same(scene.at(pixels, 101, 20), {255, 255, 255, 255}, 4));
+    CHECK(same(scene.at(pixels, 111, 20), {191, 191, 191, 255}, 14));
+    CHECK(same(scene.at(pixels, 101, 10), {191, 191, 191, 255}, 14));
+    CHECK(same(scene.at(pixels, 60, 60), {0, 0, 0, 255}));
+    CHECK(same(scene.at(pixels, 10, 20), {0, 0, 255, 255}));
+}
+
+TEST_CASE("layers can stay as they are, and lights can reach some layers only") {
+    Scene scene(R"({"layers": ["ground", "default", {"name": "eyes", "lit": false}]})");
+    const auto image = scene.texture("white.png", solid(16, 16, Color::white()));
+    scene.sprite(image, {-1, 0}).setLayer("ground");
+    scene.sprite(image, {0, 0});
+    scene.sprite(image, {1, 0}).setLayer("eyes");
+    scene.object("Ambient").addComponent<AmbientLight>()->setColor({0.2f, 0.2f, 0.2f, 1});
+    addLight(scene, {0, 0}, {1, 0, 0, 1}, 100).setLayers({"default"});
+
+    auto pixels = scene.draw({96, 32});
+    CHECK(same(scene.at(pixels, 16, 16), {51, 51, 51, 255}));
+    CHECK(same(scene.at(pixels, 48, 16), {255, 51, 51, 255}));
+    CHECK(same(scene.at(pixels, 80, 16), {255, 255, 255, 255}));
+
+    scene.service().setLighting(false);
+    pixels = scene.draw({96, 32});
+    CHECK(same(scene.at(pixels, 16, 16), {255, 255, 255, 255}));
+}
+
+TEST_CASE("the shaders of a game are lit after they have run") {
+    ShaderScene scene;
+    const auto image = scene.texture("black.png", solid(16, 16, Color::black()));
+    scene.texture("white.png", solid(2, 2, Color::white()));
+    const auto material = scene.material("glow", R"(#include "mutt/sprite.hlsli"
+Texture2D other;
+float4 shade(Sprite sprite) { return sampleTexture(other, sprite.localUv); }
+)", R"(, "textures": {"other": {"path": "res://white.png"}})");
+    scene.sprite(image, {}).setMaterial(material);
+    auto pixels = scene.draw({16, 16});
+    CHECK(same(scene.at(pixels, 8, 8), {255, 255, 255, 255}));
+
+    scene.object("Ambient").addComponent<AmbientLight>()->setColor({1, 0.4f, 0, 1});
+    pixels = scene.draw({16, 16});
+    CHECK(same(scene.at(pixels, 8, 8), {255, 102, 0, 255}));
+}
+
+// --- Particles ---------------------------------------------------------------------------------------------------
+
+TEST_CASE("particles show their image or a square, and can add their colour") {
+    Scene scene;
+    const auto image = scene.texture("halves.png", [] {
+        Image halves = solid(32, 16, {1, 0, 0, 1});
+        for (int y = 0; y < 16; ++y) {
+            for (int x = 16; x < 32; ++x) {
+                setPixel(halves, x, y, {0, 0, 1, 1});
+            }
+        }
+        return halves;
+    }());
+    const auto emitter = [&](Vec2 position) -> ParticleEmitter& {
+        auto& made = *scene.object("Emitter", position).addComponent<ParticleEmitter>();
+        made.setRate(0);
+        made.setBurst(1);
+        made.setSpeed({0, 0});
+        made.setSize({0.5f, 0.5f});
+        made.play();
+        made.advance(0, 1);
+        return made;
+    };
+    REQUIRE(emitter({-1, 0}).setColors({{0, 1, 0, 1}}).ok());
+    ParticleEmitter& picture = emitter({0, 0});
+    picture.setSprite(image);
+    picture.setRegions({{16, 0, 16, 16}});
+    ParticleEmitter& glow = emitter({0, 0});
+    REQUIRE(glow.setColors({{0.4f, 0, 0, 1}}).ok());
+    glow.setBlend(Blend::Add);
+
+    const auto pixels = scene.draw({96, 32});
+
+    CHECK(same(scene.at(pixels, 16, 16), {0, 255, 0, 255}));
+    CHECK(same(scene.at(pixels, 48, 16), {102, 0, 255, 255}));
+    CHECK(same(scene.at(pixels, 48, 2), {0, 0, 0, 255}));
 }

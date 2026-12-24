@@ -153,11 +153,12 @@ TEST_CASE("unloading a scene releases its textures") {
                      {"level.scene", scene(R"({"id": "0000000000000001", "name": "A", "components": [
           {"id": "0000000000000011", "type": "SpriteRenderer", "properties": {"sprite": {"path": "res://image.png"}}}]})")}};
     HeadlessEngine engine(std::move(options));
+    const std::size_t before = gpu.textureCount();
     engine.loadScene("res://level.scene");
-    CHECK(gpu.textureCount() == 1);
+    CHECK(gpu.textureCount() == before + 1);
     engine.world().requestScene("res://empty.scene");
     engine.run(1);
-    CHECK(gpu.textureCount() == 0);
+    CHECK(gpu.textureCount() == before);
 }
 
 TEST_CASE("scripts use physics queries, input, and the screen through the same registry") {

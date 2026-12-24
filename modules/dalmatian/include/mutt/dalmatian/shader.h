@@ -18,6 +18,9 @@ namespace mutt::dalmatian {
 // What a shader is for, which follows from the file of the engine that it includes.
 enum class ShaderKind : std::uint8_t { Sprite, Screen };
 
+// The place of the first texture of a material, after the image and the light on sprites.
+constexpr std::uint32_t firstMaterialTexture(ShaderKind kind) { return kind == ShaderKind::Sprite ? 2 : 1; }
+
 // A value that materials set, such as `float2 speed;`.
 struct ShaderValue {
     std::string name;
@@ -69,7 +72,7 @@ public:
     // The compiler is only needed for shaders that are not in the cache.
     ShaderLoader(GpuDevice& gpu, newfoundland::FileSystem& files) : gpu_(gpu), files_(files) {}
 
-    int importVersion() const override { return 2; }
+    int importVersion() const override { return 3; }
     Result<std::vector<std::byte>> import(std::span<const std::byte> bytes, const collie::Value& settings,
                                           labrador::ImportContext& context) override;
     Result<std::vector<std::byte>> forGames(std::vector<std::byte> imported) override;

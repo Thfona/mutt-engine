@@ -160,6 +160,7 @@ ProjectState loadProjectState(const FileSystem& files, const std::string& projec
     read(*file, "showGrid", state.showGrid);
     read(*file, "showIcons", state.showIcons);
     read(*file, "showColliders", state.showColliders);
+    read(*file, "showLighting", state.showLighting);
     state.axes = text(*file, "axes") == "object" ? HandleAxes::Object : HandleAxes::World;
     state.gameSize = text(*file, "gameSize");
     state.exportFolder = text(*file, "exportFolder");
@@ -180,6 +181,7 @@ Result<void> saveProjectState(const FileSystem& files, const std::string& projec
     file.set("showGrid", state.showGrid);
     file.set("showIcons", state.showIcons);
     file.set("showColliders", state.showColliders);
+    file.set("showLighting", state.showLighting);
     file.set("axes", state.axes == HandleAxes::Object ? "object" : "world");
     file.set("gameSize", state.gameSize);
     if (!state.exportFolder.empty()) {

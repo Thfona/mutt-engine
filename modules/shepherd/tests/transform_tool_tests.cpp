@@ -3,6 +3,7 @@
 
 #include "headless_editor.h"
 #include "mutt/basset/audio_source.h"
+#include "mutt/dalmatian/lights.h"
 #include "mutt/shepherd/object_commands.h"
 #include "mutt/shepherd/transform_tool.h"
 
@@ -241,6 +242,21 @@ TEST_CASE("the bounds of a camera are dragged by their sides in one step, and sn
     CHECK(drag({0, 0}, {0, 0}, {1.1f, 2}, snap) == Rect{-11, -3, 22.5f, 11});
     // A side does not pass the opposite one.
     CHECK(drag({0, -1}, {0, -3}, {0, 50}, snap) == Rect{-11, 7.5f, 22.5f, 0.5f});
+}
+
+TEST_CASE("the radius of a light is dragged by its circle") {
+    Tool tool;
+    const auto id = createObject(tool.editor.document, "Lamp", {}, {}, std::vector<std::string_view>{"PointLight"});
+    REQUIRE(id.ok());
+    const auto reaches = reachesOf(tool.editor.document, *id);
+    REQUIRE(reaches.size() == 1);
+    CHECK(reachAt(reaches, HandleSize(), {5, 0}));
+
+    ReachDrag drag(tool.editor.document, reaches[0]);
+    drag.update({0, 7.3f}, snap);
+    REQUIRE(drag.commit().ok());
+
+    CHECK(tool.editor.find("Lamp").getComponent<dalmatian::PointLight>()->radius() == 7.5f);
 }
 
 TEST_CASE("the distances of a positional sound are dragged by their circles") {

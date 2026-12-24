@@ -211,7 +211,8 @@ Result<Shader::Decoded> ShaderLoader::decode(std::span<const std::byte> bytes, c
 Result<std::unique_ptr<Shader>> ShaderLoader::finalize(Shader::Decoded decoded, labrador::LoadContext&) {
     const ShaderCode code{.dxil = decoded.dxil,
                           .spirv = decoded.spirv,
-                          .samplers = 1 + static_cast<std::uint32_t>(decoded.inputs.textures.size()),
+                          .samplers = firstMaterialTexture(decoded.inputs.kind) +
+                                      static_cast<std::uint32_t>(decoded.inputs.textures.size()),
                           .uniformBuffers = decoded.inputs.values.empty() ? 1u : 2u};
     MUTT_TRY_ASSIGN(const ProgramId program, gpu_.createProgram(spriteProgram(code)));
     return std::make_unique<Shader>(gpu_, program, std::move(decoded.inputs));

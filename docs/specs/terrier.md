@@ -65,7 +65,7 @@ From M1, Shepherd's own tests build a `HeadlessEditor` on top of this. It opens 
 | `tilemap_1m` | A 1,000 × 1,000 map with a moving camera | 8.3 ms |
 | `background_load` | A scene with 200 MB of images loads while another runs | No frame above 33 ms |
 
-From M3, `paths_100` starts 100 [searches](bloodhound.md#2-tests) in one frame on a map of 256 × 256 tiles, again and again. No frame may take longer than 33 ms.
+From M3, `paths_100` starts 100 [searches](bloodhound.md#2-tests) in one frame on a map of 256 × 256 tiles, again and again. No frame may take longer than 33 ms. `particles_10k` moves 10,000 particles, which may take 1 ms of a frame, and `lights_100` draws 10,000 sprites under 100 lights. Both have the limit of 8.3 ms for a whole frame.
 
 `sprites_10k`, `gameplay_1k`, and `tilemap_1m` also fail if frames after the warm-up [allocate memory](greyhound.md#52-m2-no-allocations-in-a-steady-frame) again and again. The report shows the number of allocations.
 

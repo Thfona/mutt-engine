@@ -481,3 +481,24 @@ float4 shade(float2 uv) {
     ui.image({90, 140, 64, 32}, "res://image.png");
     CHECK(compareWithReference(ui.draw(), "materials") == "");
 }
+
+TEST_CASE("three coloured lights over ambient light look right") {
+    const auto light = [](int id, const std::string& position, const std::string& properties) {
+        const std::string number = std::to_string(id);
+        return R"(,{"id": "00000000000001)" + number + R"(", "name": "Light", "transform": {"position": )" + position +
+               R"(}, "components": [{"id": "00000000000002)" + number + R"(", "type": "PointLight", "properties": {)" +
+               properties + "}}]}";
+    };
+    CHECK(checkScene("lights",
+                     sprite(1, "[0, 0]", R"(, "region": [16, 0, 1, 1], "layer": "back", "tint": "#FFFFFFFF")",
+                            R"(, "scale": [160, 160])") + "," +
+                         sprite(2, "[-2, 0]", R"(, "region": [0, 0, 16, 16])") + "," +
+                         sprite(3, "[0, 0]", R"(, "region": [0, 0, 16, 16])") + "," +
+                         sprite(4, "[2, 0]", R"(, "region": [0, 0, 16, 16], "layer": "front")") +
+                         R"(,{"id": "0000000000000300", "name": "Night", "components": [{"id": "0000000000000301",
+                             "type": "AmbientLight", "properties": {"color": "#8090FF", "intensity": 0.4}}]})" +
+                         light(11, "[-2, 1]", R"("color": "#FF6040", "radius": 2.5, "intensity": 1.5)") +
+                         light(12, "[1, 2]", R"("color": "#40FF60", "radius": 2, "falloff": 3)") +
+                         light(13, "[1, -2]", R"("color": "#FFFFFF", "radius": 3, "layers": ["default"])"),
+                     R"(["back", "default", {"name": "front", "lit": false}])") == "");
+}

@@ -279,7 +279,10 @@ In a view from above, whatever is lower on the screen is nearer. A layer can sor
 
 - `ParticlesFinished { emitter }` is sent once an emitter without `loop` has no particles left.
 - Particles are calculated on the processor in step 5, with the time of the object, so they obey pauses and `timeScale`. They do not collide.
-- The path of a particle comes from an exact formula of its age, so it is the same at every frame rate. With a `seed`, so is everything else.
+- The path of a particle comes from an exact formula of its age, so it is the same at every frame rate. With a `seed`, so is everything else. New particles appear at their exact times within a frame, and along the way of an object that moves.
+- `rotation` and `direction` turn with the object. `gravity` is in the world, even for `local` particles. Each particle in the world keeps the scale that the object had at its start.
+- A new `rate` or `duration` applies from now on, and does not catch up. A new `space` removes the particles.
+- An emitter also has a `material`, like a sprite. `add` as `blend` applies to it as well.
 - An emitter outside the view goes on calculating, and is not drawn.
 - The target is 10,000 particles in 1 ms on the reference machine. A benchmark `particles_10k` measures it.
 - Effects are shared as prefabs. There is no file type for particles.
@@ -336,9 +339,10 @@ float4 shade(Sprite sprite)
 | `PointLight` | `color` (`#FFFFFFFF`), `intensity` (`1`, up to 8), `radius` (`5`), `falloff` (`1`, from 0.1 to 8), `layers` (all) |
 
 - A world without an active light component is drawn as before, at no cost. Otherwise, everything is dark that no light reaches.
+- The background colour of the camera, debug drawing, and the magenta of a missing material are not lit. The opacity of a light's colour makes it weaker. The scale of an object does not change the radius.
 - The lights are added up in a texture of half the size of the picture, with 16-bit floating point values. Drawing multiplies the stored colours by it (DEC-067). A result above white is cut off.
 - The strength at distance `d` is `(1 - (d / radius)²)^falloff`, and 0 beyond the radius.
-- Each layer can opt out with `"lit": false` in the project file, for example for glowing eyes. `layers` of a light names the layers that it reaches. Layers that receive the same lights share one light texture, and at most four different ones are allowed.
+- Each layer can opt out with `"lit": false` in the project file, for example for glowing eyes. `layers` of a light names the layers that it reaches. Layers that receive the same lights share one light texture, and at most four different ones are allowed. Only layers that draw something in the view count. With more, an error names the layer, and it gets the lights of another one.
 - Lights do not cast shadows, and there are no normal maps (DEC-077).
 - Custom shaders are lit like everything else, after `shade`. Full-screen effects come after lighting.
 - The UI is never lit. The Scene view has a switch that turns lighting off for editing.

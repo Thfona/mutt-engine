@@ -97,7 +97,9 @@ struct DrawCall {
     // Elements of the pass's vertex data.
     std::uint32_t first = 0;
     std::uint32_t count = 0;
-    // For the shader of a game. Must exist until the pass has been submitted.
+    // For a program that reads how much light there is. It comes after the image.
+    TextureId light = TextureId::None;
+    // For the shader of a game. Must exist until the pass has been submitted. Its textures come after the others.
     const ShaderUse* use = nullptr;
 };
 
@@ -109,7 +111,7 @@ struct Pass {
     std::span<const std::byte> uniforms;
     std::span<const std::byte> vertices;
     std::span<const DrawCall> draws;
-    // For the shaders of a game: what is the same for the whole pass.
+    // For the pixels: what is the same for the whole pass.
     std::span<const std::byte> frame{};
 };
 

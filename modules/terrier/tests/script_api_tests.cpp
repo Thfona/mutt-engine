@@ -955,3 +955,49 @@ TEST_CASE("scripts change the materials and the effects of a game") {
         }
     }
 }
+
+TEST_CASE("scripts control particles and lights") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            local emitter = self.gameObject:addComponent("ParticleEmitter")
+            emitter.playOnStart = false
+            emitter.loop = false
+            emitter.rate = 0
+            emitter.burst = 4
+            emitter.duration = 0.05
+            emitter.lifetime = Vec2(0.05, 0.1)
+            emitter.shape = "circle"
+            emitter.space = "local"
+            emitter.blend = "add"
+            emitter.regions = { Rect(0, 0, 8, 8), Rect(8, 0, 8, 8) }
+            emitter.colors = { Color("#FFFFFF"), Color("#FF000000") }
+            assert(not pcall(function() emitter.colors = {} end))
+            assert(not emitter:isAlive())
+            self:start(function()
+                emitter:play()
+                assert(emitter:isAlive())
+                local event = Wait.event(self.gameObject, "ParticlesFinished")
+                assert(event.emitter == emitter and not emitter:isAlive())
+                emitter:emit(3)
+                assert(emitter:isAlive())
+                emitter:clear()
+                assert(not emitter:isAlive())
+                emitter:play()
+                emitter:stop()
+                assert(not emitter:isAlive())
+                print("done")
+            end)
+
+            local lamp = self.gameObject:addComponent("PointLight")
+            lamp.color = Color("#FF8000")
+            lamp.radius, lamp.falloff, lamp.intensity = 3, 2, 1.5
+            assert(#lamp.layers == 0)
+            lamp.layers = { "default" }
+            assert(lamp.layers[1] == "default")
+            local moon = self.gameObject:addComponent("AmbientLight")
+            moon.color, moon.intensity = Color("#4060FF"), 0.3
+        end
+        return Test)lua");
+    game.finish(30);
+}

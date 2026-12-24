@@ -131,6 +131,15 @@ TEST_CASE("every property can be read, changed, reset, and undone") {
                 if (type.element->kind == collie::Kind::Struct) {
                     return collie::VarList{initialValue(*type.element)};
                 }
+                if (type.element->kind == collie::Kind::Rect) {
+                    return collie::VarList{Rect{0, 0, 8, 8}, Rect{8, 0, 8, 8}};
+                }
+                if (type.element->kind == collie::Kind::Color) {
+                    return collie::VarList{Color::white(), Color::black()};
+                }
+                if (type.element->kind == collie::Kind::String) {
+                    return collie::VarList{std::string("default")};
+                }
                 if (type.element->kind == collie::Kind::Float) {
                     return collie::VarList{1.0, 2.0, 3.0, 4.0};
                 }

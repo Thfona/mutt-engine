@@ -358,8 +358,13 @@ public:
                                                            samplerFor(draw.filter, draw.wrap)};
                 SDL_BindGPUFragmentSamplers(render, 0, &binding, 1);
             }
+            if (draw.light != TextureId::None) {
+                const SDL_GPUTextureSamplerBinding binding{textures_.at(draw.light).texture,
+                                                           samplerFor(Filter::Linear, Wrap::Clamp)};
+                SDL_BindGPUFragmentSamplers(render, 1, &binding, 1);
+            }
             if (draw.use) {
-                bindUse(render, *draw.use);
+                bindUse(render, *draw.use, draw.light != TextureId::None ? 2 : 1);
             }
             if (program.desc.perInstance) {
                 SDL_DrawGPUPrimitives(render, 4, draw.count, 0, draw.first);
@@ -478,7 +483,7 @@ private:
         return sampler;
     }
 
-    void bindUse(SDL_GPURenderPass* render, const ShaderUse& use) {
+    void bindUse(SDL_GPURenderPass* render, const ShaderUse& use, Uint32 firstTexture) {
         std::array<SDL_GPUTextureSamplerBinding, 8> bindings{};
         MUTT_ASSERT(use.textures.size() <= bindings.size());
         for (std::size_t i = 0; i < use.textures.size(); ++i) {
@@ -486,7 +491,8 @@ private:
             bindings[i] = {textures_.at(used.texture).texture, samplerFor(used.filter, used.wrap)};
         }
         if (!use.textures.empty()) {
-            SDL_BindGPUFragmentSamplers(render, 1, bindings.data(), static_cast<Uint32>(use.textures.size()));
+            SDL_BindGPUFragmentSamplers(render, firstTexture, bindings.data(),
+                                        static_cast<Uint32>(use.textures.size()));
         }
         if (!use.values.empty()) {
             SDL_PushGPUFragmentUniformData(commands_, 1, use.values.data(), static_cast<Uint32>(use.values.size()));

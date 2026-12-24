@@ -5,10 +5,16 @@ cbuffer MuttFrame : register(b0, space3) {
     float2 muttTargetSize;
     float time;  // of the game, in seconds
     float muttZero;
+    float2 muttLightScale;  // from pixels of the target to the light texture
+    float2 muttLightOffset;
 };
 
 Texture2D muttImage : register(t0, space2);
 SamplerState muttImageSampler : register(s0, space2);
+
+// White where nothing is lit.
+Texture2D muttLight : register(t1, space2);
+SamplerState muttLightSampler : register(s1, space2);
 
 struct Sprite {
     float2 uv;       // for sampleSprite
@@ -21,6 +27,7 @@ struct MuttInput {
     float2 uv : TEXCOORD0;
     nointerpolation float4 bounds : TEXCOORD1;
     nointerpolation float4 color : TEXCOORD2;
+    float4 position : SV_Position;
 };
 
 static float4 muttBounds;
@@ -47,6 +54,9 @@ float4 main(MuttInput input) : SV_Target0 {
     sprite.localUv = (input.uv - input.bounds.xy) / max(input.bounds.zw - input.bounds.xy, 1e-6);
     sprite.texel = 1.0 / size;
     sprite.tint = input.color;
+    const float4 color = shade(sprite);
+    const float2 light = input.position.xy * muttLightScale + muttLightOffset;
     // The compiler leaves out what a shader does not use, and then the rest no longer fits the vertex shader.
-    return shade(sprite) + muttZero * (input.uv.x + input.bounds.x + input.color.x);
+    const float all = muttZero * (input.uv.x + input.bounds.x + input.color.x);
+    return all + float4(color.rgb * muttLight.SampleLevel(muttLightSampler, light, 0).rgb, color.a);
 }
