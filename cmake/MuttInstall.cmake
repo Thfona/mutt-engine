@@ -17,7 +17,7 @@ set(mutt_package_share "share/mutt")
 # wrapped in $<BUILD_INTERFACE:...> where they are linked.
 set(mutt_package_targets
   mutt_basenji mutt_beagle mutt_newfoundland mutt_collie mutt_labrador mutt_corgi mutt_greyhound mutt_dalmatian
-  mutt_boxer mutt_vizsla mutt_husky mutt_dachshund mutt_poodle mutt_papillon mutt_basset mutt_engine mutt_whippet
+  mutt_boxer mutt_vizsla mutt_husky mutt_dachshund mutt_bloodhound mutt_poodle mutt_papillon mutt_basset mutt_engine mutt_whippet
   mutt_lua box2d SDL3-static SDL3_Headers mutt_sdl3_ttf mutt_harfbuzz freetype mutt_sdl3_mixer)
 set(mutt_package_programs whippet)
 if(MUTT_BUILD_EDITOR)

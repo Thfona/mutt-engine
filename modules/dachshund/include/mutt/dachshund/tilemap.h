@@ -121,6 +121,15 @@ public:
     // The cells whose tile has this value, in rows from the bottom up.
     std::vector<Cell> findTiles(const std::string& name, const collie::Var& value) const;
 
+    // For what is calculated from the tiles, such as paths. Grows with every change of a tile, or of what tiles mean.
+    std::uint64_t revision() const { return revision_; }
+    // The chunks that have changed since then, in any order. Empty if everything has.
+    std::optional<std::vector<Cell>> chunksChangedSince(std::uint64_t revision) const;
+    // Those that have a tile. Chunk (1, 0) begins at the cell (chunkSize, 0).
+    std::vector<Cell> chunks() const;
+    // The numbers of the tiles of a chunk, in rows from the bottom up.
+    void readChunk(Cell chunk, std::span<int, chunkSize * chunkSize> tiles) const;
+
     // The size of a cell in world units, without the scale of the object.
     Vec2 usedCellSize() const;
     std::vector<boxer::ColliderShape> shapes() const override;
@@ -188,6 +197,9 @@ private:
     float dimming_ = 1.0f;
     bool isSolid_ = false;
     std::map<Cell, Chunk> chunks_;
+    std::uint64_t revision_ = 1;
+    std::uint64_t wholeRevision_ = 1;  // when everything changed last
+    std::map<Cell, std::uint64_t> chunkRevisions_;  // of those that changed after that
     // What is solid. Brought up to date when the simulation asks for the shapes.
     struct Solid;
     const Solid& solid() const;

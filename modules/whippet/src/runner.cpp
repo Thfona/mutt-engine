@@ -344,7 +344,10 @@ void switchDebugDrawing(corgi::World& world, std::span<const newfoundland::Platf
     for (const newfoundland::PlatformEvent& event : events) {
         const auto* key = std::get_if<newfoundland::KeyEvent>(&event);
         if (key && key->key == newfoundland::Key::F3 && key->down && !key->repeat) {
-            world.debugDraw().setEnabled("physics", !world.debugDraw().isEnabled("physics"));
+            const bool shown = !world.debugDraw().isEnabled("physics");
+            for (const char* channel : {"physics", "navigation"}) {
+                world.debugDraw().setEnabled(channel, shown);
+            }
         }
     }
 }

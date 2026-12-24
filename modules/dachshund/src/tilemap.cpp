@@ -267,6 +267,8 @@ void Tilemap::setTileset(labrador::AssetRef<Tileset> tileset) {
 }
 
 void Tilemap::collisionChanged() {
+    wholeRevision_ = ++revision_;
+    chunkRevisions_.clear();
     solid_->outlines.clear();
     solid_->shapes.clear();
     solid_->places.clear();
@@ -478,6 +480,7 @@ void Tilemap::replace(Cell cell, std::int32_t code) {
     chunk.used += (code != empty ? 1 : 0) - (current != empty ? 1 : 0);
     current = code;
     chunk.drawn = false;
+    chunkRevisions_[chunkOf(cell)] = ++revision_;
     if (chunk.used == 0) {
         chunks_.erase(it);
     }
@@ -508,6 +511,39 @@ std::optional<CellArea> Tilemap::usedArea() const {
         }
     }
     return area;
+}
+
+std::optional<std::vector<Cell>> Tilemap::chunksChangedSince(std::uint64_t revision) const {
+    if (revision < wholeRevision_) {
+        return std::nullopt;
+    }
+    std::vector<Cell> changed;
+    if (revision < revision_) {
+        for (const auto& [chunk, last] : chunkRevisions_) {
+            if (last > revision) {
+                changed.push_back(chunk);
+            }
+        }
+    }
+    return changed;
+}
+
+std::vector<Cell> Tilemap::chunks() const {
+    std::vector<Cell> found;
+    found.reserve(chunks_.size());
+    for (const auto& [position, chunk] : chunks_) {
+        found.push_back(position);
+    }
+    return found;
+}
+
+void Tilemap::readChunk(Cell chunk, std::span<int, chunkSize * chunkSize> tiles) const {
+    const auto it = chunks_.find(chunk);
+    if (it == chunks_.end()) {
+        std::ranges::fill(tiles, empty);
+    } else {
+        std::ranges::transform(it->second.tiles, tiles.begin(), numberOf);
+    }
 }
 
 void Tilemap::setOpacity(float opacity) {

@@ -191,7 +191,9 @@ private:
                 continue;
             }
             std::string parameters;
-            for (const collie::Parameter& parameter : method.parameters) {
+            // The engine fills in the last one of a method that waits.
+            for (const collie::Parameter& parameter :
+                 std::span(method.parameters).first(method.parameters.size() - (method.waits ? 1 : 0))) {
                 parameters += (parameters.empty() ? "" : ", ") + parameter.name + ": " + use(parameter.type);
             }
             std::string results;

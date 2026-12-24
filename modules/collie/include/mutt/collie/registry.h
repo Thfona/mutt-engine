@@ -119,6 +119,9 @@ struct Method {
     std::vector<Parameter> parameters;
     // Several for a method that returns a tuple.
     std::vector<PropertyType> results;
+    // The last parameter is a Callback that receives the result later. Scripts leave it out, and call the method in a
+    // task, which waits.
+    bool waits = false;
 
     // Fills in empty optional parameters and checks the number of arguments. Several results are returned as a list.
     Result<Var> call(void* object, std::vector<Var> arguments) const;
@@ -441,6 +444,12 @@ public:
     template <class Function>
     TypeBuilder& method(std::string name, Function function, std::initializer_list<const char*> parameters,
                         std::string description);
+
+    // One whose last parameter is a std::shared_ptr<Callback>, which is called once in a later frame with the Result.
+    // See Method::waits.
+    template <class Result_, class Function>
+    TypeBuilder& waitMethod(std::string name, Function function, std::initializer_list<const char*> parameters,
+                            std::string description);
 
     // The base type must be registered already. Its properties and methods are inherited.
     template <class Base>
@@ -785,6 +794,20 @@ TypeBuilder<T>& TypeBuilder<T>::method(std::string name, Function function,
         registry_->addProblem(info_->name + " has two members called " + method.name);
     }
     info_->methods.push_back(std::move(method));
+    return *this;
+}
+
+template <class T>
+template <class Result_, class Function>
+TypeBuilder<T>& TypeBuilder<T>::waitMethod(std::string name, Function function,
+                                           std::initializer_list<const char*> parameters, std::string description) {
+    method(std::move(name), function, parameters, std::move(description));
+    Method& added = info_->methods.back();
+    added.waits = true;
+    added.describe = [describe = std::move(added.describe)](Method& target, const TypeRegistry& registry) {
+        describe(target, registry);
+        target.results = {TypeTraits<Result_>::describe(registry)};
+    };
     return *this;
 }
 

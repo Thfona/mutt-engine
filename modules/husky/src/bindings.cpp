@@ -8,6 +8,7 @@
 #include "mutt/corgi/events.h"
 #include "mutt/husky/reference.h"
 #include "runtime.h"
+#include "tasks.h"
 
 // Objects, components, services, and events. See docs/specs/lua-api.md §3 to §5.
 
@@ -196,8 +197,9 @@ int subscribeTo(Runtime& runtime, lua_State* L, corgi::EventChannel& channel, in
     corgi::Subscription subscription = orThrow(
         channel.subscribe(script, event, [&runtime, handler, handle](const collie::VarStruct& fields) {
             MUTT_PROFILE_SCOPE_AS(Script, placeOf(runtime.currentState(), *handler));
+            const auto* target = static_cast<const Script*>(runtime.world().find(handle));
+            const Runtime::ScriptScope scope(runtime, target);
             runtime.run([&](lua_State* state) {
-                const auto* target = static_cast<const Script*>(runtime.world().find(handle));
                 handler->push(state);
                 Runtime::pushInstance(state, *target);
                 runtime.push(state, fields);
@@ -686,6 +688,9 @@ int Runtime::callMethod(Runtime& runtime, lua_State* L) {
         }
     }
 
+    Task* task = method.waits ? &runtime.tasks_->current(L, name().c_str()) : nullptr;
+    // Without the function that receives the result.
+    const std::size_t most = method.parameters.size() - (task ? 1 : 0);
     const int count = lua_gettop(L) - first + 1;
     struct Arguments {
         std::vector<std::vector<collie::Var>>& free;
@@ -704,7 +709,7 @@ int Runtime::callMethod(Runtime& runtime, lua_State* L) {
         Arguments& operator=(const Arguments&) = delete;
     } kept(runtime.freeArguments_);
     std::vector<collie::Var>& arguments = kept.list;
-    for (int i = 0; i < count && static_cast<std::size_t>(i) < method.parameters.size(); ++i) {
+    for (int i = 0; i < count && static_cast<std::size_t>(i) < most; ++i) {
         const collie::Parameter& parameter = method.parameters[static_cast<std::size_t>(i)];
         try {
             arguments.push_back(runtime.read(L, first + i, parameter.type));
@@ -712,13 +717,20 @@ int Runtime::callMethod(Runtime& runtime, lua_State* L) {
             throw ScriptError{std::format("{}: {}: {}", name(), parameter.name, error.text)};
         }
     }
-    if (static_cast<std::size_t>(std::max(count, 0)) > method.parameters.size()) {
-        throw ScriptError{std::format("{} takes at most {} argument(s), but got {}", name(),
-                                      method.parameters.size(), count)};
+    if (static_cast<std::size_t>(std::max(count, 0)) > most) {
+        throw ScriptError{std::format("{} takes at most {} argument(s), but got {}", name(), most, count)};
+    }
+    if (task) {
+        arguments.resize(most);
+        arguments.push_back(std::shared_ptr<collie::Opaque>(runtime.tasks_->callbackForCurrent()));
     }
     auto result = method.callWith(TypeInfo::pointer(*object), arguments);
     if (!result) {
         throw ScriptError{std::format("{}: {}", name(), result.error().text())};
+    }
+    if (task) {
+        runtime.tasks_->wait(*task, Task::Wait::Event);
+        return lua_yield(L, 0);
     }
     if (method.results.size() > 1) {
         const auto& values = *result->get<collie::VarList>();

@@ -90,12 +90,14 @@ private:
 // A Lua function that another module calls later.
 class LuaCallback final : public collie::Callback {
 public:
-    LuaCallback(Runtime& runtime, LuaRef function) : runtime_(runtime), function_(std::move(function)) {}
+    // The script is the one that runs now, if any.
+    LuaCallback(Runtime& runtime, LuaRef function, const Script* script);
     void call(collie::ComponentRef self, const collie::VarList& arguments) const override;
 
 private:
     Runtime& runtime_;
     LuaRef function_;
+    std::optional<std::weak_ptr<const void>> script_;  // the lifetime
 };
 
 enum class Callback { Create, Enable, Start, FixedUpdate, Update, Disable, Destroy, Count };
@@ -192,7 +194,20 @@ public:
     const ScriptClass* classFor(const std::string& path);
     // Loads the file of a script and makes an instance. nullptr if it does not load.
     std::unique_ptr<Script::Instance> instantiate(const Script& script);
-    void call(const Script::Instance& instance, Callback callback, std::optional<float> argument = {});
+    void call(const Script& script, const Script::Instance& instance, Callback callback, std::optional<float> argument = {});
+    // Notes which script runs, until the end of the scope.
+    class ScriptScope {
+    public:
+        ScriptScope(Runtime& runtime, const Script* script)
+            : runtime_(runtime), before_(std::exchange(runtime.script_, script)) {}
+        ~ScriptScope() { runtime_.script_ = before_; }
+        ScriptScope(const ScriptScope&) = delete;
+        ScriptScope& operator=(const ScriptScope&) = delete;
+
+    private:
+        Runtime& runtime_;
+        const Script* before_;
+    };
     // Runs a file, unless that has happened already, and pushes what it returned.
     void pushFile(lua_State* L, const std::string& path);
     // Pushes nil if the script does not run.
@@ -379,6 +394,7 @@ private:
     std::vector<std::string> loading_;  // the files that are running now, from the outermost
     // Events that files defined while they were loaded again. They count once all files have loaded.
     std::optional<std::map<std::string, std::vector<std::string>>> newEvents_;
+    const Script* script_ = nullptr;  // that runs now
     int callDepth_ = 0;
     bool timedOut_ = false;
     std::chrono::steady_clock::time_point callStart_;

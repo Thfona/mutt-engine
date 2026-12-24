@@ -63,12 +63,12 @@ Runtime& runtimeOf(const Script& script) { return script.world().service<ScriptS
 }  // namespace
 
 // Each is only called if the script has the callback.
-void Script::OnCreate() { runtimeOf(*this).call(*instance_, Callback::Create); }
-void Script::OnEnable() { runtimeOf(*this).call(*instance_, Callback::Enable); }
-void Script::OnStart() { runtimeOf(*this).call(*instance_, Callback::Start); }
-void Script::OnFixedUpdate(float delta) { runtimeOf(*this).call(*instance_, Callback::FixedUpdate, delta); }
-void Script::OnUpdate(float delta) { runtimeOf(*this).call(*instance_, Callback::Update, delta); }
-void Script::OnDisable() { runtimeOf(*this).call(*instance_, Callback::Disable); }
-void Script::OnDestroy() { runtimeOf(*this).call(*instance_, Callback::Destroy); }
+void Script::OnCreate() { runtimeOf(*this).call(*this, *instance_, Callback::Create); }
+void Script::OnEnable() { runtimeOf(*this).call(*this, *instance_, Callback::Enable); }
+void Script::OnStart() { runtimeOf(*this).call(*this, *instance_, Callback::Start); }
+void Script::OnFixedUpdate(float delta) { runtimeOf(*this).call(*this, *instance_, Callback::FixedUpdate, delta); }
+void Script::OnUpdate(float delta) { runtimeOf(*this).call(*this, *instance_, Callback::Update, delta); }
+void Script::OnDisable() { runtimeOf(*this).call(*this, *instance_, Callback::Disable); }
+void Script::OnDestroy() { runtimeOf(*this).call(*this, *instance_, Callback::Destroy); }
 
 }  // namespace mutt::husky

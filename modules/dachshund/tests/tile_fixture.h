@@ -55,20 +55,24 @@ struct Tiles {
     std::unique_ptr<labrador::AssetManager> assets;
     std::unique_ptr<corgi::World> world;
 
-    Tiles() {
+    // Other modules come after these. Without a job system, jobs run in jobs().poll().
+    explicit Tiles(const std::vector<corgi::Module*>& others = {}, JobSystem* jobs = nullptr) {
         basenji::setMainThread();
         beagle::logger().addSink(log);
         std::filesystem::create_directories(root / "user");
-        const std::vector<corgi::Module*> modules{&core, &rendering, &physics, &module};
+        std::vector<corgi::Module*> modules{&core, &rendering, &physics, &module};
+        modules.insert(modules.end(), others.begin(), others.end());
         for (corgi::Module* item : modules) {
             item->registerTypes(registry);
         }
-        REQUIRE(registry.finish().ok());
+        const auto finished = registry.finish();
+        INFO((finished ? "" : finished.error().text()));
+        REQUIRE(finished.ok());
         // 16 pixels per unit, so a tile covers one unit.
         REQUIRE(rendering.configure(*collie::parse(R"({"pixelsPerUnit": 16, "layers": ["default", "front"]})")).ok());
         REQUIRE(physics.configure(*collie::parse(R"({"gravity": [0, -10]})")).ok());
         assets = std::make_unique<labrador::AssetManager>(
-            files, labrador::AssetFolders{root.generic_string(), (root / "user").generic_string()});
+            files, labrador::AssetFolders{root.generic_string(), (root / "user").generic_string()}, jobs);
         for (corgi::Module* item : modules) {
             item->registerLoaders(*assets);
         }

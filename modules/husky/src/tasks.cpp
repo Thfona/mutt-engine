@@ -144,6 +144,7 @@ void Tasks::resume(const std::shared_ptr<Task>& task, Push&& arguments) {
     const int status = [&] {
         MUTT_PROFILE_SCOPE_AS(Script, task->origin + ": task");
         const Runtime::CallScope scope(runtime_);
+        const Runtime::ScriptScope script(runtime_, static_cast<const Script*>(runtime_.world().find(task->script)));
         const auto before = std::exchange(running_, task);
         const int code = lua_resume(thread, runtime_.currentState(), count, &results);
         running_ = before;
@@ -195,17 +196,8 @@ void Tasks::waitForEvent(Task& task, corgi::EventChannel& channel, const std::st
     auto* script = static_cast<Script*>(runtime_.world().find(task.script));
     const std::weak_ptr<Task> weak = running_;
     auto subscription = channel.subscribe(*script, event, [this, weak](const collie::VarStruct& fields) {
-        const auto waiting = weak.lock();
-        if (!waiting || waiting->ended || waiting->wait != Task::Wait::Event || waiting->event) {
-            return;
-        }
-        waiting->subscription.cancel();
-        runtime_.run([&](lua_State* L) {
-            runtime_.push(L, fields);
-            waiting->event = runtime_.keep(L);
-        });
-        if (runningScript(*waiting) && waiting->event) {
-            deliver(waiting);
+        if (const auto waiting = weak.lock()) {
+            arrive(waiting, fields);
         }
     });
     if (!subscription) {
@@ -213,6 +205,37 @@ void Tasks::waitForEvent(Task& task, corgi::EventChannel& channel, const std::st
     }
     task.subscription = std::move(subscription).value();
     wait(task, Task::Wait::Event);
+}
+
+void Tasks::arrive(const std::shared_ptr<Task>& task, const collie::Var& result) {
+    if (task->ended || task->wait != Task::Wait::Event || task->event) {
+        return;
+    }
+    task->subscription.cancel();
+    runtime_.run([&](lua_State* L) {
+        runtime_.push(L, result);
+        task->event = runtime_.keep(L);
+    });
+    if (runningScript(*task) && task->event) {
+        deliver(task);
+    }
+}
+
+std::shared_ptr<collie::Callback> Tasks::callbackForCurrent() {
+    class Arrival final : public collie::Callback {
+    public:
+        Arrival(Tasks& tasks, std::weak_ptr<Task> task) : tasks_(tasks), task_(std::move(task)) {}
+        void call(collie::ComponentRef, const collie::VarList& arguments) const override {
+            if (const auto task = task_.lock()) {
+                tasks_.arrive(task, arguments.empty() ? collie::Var() : arguments.front());
+            }
+        }
+
+    private:
+        Tasks& tasks_;
+        std::weak_ptr<Task> task_;
+    };
+    return std::make_shared<Arrival>(*this, running_);
 }
 
 void Tasks::deliver(const std::shared_ptr<Task>& task) {
@@ -325,6 +348,7 @@ void Tasks::repeat(const std::shared_ptr<Task>& task, double seconds) {
     while (task->remaining <= rounding && runningScript(*task)) {
         task->remaining += task->interval;
         MUTT_PROFILE_SCOPE_AS(Script, placeOf(runtime_.currentState(), task->function));
+        const Runtime::ScriptScope scope(runtime_, static_cast<const Script*>(runtime_.world().find(task->script)));
         // An error is reported every time, like one in OnUpdate.
         runtime_.run([&](lua_State* L) {
             task->function.push(L);

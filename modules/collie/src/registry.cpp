@@ -249,10 +249,15 @@ Result<void> TypeRegistry::finish() {
             bool optional = false;
             for (const Parameter& parameter : method.parameters) {
                 missing = missing || isMissing(parameter.type);
-                if (optional && !parameter.type.optional) {
+                // The engine fills in the last one of a method that waits.
+                const bool isFilled = method.waits && &parameter == &method.parameters.back();
+                if (optional && !parameter.type.optional && !isFilled) {
                     addProblem(type->name + "." + method.name + " has a required parameter after an optional one");
                 }
                 optional = parameter.type.optional;
+            }
+            if (method.waits && (method.parameters.empty() || method.parameters.back().type.kind != Kind::Callback)) {
+                addProblem(type->name + "." + method.name + " waits, but its last parameter is not a function");
             }
             if (missing) {
                 addProblem(type->name + "." + method.name + " uses a type that is not registered");
