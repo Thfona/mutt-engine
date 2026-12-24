@@ -476,6 +476,8 @@ Selecting an object under a `Canvas` switches the Scene view to that canvas, sho
 - "Import Tiled map" is in the **+** menu of the Assets panel. It imports into the folder that is shown, unless another one is chosen. "Import again" is in the menu of a prefab that was made this way. It only opens the dialog if something is wrong, or if files would be lost.
 - An emitter that plays in the editor uses its own time. It never changes the scene, and undo does not know about it.
 - As in M1, a control for a value of a material changes the file at once and can be undone.
+- A value of three or four numbers is shown as a colour if the file has a colour, or if its name contains `color` or `colour`. When a material gets another shader, it keeps the values that both have.
+- The Scene view shows materials, but not the effects of cameras. The Game view shows both.
 
 ### 9.7 M3: Drop to ground
 

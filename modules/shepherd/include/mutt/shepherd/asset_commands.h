@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "mutt/dalmatian/shader.h"
 #include "mutt/shepherd/document.h"
 
 // Commands of the Assets panel. Each is one undo step, and changes the files at once. Paths are those of assets or
@@ -69,6 +70,12 @@ Result<std::string> createClip(Document& document, const std::string& folder, st
 // Animation states that begin with one, which shows this clip and is named after it.
 Result<std::string> createStates(Document& document, const std::string& folder, std::string name,
                                  const std::string& clip);
+
+// A shader that shows the image, or the picture of the world, as it is.
+Result<std::string> createShader(Document& document, const std::string& folder, std::string name,
+                                 dalmatian::ShaderKind kind);
+Result<std::string> createMaterial(Document& document, const std::string& folder, std::string name,
+                                   const std::string& shader);
 
 struct Imported {
     std::vector<std::string> paths;

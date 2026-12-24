@@ -83,13 +83,24 @@ void AssetsPanel::import(Session& session, const std::vector<std::string>& files
     }
 }
 
+// What a new file is made of. nullptr if it needs nothing.
+const char* AssetsPanel::sourceType(Task task) {
+    switch (task) {
+        case Task::Tileset:
+        case Task::Clip: return dalmatian::Texture::assetTypeName;
+        case Task::States: return poodle::Clip::assetTypeName;
+        case Task::Material: return dalmatian::Shader::assetTypeName;
+        default: return nullptr;
+    }
+}
+
 void AssetsPanel::ask(Session& session, Task task) {
     task_ = task;
     problem_.clear();
     image_.clear();
     const auto& selected = session.selectedAssets;
-    const char* source = task == Task::States ? poodle::Clip::assetTypeName : dalmatian::Texture::assetTypeName;
-    if (selected.size() == 1 && session.engine().assets().typeOf(selected.front()) == source) {
+    const char* source = sourceType(task);
+    if (source && selected.size() == 1 && session.engine().assets().typeOf(selected.front()) == source) {
         image_ = selected.front();
     }
     const std::string picture = nameOf(image_).substr(0, nameOf(image_).rfind('.'));
@@ -100,6 +111,9 @@ void AssetsPanel::ask(Session& session, Task task) {
         case Task::Tileset: name_ = image_.empty() ? "tiles" : picture; break;
         case Task::Clip: name_ = image_.empty() ? "clip" : picture; break;
         case Task::States: name_ = image_.empty() ? "states" : picture; break;
+        case Task::Shader: name_ = "shader"; break;
+        case Task::Effect: name_ = "effect"; break;
+        case Task::Material: name_ = image_.empty() ? "material" : picture; break;
         case Task::Rename: name_ = selected.empty() ? "" : nameOf(selected.front()); break;
     }
     opening_ = nameTitle;
@@ -129,6 +143,9 @@ Result<std::string> AssetsPanel::finishTask(Session& session) {
         case Task::Tileset: return createTileset(document, folder_, name_, image_, {size_[0], size_[1]});
         case Task::Clip: return createClip(document, folder_, name_, image_, {size_[0], size_[1]});
         case Task::States: return createStates(document, folder_, name_, image_);
+        case Task::Shader: return createShader(document, folder_, name_, dalmatian::ShaderKind::Sprite);
+        case Task::Effect: return createShader(document, folder_, name_, dalmatian::ShaderKind::Screen);
+        case Task::Material: return createMaterial(document, folder_, name_, image_);
         case Task::Rename: break;
     }
     if (session.selectedAssets.empty()) {
@@ -153,7 +170,10 @@ void AssetsPanel::createMenu(Session& session) {
                                                   {"Script", Task::Script},
                                                   {"Tileset", Task::Tileset},
                                                   {"Animation clip", Task::Clip},
-                                                  {"Animation states", Task::States}};
+                                                  {"Animation states", Task::States},
+                                                  {"Material", Task::Material},
+                                                  {"Shader for sprites", Task::Shader},
+                                                  {"Shader for full-screen effects", Task::Effect}};
     for (const auto& [label, task] : items) {
         if (ImGui::MenuItem(label)) {
             ask(session, task);
@@ -299,7 +319,7 @@ void AssetsPanel::picture(Session& session, const TextureLookup& textures, const
             return;
         }
     }
-    const Glyph glyph = type.empty() ? Glyph::Folder : type == "Script" ? Glyph::Script : Glyph::File;
+    const Glyph glyph = type.empty() ? Glyph::Folder : isCode(type) ? Glyph::Script : Glyph::File;
     const ImU32 color = ImGui::GetColorU32(type.empty() ? ImVec4{0.85f, 0.7f, 0.4f, 1.0f}
                                                         : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     drawGlyph(list, glyph, center, side * 0.35f, color);
@@ -435,7 +455,7 @@ void AssetsPanel::nameDialog(Session& session) {
         return;
     }
     const bool cuts = task_ == Task::Tileset || task_ == Task::Clip;
-    const bool usesClip = task_ == Task::States;
+    const char* source = sourceType(task_);
     const float width = ImGui::GetFontSize() * 22.0f;
     ImGui::TextUnformatted(task_ == Task::Rename ? "New name" : "Name");
     if (ImGui::IsWindowAppearing()) {
@@ -444,13 +464,12 @@ void AssetsPanel::nameDialog(Session& session) {
     ImGui::SetNextItemWidth(width);
     const bool entered = ImGui::InputText("##name", &name_,
                                           ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
-    if (cuts || usesClip) {
-        ImGui::TextUnformatted(usesClip ? "Clip of the first state" : "Image");
+    if (source) {
+        ImGui::TextUnformatted(cuts ? "Image" : task_ == Task::States ? "Clip of the first state" : "Shader");
         ImGui::SetNextItemWidth(width);
         if (beginCombo("##image", image_.empty() ? "None" : image_.c_str(), ImGuiComboFlags_HeightLarge)) {
             searchBox(imageSearch_);
-            const char* type = usesClip ? poodle::Clip::assetTypeName : dalmatian::Texture::assetTypeName;
-            for (const labrador::AssetEntry* entry : session.engine().assets().entriesOfType(type)) {
+            for (const labrador::AssetEntry* entry : session.engine().assets().entriesOfType(source)) {
                 if (matchesSearch(entry->path, imageSearch_) &&
                     ImGui::Selectable(entry->path.c_str(), entry->path == image_)) {
                     image_ = entry->path;

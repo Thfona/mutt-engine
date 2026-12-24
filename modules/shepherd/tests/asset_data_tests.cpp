@@ -5,6 +5,7 @@
 
 #include "headless_editor.h"
 #include "mutt/dalmatian/image.h"
+#include "mutt/dalmatian/material.h"
 #include "mutt/shepherd/asset_commands.h"
 #include "mutt/shepherd/tile_tools.h"
 
@@ -271,4 +272,130 @@ TEST_CASE("a parameter of another kind keeps the file valid") {
     data = *readStates(f.document, states);
     setParameterKind(data, 1, Parameter::Kind::Bool);
     CHECK(changeStates(f.document, states, "Change", data).ok());
+}
+
+namespace {
+
+struct Materials : Files {
+    std::string shader = createShader(document, "res://", "glow", dalmatian::ShaderKind::Sprite).value();
+    std::string path = createMaterial(document, "res://", "gold", shader).value();
+
+    void write(const std::string& name, const std::string& text) {
+        const std::string file = newfoundland::joinPath(engine.projectFolder(), name);
+        REQUIRE(engine.platform().files().writeAtomic(file, std::string_view(text)).ok());
+        engine.engine().assets().refresh();
+    }
+    MaterialForm form() { return readMaterial(document, path).value(); }
+    std::vector<std::string> names() {
+        std::vector<std::string> result;
+        for (const collie::Property& property : form().type.properties) {
+            result.push_back(property.name);
+        }
+        return result;
+    }
+};
+using Names = std::vector<std::string>;
+
+}  // namespace
+
+TEST_CASE("new shaders and materials work as they are") {
+    Materials f;
+    const auto effect = createShader(f.document, "res://", "fade", dalmatian::ShaderKind::Screen);
+    REQUIRE(effect.ok());
+    labrador::AssetManager& assets = f.engine.engine().assets();
+
+    CHECK(assets.load<dalmatian::Shader>(f.shader)->inputs().kind == dalmatian::ShaderKind::Sprite);
+    CHECK(assets.load<dalmatian::Shader>(*effect)->inputs().kind == dalmatian::ShaderKind::Screen);
+    CHECK(assets.load<dalmatian::MaterialAsset>(f.path)->shader());
+    CHECK_FALSE(createMaterial(f.document, "res://", "other", "res://tiles.png").ok());
+    CHECK(f.engine.log().errorCount() == 0);
+}
+
+TEST_CASE("a material shows the inputs of its shader") {
+    Materials f;
+    f.write("glow.hlsl", R"(#include "mutt/sprite.hlsli"
+float amount;
+float2 speed;
+float3 shift;
+float4 rimColor;
+Texture2D noise;
+float4 shade(Sprite sprite) { return sprite.tint; }
+)");
+
+    const MaterialForm form = f.form();
+
+    CHECK(form.hasInputs);
+    REQUIRE(f.names() == Names{"shader", "blend", "values.amount", "values.speed", "values.shift", "values.rimColor",
+                               "textures.noise"});
+    CHECK(form.type.properties[2].type.kind == collie::Kind::Float);
+    CHECK(form.type.properties[3].type.kind == collie::Kind::Vec2);
+    CHECK(form.type.properties[4].type.parts.size() == 3);
+    CHECK(form.type.properties[5].type.kind == collie::Kind::Color);
+    CHECK(form.type.properties[5].label == "Rim Color");
+    CHECK(form.type.properties[6].type.assetType == "Texture");
+
+    // The colour picker follows what the file has, not only the name.
+    collie::Object data = form.data;
+    data.set("values.shift", "#FF0000");
+    REQUIRE(changeMaterial(f.document, f.path, data).ok());
+    CHECK(f.form().type.properties[4].type.kind == collie::Kind::Color);
+}
+
+TEST_CASE("changes to a material are written at once, and can be undone") {
+    Materials f;
+    const std::string before = f.read(f.path.c_str());
+    collie::Object data = f.form().data;
+    data.set("values.amount", 0.5);
+    data.set("values.color", "#FF0000FF");
+    data.set("blend", "add");
+
+    REQUIRE(changeMaterial(f.document, f.path, data).ok());
+
+    const auto material = f.engine.engine().assets().load<dalmatian::MaterialAsset>(f.path);
+    CHECK(material->blend() == dalmatian::Blend::Add);
+    const collie::Object written = f.form().data;
+    for (const auto& [name, entry] : data) {
+        CAPTURE(name);
+        const collie::Value* found = written.find(name);
+        REQUIRE(found);
+        CHECK(*found == entry);
+    }
+    data.set("values.amount", "much");
+    CHECK_FALSE(changeMaterial(f.document, f.path, data).ok());
+    data.erase("shader");
+    CHECK_FALSE(changeMaterial(f.document, f.path, data).ok());
+    REQUIRE(f.document.undo().ok());
+    CHECK(f.read(f.path.c_str()) == before);
+}
+
+TEST_CASE("another shader takes over the values that it has as well") {
+    Materials f;
+    f.write("other.hlsl", "#include \"mutt/sprite.hlsli\"\nfloat amount;\nfloat4 shade(Sprite s) { return amount; }\n");
+    collie::Object data = f.form().data;
+    data.set("values.amount", 0.5);
+    data.set("values.color", "#FF0000FF");
+    REQUIRE(changeMaterial(f.document, f.path, data).ok());
+    collie::Object other;
+    other.set("path", "res://other.hlsl");
+    data.set("shader", std::move(other));
+
+    REQUIRE(changeMaterial(f.document, f.path, data).ok());
+
+    CHECK(f.form().data.find("values.amount"));
+    CHECK_FALSE(f.form().data.find("values.color"));
+}
+
+TEST_CASE("a material whose shader has a mistake keeps its values") {
+    Materials f;
+    f.write("wrong.hlsl", "#include \"mutt/sprite.hlsli\"\nfloat amount;\nfloat4 shade(Sprite s) { return wrong; }\n");
+    f.write("gold.material", R"({"format": "mutt.material", "version": 1, "shader": {"path": "res://wrong.hlsl"},
+        "values": {"amount": 0.5}})");
+    CHECK_FALSE(f.form().hasInputs);
+    CHECK(f.names() == Names{"shader", "blend"});
+    collie::Object data = f.form().data;
+    data.set("blend", "add");
+
+    REQUIRE(changeMaterial(f.document, f.path, data).ok());
+
+    CHECK(f.form().data.find("values.amount"));
 }

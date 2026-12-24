@@ -252,9 +252,9 @@ void Editor::openAsset(const Session::OpenRequest& request) {
                 notices_.check(session_->document().openPrefab(path));
             });
         }
-    } else if (type == "Script" && !preferences_.scriptCommand.empty()) {
+    } else if (isCode(type) && !preferences_.scriptCommand.empty()) {
         notices_.check(platform_.runCommand(commandFor(preferences_.scriptCommand, file, request.line)));
-    } else if ((type == "Script" && request.line == 0) || type == "Texture" || type == "Font") {
+    } else if ((isCode(type) && request.line == 0) || type == "Texture" || type == "Font") {
         notices_.check(platform_.openExternally(file));
     } else if (type == dachshund::Tileset::assetTypeName) {
         tilesPanel_.show(request.path);

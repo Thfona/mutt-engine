@@ -91,6 +91,10 @@ TEST_CASE("every property can be read, changed, reset, and undone") {
                                      {"a.anim", R"({"format": "mutt.animation", "version": 1,
                                          "texture": {"path": "res://square.png"},
                                          "frames": [{"region": [0, 0, 8, 8], "duration": 0.1}]})"},
+                                     {"a.hlsl", "#include \"mutt/sprite.hlsli\"\n"
+                                                "float4 shade(Sprite sprite) { return sprite.tint; }\n"},
+                                     {"a.material", R"({"format": "mutt.material", "version": 1,
+                                         "shader": {"path": "res://a.hlsl"}})"},
                                      {"a.tileset", R"({"format": "mutt.tileset", "version": 1,
                                          "texture": {"path": "res://square.png"}, "tileSize": [8, 8]})"}}});
     Document& document = editor.document;
@@ -129,6 +133,9 @@ TEST_CASE("every property can be read, changed, reset, and undone") {
                 }
                 if (type.element->kind == collie::Kind::Float) {
                     return collie::VarList{1.0, 2.0, 3.0, 4.0};
+                }
+                if (type.element->kind == collie::Kind::Asset) {
+                    return collie::VarList{editor.asset("res://a.material", "Material")};
                 }
                 return collie::VarList{Vec2{0, 0}, Vec2{1, 0}, Vec2{1, 1}, Vec2{0, 1}};
             default: return {};
