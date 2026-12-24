@@ -5,6 +5,7 @@
 #include <format>
 
 #include "mutt/beagle/log.h"
+#include "mutt/newfoundland/thread.h"
 
 namespace mutt::labrador {
 
@@ -369,6 +370,7 @@ void AssetManager::startUpdate() {
     if (scanned_ && !reading_.valid()) {
         readingIsOld_ = false;
         reading_ = std::async(std::launch::async, [&files = files_, folder = folders_.project] {
+            const newfoundland::ThreadCleanup cleanup;
             return ProjectListing::read(files, folder);
         });
     }
