@@ -57,6 +57,7 @@ public:
     std::size_t start() const { return data_.start; }
     std::optional<std::size_t> findParameter(std::string_view name) const;
     std::optional<std::size_t> findState(std::string_view name) const;
+    labrador::AssetMemory memoryUse() const;
 
 private:
     Decoded data_;

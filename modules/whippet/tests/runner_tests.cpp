@@ -6,6 +6,7 @@
 #include "mutt/basenji/assert.h"
 #include "mutt/basenji/id.h"
 #include "mutt/collie/registry.h"
+#include "mutt/collie/value.h"
 #include "mutt/corgi/corgi_module.h"
 #include "mutt/corgi/world.h"
 #include "mutt/labrador/asset_manager.h"
@@ -138,4 +139,49 @@ TEST_CASE("F3 shows and hides the outlines of colliders in development builds on
     CHECK(world.debugDraw().isEnabled("physics") == static_cast<bool>(MUTT_DEV));
     switchDebugDrawing(world, press);
     CHECK_FALSE(world.debugDraw().isEnabled("physics"));
+}
+
+TEST_CASE("the resource report is written when the game ends") {
+    Folder folder({{"project.mutt", project}, {"a.scene", emptyScene}});
+    folder.index();
+    const std::string file = folder.root + "/resources.json";
+    CHECK(folder.run({"--project", folder.root + "/game", "--headless", "--frames", "2", "--resource-report", file}) ==
+          Success);
+    const auto report = collie::parse(folder.files.readText(file).value());
+    REQUIRE(report.ok());
+    CHECK(*report->asObject()->find("format") == collie::Value("mutt.resources"));
+    CHECK(report->asObject()->find("failed")->asArray()->empty());
+}
+
+#if MUTT_DEV
+TEST_CASE("a capture is written, also if the game ends before it is complete") {
+    Folder folder({{"project.mutt", project}, {"a.scene", emptyScene}});
+    folder.index();
+    const std::string game = folder.root + "/game";
+    const std::string file = folder.root + "/capture.json";
+    const auto frames = [&] {
+        const auto trace = collie::parse(folder.files.readText(file).value()).value();
+        int count = 0;
+        for (const collie::Value& event : *trace.asObject()->find("traceEvents")->asArray()) {
+            const collie::Value* kind = event.asObject()->find("cat");
+            count += kind && *kind == collie::Value("frame") ? 1 : 0;
+        }
+        return count;
+    };
+    CHECK(folder.run({"--project", game, "--headless", "--frames", "9", "--profile", "3", file}) == Success);
+    CHECK(frames() == 3);
+    CHECK(folder.run({"--project", game, "--headless", "--frames", "4", "--profile", "100", file}) == Success);
+    CHECK(frames() == 4);
+}
+#else
+TEST_CASE("a release build refuses to make a capture") {
+    CHECK_FALSE(parseArguments({"--profile", "3", "capture.json"}, false).ok());
+}
+#endif
+
+TEST_CASE("a capture needs a number of frames and a file") {
+    CHECK_FALSE(parseArguments({"--profile"}, false).ok());
+    CHECK_FALSE(parseArguments({"--profile", "0", "capture.json"}, false).ok());
+    CHECK_FALSE(parseArguments({"--profile", "5"}, false).ok());
+    CHECK_FALSE(parseArguments({"--profile", "5", "capture.json"}, true).ok());
 }

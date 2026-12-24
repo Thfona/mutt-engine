@@ -20,6 +20,7 @@ struct Text {
     using Decoded = std::string;
     std::string text;
     std::vector<AssetRef<Text>> includes;
+    AssetMemory memoryUse() const { return {.main = text.size()}; }
 };
 
 class TextLoader final : public AssetLoader<Text> {

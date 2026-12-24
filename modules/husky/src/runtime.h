@@ -74,6 +74,9 @@ private:
 
 class Runtime;
 
+// Where a function was written, such as "res://scripts/door.lua:12".
+std::string placeOf(lua_State* L, const LuaRef& function);
+
 // A Lua value that passes through an event unchanged.
 class LuaValue final : public collie::Opaque {
 public:

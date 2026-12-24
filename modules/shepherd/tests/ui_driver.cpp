@@ -214,6 +214,21 @@ ImVec2 UiDriver::lastCenterOf(std::string_view label, std::string_view window) c
 
 void UiDriver::clickLast(std::string_view label, std::string_view window) { clickAt(lastCenterOf(label, window)); }
 
+void UiDriver::clickPage(std::string_view page, const char* panel) {
+    ImGuiWindow* window = ImGui::FindWindowByName(panel);
+    REQUIRE(window);
+    ImGuiTabBar* bar = ImGui::TabBarFindByID(window->GetID("Pages"));
+    REQUIRE(bar);
+    for (ImGuiTabItem& tab : bar->Tabs) {
+        if (page == ImGui::TabBarGetTabName(bar, &tab)) {
+            clickAt({bar->BarRect.Min.x + tab.Offset + tab.Width * 0.5f, bar->BarRect.GetCenter().y});
+            frames(2);
+            return;
+        }
+    }
+    FAIL("there is no page called " << page);
+}
+
 void UiDriver::clickTab(const char* panel) {
     const ImGuiWindow* window = ImGui::FindWindowByName(panel);
     REQUIRE(window);

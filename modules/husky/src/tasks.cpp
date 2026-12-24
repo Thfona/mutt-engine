@@ -296,6 +296,7 @@ void Tasks::advance(const std::shared_ptr<Task>& task, const corgi::FrameTime& t
         case Task::Wait::Frame: resume(task); return;
         case Task::Wait::Condition: {
             bool holds = false;
+            MUTT_PROFILE_SCOPE_AS(Script, placeOf(runtime_.currentState(), task->condition));
             const bool worked = runtime_.run([&](lua_State* L) {
                 task->condition.push(L);
                 lua_call(L, 0, 1);
@@ -323,6 +324,7 @@ void Tasks::repeat(const std::shared_ptr<Task>& task, double seconds) {
     task->remaining -= seconds;
     while (task->remaining <= rounding && runningScript(*task)) {
         task->remaining += task->interval;
+        MUTT_PROFILE_SCOPE_AS(Script, placeOf(runtime_.currentState(), task->function));
         // An error is reported every time, like one in OnUpdate.
         runtime_.run([&](lua_State* L) {
             task->function.push(L);

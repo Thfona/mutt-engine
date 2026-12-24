@@ -8,6 +8,7 @@ set_target_properties(mutt_terrier PROPERTIES FOLDER tests)
 
 mutt_add_tests(terrier
   SOURCES
+    tests/diagnostics_tests.cpp
     tests/gameplay_tests.cpp
     tests/lifecycle_tests.cpp
     tests/lua_reference_tests.cpp

@@ -153,3 +153,29 @@ TEST_CASE("the plain name of a class has no namespace") {
     CHECK(plainTypeName(typeid(mutt::kennel::FetchSystem)) == "FetchSystem");
     CHECK(plainTypeName(typeid(HiddenSystem)) == "HiddenSystem");
 }
+
+TEST_CASE("the scopes of a frame form a tree, in which repeated ones are together") {
+    Clock clock;
+    clock.profiler.start(1);
+    clock.profiler.nextFrame();
+    {
+        const ProfilerScope recording(&clock.profiler);
+        for (int i = 0; i < 3; ++i) {
+            clock.scope(ProfileKind::Phase, "Physics", 1.0, [&] { clock.scope(ProfileKind::System, "Step", 2.0); }, 0.0);
+        }
+        clock.scope(ProfileKind::Phase, "Update", 1.0);
+    }
+    clock.profiler.finish();
+
+    const auto tree = profileTree(clock.profiler.capture(), 0);
+
+    REQUIRE(tree.size() == 2);
+    CHECK(tree[0].name == "Physics");
+    CHECK(tree[0].calls == 3);
+    CHECK(tree[0].seconds == Approx(9.0));
+    REQUIRE(tree[0].inside.size() == 1);
+    CHECK(tree[0].inside[0].calls == 3);
+    CHECK(tree[0].inside[0].seconds == Approx(6.0));
+    CHECK(tree[1].inside.empty());
+    CHECK(profileTree(clock.profiler.capture(), 1).empty());
+}

@@ -40,12 +40,17 @@ bool PlaySession::update(double elapsedSeconds) {
     }
     const bool stepping = std::exchange(stepping_, false);
     counting_ = !isSuspended() || stepping;
+    if (counting_ && profiler_) {
+        profiler_->nextFrame();
+    }
     const beagle::StatisticsScope scope(counting_ ? &statistics_ : nullptr);
+    const beagle::ProfilerScope recording(counting_ ? profiler_ : nullptr);
     return !engine_.loop().update(world(), elapsedSeconds).quit;
 }
 
 void PlaySession::draw() {
     const beagle::StatisticsScope scope(counting_ ? &statistics_ : nullptr);
+    const beagle::ProfilerScope recording(counting_ ? profiler_ : nullptr);
     engine_.loop().draw(world());
 }
 

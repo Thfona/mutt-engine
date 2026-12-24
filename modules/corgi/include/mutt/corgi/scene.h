@@ -53,6 +53,7 @@ struct SceneAsset {
     static constexpr const char* assetTypeName = "Scene";
     using Decoded = collie::Object;
     collie::Object file;
+    labrador::AssetMemory memoryUse() const;
 };
 
 // Prefabs have the same structure, and the same version.

@@ -292,6 +292,7 @@ void Session::play(bool project) {
         return;
     }
     play_ = std::move(started).value();
+    play_->setProfiler(&profiler);
     applyTimeLimit(play_->world());
     textBeforePlaying_ = currentText(*document_);
     renaming = {};
@@ -302,6 +303,7 @@ void Session::stop() {
         return;
     }
     finishChange();
+    profiler.finish();
     play_.reset();
 #if MUTT_DEV
     if (currentText(*document_) != textBeforePlaying_) {

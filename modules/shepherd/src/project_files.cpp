@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 
 #include "mutt/basenji/id.h"
 #include "mutt/beagle/log.h"
@@ -188,6 +189,18 @@ Result<void> saveProjectState(const FileSystem& files, const std::string& projec
     MUTT_TRY_ASSIGN(const std::string content, collie::write(std::move(file)));
     MUTT_TRY(files.createFolder(joinPath(projectFolder, ".mutt-cache")));
     return files.writeAtomic(statePath(projectFolder), std::string_view(content));
+}
+
+Result<std::string> saveCapture(const FileSystem& files, const std::string& projectFolder,
+                                const beagle::ProfileCapture& capture) {
+    const std::string folder = joinPath(projectFolder, ".mutt-cache/captures");
+    MUTT_TRY(files.createFolder(folder));
+    std::string path;
+    for (int number = 1; path.empty() || files.isFile(path); ++number) {
+        path = joinPath(folder, std::format("capture-{}.json", number));
+    }
+    MUTT_TRY(files.writeAtomic(path, std::string_view(beagle::chromeTrace(capture))));
+    return path;
 }
 
 Result<std::unique_ptr<newfoundland::FileLock>> lockProject(const FileSystem& files, const std::string& projectFolder) {

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "gui.h"
+#include "mutt/beagle/profiler.h"
 #include "mutt/shepherd/command.h"
 #include "mutt/shepherd/document.h"
 #include "mutt/shepherd/game_platform.h"
@@ -72,6 +73,8 @@ public:
     void stop();
     // nullptr while no game runs.
     PlaySession* game() const { return play_.get(); }
+    // Records frames of the game. A capture that is started before the game begins with it.
+    beagle::Profiler profiler;
     // A project that needs modules which this editor lacks cannot be played.
     bool canPlay() const { return engine_->missingModules().empty(); }
     GamePlatform& gamePlatform() const { return *gamePlatform_; }

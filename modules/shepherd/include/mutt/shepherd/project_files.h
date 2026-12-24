@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "mutt/basenji/math.h"
+#include "mutt/beagle/profiler.h"
 #include "mutt/collie/value.h"
 #include "mutt/newfoundland/file_system.h"
 #include "mutt/shepherd/transform_tool.h"
@@ -15,6 +16,10 @@ namespace mutt::shepherd {
 
 // The content of a new scene.
 collie::Object sceneWithCamera();
+
+// Writes a capture of the game into the project's cache, and returns the path of the file.
+Result<std::string> saveCapture(const newfoundland::FileSystem& files, const std::string& projectFolder,
+                                const beagle::ProfileCapture& capture);
 
 // Creates a project with one scene. The folder is created if it is missing, and refused if there is anything in it.
 Result<void> createProject(const newfoundland::FileSystem& files, const std::string& folder, const std::string& name);

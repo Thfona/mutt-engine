@@ -18,6 +18,7 @@ struct ScriptAsset {
     static constexpr const char* assetTypeName = "Script";
     using Decoded = std::string;
     std::string source;
+    labrador::AssetMemory memoryUse() const { return {.main = source.size()}; }
 };
 
 // Runs a script file on an object. Every component has its own instance. See docs/specs/husky.md §1.

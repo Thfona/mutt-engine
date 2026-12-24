@@ -48,6 +48,15 @@ struct ProfileTotal {
 // Of all frames, with the longest first. A scope inside another of the same name does not count again in `seconds`.
 std::vector<ProfileTotal> profileTotals(const ProfileCapture& capture, ProfileKind kind);
 
+// The scopes of one frame. Those with the same name and place are one, in the order in which they first ran.
+struct ProfileNode {
+    std::string name;
+    std::size_t calls = 0;
+    double seconds = 0.0;
+    std::vector<ProfileNode> inside;
+};
+std::vector<ProfileNode> profileTree(const ProfileCapture& capture, std::size_t frame);
+
 // A file for chrome://tracing, Perfetto, and similar tools.
 std::string chromeTrace(const ProfileCapture& capture);
 

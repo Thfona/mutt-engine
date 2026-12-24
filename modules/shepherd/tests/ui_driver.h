@@ -45,6 +45,8 @@ public:
     void rightClick(std::string_view label, std::string_view window = {});
     // Brings a panel to the front by its tab.
     void clickTab(const char* panel);
+    // A tab inside a panel, which Dear ImGui does not name like other controls.
+    void clickPage(std::string_view page, const char* panel);
     // Opens a page of the tab bar "Pages" inside a panel.
     void clickPage(const char* page, const char* panel);
     bool has(std::string_view label, std::string_view window = {}) const;

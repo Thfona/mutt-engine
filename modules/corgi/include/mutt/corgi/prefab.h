@@ -19,6 +19,7 @@ struct PrefabAsset {
     std::shared_ptr<const collie::Object> file;
     // The same for files with the same content, and never 0.
     std::uint64_t version = 0;
+    labrador::AssetMemory memoryUse() const;
 };
 
 // What the root object of an instance knows in edit mode, where instances keep their link to the prefab.

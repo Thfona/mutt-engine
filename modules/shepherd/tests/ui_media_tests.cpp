@@ -221,3 +221,51 @@ TEST_CASE("the identifier of the project is checked before it is saved") {
     CHECK(ui.session().engine().project().identifier == "com.example.dog");
     CHECK(ui.problems() == 1);
 }
+
+#if MUTT_DEV
+TEST_CASE("a capture of the game is made, looked at, and saved in the Stats panel") {
+    MediaUi ui;
+    ui.clickTab("Stats");
+    ui.clickPage("Capture", "Stats");
+    ui.frames(2);
+    CHECK_FALSE(ui.has("Frames", "Stats"));
+    ui.click("Capture###capture", "Stats");
+    ui.frames(2);
+    // It waits for the game.
+    CHECK(ui.session().profiler.isCapturing());
+    ui.click("Stop###capture", "Stats");
+    ui.frames(2);
+    ui.fill("frames", "5", "Stats");
+    ui.key(ImGuiKey_Enter);
+    ui.frames(2);
+    ui.click("Capture###capture", "Stats");
+    ui.key(ImGuiKey_F5);
+    ui.frames(10);
+    CHECK_FALSE(ui.session().profiler.isCapturing());
+    CHECK(ui.session().profiler.capture().frames.size() == 5);
+    ui.clickTab("Stats");
+    ui.frames(2);
+    ui.click("Frames", "Stats");
+    ui.click("Systems", "Stats/All frames");
+    ui.click("Save", "Stats");
+    ui.frames(2);
+    const std::string file = ui.session().engine().project().folder + "/.mutt-cache/captures/capture-1.json";
+    CHECK(collie::parse(ui.platform().files().readText(file).value()).ok());
+
+    // The capture stays when the game ends.
+    ui.session().stop();
+    ui.frames(2);
+    CHECK(ui.has("Frames", "Stats"));
+}
+#endif
+
+TEST_CASE("the Stats panel lists what is loaded, and selects an asset that is clicked") {
+    MediaUi ui;
+    const auto image = ui.session().engine().assets().load<dalmatian::Texture>("res://square.png");
+    ui.clickTab("Stats");
+    ui.clickPage("Resources", "Stats");
+    ui.frames(2);
+    ui.click("res://square.png");
+    ui.frames(2);
+    CHECK(ui.session().selectedAssets == std::vector<std::string>{"res://square.png"});
+}

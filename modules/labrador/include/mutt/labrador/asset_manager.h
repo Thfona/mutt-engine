@@ -30,6 +30,24 @@ namespace mutt::labrador {
 
 class AssetManager;
 
+// A loaded asset. See AssetManager::usage.
+struct AssetUse {
+    const AssetSlot* slot = nullptr;  // only to compare
+    std::string path;
+    std::string type;
+    AssetMemory memory;
+    std::size_t references = 0;
+    std::vector<std::string> neededBy;  // paths of other assets
+};
+
+// An asset that could not be loaded.
+struct AssetFailure {
+    std::string path;  // or its ID, if that is all that is known
+    std::string type;
+    std::string reason;
+    std::string requester;  // may be empty
+};
+
 // Passed to AssetLoader::finalize, so that an asset can load others. They stay loaded for as long as the asset does.
 class LoadContext {
 public:
@@ -129,7 +147,7 @@ public:
     void addLoader(std::string importer, std::vector<std::string> extensions, std::unique_ptr<AssetLoader<T>> loader) {
         addErasedLoader({std::move(importer), T::assetTypeName, std::move(extensions), eraseDecode<T>(loader.get()),
                          [raw = loader.get()] { return std::static_pointer_cast<void>(raw->placeholder()); },
-                         [raw = loader.get()] { raw->collected(); },
+                         [raw = loader.get()] { raw->collected(); }, measure<T>,
                          std::shared_ptr<void>(std::move(loader))});
     }
     // The same, for assets with import settings. They are described by a registered struct, such as "TextureSettings".
@@ -216,6 +234,12 @@ public:
     void collect();
     std::size_t loadedCount() const { return slots_.size(); }
 
+    // Every loaded asset, sorted by path.
+    std::vector<AssetUse> usage() const;
+    // Assets that did not load, or whose newest version did not, until they do. Sorted by path. Also those that are not
+    // needed anymore.
+    std::vector<AssetFailure> failures() const;
+
     // Direct access to files, for code that does not need an asset. res:// is read-only here.
     Result<std::vector<std::byte>> readFile(std::string_view path) const;
     Result<std::string> readText(std::string_view path) const;
@@ -238,6 +262,7 @@ private:
         Decode decode;
         std::function<std::shared_ptr<void>()> placeholder;
         std::function<void()> collected;
+        AssetMemory (*memory)(const void*);
         std::shared_ptr<void> owner;
         std::string settingsType{};
     };
@@ -258,6 +283,15 @@ private:
         };
     }
 
+    template <class T>
+    static AssetMemory measure([[maybe_unused]] const void* asset) {
+        if constexpr (requires(const T& t) { t.memoryUse(); }) {
+            return static_cast<const T*>(asset)->memoryUse();
+        } else {
+            return {};
+        }
+    }
+
     void addErasedLoader(ErasedLoader loader);
     const ErasedLoader* findLoader(std::string_view importer) const;
     std::string importerFor(std::string_view extension) const;
@@ -268,7 +302,9 @@ private:
     std::shared_ptr<AssetSlot> addSlot(const AssetEntry& entry, std::string_view typeName, std::string_view requester,
                                        const std::function<Result<void>(AssetSlot&)>& fill);
     std::shared_ptr<AssetSlot> addMissing(const collie::AssetReference& reference, std::string_view typeName);
-    static void report(std::string_view path, const Error& error, std::string_view requester);
+    // Logs a failure and remembers it.
+    void report(const collie::AssetReference& reference, std::string_view typeName, const Error& error,
+                std::string_view requester);
 
     // Background loading, in asset_loading.cpp.
     friend class LoadContext;
@@ -312,6 +348,7 @@ private:
     // two slots share one asset.
     SlotMap<std::shared_ptr<AssetSlot>, AssetSlot> slots_;
     std::unordered_map<std::string, Handle<AssetSlot>> byPath_;  // for those with a file
+    std::map<std::pair<std::string, std::string>, AssetFailure> failures_;  // by path and type
 
     std::unique_ptr<JobSystem> ownJobs_;
     JobSystem* jobs_;

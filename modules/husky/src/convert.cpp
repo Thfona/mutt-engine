@@ -13,10 +13,7 @@ using collie::Kind;
 using collie::PropertyType;
 using collie::Var;
 
-namespace {
-
-// Where a function was written, such as "res://scripts/door.lua:12".
-[[maybe_unused]] std::string placeOf(lua_State* L, const LuaRef& function) {
+std::string placeOf(lua_State* L, const LuaRef& function) {
     if (!lua_checkstack(L, 1)) {
         return "a function";
     }
@@ -26,8 +23,6 @@ namespace {
     const std::string_view source = info.source;
     return source.starts_with('@') ? std::format("{}:{}", source.substr(1), info.linedefined) : "a function";
 }
-
-}  // namespace
 
 void Runtime::push(lua_State* L, const Var& var) {
     luaL_checkstack(L, 6, "too many nested values");

@@ -34,6 +34,7 @@ public:
     double duration() const { return data_.frames.back().end; }
     // The last frame from the end of the clip on.
     const Frame& frameAt(double time) const;
+    labrador::AssetMemory memoryUse() const { return {.main = data_.frames.capacity() * sizeof(Frame)}; }
 
 private:
     Decoded data_;

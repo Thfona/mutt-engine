@@ -83,6 +83,7 @@ void Editor::closeProject() {
         animationPanel_ = {};
         preview_.clear();
         projectSettings_ = {};
+        statsPanel_ = {};
         // Until the user has decided about them, the copies of the last session stay.
         if (recovery_ && !recovered_) {
             notices_.check(recovery_->remove());

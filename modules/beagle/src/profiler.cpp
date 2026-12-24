@@ -159,6 +159,33 @@ std::vector<ProfileTotal> profileTotals(const ProfileCapture& capture, ProfileKi
     return result;
 }
 
+std::vector<ProfileNode> profileTree(const ProfileCapture& capture, std::size_t frame) {
+    ProfileNode root;
+    if (frame >= capture.frames.size()) {
+        return {};
+    }
+    const ProfileCapture::Frame& range = capture.frames[frame];
+    // Places in the lists, because the lists grow.
+    std::vector<std::size_t> path;
+    for (std::size_t i = range.first; i < range.first + range.count; ++i) {
+        const ProfileCapture::Event& event = capture.events[i];
+        path.resize(event.depth);
+        ProfileNode* parent = &root;
+        for (const std::size_t place : path) {
+            parent = &parent->inside[place];
+        }
+        const std::string& name = capture.names[event.name].text;
+        auto it = std::ranges::find(parent->inside, name, &ProfileNode::name);
+        if (it == parent->inside.end()) {
+            it = parent->inside.insert(it, ProfileNode{name, 0, 0.0, {}});
+        }
+        ++it->calls;
+        it->seconds += event.duration;
+        path.push_back(static_cast<std::size_t>(it - parent->inside.begin()));
+    }
+    return std::move(root.inside);
+}
+
 std::string chromeTrace(const ProfileCapture& capture) {
     // Frames have a row of their own above the scopes.
     std::string text =

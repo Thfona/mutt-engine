@@ -6,6 +6,7 @@ mutt_add_module(corgi
     src/prefab_edit.cpp
     src/prefab_file.cpp
     src/register_types.cpp
+    src/resource_report.cpp
     src/scene.cpp
     src/scene_edit.cpp
     src/scene_file.cpp

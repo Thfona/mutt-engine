@@ -9,6 +9,8 @@
 
 #include "mutt/dalmatian/view.h"
 #include "mutt/basset/clip_player.h"
+#include "mutt/beagle/profiler.h"
+#include "mutt/corgi/resource_report.h"
 #include "mutt/dalmatian/render_list.h"
 #include "mutt/dalmatian/text.h"
 #include "mutt/shepherd/asset_data.h"
@@ -436,14 +438,30 @@ private:
 class StatsPanel {
 public:
     // The second one has the numbers of the editor itself.
-    void draw(const Session& session, const beagle::Statistics& editor);
+    void draw(Session& session, const beagle::Statistics& editor);
 
 private:
+    void numbers(const Session& session, const beagle::Statistics& editor);
+    void profile(Session& session);
+    void frameBars(const beagle::ProfileCapture& capture);
+    void totals(const beagle::ProfileCapture& capture);
+    void resources(Session& session);
     void rows(const beagle::Statistics& statistics, bool ofEditor);
 
     // What the graph shows.
     std::string chosen_ = "greyhound/frame";
     bool ofEditor_ = false;
+
+    int frames_ = beagle::Profiler::usualFrames;
+    std::size_t frame_ = 0;  // of the capture
+    beagle::ProfileKind kind_ = beagle::ProfileKind::Phase;
+    // Made from the capture once it is complete.
+    bool outdated_ = true;
+    std::vector<beagle::ProfileNode> tree_;
+    std::vector<beagle::ProfileTotal> totals_;
+
+    std::optional<corgi::ResourceReport> report_;
+    int reportShown_ = 0;  // the last frame in which it was visible
 };
 
 }  // namespace mutt::shepherd::ui

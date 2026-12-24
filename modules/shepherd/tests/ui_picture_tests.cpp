@@ -240,6 +240,18 @@ TEST_CASE("the Stats panel draws a graph of the running game") {
     }
     CHECK(different > 0);
     CHECK(different < 5);
+
+    ui.clickPage("Capture", "Stats");
+    ui.frames(2);
+    ui.click("Capture###capture", "Stats");
+    ui.frames(125);
+    ui.click("Frames", "Stats");
+    ui.frames(2);
+    keep(ui.picture(), "stats-capture.png");
+    CHECK(ui.session().profiler.capture().frames.size() == 120);
+    ui.clickPage("Resources", "Stats");
+    ui.frames(2);
+    keep(ui.picture(), "stats-resources.png");
 }
 
 #endif

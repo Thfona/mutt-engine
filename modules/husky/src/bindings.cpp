@@ -4,6 +4,7 @@
 #include <typeinfo>
 
 #include "mutt/beagle/log.h"
+#include "mutt/beagle/profiler.h"
 #include "mutt/corgi/events.h"
 #include "mutt/husky/reference.h"
 #include "runtime.h"
@@ -194,6 +195,7 @@ int subscribeTo(Runtime& runtime, lua_State* L, corgi::EventChannel& channel, in
     const Handle<Component> handle = script.handle();
     corgi::Subscription subscription = orThrow(
         channel.subscribe(script, event, [&runtime, handler, handle](const collie::VarStruct& fields) {
+            MUTT_PROFILE_SCOPE_AS(Script, placeOf(runtime.currentState(), *handler));
             runtime.run([&](lua_State* state) {
                 const auto* target = static_cast<const Script*>(runtime.world().find(handle));
                 handler->push(state);

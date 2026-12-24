@@ -43,6 +43,7 @@ public:
     bool streamed() const { return data_.streamed; }
     // Bytes of sound that are held for as long as the clip is loaded.
     std::size_t memory() const { return data_.memory; }
+    labrador::AssetMemory memoryUse() const { return {.main = data_.memory}; }
 
 private:
     std::shared_ptr<MixerLibrary> library_;  // outlives the audio

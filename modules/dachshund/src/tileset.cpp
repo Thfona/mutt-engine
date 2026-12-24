@@ -180,4 +180,15 @@ Result<std::unique_ptr<Tileset>> TilesetLoader::finalize(Tileset::Decoded decode
     return tileset;
 }
 
+labrador::AssetMemory Tileset::memoryUse() const {
+    std::size_t bytes = 0;
+    for (const auto& [number, tile] : data_.tiles) {
+        bytes += sizeof(Tile) + tile.polygon.capacity() * sizeof(Vec2);
+        for (const auto& [name, value] : tile.properties) {
+            bytes += sizeof(value) + name.size();
+        }
+    }
+    return {.main = bytes};
+}
+
 }  // namespace mutt::dachshund

@@ -31,6 +31,12 @@ struct Arguments {
     bool buildIndex = false;
     std::string gpu;
     std::optional<beagle::Severity> logLevel;
+    struct Profile {
+        int frames = 0;
+        std::string file;
+    };
+    std::optional<Profile> profile;
+    std::string resourceReport;  // a file
 };
 
 // besideGame is true if the program is in the folder of a game. Players cannot load anything else then.

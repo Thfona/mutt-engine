@@ -231,4 +231,13 @@ Result<std::unique_ptr<AnimationStates>> StatesLoader::finalize(Decoded decoded,
     return std::make_unique<AnimationStates>(std::move(decoded));
 }
 
+labrador::AssetMemory AnimationStates::memoryUse() const {
+    std::size_t bytes = data_.parameters.capacity() * sizeof(Parameter) + data_.states.capacity() * sizeof(State) +
+                        data_.transitions.capacity() * sizeof(Transition);
+    for (const Transition& transition : data_.transitions) {
+        bytes += transition.when.capacity() * sizeof(Condition);
+    }
+    return {.main = bytes};
+}
+
 }  // namespace mutt::poodle
