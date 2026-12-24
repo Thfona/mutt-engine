@@ -151,7 +151,7 @@ private:
     struct Batch {
         std::size_t part = 0;  // of the tileset
         dalmatian::TexturePlace place;
-        std::vector<dalmatian::SpriteInstance> sprites;
+        std::vector<dalmatian::SpriteInstance> sprites{};
         std::array<std::uint32_t, chunkSize + 1> rows{};
     };
     struct Chunk {
