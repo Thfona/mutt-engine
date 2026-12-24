@@ -3,8 +3,11 @@
 #include <array>
 #include <cstddef>
 
+#include "light.frag.h"
+#include "light.vert.h"
 #include "line.frag.h"
 #include "line.vert.h"
+#include "lit.frag.h"
 #include "missing.frag.h"
 #include "mutt/beagle/statistics.h"
 #include "silhouette.frag.h"
@@ -95,6 +98,7 @@ Vec2 View::toScreen(Vec2 world, PixelSize target) const {
 Result<std::unique_ptr<Renderer2D>> Renderer2D::create(GpuDevice& gpu) {
     std::unique_ptr<Renderer2D> renderer(new Renderer2D(gpu));
     MUTT_TRY_ASSIGN(renderer->sprites_, gpu.createProgram(spriteProgram(MUTT_SHADER(sprite_frag))));
+    MUTT_TRY_ASSIGN(renderer->litSprites_, gpu.createProgram(spriteProgram(MUTT_SHADER(lit_frag))));
     MUTT_TRY_ASSIGN(renderer->silhouettes_, gpu.createProgram(spriteProgram(MUTT_SHADER(silhouette_frag))));
     MUTT_TRY_ASSIGN(renderer->missing_, gpu.createProgram(spriteProgram(MUTT_SHADER(missing_frag))));
     MUTT_TRY_ASSIGN(renderer->lines_,
@@ -110,33 +114,60 @@ Result<std::unique_ptr<Renderer2D>> Renderer2D::create(GpuDevice& gpu) {
                                        .attributes = {{VertexFormat::Float2, offsetof(LineVertex, position)},
                                                       {VertexFormat::Color8, offsetof(LineVertex, color)}},
                                        .stride = sizeof(LineVertex)}));
+    MUTT_TRY_ASSIGN(renderer->lights_,
+                    gpu.createProgram({.vertex = MUTT_SHADER(light_vert),
+                                       .fragment = MUTT_SHADER(light_frag),
+                                       .attributes = {{VertexFormat::Float2, offsetof(LightInstance, position)},
+                                                      {VertexFormat::Float2, offsetof(LightInstance, radius)},
+                                                      {VertexFormat::Float4, offsetof(LightInstance, color)}},
+                                       .stride = sizeof(LightInstance),
+                                       .perInstance = true}));
+    constexpr std::uint32_t pixel = 0xFFFFFFFF;
+    MUTT_TRY_ASSIGN(renderer->white_, gpu.createTexture({.size = {1, 1}}));
+    MUTT_TRY(gpu.updateTexture(renderer->white_, 0, 0, {1, 1}, bytesOf(pixel)));
     return renderer;
 }
 
 Renderer2D::~Renderer2D() {
     gpu_.destroyProgram(sprites_);
+    gpu_.destroyProgram(litSprites_);
     gpu_.destroyProgram(silhouettes_);
     gpu_.destroyProgram(missing_);
     gpu_.destroyProgram(lines_);
     gpu_.destroyProgram(solid_);
+    gpu_.destroyProgram(lights_);
+    if (white_ != TextureId::None) {
+        gpu_.destroyTexture(white_);
+    }
 }
 
 Result<void> Renderer2D::draw(const RenderList& list, const View& view, const RenderTarget& target,
-                              std::optional<Color> clear) {
+                              std::optional<Color> clear, std::span<const TextureId> lights) {
     instances_.clear();
     draws_.clear();
     instances_.reserve(list.instances().size());
     const Material* current = nullptr;
+    TextureId currentLight = TextureId::None;
     for (const RenderItem& item : list.items()) {
+        const auto layer = static_cast<std::size_t>(item.key.layer);
+        const TextureId light = layer < lights.size() ? lights[layer] : TextureId::None;
         // Only neighbours share a draw call, so the visible order never changes.
-        if (!current || *current != item.material) {
+        if (!current || *current != item.material || currentLight != light) {
             current = &item.material;
-            draws_.push_back({.program = current->program == ProgramId::None ? sprites_ : current->program,
+            currentLight = light;
+            const bool isOwn = current->program == ProgramId::None;
+            // The shaders of games always read a light. The other programs of the engine never do.
+            const TextureId used = current->use && light == TextureId::None ? white_
+                                   : current->use || isOwn                  ? light
+                                                                            : TextureId::None;
+            const ProgramId own = light == TextureId::None ? sprites_ : litSprites_;
+            draws_.push_back({.program = isOwn ? own : current->program,
                               .blend = current->blend,
                               .texture = current->texture,
                               .filter = current->filter,
                               .wrap = current->wrap,
                               .first = static_cast<std::uint32_t>(instances_.size()),
+                              .light = used,
                               .use = current->use});
         }
         const auto run = list.instances().subspan(item.first, item.count);
@@ -151,9 +182,24 @@ Result<void> Renderer2D::draw(const RenderList& list, const View& view, const Re
     MUTT_STAT_COUNT("dalmatian/drawCalls", draws_.size());
     MUTT_STAT_COUNT("dalmatian/sprites", instances_.size());
     const ViewUniforms uniforms = uniformsFor(view, target.size);
-    const FrameValues frame = frameFor(target.size);
+    FrameValues frame = frameFor(target.size);
+    frame.lightScale[0] = 1.0f / static_cast<float>(target.size.width);
+    frame.lightScale[1] = 1.0f / static_cast<float>(target.size.height);
+    frame.lightOffset[0] = -static_cast<float>(target.left) * frame.lightScale[0];
+    frame.lightOffset[1] = -static_cast<float>(target.top) * frame.lightScale[1];
     return gpu_.submit(
         {target, clear, bytesOf(uniforms), std::as_bytes(std::span(instances_)), draws_, bytesOf(frame)});
+}
+
+Result<void> Renderer2D::drawLights(std::span<const LightInstance> lights, Color ambient, const View& view,
+                                    PixelSize picture, const RenderTarget& target) {
+    const DrawCall draw{.program = lights_, .blend = Blend::Add, .count = static_cast<std::uint32_t>(lights.size())};
+    const std::size_t draws = lights.empty() ? 0 : 1;
+    statistics_.drawCalls += draws;
+    MUTT_STAT_COUNT("dalmatian/drawCalls", draws);
+    MUTT_STAT_COUNT("dalmatian/lights", lights.size());
+    const ViewUniforms uniforms = uniformsFor(view, picture);
+    return gpu_.submit({target, ambient, bytesOf(uniforms), std::as_bytes(lights), {&draw, draws}});
 }
 
 // A view of one unit in each direction from the centre covers the whole area.

@@ -148,7 +148,7 @@ public:
             const std::string& name = result.inputs.textures[i];
             result.code += std::format(
                 "Texture2D {0} : register(t{1}, space2);\nSamplerState {0}Sampler : register(s{1}, space2);\n", name,
-                i + 1);
+                i + firstMaterialTexture(*kind_));
         }
         result.code += code_;
         return result;

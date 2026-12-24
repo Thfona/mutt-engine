@@ -4,6 +4,7 @@
 
 #include "mutt/basset/audio_source.h"
 #include "mutt/dalmatian/camera.h"
+#include "mutt/dalmatian/particle_emitter.h"
 #include "mutt/dalmatian/sprite_renderer.h"
 #include "mutt/engine/engine.h"
 #include "mutt/greyhound/window_service.h"
@@ -865,4 +866,49 @@ TEST_CASE("nothing is offered after a normal end, or after the copies were disca
     ui.crash();
     ui.start(project);
     CHECK_FALSE(ui.has("Open", "Recover unsaved work"));
+}
+
+TEST_CASE("the particles of a selected emitter move without a running game") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    const std::string_view components[] = {"ParticleEmitter"};
+    const auto created = createObject(ui.document(), "Fire", {}, {}, components);
+    REQUIRE(created.ok());
+    ui.session().selection.set({});
+    ui.frames(30);
+    const auto& emitter = *ui.document().find(*created)->getComponent<dalmatian::ParticleEmitter>();
+    CHECK(emitter.particleCount() == 0);
+    CHECK_FALSE(ui.has("Restart particles", "Scene"));
+
+    ui.session().selection.set({*created});
+    ui.frames(30);
+    CHECK(emitter.particleCount() >= 4);
+    ui.click("Stop particles", "Scene");
+    ui.frames(10);
+    CHECK(emitter.particleCount() == 0);
+    ui.click("Restart particles", "Scene");
+    ui.frames(30);
+    CHECK(emitter.particleCount() >= 4);
+    // This is no change of the scene.
+    CHECK(ui.document().history().commandCount() == 1);
+
+    ui.session().selection.set({});
+    ui.frames(3);
+    CHECK_FALSE(emitter.isAlive());
+}
+
+TEST_CASE("the lowest and the highest value of a particle are changed in the Inspector") {
+    UiDriver ui;
+    ui.start(ui.makeProject());
+    const std::string_view components[] = {"ParticleEmitter"};
+    const auto created = createObject(ui.document(), "Fire", {}, {}, components);
+    REQUIRE(created.ok());
+    ui.session().selection.set({*created});
+    ui.frames(3);
+    ui.reveal("##Max", "Inspector");
+    ui.fillNumber("##Min", 0, "0.5", "Inspector");
+    ui.fillNumber("##Max", 0, "3", "Inspector");
+    ui.frames(3);
+    CHECK(ui.document().find(*created)->getComponent<dalmatian::ParticleEmitter>()->lifetime() == Vec2{0.5f, 3});
+    CHECK(ui.log().errorCount() == 0);
 }

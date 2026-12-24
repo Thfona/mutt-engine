@@ -127,30 +127,55 @@ std::vector<std::string> layerNames(const Object& section) {
     return names.empty() ? std::vector<std::string>{"default"} : names;
 }
 
-bool isVerticalLayer(const Object& rendering, std::string_view name) {
+namespace {
+
+// Whether the entry of a layer says this about it.
+bool saysOfLayer(const Object& rendering, std::string_view name, std::string_view key, const Value& expected) {
     const Value* layers = rendering.find("layers");
     const Array* list = layers ? layers->asArray() : nullptr;
     return list && std::ranges::any_of(*list, [&](const Value& layer) {
-        const Value* sort = layer.asObject() ? layer.asObject()->find("sort") : nullptr;
-        return sort && *sort == Value("vertical") && nameOf(layer) == name;
+        const Value* found = layer.asObject() ? layer.asObject()->find(key) : nullptr;
+        return found && *found == expected && nameOf(layer) == name;
     });
 }
 
-void setVerticalLayer(Object& rendering, std::string_view name, bool vertical) {
+// Without a value, the entry does not say it any more. An entry that says nothing is only a name.
+void sayOfLayer(Object& rendering, std::string_view name, std::string_view key, std::optional<Value> value) {
     Array& layers = layersOf(rendering);
     const auto layer = findLayer(layers, name);
     if (layer == layers.end()) {
         return;
     }
-    const std::string kept(name);
-    if (vertical) {
-        Object entry;
-        entry.set("name", kept);
-        entry.set("sort", "vertical");
-        *layer = std::move(entry);
+    Object entry;
+    if (const Object* before = layer->asObject()) {
+        entry = *before;
     } else {
-        *layer = kept;
+        entry.set("name", std::string(name));
     }
+    if (value) {
+        entry.set(key, std::move(*value));
+    } else {
+        entry.erase(key);
+    }
+    *layer = entry.size() > 1 ? Value(std::move(entry)) : Value(std::string(name));
+}
+
+}  // namespace
+
+bool isVerticalLayer(const Object& rendering, std::string_view name) {
+    return saysOfLayer(rendering, name, "sort", Value("vertical"));
+}
+
+void setVerticalLayer(Object& rendering, std::string_view name, bool vertical) {
+    sayOfLayer(rendering, name, "sort", vertical ? std::optional(Value("vertical")) : std::nullopt);
+}
+
+bool isLitLayer(const Object& rendering, std::string_view name) {
+    return !saysOfLayer(rendering, name, "lit", Value(false));
+}
+
+void setLitLayer(Object& rendering, std::string_view name, bool lit) {
+    sayOfLayer(rendering, name, "lit", lit ? std::nullopt : std::optional(Value(false)));
 }
 
 void moveLayer(Object& section, std::size_t from, std::size_t to) {

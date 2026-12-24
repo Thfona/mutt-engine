@@ -307,6 +307,9 @@ private:
     void drawBox(ImDrawList& list) const;
     void drawBounds(const Session& session, ImDrawList& list);
     void drawReaches(const Session& session, ImDrawList& list);
+    // The particles of selected objects move, although no game runs.
+    void playEmitters(Session& session);
+    void emitterToolbar(Session& session);
 
     dalmatian::GpuDevice& gpu_;
     dalmatian::TextureId texture_ = dalmatian::TextureId::None;
@@ -319,6 +322,7 @@ private:
     Mouse mouse_ = Mouse::None;
     ImVec2 pressedAt_{};
     std::optional<ImVec2> lastClick_;
+    std::vector<Handle<corgi::Component>> emitters_;  // that play, in the world of the document
 
     std::optional<papillon::CanvasPreview> canvas_;
     Id64 canvasId_;

@@ -319,6 +319,8 @@ TEST_CASE("invalid rendering settings are refused") {
     CHECK(configure(R"({"layers": [{"name": "a", "sort": "vertical"}, {"name": "b", "sort": "order"}, {"name": "c"}]})"));
     CHECK_FALSE(configure(R"({"layers": [{"name": "a", "sort": "sideways"}]})"));
     CHECK_FALSE(configure(R"({"layers": [{"sort": "vertical"}]})"));
+    CHECK(configure(R"({"layers": [{"name": "a", "lit": false}]})"));
+    CHECK_FALSE(configure(R"({"layers": [{"name": "a", "lit": "no"}]})"));
     CHECK_FALSE(configure(R"({"layers": ["a", {"name": "a", "sort": "vertical"}]})"));
     CHECK_FALSE(configure(R"({"layers": ["a"], "aliases": {"old": "b"}})"));
     CHECK(gpu.programCount() == 0);

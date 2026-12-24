@@ -15,6 +15,15 @@ struct RenderStatistics {
     std::size_t sprites = 0;
 };
 
+// What the light shader reads for one light.
+struct LightInstance {
+    Vec2 position;
+    float radius = 1.0f;
+    float falloff = 1.0f;
+    float color[4]{};  // times the intensity
+};
+static_assert(sizeof(LightInstance) == 32);
+
 // Turns render lists into draw calls. One is shared by every world.
 class Renderer2D {
 public:
@@ -32,9 +41,16 @@ public:
     // For shaders of a game, in seconds.
     void setTime(double seconds) { time_ = seconds; }
 
-    // The list must be sorted. Between beginFrame and endFrame of the device only.
-    Result<void> draw(const RenderList& list, const View& view, const RenderTarget& target,
-                      std::optional<Color> clear);
+    // For a part that is drawn without an image.
+    TextureId white() const { return white_; }
+
+    // The list must be sorted. Between beginFrame and endFrame of the device only. lights has a light texture for each
+    // layer, or None for a layer that is drawn as it is. Without any, nothing is lit.
+    Result<void> draw(const RenderList& list, const View& view, const RenderTarget& target, std::optional<Color> clear,
+                      std::span<const TextureId> lights = {});
+    // Adds up lights over a whole target, which is as wide and high as a picture of this size, but coarser.
+    Result<void> drawLights(std::span<const LightInstance> lights, Color ambient, const View& view, PixelSize picture,
+                            const RenderTarget& target);
     // Lines are one pixel wide.
     Result<void> drawLines(std::span<const beagle::DebugDraw::Line> lines, const View& view,
                            const RenderTarget& target);
@@ -56,7 +72,10 @@ private:
         float width = 0.0f;
         float height = 0.0f;
         float time = 0.0f;
-        float unused = 0.0f;
+        float zero = 0.0f;  // which the compiler of the shaders cannot know
+        // From pixels of the target to the light texture.
+        float lightScale[2]{};
+        float lightOffset[2]{};
     };
     explicit Renderer2D(GpuDevice& gpu) : gpu_(gpu) {}
     FrameValues frameFor(PixelSize target) const;
@@ -65,10 +84,13 @@ private:
 
     GpuDevice& gpu_;
     ProgramId sprites_ = ProgramId::None;
+    ProgramId litSprites_ = ProgramId::None;
     ProgramId silhouettes_ = ProgramId::None;
     ProgramId missing_ = ProgramId::None;
     ProgramId lines_ = ProgramId::None;
     ProgramId solid_ = ProgramId::None;
+    ProgramId lights_ = ProgramId::None;
+    TextureId white_ = TextureId::None;
     double time_ = 0.0;
     RenderStatistics statistics_;
     std::vector<SpriteInstance> instances_;

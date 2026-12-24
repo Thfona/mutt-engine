@@ -106,6 +106,21 @@ TEST_CASE("a layer that is sorted by height stays so when it is renamed or moved
     CHECK(section == data(R"({"layers": ["ground"]})"));
 }
 
+TEST_CASE("the lighting of a layer is kept apart from its sorting") {
+    auto section = data(R"({"layers": ["ground", "eyes"]})");
+    CHECK(isLitLayer(section, "eyes"));
+    setLitLayer(section, "eyes", false);
+    CHECK(section == data(R"({"layers": ["ground", {"name": "eyes", "lit": false}]})"));
+    CHECK_FALSE(isLitLayer(section, "eyes"));
+    CHECK(isLitLayer(section, "ground"));
+    setVerticalLayer(section, "eyes", true);
+    CHECK(section == data(R"({"layers": ["ground", {"name": "eyes", "lit": false, "sort": "vertical"}]})"));
+    setLitLayer(section, "eyes", true);
+    CHECK(section == data(R"({"layers": ["ground", {"name": "eyes", "sort": "vertical"}]})"));
+    setVerticalLayer(section, "eyes", false);
+    CHECK(section == data(R"({"layers": ["ground", "eyes"]})"));
+}
+
 TEST_CASE("pairs of layers are switched on and off in either order") {
     auto section = data(R"({"layers": ["a", "b"]})");
     CHECK(layersInteract(section, "a", "b"));

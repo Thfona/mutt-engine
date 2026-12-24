@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <format>
 #include <limits>
 #include <ranges>
 #include <unordered_map>
@@ -11,6 +12,8 @@
 #include "mutt/beagle/log.h"
 #include "mutt/corgi/game_object.h"
 #include "mutt/dalmatian/camera.h"
+#include "mutt/dalmatian/lights.h"
+#include "mutt/dalmatian/particle_emitter.h"
 #include "mutt/dalmatian/sort_group.h"
 #include "mutt/dalmatian/text_renderer.h"
 
@@ -98,12 +101,48 @@ bool touches(const SpriteInstance& sprite, const Rect& area) {
     return true;
 }
 
-// Leaves only the names in the list of layers, and returns those that are sorted by height.
-Result<std::vector<std::string>> takeVerticalLayers(collie::Object& data) {
+class ParticleSource final : public RenderSource {
+public:
+    explicit ParticleSource(const RenderingService& service) : service_(service) {}
+
+    void collect(corgi::World& world, const CollectContext& context, RenderList& list) override {
+        world.each<ParticleEmitter>([&](ParticleEmitter& emitter) {
+            const Texture* texture = emitter.sprite().get();
+            if (emitter.particleCount() == 0 || (!texture && emitter.sprite().slot())) {
+                return;
+            }
+            const Affine2 matrix = emitter.transform().renderMatrix(context.alpha);
+            sprites_.clear();
+            if (!context.visible.overlaps(emitter.draw(texture, matrix, sprites_))) {
+                return;
+            }
+            Material material = texture ? Material::of(*texture) : Material{.texture = service_.renderer().white()};
+            emitter.materialChoice().apply(material, service_.renderer());
+            if (emitter.blend() == Blend::Add) {
+                material.blend = Blend::Add;
+            }
+            list.add(service_.sortKey(emitter.layerName(), emitter, emitter.order(),
+                                      matrix.transformPoint(emitter.sortOffset()), context.alpha),
+                     material, sprites_);
+        });
+    }
+
+private:
+    const RenderingService& service_;
+    std::vector<SpriteInstance> sprites_;
+};
+
+struct LayerSettings {
     std::vector<std::string> vertical;
+    std::vector<std::string> unlit;
+};
+
+// Leaves only the names in the list of layers, and returns what else it says about them.
+Result<LayerSettings> takeLayerSettings(collie::Object& data) {
+    LayerSettings settings;
     collie::Value* layers = data.find("layers");
     if (!layers || !layers->asArray()) {
-        return vertical;
+        return settings;
     }
     for (collie::Value& layer : *layers->asArray()) {
         const collie::Object* object = layer.asObject();
@@ -111,22 +150,32 @@ Result<std::vector<std::string>> takeVerticalLayers(collie::Object& data) {
             continue;
         }
         std::string name;
+        bool vertical = false;
+        bool lit = true;
         for (const auto& [key, value] : *object) {
             const std::string* text = value.asString();
+            const bool* flag = value.asBool();
             if (key == "name" && text) {
                 name = *text;
-            } else if (key != "sort" || !text || (*text != "vertical" && *text != "order")) {
+            } else if (key == "sort" && text && (*text == "vertical" || *text == "order")) {
+                vertical = *text == "vertical";
+            } else if (key == "lit" && flag) {
+                lit = *flag;
+            } else {
                 return Error(ErrorCode::InvalidData,
-                             "a layer in rendering.layers must be a name, or an object with a \"name\" and a \"sort\", "
-                             "which is \"order\" or \"vertical\"");
+                             "a layer in rendering.layers must be a name, or an object with a \"name\", a \"sort\", "
+                             "which is \"order\" or \"vertical\", and \"lit\", which is true or false");
             }
         }
-        if (const collie::Value* sort = object->find("sort"); sort && *sort->asString() == "vertical") {
-            vertical.push_back(name);
+        if (vertical) {
+            settings.vertical.push_back(name);
+        }
+        if (!lit) {
+            settings.unlit.push_back(name);
         }
         layer = std::move(name);
     }
-    return vertical;
+    return settings;
 }
 
 }  // namespace
@@ -134,9 +183,10 @@ Result<std::vector<std::string>> takeVerticalLayers(collie::Object& data) {
 RenderingService::RenderingService(corgi::World& world, Renderer2D& renderer, TextFonts& fonts,
                                    const RenderingSettings& settings)
     : world_(world), renderer_(renderer), fonts_(fonts), settings_(settings) {
-    findVerticalLayers();
+    readLayers();
     addSource(std::make_unique<SpriteSource>(*this));
     addSource(std::make_unique<TextSource>(*this));
+    addSource(std::make_unique<ParticleSource>(*this));
 }
 
 RenderingService::~RenderingService() {
@@ -144,6 +194,7 @@ RenderingService::~RenderingService() {
         renderer_.gpu().destroyTexture(small_);
     }
     forgetEffectTextures();
+    forgetLightTextures();
 }
 
 Result<RenderingSettings> readRenderingSettings(const collie::TypeRegistry& registry, const collie::Value& section,
@@ -154,7 +205,7 @@ Result<RenderingSettings> readRenderingSettings(const collie::TypeRegistry& regi
     if (!aliases) {
         return std::move(aliases).error().withContext("rendering");
     }
-    MUTT_TRY_ASSIGN(std::vector<std::string> verticalLayers, takeVerticalLayers(data));
+    MUTT_TRY_ASSIGN(LayerSettings layerSettings, takeLayerSettings(data));
     std::optional<labrador::SettingsReader> references;
     if (assets) {
         references.emplace(*assets, "the project settings");
@@ -163,7 +214,8 @@ Result<RenderingSettings> readRenderingSettings(const collie::TypeRegistry& regi
                     collie::readStruct<RenderingSettings>(registry, object ? collie::Value(std::move(data)) : section,
                                                           "rendering", references ? &*references : nullptr));
     settings.aliases = std::move(aliases).value();
-    settings.verticalLayers = std::move(verticalLayers);
+    settings.verticalLayers = std::move(layerSettings.vertical);
+    settings.unlitLayers = std::move(layerSettings.unlit);
     const auto& layers = settings.layers;
     if (layers.empty()) {
         return Error(ErrorCode::InvalidData, "rendering.layers must have at least one name");
@@ -190,13 +242,15 @@ Result<RenderingSettings> readRenderingSettings(const collie::TypeRegistry& regi
 void RenderingService::setSettings(const RenderingSettings& settings) {
     settings_ = settings;
     ++settingsVersion_;
-    findVerticalLayers();
+    readLayers();
 }
 
-void RenderingService::findVerticalLayers() {
+void RenderingService::readLayers() {
     isVertical_.clear();
+    isLit_.clear();
     for (const std::string& layer : settings_.layers) {
         isVertical_.push_back(std::ranges::find(settings_.verticalLayers, layer) != settings_.verticalLayers.end());
+        isLit_.push_back(std::ranges::find(settings_.unlitLayers, layer) == settings_.unlitLayers.end());
     }
 }
 
@@ -322,9 +376,119 @@ Result<void> RenderingService::draw(const View& view, const RenderTarget& target
     fonts_.closeUnused();
     renderer_.setTime(time_);
     collect({view.bounds(target.size), alpha, static_cast<float>(target.size.height) / view.height});
-    MUTT_TRY(renderer_.draw(list_, view, target, background));
+    MUTT_TRY_ASSIGN(const std::span<const TextureId> lights, drawLights(view, target, alpha));
+    MUTT_TRY(renderer_.draw(list_, view, target, background, lights));
     MUTT_TRY(renderer_.drawLines(world_.debugDraw().lines(), view, target));
     return drawLabels(view, target);
+}
+
+void RenderingService::forgetLightTextures() {
+    for (TextureId& texture : lightTextures_) {
+        if (texture != TextureId::None) {
+            renderer_.gpu().destroyTexture(std::exchange(texture, TextureId::None));
+        }
+    }
+}
+
+Result<std::span<const TextureId>> RenderingService::drawLights(const View& view, const RenderTarget& target,
+                                                                float alpha) {
+    const std::size_t layerCount = settings_.layers.size();
+    const AmbientLight* ambient = nullptr;
+    bool hasLights = false;
+    lights_.clear();
+    reached_.clear();
+    lightOfLayer_.clear();
+    if (lighting_) {
+        world_.each<AmbientLight>([&](const AmbientLight& light) {
+            const auto rank = [](const AmbientLight& one) { return std::pair(one.enabledAs(), one.creationIndex()); };
+            ambient = !ambient || rank(*ambient) < rank(light) ? &light : ambient;
+        });
+        const Rect visible = view.bounds(target.size);
+        world_.each<PointLight>([&](const PointLight& light) {
+            hasLights = true;
+            const Vec2 center = light.transform().renderMatrix(alpha).translation;
+            const float radius = light.radius();
+            const float strength = light.intensity() * light.color().a;
+            if (radius <= 0.0f || strength <= 0.0f ||
+                !visible.overlaps({center.x - radius, center.y - radius, 2 * radius, 2 * radius})) {
+                return;
+            }
+            const Color color = light.color();
+            lights_.push_back({center, radius, light.falloff(),
+                               {color.r * strength, color.g * strength, color.b * strength, 0.0f}});
+            const std::size_t first = reached_.size();
+            reached_.resize(first + layerCount, light.layerNames().empty() ? 1 : 0);
+            for (const LayerName& layer : light.layerNames()) {
+                reached_[first + static_cast<std::size_t>(layerIndex(layer, light))] = 1;
+            }
+        });
+    }
+    if (!ambient && !hasLights) {
+        forgetLightTextures();
+        return std::span<const TextureId>();
+    }
+    const PixelSize size{(target.size.width + 1) / 2, (target.size.height + 1) / 2};
+    if (lightSize_ != size) {
+        forgetLightTextures();
+        lightSize_ = size;
+    }
+    Color base = Color::black();
+    if (ambient) {
+        const Color color = ambient->color();
+        const float strength = ambient->intensity() * color.a;
+        base = {color.r * strength, color.g * strength, color.b * strength, 1.0f};
+    }
+
+    lightOfLayer_.resize(layerCount, TextureId::None);
+    std::array<std::size_t, std::tuple_size_v<decltype(lightTextures_)>> firstLayers{};  // of each texture in use
+    std::size_t used = 0;
+    int last = -1;
+    for (const RenderItem& item : list_.items()) {
+        if (item.key.layer == last) {
+            continue;
+        }
+        last = item.key.layer;
+        const auto layer = static_cast<std::size_t>(last);
+        if (!isLit_[layer]) {
+            continue;
+        }
+        const auto hasSameLights = [&](std::size_t other) {
+            for (std::size_t i = 0; i < reached_.size(); i += layerCount) {
+                if (reached_[i + layer] != reached_[i + other]) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        std::size_t index = 0;
+        while (index < used && !hasSameLights(firstLayers[index])) {
+            ++index;
+        }
+        if (index == lightTextures_.size()) {
+            beagle::logger().writeRepeating(
+                "dalmatian.lights", beagle::Severity::Error, "dalmatian",
+                std::format("the lights reach the layers in more than {} different ways, so \"{}\" has the light of "
+                            "another layer", lightTextures_.size(), settings_.layers[layer]));
+            index = 0;
+        } else if (index == used) {
+            TextureId& texture = lightTextures_[index];
+            if (texture == TextureId::None) {
+                MUTT_TRY_ASSIGN(texture, renderer_.gpu().createTexture(
+                                             {.size = size, .format = TextureFormat::Rgba16Float, .target = true}));
+            }
+            chosenLights_.clear();
+            for (std::size_t i = 0; i < lights_.size(); ++i) {
+                if (reached_[i * layerCount + layer]) {
+                    chosenLights_.push_back(lights_[i]);
+                }
+            }
+            MUTT_TRY(renderer_.drawLights(chosenLights_, base, view, target.size,
+                                          {texture, size, TextureFormat::Rgba16Float}));
+            firstLayers[used++] = layer;
+        }
+        lightOfLayer_[layer] = lightTextures_[index];
+    }
+    return std::span<const TextureId>(lightOfLayer_);
 }
 
 Result<void> RenderingService::drawLabels(const View& view, const RenderTarget& target) {

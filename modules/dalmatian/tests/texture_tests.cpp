@@ -57,15 +57,17 @@ TEST_CASE("a missing texture is replaced by a checkerboard") {
 
 TEST_CASE("a texture without references is freed") {
     Scene scene;
+    const std::size_t before = scene.gpu->textureCount();
     auto image = scene.texture("image.png", solid(2, 2, Color::white()));
-    CHECK(scene.gpu->textureCount() == 1);
+    CHECK(scene.gpu->textureCount() == before + 1);
     image = {};
     scene.assets->collect();
-    CHECK(scene.gpu->textureCount() == 0);
+    CHECK(scene.gpu->textureCount() == before);
 }
 
 TEST_CASE("a large image is sent to the GPU in strips, and is complete in the end") {
     Scene scene;
+    const std::size_t before = scene.gpu->textureCount();
     Image image = solid(1100, 64, Color::white());
     setPixel(image, 0, 63, Color{1, 0, 0, 1});
     REQUIRE(scene.files.writeAtomic((scene.root / "large.png").generic_string(), *encodePng(image)).ok());
@@ -83,11 +85,12 @@ TEST_CASE("a large image is sent to the GPU in strips, and is complete in the en
     CHECK(frames >= 7);
     const auto texture = scene.assets->load<Texture>("res://large.png");
     CHECK(*scene.gpu->readTexture(texture->place().texture) == image.pixels);
-    CHECK(scene.gpu->textureCount() == 1);
+    CHECK(scene.gpu->textureCount() == before + 1);
 }
 
 TEST_CASE("an image that is needed halfway through its upload is finished at once") {
     Scene scene;
+    const std::size_t before = scene.gpu->textureCount();
     const Image image = solid(1100, 64, Color{0, 1, 0, 1});
     REQUIRE(scene.files.writeAtomic((scene.root / "large.png").generic_string(), *encodePng(image)).ok());
     REQUIRE(scene.assets->openIndex(labrador::IndexSource::Scan).ok());
@@ -97,10 +100,10 @@ TEST_CASE("an image that is needed halfway through its upload is finished at onc
         scene.assets->updateLoading({.seconds = 1.0, .uploadBytes = 1100 * 4 * 10});
     }
     REQUIRE_FALSE(load->isReady());
-    CHECK(scene.gpu->textureCount() == 1);
+    CHECK(scene.gpu->textureCount() == before + 1);
 
     const auto texture = scene.assets->load<Texture>("res://large.png");
 
     CHECK(*scene.gpu->readTexture(texture->place().texture) == image.pixels);
-    CHECK(scene.gpu->textureCount() == 1);
+    CHECK(scene.gpu->textureCount() == before + 1);
 }

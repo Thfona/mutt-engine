@@ -10,6 +10,8 @@
 #include "mutt/collie/serialize.h"
 #include "mutt/corgi/game_object.h"
 #include "mutt/dalmatian/camera.h"
+#include "mutt/dalmatian/lights.h"
+#include "mutt/dalmatian/particle_emitter.h"
 #include "mutt/dalmatian/screen_service.h"
 #include "mutt/dalmatian/sort_group.h"
 #include "mutt/dalmatian/text_renderer.h"
@@ -37,6 +39,24 @@ public:
 
 private:
     std::uint64_t sceneChanges_ = 0;
+};
+
+class ParticleSystem final : public corgi::System {
+public:
+    Phase phase() const override { return Phase::Animation; }
+    void run(corgi::World& world, const corgi::FrameTime& time) override {
+        const auto eachRunning = [&](auto&& function) {
+            world.each<ParticleEmitter>([&](ParticleEmitter& emitter) {
+                if (!time.paused || emitter.gameObject().runsWhilePaused()) {
+                    function(emitter);
+                }
+            });
+        };
+        eachRunning([&](ParticleEmitter& emitter) {
+            emitter.advance(time.deltaFor(emitter.gameObject()), time.alpha);
+        });
+        eachRunning([](ParticleEmitter& emitter) { emitter.sendEvents(); });
+    }
 };
 
 class RenderSystem final : public corgi::System {
@@ -182,6 +202,113 @@ void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
                 "four numbers.")
         .method("clearValues", &TextRenderer::clearValues, {}, "Goes back to the values of the material.");
 
+    registry.enum_<Blend>("ParticleBlend")
+        .description("How particles are laid over what is behind them.")
+        .value("normal", Blend::Alpha)
+        .value("add", Blend::Add);
+    registry.enum_<EmitterShape>("EmitterShape")
+        .description("Where particles appear.")
+        .value("point", EmitterShape::Point)
+        .value("circle", EmitterShape::Circle)
+        .value("box", EmitterShape::Box);
+    registry.enum_<ParticleSpace>("ParticleSpace")
+        .description("Whether particles stay where they are in the world, or move along with their object.")
+        .value("world", ParticleSpace::World)
+        .value("local", ParticleSpace::Local);
+    registry.component<ParticleEmitter>("ParticleEmitter")
+        .category("Rendering")
+        .description("Moves and draws many small sprites, for fire, dust, or rain.")
+        .property("sprite", &ParticleEmitter::sprite, &ParticleEmitter::setSprite,
+                  Attr::tooltip("The image of the particles. They are squares without one"))
+        .property("regions", &ParticleEmitter::regions, &ParticleEmitter::setRegions,
+                  Attr::tooltip("Parts of the image in pixels. Each particle picks one of them"))
+        .property("rate", &ParticleEmitter::rate, &ParticleEmitter::setRate, Attr::min(0), Attr::max(100000),
+                  Attr::tooltip("Particles per second"))
+        .property("burst", &ParticleEmitter::burst, &ParticleEmitter::setBurst, Attr::min(0),
+                  Attr::max(ParticleEmitter::mostParticles), Attr::tooltip("Particles that appear at once when it starts"))
+        .property("duration", &ParticleEmitter::duration, &ParticleEmitter::setDuration, Attr::min(0.01),
+                  Attr::max(3600), Attr::tooltip("Seconds until it stops, or starts again"))
+        .property("loop", &ParticleEmitter::loop, &ParticleEmitter::setLoop,
+                  Attr::tooltip("Starts again after its duration"))
+        .property("playOnStart", &ParticleEmitter::playOnStart, &ParticleEmitter::setPlayOnStart,
+                  Attr::tooltip("Starts with the scene. Otherwise, a script calls play"))
+        .property("maxParticles", &ParticleEmitter::maxParticles, &ParticleEmitter::setMaxParticles, Attr::min(1),
+                  Attr::max(ParticleEmitter::mostParticles),
+                  Attr::tooltip("No new particles appear while there are this many"))
+        .property("shape", &ParticleEmitter::shape, &ParticleEmitter::setShape, Attr::tooltip("Where particles appear"))
+        .property("shapeSize", &ParticleEmitter::shapeSize, &ParticleEmitter::setShapeSize, Attr::min(0),
+                  Attr::tooltip("Width and height of the circle or the box"))
+        .property("lifetime", &ParticleEmitter::lifetime, &ParticleEmitter::setLifetime, Attr::min(0.001),
+                  Attr::max(3600), Attr::control("range"),
+                  Attr::tooltip("Seconds. Each particle picks a value between the lowest and the highest one"))
+        .property("speed", &ParticleEmitter::speed, &ParticleEmitter::setSpeed, Attr::control("range"),
+                  Attr::tooltip("World units per second, from the lowest to the highest"))
+        .property("size", &ParticleEmitter::size, &ParticleEmitter::setSize, Attr::min(0), Attr::control("range"),
+                  Attr::tooltip("Height in world units, from the lowest to the highest"))
+        .property("rotation", &ParticleEmitter::rotation, &ParticleEmitter::setRotation, Attr::control("range"),
+                  Attr::tooltip("Degrees at the beginning, from the lowest to the highest"))
+        .property("spin", &ParticleEmitter::spin, &ParticleEmitter::setSpin, Attr::control("range"),
+                  Attr::tooltip("Degrees per second, from the lowest to the highest"))
+        .property("direction", &ParticleEmitter::direction, &ParticleEmitter::setDirection,
+                  Attr::tooltip("The middle of the directions in degrees. 0 is right, and 90 is up"))
+        .property("spread", &ParticleEmitter::spread, &ParticleEmitter::setSpread, Attr::min(0), Attr::max(360),
+                  Attr::tooltip("The whole angle around the direction. 360 is every direction"))
+        .property("gravity", &ParticleEmitter::gravity, &ParticleEmitter::setGravity,
+                  Attr::tooltip("World units per second squared, in the world even if the particles are local"))
+        .property("drag", &ParticleEmitter::drag, &ParticleEmitter::setDrag, Attr::min(0), Attr::max(0.999),
+                  Attr::tooltip("Part of the speed that is lost per second"))
+        .property("sizeOverLife", &ParticleEmitter::sizeOverLife, &ParticleEmitter::setSizeOverLife, Attr::min(0),
+                  Attr::tooltip("Factors for the size at the beginning and at the end"))
+        .property("colors", &ParticleEmitter::colors, &ParticleEmitter::setColors,
+                  Attr::tooltip("Up to 8 colours that a particle passes through during its life"))
+        .property("space", &ParticleEmitter::space, &ParticleEmitter::setSpace,
+                  Attr::tooltip("local moves the particles along with the object"))
+        .property("blend", &ParticleEmitter::blend, &ParticleEmitter::setBlend,
+                  Attr::tooltip("add makes what is behind brighter, for fire and sparks"))
+        .property("seed", &ParticleEmitter::seed, &ParticleEmitter::setSeed,
+                  Attr::tooltip("The same number gives the same particles each time. 0 is different each time"))
+        .property("layer", &ParticleEmitter::layer, &ParticleEmitter::setLayer, Attr::tooltip("A render layer"),
+                  Attr::choices("renderLayers"))
+        .property("order", &ParticleEmitter::order, &ParticleEmitter::setOrder,
+                  Attr::tooltip("Higher values are drawn on top within a layer"))
+        .property("sortOffset", &ParticleEmitter::sortOffset, &ParticleEmitter::setSortOffset,
+                  Attr::tooltip("From the position to the foot, in a layer that is sorted by height"))
+        .property("material", &ParticleEmitter::material, &ParticleEmitter::setMaterial,
+                  Attr::tooltip("Draws with a shader of the project"))
+        .method("play", &ParticleEmitter::play, {}, "Starts from the beginning. Particles that exist live on.")
+        .method("stop", &ParticleEmitter::stop, {}, "Stops emitting. Particles that exist live on.")
+        .method("emit", &ParticleEmitter::emit, {"count"}, "Adds particles at once, whether it emits or not.")
+        .method("clear", &ParticleEmitter::clear, {}, "Removes all particles.")
+        .method("isAlive", &ParticleEmitter::isAlive, {}, "Whether it still emits or has particles.")
+        .method("setValue",
+                [](ParticleEmitter& component, const std::string& name, const collie::PlainValue& value) {
+                    return component.setValue(name, value.value);
+                },
+                {"name", "value"},
+                "Changes a value of the material for this component only: a number, a Vec2, a Color, or a list of up to "
+                "four numbers.")
+        .method("clearValues", &ParticleEmitter::clearValues, {}, "Goes back to the values of the material.");
+    registry.event<ParticlesFinished>("ParticlesFinished")
+        .description("Sent to the object of a ParticleEmitter without loop when it has no particles left.")
+        .property("emitter", &ParticlesFinished::emitter, Attr::tooltip("The ParticleEmitter"));
+
+    registry.component<AmbientLight>("AmbientLight")
+        .category("Rendering")
+        .description("The light that is everywhere. Without any light in the world, everything is drawn as it is.")
+        .property("color", &AmbientLight::color, &AmbientLight::setColor)
+        .property("intensity", &AmbientLight::intensity, &AmbientLight::setIntensity, Attr::min(0), Attr::max(8));
+    registry.component<PointLight>("PointLight")
+        .category("Rendering")
+        .description("A round light. As soon as a world has one, everything is dark that no light reaches.")
+        .property("color", &PointLight::color, &PointLight::setColor)
+        .property("intensity", &PointLight::intensity, &PointLight::setIntensity, Attr::min(0), Attr::max(8))
+        .property("radius", &PointLight::radius, &PointLight::setRadius, Attr::min(0), Attr::max(1e6),
+                  Attr::tooltip("World units that the light reaches"))
+        .property("falloff", &PointLight::falloff, &PointLight::setFalloff, Attr::min(0.1), Attr::max(8),
+                  Attr::tooltip("Higher values make the bright middle smaller"))
+        .property("layers", &PointLight::layers, &PointLight::setLayers, Attr::choices("renderLayers"),
+                  Attr::tooltip("The render layers that it reaches. All of them if empty"));
+
     registry.component<SortGroup>("SortGroup")
         .category("Rendering")
         .description("Sorts everything that this object and the objects below draw as one figure, in a layer that is "
@@ -254,6 +381,7 @@ Result<void> DalmatianModule::configure(const collie::Value& section) {
 void DalmatianModule::addSystems(corgi::World& world) {
     auto& rendering = world.addService<RenderingService>(world, *renderer_, *fonts_, settings_);
     world.addService<ScreenService>(world, rendering);
+    world.addSystem<ParticleSystem>();
     world.addSystem<CameraSystem>();
     world.addSystem<RenderSystem>(packer_);
     world.addSystem<FinishSystem>();

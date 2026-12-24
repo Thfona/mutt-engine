@@ -288,6 +288,18 @@ TEST_CASE("a drawing layer is sorted by height with a click") {
     CHECK(ui.log().errorCount() == 0);
 }
 
+TEST_CASE("a drawing layer is left out of the lighting with a click") {
+    AssetsUi ui;
+    ui.openSettings("Rendering");
+    ui.click("Lit", "Page");
+    ui.frames(2);
+    CHECK(ui.section("rendering") == collie::parse(R"({"layers": [{"name": "default", "lit": false}]})").value());
+    ui.click("Lit", "Page");
+    ui.frames(2);
+    CHECK(ui.section("rendering") == collie::parse(R"({"layers": ["default"]})").value());
+    CHECK(ui.log().errorCount() == 0);
+}
+
 TEST_CASE("collision layers are switched off for each other in a grid") {
     AssetsUi ui;
     ui.openSettings("Physics");

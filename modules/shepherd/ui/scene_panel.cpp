@@ -8,6 +8,7 @@
 #include "mutt/boxer/outlines.h"
 #include "mutt/dachshund/cells.h"
 #include "mutt/dalmatian/camera.h"
+#include "mutt/dalmatian/particle_emitter.h"
 #include "mutt/dalmatian/rendering_service.h"
 #include "mutt/shepherd/object_commands.h"
 #include "panels.h"
@@ -159,10 +160,66 @@ void ScenePanel::toolbar(Session& session) {
         ImGui::MenuItem("Grid", nullptr, &state.showGrid);
         ImGui::MenuItem("Icons", nullptr, &state.showIcons);
         ImGui::MenuItem("Collider outlines", nullptr, &state.showColliders);
+        ImGui::MenuItem("Lighting", nullptr, &state.showLighting);
         ImGui::EndPopup();
     }
     if (canvas_) {
         canvasToolbar(session);
+    } else if (!emitters_.empty()) {
+        emitterToolbar(session);
+    }
+}
+
+// --- Particles ---
+
+void ScenePanel::playEmitters(Session& session) {
+    corgi::World& world = session.document().world();
+    std::vector<Handle<corgi::Component>> selected;
+    if (!session.game() && !canvas_) {
+        for (const Id64 id : session.selection.existing(session.objects())) {
+            for (const auto* emitter : session.objects().find(id)->getComponents<dalmatian::ParticleEmitter>()) {
+                if (emitter->isActive()) {
+                    selected.push_back(emitter->handle());
+                }
+            }
+        }
+    }
+    const auto find = [&](Handle<corgi::Component> handle) {
+        return dynamic_cast<dalmatian::ParticleEmitter*>(world.find(handle));
+    };
+    for (const auto handle : emitters_) {
+        dalmatian::ParticleEmitter* emitter = find(handle);
+        if (emitter && std::ranges::find(selected, handle) == selected.end()) {
+            emitter->stop();
+            emitter->clear();
+        }
+    }
+    for (const auto handle : selected) {
+        dalmatian::ParticleEmitter* emitter = find(handle);
+        if (std::ranges::find(emitters_, handle) == emitters_.end()) {
+            emitter->play();
+        }
+        emitter->advance(ImGui::GetIO().DeltaTime, 1.0f);
+    }
+    emitters_ = std::move(selected);
+}
+
+void ScenePanel::emitterToolbar(Session& session) {
+    ImGui::SameLine();
+    const bool restart = ImGui::Button("Restart particles");
+    ImGui::SameLine(0.0f, 2.0f);
+    const bool stop = ImGui::Button("Stop particles");
+    if (!restart && !stop) {
+        return;
+    }
+    for (const auto handle : emitters_) {
+        if (auto* emitter = dynamic_cast<dalmatian::ParticleEmitter*>(session.document().world().find(handle))) {
+            emitter->stop();
+            emitter->clear();
+            if (restart) {
+                emitter->play();
+            }
+        }
     }
 }
 
@@ -734,6 +791,7 @@ void ScenePanel::draw(Session& session, const TextureLookup& textures) {
     ImGui::PopStyleVar();
     if (visible_) {
         chooseCanvas(session);
+        playEmitters(session);
         toolbar(session);
         const ImVec2 area = ImGui::GetContentRegionAvail();
         visible_ = area.x >= 1.0f && area.y >= 1.0f;
@@ -819,7 +877,11 @@ Result<void> ScenePanel::render(Session& session) {
                             canvas->handle(), pictureFor(session.objects(), canvasShape(session)), view_, target)
                       : Result<void>();
     }
-    MUTT_TRY(rendering.draw(view_, target, std::nullopt, 1.0f));
+    // A running game shares its world with the Game view, which always shows the lights.
+    rendering.setLighting(session.state.showLighting);
+    const Result<void> drawn = rendering.draw(view_, target, std::nullopt, 1.0f);
+    rendering.setLighting(true);
+    MUTT_TRY(drawn);
     if (session.state.showColliders) {
         MUTT_TRY(renderer.drawLines(boxer::colliderOutlines(world), view_, target));
     }

@@ -207,9 +207,10 @@ TEST_CASE("a changed tile is drawn in the next frame") {
 TEST_CASE("two tilemaps share one tileset") {
     Tiles tiles;
     Tilemap& first = tiles.map();
+    const std::size_t textures = tiles.gpu.textureCount();
     Tilemap& second = tiles.map();
     CHECK(first.tileset().get() == second.tileset().get());
-    CHECK(tiles.gpu.textureCount() == 1);
+    CHECK(tiles.gpu.textureCount() == textures);
     REQUIRE(first.setTile(0, 0, 1).ok());
     CHECK(second.getTile(0, 0) == -1);
 }

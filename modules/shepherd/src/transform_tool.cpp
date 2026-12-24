@@ -1,12 +1,12 @@
-#include "mutt/shepherd/transform_tool.h"
 
+#include "mutt/basenji/assert.h"
+#include "mutt/basset/audio_source.h"
+#include "mutt/dalmatian/lights.h"
+#include "mutt/shepherd/transform_tool.h"
 #include <algorithm>
 #include <cmath>
 #include <format>
 #include <limits>
-
-#include "mutt/basenji/assert.h"
-#include "mutt/basset/audio_source.h"
 
 namespace mutt::shepherd {
 namespace {
@@ -312,6 +312,9 @@ std::vector<Reach> reachesOf(const SceneObjects& objects, Id64 object) {
             add("minDistance", source->minDistance());
             add("maxDistance", source->maxDistance());
         }
+    }
+    for (const auto* light : found.getComponents<dalmatian::PointLight>()) {
+        reaches.push_back({object, light->fileId(), "radius", found.transform().worldPosition(), light->radius()});
     }
     return reaches;
 }

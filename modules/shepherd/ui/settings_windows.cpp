@@ -193,6 +193,13 @@ bool ProjectSettingsWindow::layers(Session& session, Object& data, bool ordered,
             }
             ImGui::SetItemTooltip("Whatever is lower in the world is drawn on top, for games seen from above");
             ImGui::SameLine(0.0f, gap);
+            bool lit = isLitLayer(data, names[i]);
+            if (ImGui::Checkbox("Lit", &lit)) {
+                setLitLayer(data, names[i], lit);
+                edited = true;
+            }
+            ImGui::SetItemTooltip("Lights change what is on this layer. Without this, it is always drawn as it is");
+            ImGui::SameLine(0.0f, gap);
         }
         ImGui::BeginDisabled(names.size() == 1);
         if (ImGui::Button("x", {button, 0})) {

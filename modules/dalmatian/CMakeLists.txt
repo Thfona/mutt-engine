@@ -12,8 +12,10 @@ mutt_add_module(dalmatian
     src/font.cpp
     src/font_library.cpp
     src/image.cpp
+    src/lights.cpp
     src/material.cpp
     src/null_gpu_device.cpp
+    src/particle_emitter.cpp
     src/render_list.cpp
     src/renderer2d.cpp
     src/rendering_service.cpp
@@ -42,8 +44,11 @@ target_include_directories(mutt_dalmatian_interop INTERFACE "${CMAKE_CURRENT_SOU
 target_link_libraries(mutt_dalmatian_interop INTERFACE mutt_dalmatian SDL3::SDL3)
 
 mutt_embed_shaders(mutt_dalmatian
+  shaders/light.frag.hlsl
+  shaders/light.vert.hlsl
   shaders/line.frag.hlsl
   shaders/line.vert.hlsl
+  shaders/lit.frag.hlsl
   shaders/missing.frag.hlsl
   shaders/silhouette.frag.hlsl
   shaders/sprite.frag.hlsl
@@ -52,7 +57,9 @@ mutt_embed_shaders(mutt_dalmatian
 mutt_add_tests(dalmatian
   SOURCES
     tests/camera_tests.cpp
+    tests/light_tests.cpp
     tests/material_tests.cpp
+    tests/particle_tests.cpp
     tests/rendering_tests.cpp
     tests/resolution_tests.cpp
     tests/shader_source_tests.cpp

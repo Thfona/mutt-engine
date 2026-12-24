@@ -27,6 +27,8 @@ struct RenderingSettings {
     // The layers in which whatever is lower in the world is drawn on top. In the file, they are entries of "layers" such
     // as {"name": "world", "sort": "vertical"}.
     std::vector<std::string> verticalLayers{};
+    // The layers that no light changes, from entries such as {"name": "eyes", "lit": false}.
+    std::vector<std::string> unlitLayers{};
     std::optional<Resolution> resolution{};
     // For text without a font. Without one, it is the engine's own.
     labrador::AssetRef<Font> defaultFont{};
@@ -88,7 +90,12 @@ public:
     // Takes the place of the window, for the Game view of the editor.
     void setTarget(std::optional<RenderTarget> target) { target_ = target; }
 
-    // --- Used by the systems of Dalmatian ---
+    // Without lighting, everything is drawn as if there were no lights. For the Scene view of the editor.
+    void setLighting(bool on) { lighting_ = on; }
+
+    // --- Used by the systems and the components of Dalmatian ---
+
+    std::uint64_t nextLight() { return ++lastLight_; }
 
     // Without a target, this starts a frame and draws the world from its camera to the window. With one, it draws there,
     // and whoever set it begins and ends the frame.
@@ -107,7 +114,11 @@ public:
 
 private:
     void collect(const CollectContext& context);
-    void findVerticalLayers();
+    void readLayers();
+    // Adds up the lights for the collected items. Returns a light texture for each layer, or None if it is not lit. Empty
+    // if the world has no lights.
+    Result<std::span<const TextureId>> drawLights(const View& view, const RenderTarget& target, float alpha);
+    void forgetLightTextures();
     Result<void> drawLabels(const View& view, const RenderTarget& target);
     Result<void> drawWorld(float alpha);
     // Those of the camera that can be used.
@@ -125,6 +136,7 @@ private:
     RenderingSettings settings_;
     int settingsVersion_ = 0;
     std::vector<bool> isVertical_;  // by the index of the layer
+    std::vector<bool> isLit_;       // the same
     std::vector<std::unique_ptr<RenderSource>> sources_;
     RenderList list_;
     // Labels of debug drawing that were there in the last picture, because most stay the same.
@@ -138,6 +150,16 @@ private:
     // The picture between two effects.
     std::array<TextureId, 2> effectTextures_{};
     PixelSize effectSize_;
+    // One for each group of layers that the same lights reach.
+    std::array<TextureId, 4> lightTextures_{};
+    PixelSize lightSize_;
+    // Of the last picture. They are kept so that a frame allocates no memory.
+    std::vector<LightInstance> lights_;
+    std::vector<LightInstance> chosenLights_;
+    std::vector<std::uint8_t> reached_;  // whether a light reaches a layer: all layers of the first light come first
+    std::vector<TextureId> lightOfLayer_;
+    std::uint64_t lastLight_ = 0;
+    bool lighting_ = true;
     double time_ = 0.0;
     std::optional<ScreenLayout> layout_;
     bool inFrame_ = false;

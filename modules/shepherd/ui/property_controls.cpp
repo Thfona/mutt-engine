@@ -120,15 +120,16 @@ PropertyDrawer::Edit PropertyDrawer::partsControl(const Property& property, cons
     Property number;
     number.step = property.step;
     Edit result;
+    const bool range = property.control == "range";
     const float gap = ImGui::GetStyle().ItemInnerSpacing.x;
-    const float letter = ImGui::CalcTextSize("W").x + gap;
+    const float letter = ImGui::CalcTextSize(range ? "Max" : "W").x + gap;
     const float width = (ImGui::CalcItemWidth() - gap) * 0.5f;
     for (int i = 0; i < (rect ? 4 : 2); ++i) {
         if (i % 2 == 1) {
             ImGui::SameLine(0.0f, gap);
         }
         static constexpr std::array names{"X", "Y", "W", "H"};
-        const char* name = names[static_cast<std::size_t>(i)];
+        const char* name = !range ? names[static_cast<std::size_t>(i)] : i == 0 ? "Min" : "Max";
         ImGui::AlignTextToFramePadding();
         const float start = ImGui::GetCursorPosX();
         ImGui::TextDisabled("%s", name);

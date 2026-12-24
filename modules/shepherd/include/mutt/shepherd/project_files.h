@@ -55,6 +55,7 @@ struct ProjectState {
     bool showGrid = true;
     bool showIcons = true;
     bool showColliders = true;
+    bool showLighting = true;
     // The name of one of gameSizes.
     std::string gameSize{};
     HandleAxes axes = HandleAxes::World;
