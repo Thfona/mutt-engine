@@ -69,8 +69,6 @@ Outlines continue across the borders of chunks, because a border would otherwise
 
 ## 5. Later milestones
 
-- **Tiled import (M3).** Layers and object properties. Tiled uses Y-down, so rows are flipped. Flipped tiles and several tilesets are covered in §5.6. The rest is still to be specified, including which Tiled file types are read and what an import produces.
-
 ### 5.1 M1: Several layers
 
 A map with several layers is a parent GameObject with one child per layer, each with its own `Tilemap`. This needs no new component or file format. Each layer has its own tileset, drawing layer, order, and collision layer, and can be switched off like any object. **Add tile layer** in the editor creates the next child with matching cell size.
@@ -138,10 +136,44 @@ The chunks are independent, so all of them are calculated on every worker at onc
 - All parts must have the same tile size. A combined tileset cannot contain another combined one.
 - A chunk that uses several images is drawn with one call for each. Tiles in a layer never overlap, so their order does not matter.
 
+### 5.7 M3: Importing maps from Tiled
+
+**Files.** The importer reads maps and tilesets in Tiled's JSON format, `.tmj` and `.tsj` (DEC-078). Tiled saves and exports it without a plugin, and the engine needs no reader for XML. For a `.tmx` or `.tsx` file, the message says how to export it.
+
+| Supported | Refused, with a message |
+|---|---|
+| Orthogonal maps of a fixed size, and infinite ones | Isometric and hexagonal maps |
+| Tiles as numbers or uncompressed Base64 | Compressed tiles |
+| Tilesets in the map or in files of their own | Tilesets made of separate images |
+| Tile, object, and group layers | |
+
+Image layers, text objects, animated tiles, and parallax are left out, and one warning lists them.
+
+**Result.** Assets > Import Tiled map asks for the `.tmj` file and a folder in the project, and writes:
+
+| File | Content |
+|---|---|
+| `<map>.prefab` | The map. A scene uses it as an [instance](corgi.md#73-m2-prefabs) |
+| `<tileset>.tileset` | One for each tileset, with collision shapes and properties. The image is copied beside it if it is not in the project yet |
+| `<map>.tileset` | The combined tileset (§5.6), if there are several |
+
+- **Layers.** Each tile layer is a child with a `Tilemap`, in the order of the map, and each group is an object with its layers as children. Offsets, opacity, and visibility are kept. An `opacity` property is added to `Tilemap` for this.
+- **Place.** The bottom left corner of the map is at the origin of the prefab. Rows are flipped, because Tiled counts downwards. A pixel is one pixel of `pixelsPerUnit`.
+- **Collision.** The first shape in Tiled's collision editor becomes the tile's `collision`: a rectangle that covers the tile is `full`, and others must be convex with at most 8 points. The boolean property `solid` of a tile or a tile layer makes its tiles `full` without a shape. Layers without solid tiles get no collision.
+- **Objects.** Each object is a child with a `MapObject` component, which has `kind` (Tiled's class), `size`, `points` for polygons and lines, and `properties`. Tile objects also get a `SpriteRenderer`.
+- **Prefabs for objects.** If the text property `prefab` of an object is the path of a prefab, the object becomes an instance of it. Other properties with the name of a property that a script on its root declares are set there.
+- **Properties** can be text, numbers, `true` and `false`, colours, files, and references to other objects. Lua reads them with `mapObject:get("name")`. A property that is a class is refused with a warning.
+
+**Again.** Importing the same map again updates these files. File IDs are made from the IDs that Tiled gives to layers and objects, so changes to an instance in a scene, and references to its objects, are kept. Files that someone has changed since the last import are listed in a question before they are replaced. The whole import is one undo step.
+
+The map file is not needed by the game and is not an asset. The prefab's `.meta` file remembers where it was, relative to the project if possible, for **Import again** in the menu of the prefab.
+
 ## 6. Tests
 
 - In M3: a tile in each of its eight orientations is drawn, collides, and survives a round trip.
 - In M3: a character crosses the border between solid tiles from two tilesets without catching.
+- In M3: a map saved by Tiled with several layers, two tilesets, flipped tiles, a group, and object properties imports with every tile, shape, and value in place. Importing a changed map again keeps an override and a reference in a scene.
+- In M3: every refused feature gives a message that names it, and writes nothing.
 
 - Two tilemaps share one tileset.
 - Solid tiles block the player, and others do not.
@@ -163,5 +195,5 @@ The chunks are independent, so all of them are calculated on every worker at onc
 | REN-017 | §5.3 |
 | REN-019 | §1, §4 |
 | REN-020 | §3, §5.5 |
-| REN-021 | §5, §5.6 |
+| REN-021 | §5.6, §5.7 |
 | PHY-021 | §4 |

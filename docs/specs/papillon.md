@@ -192,8 +192,55 @@ Shepherd shows canvases separately from the world, as described in [shepherd.md 
 
 ## 7. Later milestones
 
-- **M3.** Language tables, switched while the game runs, and a text field with input method support.
 - **Not planned for M2.** Scrolling lists, sliders, and canvases placed in the world. A volume setting can use two buttons and a `UIImage` with `fill`.
+
+### 7.1 M3: Languages
+
+Each language has one `.strings` file, and the project file lists them:
+
+```json
+{ "format": "mutt.strings", "version": 1, "strings": { "menu.start": "Start", "bones": "{count} of {total} bones" } }
+```
+
+```json
+"localization": { "default": "en", "languages": { "en": { "path": "res://text/en.strings" }, "de": { "path": "res://text/de.strings" } } }
+```
+
+| Lua | Effect |
+|---|---|
+| `Text.get(key, values)` | The text in the current language. `{count}` is replaced by `values.count` |
+| `Text.language`, `Text.setLanguage(name)` | |
+| `Text.languages()` | Names from the project file, in its order |
+
+- `LocalizedText { key }` keeps the text of the `UIText` or `TextRenderer` on its object up to date. `localized:setValues({ count = 3 })` sets the values to insert.
+- A new language is visible in the same frame. `LanguageChanged { language }` is then sent to the objects that subscribed to it on `Text`, for text that scripts have put together.
+- If a text is missing, the default language is used, and without it the key itself. Each missing text is logged once for each language.
+- The first start uses the first language of the system that the game has, and otherwise `default`. The choice of the player is not saved by itself, like the volume.
+- `{{` stands for a bracket. A value that is not given stays visible as `{count}`, with a warning.
+- Rules for plurals are not included (DEC-080). A game can use two keys.
+- All tables are loaded at the start, because they are small. Fonts for other scripts come from the [fallback fonts](dalmatian.md#73-m2-text).
+
+### 7.2 M3: Text field
+
+`UITextField` needs a `UIText`, which shows the content, and is usually on an object with a `UIImage`.
+
+| Property | Default | Meaning |
+|---|---|---|
+| `text` | `""` | |
+| `placeholder` | `""` | Shown faded while it is empty |
+| `maxLength` | `0` | Visible characters. 0 is no limit |
+| `password` | `false` | Shows dots. Copying is then not possible |
+| `interactable` | `true` | |
+| `caretColor`, `selectionColor` | White, and blue at half strength | |
+| `up`, `down`, `left`, `right` | None | As for a button |
+
+- It is one line. Longer text scrolls so that the caret stays visible.
+- A click or `uiAccept` begins editing, and `Enter` ends it. `Escape` ends it and restores the old text. `TextChanged { field }` is sent for each change, and `TextSubmitted { field }` for `Enter`.
+- The usual keys work: arrows, Home, End, with Ctrl for words and Shift to select, Ctrl+A, C, X, and V, Backspace, and Delete. A pointer places the caret and selects. The caret moves by visible characters, so an accent is never cut off its letter.
+- While editing, no key reaches gameplay or the `ui` actions.
+- **Input methods.** SDL reports the text that is being composed. The field shows it underlined at the caret and does not count it as content until it is confirmed. The system's own window for candidates is placed at the caret.
+- Papillon gets all of this from Vizsla, and does not use Newfoundland directly. `Platform` gains text input: beginning and ending it, the place of the caret, the clipboard, and events for composed and confirmed text. `NullPlatform` can send all of them, so tests cover composing without an input method.
+- On a Steam Deck and similar, SDL opens the keyboard on the screen if the system has one.
 
 ## 8. Tests
 
@@ -204,6 +251,9 @@ Shepherd shows canvases separately from the world, as described in [shepherd.md 
 - Opening a modal menu with `Escape` does not close it in the same press.
 - Every element in the sample menus can be reached and used with a gamepad.
 - The pause menu works while the game is paused.
+- In M3: changing the language changes every visible text in the same frame. A missing text falls back and is logged once.
+- In M3: a scripted composition of a Japanese name shows each stage, and ends with the right text. Cancelling leaves the old one.
+- In M3, by hand on each platform: a Japanese name can be entered with an input method, and its window appears at the caret.
 - Reference images match for borders, fills, text alignment, and all button states.
 
 ## 9. Requirements owned
@@ -218,5 +268,5 @@ Shepherd shows canvases separately from the world, as described in [shepherd.md 
 | UI-006 | §3 |
 | UI-007 | §2 |
 | UI-008 | §5.3 |
-| UI-009 | §7 |
-| UI-010 | §7 |
+| UI-009 | §7.1 |
+| UI-010 | §7.2 |

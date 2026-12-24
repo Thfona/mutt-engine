@@ -354,8 +354,6 @@ A test does every step of it with the same clicks, using the script and the imag
 
 ## 9. Later milestones
 
-**M3** adds shader import errors, particle editing, and Tiled import. M2 adds the following.
-
 ### 9.1 M2: Prefab editing
 
 **Creating.** Dragging an object from the Hierarchy to the Assets panel saves it as a prefab, and the object becomes an instance of it. References to objects outside the prefab are cleared in the file and kept as overrides on the instance. A warning lists them.
@@ -383,7 +381,7 @@ The same commands exist for added and removed objects and components, and for th
 - Prefab edits use the same commands and the same history. Opening a prefab does not clear the history, and undoing a change made in the other document switches to it first.
 - Prefabs edited this way are saved with Ctrl+S. **Apply to prefab** saves the prefab at once, like other asset changes, and undo writes the old file back.
 - If the open prefab has unsaved changes, returning asks whether to save or discard them. Discarding also removes its commands from the history. Before another scene opens or the editor closes, the question is about all unsaved files.
-- A prefab has exactly one root, so objects that are created or pasted at the top level go below it. An instance cannot be pasted into a prefab, because nested prefabs come with M3.
+- A prefab has exactly one root, so objects that are created or pasted at the top level go below it. Before [M3](#96-m3-additions), an instance cannot be pasted into a prefab.
 - A command that would write a prefab is refused while this prefab has unsaved changes.
 - Playing always uses the scene, also while a prefab is open.
 - Internally, an object inside an instance is identified by the path of file IDs from the instance, as in [scene files](corgi.md#73-m2-prefabs).
@@ -458,6 +456,23 @@ Selecting an object under a `Canvas` switches the Scene view to that canvas, sho
 - Every change to animation states is one undo step and is written at once, like those to clips.
 - Sounds in the editor use a player of their own, `basset::ClipPlayer`. It opens the audio device when the first sound is played.
 
+### 9.6 M3: Additions
+
+| Place | Added |
+|---|---|
+| Prefabs | Instances can be placed in a prefab. Their overrides show which level they come from. "Apply to prefab" offers a list of the levels, from the innermost to the outermost |
+| Scene view | Selected emitters play while their object is selected, with buttons to restart and stop. Lights show their radius, which can be dragged, and positional sounds their two distances. A switch turns lighting off |
+| Inspector | Controls for ranges, a list of colours, and materials, whose values come from the inputs of their shader |
+| Log | Mistakes in shaders, with a double-click that opens the file at the line |
+| Assets | "Import Tiled map" and "Import again" ([dachshund.md §5.7](dachshund.md#57-m3-importing-maps-from-tiled)). New materials, shaders, and string tables are made from templates |
+| Tiles | Turning and mirroring the brush, with X, Y, and Z |
+| Project settings | Sorting and lighting of each layer, and a page for languages |
+| Strings | A table of all keys and languages, which marks missing texts. It opens from a `.strings` file |
+| Hierarchy | While playing, one group for each loaded scene |
+
+- An emitter that plays in the editor uses its own time. It never changes the scene, and undo does not know about it.
+- As in M1, a control for a value of a material changes the file at once and can be undone.
+
 ## 10. Tests
 
 Most tests use the `mutt_shepherd` library without a window.
@@ -477,6 +492,8 @@ Most tests use the `mutt_shepherd` library without a window.
 - In M2: a prefab is created, edited, applied, and reverted, with undo at every step. Overrides on other instances are kept.
 - In M2: killing the editor and opening the project again offers the changes from the last recovery copy. Discarding them changes nothing.
 - In M2: a test module adds a control for its own type without changes to the Inspector, and undo works with it.
+- In M3: an instance inside a prefab is edited and applied on each level, with undo at every step. A circle is refused.
+- In M3: a Tiled map is imported, changed, and imported again through the panels.
 - The M1 sample, `samples/platformer_editor`, has the same level as the M0 sample. It is rebuilt from an empty project by a script of commands, and matches the committed version. IDs are random, so only what refers to what is compared.
 
 By hand, for the M1 exit test: a person builds the sample level using only the editor and Lua scripts.

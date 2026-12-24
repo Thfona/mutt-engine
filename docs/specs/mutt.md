@@ -437,7 +437,18 @@ Undo is built first on purpose. Adding it after the panels exist would mean rewr
 | 6 | Prefab editing, crash recovery, custom controls, UI editing, profiling | The sample game is built in the editor |
 | 7 | Archives, export, licences, user manual | The M2 exit test |
 
-### 8.4 User manual
+### 8.4 M3
+
+| Stage | Work | Result |
+|---|---|---|
+| 1 | Several loaded scenes, nested prefabs, and both in the editor | Larger games can be put together from parts |
+| 2 | Vertical sorting, flipped tiles, combined tilesets, Tiled import | A map from Tiled is a level of the game |
+| 3 | Pathfinding, positional audio | Characters find their way, and are heard |
+| 4 | Shader import, materials, full-screen effects, particles, lighting. Compile a shader from the editor on both systems first | The night looks like one |
+| 5 | Languages, text field | The game can be played in two languages |
+| 6 | Night Watch, new pages of the manual | The M3 exit test |
+
+### 8.5 User manual
 
 NFR-009 asks for documentation of the engine, editor, scripting, and architecture:
 
@@ -469,4 +480,4 @@ It is plain Markdown in the repository, with no website in M2 (DEC-064). A test 
 | TST-003 | §7.3 |
 | NFR-001 | §1.2: each module has its own test target |
 | NFR-002 | §2 |
-| NFR-009 | §8.4 |
+| NFR-009 | §8.5 |
