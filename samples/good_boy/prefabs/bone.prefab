@@ -1,0 +1,42 @@
+{
+  "format": "mutt.prefab",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Bone",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "SpriteRenderer",
+          "properties": {
+            "sprite": {
+              "path": "res://art/bone.png"
+            }
+          }
+        },
+        {
+          "id": "0000000000000003",
+          "type": "CircleCollider",
+          "properties": {
+            "layer": "pickup",
+            "radius": 0.45,
+            "isTrigger": true
+          }
+        },
+        {
+          "id": "0000000000000004",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/bone.lua"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

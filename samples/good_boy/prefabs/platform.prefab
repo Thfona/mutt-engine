@@ -1,0 +1,48 @@
+{
+  "format": "mutt.prefab",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Platform",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "SpriteRenderer",
+          "properties": {
+            "sprite": {
+              "path": "res://art/platform.png"
+            }
+          }
+        },
+        {
+          "id": "0000000000000003",
+          "type": "Rigidbody",
+          "properties": {
+            "bodyType": "kinematic"
+          }
+        },
+        {
+          "id": "0000000000000004",
+          "type": "BoxCollider",
+          "properties": {
+            "size": [3, 0.5],
+            "oneWay": true
+          }
+        },
+        {
+          "id": "0000000000000005",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/platform.lua"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "format": "mutt.anim",
+  "version": 1,
+  "texture": { "path": "res://art/dog.png" },
+  "loop": false,
+  "frames": [
+    { "region": [192, 0, 32, 32], "duration": 0.1 }
+  ]
+}

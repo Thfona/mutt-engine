@@ -1,0 +1,46 @@
+{
+  "format": "mutt.project",
+  "version": 1,
+  "name": "Good Boy",
+  "identifier": "org.mutt.goodboy",
+  "saveVersion": 1,
+  "startScene": "res://scenes/menu.scene",
+  "sections": {
+    "window": { "title": "Good Boy", "width": 1280, "height": 720 },
+    "time": { "fixedRate": 60, "maxFixedSteps": 8 },
+    "rendering": {
+      "pixelsPerUnit": 32,
+      "layers": ["background", "default", "foreground"],
+      "defaultFont": { "path": "res://fonts/Silkscreen-Regular.ttf" },
+      "resolution": { "size": [1280, 720], "mode": "expand" }
+    },
+    "physics": {
+      "gravity": [0, -20],
+      "layers": ["default", "player", "pickup"],
+      "ignore": [["pickup", "default"]]
+    },
+    "audio": {
+      "groups": {
+        "music": { "volume": 0.6, "playsWhilePaused": true },
+        "effects": { "volume": 0.8 },
+        "ui": { "volume": 0.8, "playsWhilePaused": true }
+      }
+    },
+    "input": {
+      "actions": {
+        "move": {
+          "type": "axis",
+          "bindings": [
+            { "negative": "key:A", "positive": "key:D" },
+            { "negative": "key:Left", "positive": "key:Right" },
+            { "negative": "pad:DPadLeft", "positive": "pad:DPadRight" },
+            "pad:LeftStickX"
+          ]
+        },
+        "jump": { "type": "button", "bindings": ["key:Space", "pad:South"] },
+        "pause": { "type": "button", "bindings": ["key:Escape", "pad:Start"] }
+      }
+    },
+    "export": { "version": "1.0.0", "icon": "res://art/icon.png" }
+  }
+}

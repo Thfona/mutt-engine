@@ -1,0 +1,192 @@
+{
+  "format": "mutt.prefab",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Display",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "Canvas",
+          "properties": {
+            "order": 0
+          }
+        },
+        {
+          "id": "0000000000000003",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/display.lua"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000004",
+      "name": "Health",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000005",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "left",
+            "vertical": "top",
+            "offset": [24, 20],
+            "size": [240, 32]
+          }
+        },
+        {
+          "id": "0000000000000006",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#3B261EFF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000007",
+      "name": "Bar",
+      "parent": "0000000000000004",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000008",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch",
+            "margins": [5, 5, 5, 5]
+          }
+        },
+        {
+          "id": "0000000000000009",
+          "type": "UIImage",
+          "properties": {
+            "tint": "#D6403AFF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000000a",
+      "name": "Bones",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000000b",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "right",
+            "vertical": "top",
+            "offset": [24, 20],
+            "size": [220, 36]
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000000c",
+      "name": "Picture",
+      "parent": "000000000000000a",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000000d",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "left",
+            "size": [36, 36]
+          }
+        },
+        {
+          "id": "000000000000000e",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/bone.png"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000000f",
+      "name": "Count",
+      "parent": "000000000000000a",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000010",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch",
+            "margins": [44, 0, 0, 0]
+          }
+        },
+        {
+          "id": "0000000000000011",
+          "type": "UIText",
+          "properties": {
+            "text": "0 / 0",
+            "color": "#3B261EFF",
+            "size": 30,
+            "align": "left"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000012",
+      "name": "Title",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000013",
+          "type": "UIRect",
+          "properties": {
+            "vertical": "top",
+            "offset": [0, 20],
+            "size": [600, 36]
+          }
+        },
+        {
+          "id": "0000000000000014",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#3B261EFF",
+            "size": 30
+          }
+        }
+      ]
+    }
+  ]
+}

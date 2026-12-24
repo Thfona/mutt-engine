@@ -1,0 +1,347 @@
+{
+  "format": "mutt.scene",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Level",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/level.lua"
+            },
+            "properties": {
+              "title": "The hills",
+              "pauseMenu": {
+                "$object": "000000000000001a"
+              },
+              "options": {
+                "$object": "000000000000001b"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000003",
+      "name": "Scenery",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000004",
+          "type": "Tilemap",
+          "properties": {
+            "tileset": {
+              "path": "res://tiles.tileset"
+            },
+            "renderLayer": "background",
+            "cells": {
+              "0,0": "101x-1 9 20x-1 8 200x-1 10 11 12x-1 10 11 23x-1 10 11 13x-1 10 11 645x-1",
+              "1,0": "197x-1 9 122x-1 10 11 16x-1 10 11 20x-1 10 11 16x-1 10 11 644x-1",
+              "2,0": "198x-1 8 4x-1 9 128x-1 10 11 23x-1 10 11 665x-1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000005",
+      "name": "Ground",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000006",
+          "type": "Tilemap",
+          "properties": {
+            "tileset": {
+              "path": "res://tiles.tileset"
+            },
+            "cells": {
+              "0,0": "2 4x1 2 4x1 2 3x1 3x-1 3x1 2 4x1 2 3x1 2x-1 2x1 2 4x1 2 4x1 2 2x1 3x-1 4x1 2 4x1 2 2x1 2x-1 2 14x0 3x-1 2x0 3x1 2 2x1 4x0 2x-1 0 19x-1 4 3x1 2 5 27x-1 4 2x0 5 872x-1",
+              "1,0": "3x1 2 4x1 2 4x1 13x-1 2x1 2 7x1 2 4x1 2 3x1 13x-1 3x1 2 2x1 0 4x1 2 4x1 2 2x1 13x-1 4x1 2 1 -1 4 4x1 2 4x1 2 1 13x-1 2 4x1 2 2x-1 4 4x1 2 4x1 2 13x-1 1 2 4x1 3x-1 4 9x0 11x-1 2x6 2x0 2 3x1 8x-1 2x7 18x-1 4 2 2x1 29x-1 4 2x0 768x-1",
+              "2,0": "1 2 4x1 2 4x1 2 4x1 16x-1 2x1 2 4x1 2 4x1 2 3x1 16x-1 3x1 2 4x1 2 4x1 2 2x1 16x-1 4x1 2 4x1 2 4x1 2 1 16x-1 2 4x1 2 4x1 2 4x1 2 16x-1 1 2 1 13x0 16x-1 2x1 5 29x-1 0 5 798x-1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000007",
+      "name": "Doghouse",
+      "transform": {
+        "position": [73.5, 7]
+      },
+      "components": [
+        {
+          "id": "0000000000000008",
+          "type": "SpriteRenderer",
+          "properties": {
+            "sprite": {
+              "path": "res://art/house.png"
+            },
+            "layer": "background"
+          }
+        },
+        {
+          "id": "0000000000000009",
+          "type": "BoxCollider",
+          "properties": {
+            "layer": "pickup",
+            "size": [0.6, 1],
+            "offset": [0, -0.5],
+            "isTrigger": true
+          }
+        },
+        {
+          "id": "000000000000000a",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/goal.lua"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000000b",
+      "name": "Bone",
+      "transform": {
+        "position": [9.5, 3.5]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/bone.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "000000000000000c",
+      "name": "Bone",
+      "transform": {
+        "position": [21.5, 6.5]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/bone.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "000000000000000d",
+      "name": "Bone",
+      "transform": {
+        "position": [41.5, 8.5]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/bone.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "000000000000000e",
+      "name": "Bone",
+      "transform": {
+        "position": [44.5, 6.5]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/bone.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "000000000000000f",
+      "name": "Bone",
+      "transform": {
+        "position": [50.5, 8.5]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/bone.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "0000000000000010",
+      "name": "Bone",
+      "transform": {
+        "position": [63.5, 9.5]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/bone.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "0000000000000011",
+      "name": "Platform",
+      "transform": {
+        "position": [46.5, 5.75]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/platform.prefab"
+        },
+        "overrides": [
+          {
+            "target": [],
+            "component": "0000000000000005",
+            "property": "properties.travel",
+            "value": [8, 0]
+          },
+          {
+            "target": [],
+            "component": "0000000000000005",
+            "property": "properties.speed",
+            "value": 2.5
+          }
+        ],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "0000000000000012",
+      "name": "Player",
+      "transform": {
+        "position": [2.5, 3.5]
+      },
+      "components": [
+        {
+          "id": "0000000000000013",
+          "type": "SpriteRenderer",
+          "properties": {
+            "order": 1
+          }
+        },
+        {
+          "id": "0000000000000014",
+          "type": "Animator",
+          "properties": {
+            "clip": {
+              "path": "res://animations/idle.anim"
+            }
+          }
+        },
+        {
+          "id": "0000000000000015",
+          "type": "CharacterController",
+          "properties": {
+            "layer": "player",
+            "size": [0.7, 0.9],
+            "offset": [0, -0.05]
+          }
+        },
+        {
+          "id": "0000000000000016",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/player.lua"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000017",
+      "name": "Camera",
+      "transform": {
+        "position": [2, 3]
+      },
+      "components": [
+        {
+          "id": "0000000000000018",
+          "type": "Camera",
+          "properties": {
+            "height": 11,
+            "background": "#7EC8E3FF",
+            "follow": {
+              "$object": "0000000000000012"
+            },
+            "followOffset": [0, 1.5],
+            "smoothTime": 0.12,
+            "bounds": [0, 0, 80, 14]
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000019",
+      "name": "Display",
+      "transform": {
+        "position": [0, 0]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/display.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "000000000000001a",
+      "name": "Pause menu",
+      "transform": {
+        "position": [0, 0]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/pause.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "000000000000001b",
+      "name": "Options",
+      "transform": {
+        "position": [0, 0]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/options.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    }
+  ]
+}

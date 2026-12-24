@@ -1,0 +1,1173 @@
+{
+  "format": "mutt.prefab",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Options",
+      "active": false,
+      "runWhilePaused": true,
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "UIRect"
+        },
+        {
+          "id": "0000000000000003",
+          "type": "Canvas",
+          "properties": {
+            "order": 20,
+            "modal": true,
+            "firstFocus": {
+              "$object": "0000000000000013"
+            }
+          }
+        },
+        {
+          "id": "0000000000000004",
+          "type": "UIImage",
+          "properties": {
+            "tint": "#00000080"
+          }
+        },
+        {
+          "id": "0000000000000005",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/options.lua"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000006",
+      "name": "Panel",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000007",
+          "type": "UIRect",
+          "properties": {
+            "size": [620, 600]
+          }
+        },
+        {
+          "id": "0000000000000008",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#7EC8E3FF"
+          }
+        },
+        {
+          "id": "0000000000000009",
+          "type": "UIStack",
+          "properties": {
+            "spacing": 14,
+            "padding": [28, 24, 28, 24],
+            "fit": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000000a",
+      "name": "Title",
+      "parent": "0000000000000006",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000000b",
+          "type": "UIRect",
+          "properties": {
+            "size": [560, 48]
+          }
+        },
+        {
+          "id": "000000000000000c",
+          "type": "UIText",
+          "properties": {
+            "text": "Options",
+            "color": "#3B261EFF",
+            "size": 40
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000000d",
+      "name": "Music",
+      "parent": "0000000000000006",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000000e",
+          "type": "UIRect",
+          "properties": {
+            "size": [560, 48]
+          }
+        },
+        {
+          "id": "000000000000000f",
+          "type": "UIStack",
+          "properties": {
+            "direction": "row",
+            "spacing": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000010",
+      "name": "Name",
+      "parent": "000000000000000d",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000011",
+          "type": "UIRect",
+          "properties": {
+            "size": [250, 48]
+          }
+        },
+        {
+          "id": "0000000000000012",
+          "type": "UIText",
+          "properties": {
+            "text": "Music",
+            "color": "#3B261EFF",
+            "size": 26,
+            "align": "left"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000013",
+      "name": "Less",
+      "parent": "000000000000000d",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000014",
+          "type": "UIRect",
+          "properties": {
+            "size": [48, 48]
+          }
+        },
+        {
+          "id": "0000000000000015",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#FFF0D6FF"
+          }
+        },
+        {
+          "id": "0000000000000016",
+          "type": "UIButton",
+          "properties": {
+            "hoverTint": "#FACE4AFF",
+            "focusTint": "#FACE4AFF",
+            "pressedTint": "#CE8A22FF",
+            "disabledTint": "#00000040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000017",
+      "name": "Label",
+      "parent": "0000000000000013",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000018",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "0000000000000019",
+          "type": "UIText",
+          "properties": {
+            "text": "-",
+            "color": "#3B261EFF",
+            "size": 26
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000001a",
+      "name": "Volume",
+      "parent": "000000000000000d",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000001b",
+          "type": "UIRect",
+          "properties": {
+            "size": [184, 28]
+          }
+        },
+        {
+          "id": "000000000000001c",
+          "type": "UIImage",
+          "properties": {
+            "tint": "#3B261EFF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000001d",
+      "name": "Bar",
+      "parent": "000000000000001a",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000001e",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch",
+            "margins": [4, 4, 4, 4]
+          }
+        },
+        {
+          "id": "000000000000001f",
+          "type": "UIImage",
+          "properties": {
+            "tint": "#70C45CFF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000020",
+      "name": "More",
+      "parent": "000000000000000d",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000021",
+          "type": "UIRect",
+          "properties": {
+            "size": [48, 48]
+          }
+        },
+        {
+          "id": "0000000000000022",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#FFF0D6FF"
+          }
+        },
+        {
+          "id": "0000000000000023",
+          "type": "UIButton",
+          "properties": {
+            "hoverTint": "#FACE4AFF",
+            "focusTint": "#FACE4AFF",
+            "pressedTint": "#CE8A22FF",
+            "disabledTint": "#00000040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000024",
+      "name": "Label",
+      "parent": "0000000000000020",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000025",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "0000000000000026",
+          "type": "UIText",
+          "properties": {
+            "text": "+",
+            "color": "#3B261EFF",
+            "size": 26
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000027",
+      "name": "Effects",
+      "parent": "0000000000000006",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000028",
+          "type": "UIRect",
+          "properties": {
+            "size": [560, 48]
+          }
+        },
+        {
+          "id": "0000000000000029",
+          "type": "UIStack",
+          "properties": {
+            "direction": "row",
+            "spacing": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000002a",
+      "name": "Name",
+      "parent": "0000000000000027",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000002b",
+          "type": "UIRect",
+          "properties": {
+            "size": [250, 48]
+          }
+        },
+        {
+          "id": "000000000000002c",
+          "type": "UIText",
+          "properties": {
+            "text": "Sounds",
+            "color": "#3B261EFF",
+            "size": 26,
+            "align": "left"
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000002d",
+      "name": "Less",
+      "parent": "0000000000000027",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000002e",
+          "type": "UIRect",
+          "properties": {
+            "size": [48, 48]
+          }
+        },
+        {
+          "id": "000000000000002f",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#FFF0D6FF"
+          }
+        },
+        {
+          "id": "0000000000000030",
+          "type": "UIButton",
+          "properties": {
+            "hoverTint": "#FACE4AFF",
+            "focusTint": "#FACE4AFF",
+            "pressedTint": "#CE8A22FF",
+            "disabledTint": "#00000040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000031",
+      "name": "Label",
+      "parent": "000000000000002d",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000032",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "0000000000000033",
+          "type": "UIText",
+          "properties": {
+            "text": "-",
+            "color": "#3B261EFF",
+            "size": 26
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000034",
+      "name": "Volume",
+      "parent": "0000000000000027",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000035",
+          "type": "UIRect",
+          "properties": {
+            "size": [184, 28]
+          }
+        },
+        {
+          "id": "0000000000000036",
+          "type": "UIImage",
+          "properties": {
+            "tint": "#3B261EFF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000037",
+      "name": "Bar",
+      "parent": "0000000000000034",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000038",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch",
+            "margins": [4, 4, 4, 4]
+          }
+        },
+        {
+          "id": "0000000000000039",
+          "type": "UIImage",
+          "properties": {
+            "tint": "#70C45CFF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000003a",
+      "name": "More",
+      "parent": "0000000000000027",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000003b",
+          "type": "UIRect",
+          "properties": {
+            "size": [48, 48]
+          }
+        },
+        {
+          "id": "000000000000003c",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#FFF0D6FF"
+          }
+        },
+        {
+          "id": "000000000000003d",
+          "type": "UIButton",
+          "properties": {
+            "hoverTint": "#FACE4AFF",
+            "focusTint": "#FACE4AFF",
+            "pressedTint": "#CE8A22FF",
+            "disabledTint": "#00000040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000003e",
+      "name": "Label",
+      "parent": "000000000000003a",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000003f",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "0000000000000040",
+          "type": "UIText",
+          "properties": {
+            "text": "+",
+            "color": "#3B261EFF",
+            "size": 26
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000041",
+      "name": "Left",
+      "parent": "0000000000000006",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000042",
+          "type": "UIRect",
+          "properties": {
+            "size": [560, 48]
+          }
+        },
+        {
+          "id": "0000000000000043",
+          "type": "UIStack",
+          "properties": {
+            "direction": "row",
+            "spacing": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000044",
+      "name": "Name",
+      "parent": "0000000000000041",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000045",
+          "type": "UIRect",
+          "properties": {
+            "size": [250, 48]
+          }
+        },
+        {
+          "id": "0000000000000046",
+          "type": "UIText",
+          "properties": {
+            "text": "Run left",
+            "color": "#3B261EFF",
+            "size": 26,
+            "align": "left"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000047",
+      "name": "Key",
+      "parent": "0000000000000041",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000048",
+          "type": "UIRect",
+          "properties": {
+            "size": [300, 48]
+          }
+        },
+        {
+          "id": "0000000000000049",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#FFF0D6FF"
+          }
+        },
+        {
+          "id": "000000000000004a",
+          "type": "UIButton",
+          "properties": {
+            "hoverTint": "#FACE4AFF",
+            "focusTint": "#FACE4AFF",
+            "pressedTint": "#CE8A22FF",
+            "disabledTint": "#00000040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000004b",
+      "name": "Label",
+      "parent": "0000000000000047",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000004c",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "000000000000004d",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#3B261EFF",
+            "size": 26
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000004e",
+      "name": "Right",
+      "parent": "0000000000000006",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000004f",
+          "type": "UIRect",
+          "properties": {
+            "size": [560, 48]
+          }
+        },
+        {
+          "id": "0000000000000050",
+          "type": "UIStack",
+          "properties": {
+            "direction": "row",
+            "spacing": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000051",
+      "name": "Name",
+      "parent": "000000000000004e",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000052",
+          "type": "UIRect",
+          "properties": {
+            "size": [250, 48]
+          }
+        },
+        {
+          "id": "0000000000000053",
+          "type": "UIText",
+          "properties": {
+            "text": "Run right",
+            "color": "#3B261EFF",
+            "size": 26,
+            "align": "left"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000054",
+      "name": "Key",
+      "parent": "000000000000004e",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000055",
+          "type": "UIRect",
+          "properties": {
+            "size": [300, 48]
+          }
+        },
+        {
+          "id": "0000000000000056",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#FFF0D6FF"
+          }
+        },
+        {
+          "id": "0000000000000057",
+          "type": "UIButton",
+          "properties": {
+            "hoverTint": "#FACE4AFF",
+            "focusTint": "#FACE4AFF",
+            "pressedTint": "#CE8A22FF",
+            "disabledTint": "#00000040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000058",
+      "name": "Label",
+      "parent": "0000000000000054",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000059",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "000000000000005a",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#3B261EFF",
+            "size": 26
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000005b",
+      "name": "Jump",
+      "parent": "0000000000000006",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000005c",
+          "type": "UIRect",
+          "properties": {
+            "size": [560, 48]
+          }
+        },
+        {
+          "id": "000000000000005d",
+          "type": "UIStack",
+          "properties": {
+            "direction": "row",
+            "spacing": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000005e",
+      "name": "Name",
+      "parent": "000000000000005b",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000005f",
+          "type": "UIRect",
+          "properties": {
+            "size": [250, 48]
+          }
+        },
+        {
+          "id": "0000000000000060",
+          "type": "UIText",
+          "properties": {
+            "text": "Jump",
+            "color": "#3B261EFF",
+            "size": 26,
+            "align": "left"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000061",
+      "name": "Key",
+      "parent": "000000000000005b",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000062",
+          "type": "UIRect",
+          "properties": {
+            "size": [300, 48]
+          }
+        },
+        {
+          "id": "0000000000000063",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#FFF0D6FF"
+          }
+        },
+        {
+          "id": "0000000000000064",
+          "type": "UIButton",
+          "properties": {
+            "hoverTint": "#FACE4AFF",
+            "focusTint": "#FACE4AFF",
+            "pressedTint": "#CE8A22FF",
+            "disabledTint": "#00000040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000065",
+      "name": "Label",
+      "parent": "0000000000000061",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000066",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "0000000000000067",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#3B261EFF",
+            "size": 26
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000068",
+      "name": "Pad jump",
+      "parent": "0000000000000006",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000069",
+          "type": "UIRect",
+          "properties": {
+            "size": [560, 48]
+          }
+        },
+        {
+          "id": "000000000000006a",
+          "type": "UIStack",
+          "properties": {
+            "direction": "row",
+            "spacing": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000006b",
+      "name": "Name",
+      "parent": "0000000000000068",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000006c",
+          "type": "UIRect",
+          "properties": {
+            "size": [250, 48]
+          }
+        },
+        {
+          "id": "000000000000006d",
+          "type": "UIText",
+          "properties": {
+            "text": "Jump (gamepad)",
+            "color": "#3B261EFF",
+            "size": 26,
+            "align": "left"
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000006e",
+      "name": "Key",
+      "parent": "0000000000000068",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000006f",
+          "type": "UIRect",
+          "properties": {
+            "size": [300, 48]
+          }
+        },
+        {
+          "id": "0000000000000070",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#FFF0D6FF"
+          }
+        },
+        {
+          "id": "0000000000000071",
+          "type": "UIButton",
+          "properties": {
+            "hoverTint": "#FACE4AFF",
+            "focusTint": "#FACE4AFF",
+            "pressedTint": "#CE8A22FF",
+            "disabledTint": "#00000040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000072",
+      "name": "Label",
+      "parent": "000000000000006e",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000073",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "0000000000000074",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#3B261EFF",
+            "size": 26
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000075",
+      "name": "Reset",
+      "parent": "0000000000000006",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000076",
+          "type": "UIRect",
+          "properties": {
+            "size": [560, 48]
+          }
+        },
+        {
+          "id": "0000000000000077",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#FFF0D6FF"
+          }
+        },
+        {
+          "id": "0000000000000078",
+          "type": "UIButton",
+          "properties": {
+            "hoverTint": "#FACE4AFF",
+            "focusTint": "#FACE4AFF",
+            "pressedTint": "#CE8A22FF",
+            "disabledTint": "#00000040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000079",
+      "name": "Label",
+      "parent": "0000000000000075",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000007a",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "000000000000007b",
+          "type": "UIText",
+          "properties": {
+            "text": "Use the usual keys",
+            "color": "#3B261EFF",
+            "size": 26
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000007c",
+      "name": "Back",
+      "parent": "0000000000000006",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000007d",
+          "type": "UIRect",
+          "properties": {
+            "size": [560, 48]
+          }
+        },
+        {
+          "id": "000000000000007e",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#FFF0D6FF"
+          }
+        },
+        {
+          "id": "000000000000007f",
+          "type": "UIButton",
+          "properties": {
+            "hoverTint": "#FACE4AFF",
+            "focusTint": "#FACE4AFF",
+            "pressedTint": "#CE8A22FF",
+            "disabledTint": "#00000040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000080",
+      "name": "Label",
+      "parent": "000000000000007c",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000081",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "0000000000000082",
+          "type": "UIText",
+          "properties": {
+            "text": "Back",
+            "color": "#3B261EFF",
+            "size": 26
+          }
+        }
+      ]
+    }
+  ]
+}

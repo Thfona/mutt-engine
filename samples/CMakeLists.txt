@@ -17,6 +17,7 @@ endfunction()
 
 mutt_add_sample(platformer whippet platformer)
 mutt_add_sample(platformer_editor whippet platformer_editor)
+mutt_add_sample(good_boy whippet good_boy)
 
 # A game with its own C++ module (NFR-002). It uses only public headers.
 add_subdirectory(cpp_module)

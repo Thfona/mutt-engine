@@ -10,6 +10,7 @@ mutt_add_tests(terrier
   SOURCES
     tests/diagnostics_tests.cpp
     tests/gameplay_tests.cpp
+    tests/good_boy_tests.cpp
     tests/lifecycle_tests.cpp
     tests/lua_reference_tests.cpp
     tests/script_api_tests.cpp
