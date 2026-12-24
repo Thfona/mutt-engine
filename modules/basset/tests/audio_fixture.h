@@ -92,6 +92,7 @@ struct Audio {
     corgi::FrameTime time;
     // Of the left channel, in the last call of run.
     std::vector<float> heard;
+    std::vector<float> heardRight;
 
     explicit Audio(const std::string& section = "{}") {
         basenji::setMainThread();
@@ -157,6 +158,7 @@ struct Audio {
 
     void run(int frames = 1) {
         heard.clear();
+        heardRight.clear();
         for (int i = 0; i < frames; ++i) {
             platform.pumpEvents();
             for (const Phase phase : {Phase::Input, Phase::Start, Phase::Update, Phase::Structure, Phase::Render}) {
@@ -165,11 +167,13 @@ struct Audio {
             const auto mixed = service().mixed();
             for (std::size_t sample = 0; sample < mixed.size(); sample += 2) {
                 heard.push_back(mixed[sample]);
+                heardRight.push_back(mixed[sample + 1]);
             }
         }
     }
     // The last sample.
     float level() const { return heard.empty() ? 0.0f : heard.back(); }
+    float rightLevel() const { return heardRight.empty() ? 0.0f : heardRight.back(); }
     void pauseGame(bool paused) {
         time.paused = paused;
         time.delta = paused ? 0.0f : time.unscaledDelta;

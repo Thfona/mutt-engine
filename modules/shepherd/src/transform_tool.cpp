@@ -6,6 +6,7 @@
 #include <limits>
 
 #include "mutt/basenji/assert.h"
+#include "mutt/basset/audio_source.h"
 
 namespace mutt::shepherd {
 namespace {
@@ -296,6 +297,43 @@ void BoundsDrag::update(Vec2 pointer, const SnapSettings& snap) {
         along(handle_.y, area.y, area.height, delta.y);
     }
     edit_.object(object_).set(camera_, "bounds", area);
+}
+
+// --- Distances ---
+
+std::vector<Reach> reachesOf(const SceneObjects& objects, Id64 object) {
+    std::vector<Reach> reaches;
+    const corgi::GameObject& found = *objects.find(object);
+    for (const auto* source : found.getComponents<basset::AudioSource>()) {
+        if (source->positional()) {
+            const auto add = [&](const char* property, float radius) {
+                reaches.push_back({object, source->fileId(), property, found.transform().worldPosition(), radius});
+            };
+            add("minDistance", source->minDistance());
+            add("maxDistance", source->maxDistance());
+        }
+    }
+    return reaches;
+}
+
+const Reach* reachAt(const std::vector<Reach>& reaches, const HandleSize& size, Vec2 point) {
+    const Reach* nearest = nullptr;
+    float least = size.tolerance;
+    for (const Reach& reach : reaches) {
+        if (const float away = std::abs(distance(point, reach.center) - reach.radius); away <= least) {
+            nearest = &reach;
+            least = away;
+        }
+    }
+    return nearest;
+}
+
+ReachDrag::ReachDrag(Document& document, Reach reach)
+    : HandleDrag(document, "Change a distance of " + document.find(reach.object)->name()), reach_(std::move(reach)) {}
+
+void ReachDrag::update(Vec2 pointer, const SnapSettings& snap) {
+    const float radius = distance(pointer, reach_.center);
+    edit_.object(reach_.object).set(reach_.component, reach_.property, snap.enabled ? roundTo(radius, snap.grid) : radius);
 }
 
 }  // namespace mutt::shepherd

@@ -55,3 +55,26 @@ Every sound belongs to a group: `effects`, `music`, or `ui`. The page **Audio** 
 Sounds pause together with the game, except in groups that are set to play on. Those are `music` and `ui` at first.
 
 **Limits.** At most 64 sounds play at the same time. If there are more, those with the lowest `priority` stop first.
+
+## Sounds that have a place
+
+Turn on **Positional** in an Audio Source, and the sound gets quieter with the distance and comes from the left or the right. Select the object to see two circles in the Scene view: the sound has its full volume inside the smaller one, and is silent outside the larger one. Drag them to change the distances.
+
+The camera hears these sounds. In a game where the camera looks far ahead of the player, add an **Audio Listener** to the player instead.
+
+A sound without an object can have a place too:
+
+```lua
+local Splash = {}
+
+function Splash:OnStart()
+    Audio.playOnce("res://sounds/bone.wav", {
+        position = self.transform.worldPosition,
+        maxDistance = 12,
+    })
+end
+
+return Splash
+```
+
+Music and the sounds of menus should not be positional.

@@ -1,6 +1,9 @@
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
 
+#include "mutt/basset/audio_service.h"
 #include "mutt/boxer/rigidbody.h"
 #include "mutt/corgi/game_object.h"
 #include "mutt/dalmatian/image.h"
@@ -167,6 +170,50 @@ TEST_CASE("scripts search paths with a function and in a task") {
         end
         return Test)lua");
     game.finish(20);
+}
+
+TEST_CASE("scripts place sounds, which the camera hears") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            Audio.playOnce("res://beep.wav", { position = Vec2(3, 0), maxDistance = 10, falloff = "smooth" })
+            assert(not pcall(Audio.playOnce, "res://beep.wav", { position = Vec2(3, 0), panStrength = 2 }))
+            local source = self.gameObject:addComponent("AudioSource", { clip = "res://tune.wav", positional = true })
+            assert(source.minDistance == 2 and source.maxDistance == 20 and source.falloff == "linear")
+            source.maxDistance = 8
+            source:play()
+            self.gameObject:addComponent("AudioListener")
+            self:start(function()
+                Wait.seconds(0.05)
+                assert(source:isPlaying())
+                print("done")
+            end)
+        end
+        return Test)lua");
+    game.finish(10);
+}
+
+TEST_CASE("the camera in use hears positional sounds, with its turn") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnStart()
+            Audio.playOnce("res://tune.wav", { position = Vec2(5, 0) })
+            print("done")
+        end
+        return Test)lua");
+    const auto sides = [&] {
+        const auto mixed = game.engine.world().service<basset::AudioService>()->mixed();
+        std::array<float, 2> sums{};
+        for (std::size_t i = 0; i < mixed.size(); ++i) {
+            sums[i % 2] += std::abs(mixed[i]);
+        }
+        return sums;
+    };
+    game.finish(4);
+    CHECK(sides()[1] > sides()[0] * 1.2f);
+    game.engine.world().scene().find("Camera")->transform().setRotation(180.0f);
+    game.engine.run(4);
+    CHECK(sides()[0] > sides()[1] * 1.2f);
 }
 
 TEST_CASE("scripts read what a map says about an object") {

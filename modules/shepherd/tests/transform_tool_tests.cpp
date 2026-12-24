@@ -2,6 +2,7 @@
 #include <cmath>
 
 #include "headless_editor.h"
+#include "mutt/basset/audio_source.h"
 #include "mutt/shepherd/object_commands.h"
 #include "mutt/shepherd/transform_tool.h"
 
@@ -240,4 +241,32 @@ TEST_CASE("the bounds of a camera are dragged by their sides in one step, and sn
     CHECK(drag({0, 0}, {0, 0}, {1.1f, 2}, snap) == Rect{-11, -3, 22.5f, 11});
     // A side does not pass the opposite one.
     CHECK(drag({0, -1}, {0, -3}, {0, 50}, snap) == Rect{-11, 7.5f, 22.5f, 0.5f});
+}
+
+TEST_CASE("the distances of a positional sound are dragged by their circles") {
+    Tool tool;
+    const auto id = createObject(tool.editor.document, "Stream", {}, {}, std::vector<std::string_view>{"AudioSource"});
+    REQUIRE(id.ok());
+    auto& source = *tool.editor.find("Stream").getComponent<basset::AudioSource>();
+    source.transform().setPosition({10, 0});
+    CHECK(reachesOf(tool.editor.document, *id).empty());
+    source.setPositional(true);
+
+    const auto reaches = reachesOf(tool.editor.document, *id);
+    REQUIRE(reaches.size() == 2);
+    CHECK_FALSE(reachAt(reaches, HandleSize(), {10, 0}));
+    const Reach* smallest = reachAt(reaches, HandleSize(), {10, 2.05f});
+    const Reach* largest = reachAt(reaches, HandleSize(), {-10, 0});
+    REQUIRE((smallest && largest));
+    CHECK(smallest->property == "minDistance");
+    CHECK(largest->property == "maxDistance");
+
+    const std::size_t before = tool.editor.document.history().commandCount();
+    ReachDrag drag(tool.editor.document, *largest);
+    drag.update({-3, 0}, noSnap);
+    drag.update({10, 6.7f}, snap);
+    REQUIRE(drag.commit().ok());
+    CHECK(source.maxDistance() == 6.5f);
+    CHECK(source.minDistance() == 2.0f);
+    CHECK(tool.editor.document.history().commandCount() == before + 1);
 }

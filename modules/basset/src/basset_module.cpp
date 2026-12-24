@@ -1,6 +1,7 @@
 #include "mutt/basset/basset_module.h"
 
 #include "mixer.h"
+#include "mutt/basset/audio_listener.h"
 #include "mutt/basset/audio_source.h"
 #include "mutt/corgi/world.h"
 
@@ -51,6 +52,11 @@ void BassetModule::registerTypes(collie::TypeRegistry& registry) {
         .property("loopStart", &AudioClipSettings::loopStart, Attr::min(0),
                   Attr::tooltip("Seconds. A looping sound returns here, so a track can have an introduction"));
 
+    registry.enum_<Falloff>("AudioFalloff")
+        .description("How a sound gets quieter with the distance.")
+        .value("linear", Falloff::Linear)
+        .value("smooth", Falloff::Smooth);
+
     registry.struct_<FadeOptions>("FadeOptions")
         .description("How a sound starts or stops.")
         .property("fade", &FadeOptions::fade, Attr::tooltip("Seconds from silence, or until it"));
@@ -60,7 +66,14 @@ void BassetModule::registerTypes(collie::TypeRegistry& registry) {
         .property("pitch", &PlayOnceOptions::pitch, Attr::tooltip("From 0.25 to 4. Also changes the speed"))
         .property("group", &PlayOnceOptions::group, Attr::tooltip("The group that controls its volume"))
         .property("priority", &PlayOnceOptions::priority,
-                  Attr::tooltip("Higher values are kept when too many sounds play"));
+                  Attr::tooltip("Higher values are kept when too many sounds play"))
+        .property("position", &PlayOnceOptions::position,
+                  Attr::tooltip("Where the sound is in the world. Without it, the sound is equally loud everywhere"))
+        .property("minDistance", &PlayOnceOptions::minDistance, Attr::tooltip("World units. Full volume up to here"))
+        .property("maxDistance", &PlayOnceOptions::maxDistance, Attr::tooltip("World units. Silent from here on"))
+        .property("falloff", &PlayOnceOptions::falloff, Attr::tooltip("smooth gets quieter quickly at first"))
+        .property("panStrength", &PlayOnceOptions::panStrength,
+                  Attr::tooltip("From 0, which keeps the sound in the middle, to 1"));
     registry.struct_<MusicOptions>("MusicOptions")
         .description("How Audio.playMusic plays a track.")
         .property("fade", &MusicOptions::fade,
@@ -82,6 +95,16 @@ void BassetModule::registerTypes(collie::TypeRegistry& registry) {
                   Attr::tooltip("Starts by itself"))
         .property("priority", &AudioSource::priority, &AudioSource::setPriority,
                   Attr::tooltip("Higher values are kept when too many sounds play"))
+        .property("positional", &AudioSource::positional, &AudioSource::setPositional,
+                  Attr::tooltip("Volume and side depend on the place of the object"))
+        .property("minDistance", &AudioSource::minDistance, &AudioSource::setMinDistance, Attr::min(0),
+                  Attr::tooltip("World units. A positional sound has its full volume up to here"))
+        .property("maxDistance", &AudioSource::maxDistance, &AudioSource::setMaxDistance, Attr::min(0),
+                  Attr::tooltip("World units. A positional sound is silent from here on"))
+        .property("falloff", &AudioSource::falloff, &AudioSource::setFalloff,
+                  Attr::tooltip("smooth gets quieter quickly at first"))
+        .property("panStrength", &AudioSource::panStrength, &AudioSource::setPanStrength, Attr::min(0), Attr::max(1),
+                  Attr::tooltip("0 keeps a positional sound in the middle"))
         .property("time", &AudioSource::time, &AudioSource::setTime, Attr::transient(),
                   Attr::tooltip("The position in seconds. 0 without a sound"))
         .method("play", &AudioSource::play, {"options"},
@@ -91,6 +114,10 @@ void BassetModule::registerTypes(collie::TypeRegistry& registry) {
         .method("resume", &AudioSource::resume, {}, "Continues after a pause.")
         .method("fadeTo", &AudioSource::fadeTo, {"volume", "seconds"}, "Changes the volume gradually.")
         .method("isPlaying", &AudioSource::isPlaying, {}, "False when stopped, paused, or finished.");
+
+    registry.component<AudioListener>("AudioListener")
+        .category("Audio")
+        .description("Hears positional sounds, in place of the camera. The one that was enabled last is used.");
 
     registry.event<SoundFinished>("SoundFinished")
         .description("Sent to the object of an AudioSource when its sound has ended by itself.")

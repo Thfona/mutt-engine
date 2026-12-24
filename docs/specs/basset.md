@@ -114,7 +114,7 @@ Headless runs use a mixer with no device, which advances by the time of each fra
 
 ### 6.1 M3: Positional audio
 
-`AudioListener` marks the object that hears, such as the player. It has no properties. With several, the most recently enabled one is used. Without one, the camera in use hears, so most games need none.
+`AudioListener` marks the object that hears, such as the player. It has no properties. With several, the most recently enabled one is used. Without one, the camera in use hears, so most games need none. The engine tells Basset where the camera is, because Basset does not depend on Dalmatian. Without a camera as well, positional sounds are heard like the others.
 
 | New `AudioSource` property | Default | Meaning |
 |---|---|---|
@@ -126,10 +126,11 @@ Headless runs use a mixer with no device, which advances by the time of each fra
 
 - `Audio.playOnce` takes `position`, and the same settings, as options.
 - For the distance `d`, `t` goes from 0 at `minDistance` to 1 at `maxDistance`. The volume is `1 - t`, or `(1 - t)²` for `smooth`.
-- The side depends on how far the source is to the left or right of the listener as the camera shows it, so a turned camera turns the sound as well. It is fully on one side at `maxDistance`, with equal loudness on the way.
-- Basset calculates the volume of the left and right side itself and sends them to SDL_mixer. Its own 3D positions would use a curve that cannot be set. A positional sound uses the two front speakers only.
-- Volume and side change once per frame, with a short ramp, so fast movement does not click.
-- A sound that is out of reach goes on silently, so that it is at the right place when it can be heard again. It is the first one to be replaced when all voices are busy.
+- The side depends on how far the source is to the left or right of the listener as the camera shows it, so a turned camera turns the sound as well. It is fully on one side at `maxDistance`, with equal loudness on the way. A sound in the middle that is close is as loud as one that is not positional.
+- Basset calculates the volume of the left and right side itself and sends them to SDL_mixer. Its own 3D positions would use a curve that cannot be set. A positional sound uses the two front speakers only, and comes from one point, so the sides of a stereo file are combined.
+- Volume and side change once per frame, with a ramp of 10 milliseconds, so fast movement does not click.
+- A sound that is out of reach goes on silently, so that it is at the right place when it can be heard again. It is the first one to be replaced when all voices are busy, whatever its priority. It never takes the voice of a sound that is heard.
+- If `maxDistance` is not greater than `minDistance`, the Inspector shows a warning. The sound then stops abruptly at `maxDistance`.
 - There is no Doppler effect, and walls do not dampen sounds.
 
 ## 7. Tests

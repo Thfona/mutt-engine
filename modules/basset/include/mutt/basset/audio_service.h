@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -9,6 +10,7 @@
 
 #include "mutt/basset/audio_clip.h"
 #include "mutt/basset/audio_settings.h"
+#include "mutt/basset/distance.h"
 #include "mutt/collie/registry.h"
 #include "mutt/corgi/component.h"
 #include "mutt/labrador/asset.h"
@@ -30,6 +32,11 @@ struct PlayOnceOptions {
     float pitch = 1.0f;
     std::string group = "effects";
     int priority = 0;
+    std::optional<Vec2> position{};  // in the world. Without one, the rest is not used
+    float minDistance = DistanceSettings().minDistance;
+    float maxDistance = DistanceSettings().maxDistance;
+    Falloff falloff = Falloff::Linear;
+    float panStrength = 1.0f;
 };
 struct MusicOptions {
     std::optional<float> fade{};  // 1 to replace other music, and otherwise 0
@@ -68,6 +75,11 @@ public:
     Result<void> setVolume(const std::string& group, float volume);
 
     bool hasGroup(std::string_view name) const;
+    // Who hears without an AudioListener: the camera. Basset does not know about cameras, so the engine tells it. The
+    // turn of the camera counts for a listener as well.
+    void setCamera(std::function<std::optional<Ear>()> camera);
+    // Numbers for listeners, in the order in which they are enabled.
+    std::uint64_t nextListener();
     // What the last frame sounded like: left and right samples in turn, 48,000 of each per second. Only without a device.
     std::span<const float> mixed() const;
 

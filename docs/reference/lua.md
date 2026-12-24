@@ -238,6 +238,10 @@ Plays an animation clip with the SpriteRenderer of its object.
 | `component:set(parameter: string, value: any)` | nothing | Changes a parameter of the states: a number, or true or false. |
 | `component:trigger(parameter: string)` | nothing | Sets a trigger of the states, until a transition uses it or the transitions have been checked. |
 
+### AudioListener
+
+Hears positional sounds, in place of the camera. The one that was enabled last is used.
+
 ### AudioSource
 
 Plays one sound at a time.
@@ -251,6 +255,11 @@ Plays one sound at a time.
 | `loop` | boolean | Repeats until it is stopped |
 | `playOnStart` | boolean | Starts by itself |
 | `priority` | integer | Higher values are kept when too many sounds play |
+| `positional` | boolean | Volume and side depend on the place of the object |
+| `minDistance` | number | World units. A positional sound has its full volume up to here. At least 0 |
+| `maxDistance` | number | World units. A positional sound is silent from here on. At least 0 |
+| `falloff` | AudioFalloff | smooth gets quieter quickly at first |
+| `panStrength` | number | 0 keeps a positional sound in the middle. From 0 to 1 |
 | `time` | number | The position in seconds. 0 without a sound |
 
 | Function | Returns | Meaning |
@@ -991,6 +1000,11 @@ How Audio.playOnce plays a sound.
 | `pitch` | number | From 0.25 to 4. Also changes the speed |
 | `group` | string | The group that controls its volume |
 | `priority` | integer | Higher values are kept when too many sounds play |
+| `position` | Vec2 or nil | Where the sound is in the world. Without it, the sound is equally loud everywhere |
+| `minDistance` | number | World units. Full volume up to here |
+| `maxDistance` | number | World units. Silent from here on |
+| `falloff` | AudioFalloff | smooth gets quieter quickly at first |
+| `panStrength` | number | From 0, which keeps the sound in the middle, to 1 |
 
 ### MusicOptions
 
@@ -1090,6 +1104,7 @@ Text with one of these values.
 
 | Type | Values |
 |---|---|
+| AudioFalloff | `"linear"`, `"smooth"` |
 | BodyType | `"dynamic"`, `"kinematic"`, `"static"` |
 | TextAlign | `"left"`, `"center"`, `"right"` |
 | FillDirection | `"right"`, `"left"`, `"up"`, `"down"` |

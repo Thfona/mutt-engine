@@ -131,4 +131,29 @@ private:
     Vec2 start_;
 };
 
+// --- Distances ---
+
+// A property that is a distance around an object, such as how far a sound reaches. Its circle can be dragged.
+struct Reach {
+    Id64 object;
+    Id64 component;
+    std::string property;
+    Vec2 center;
+    float radius = 0.0f;
+};
+// Those of the object, which must exist.
+std::vector<Reach> reachesOf(const SceneObjects& objects, Id64 object);
+// The one with its circle under the point. nullptr if there is none.
+const Reach* reachAt(const std::vector<Reach>& reaches, const HandleSize& size, Vec2 point);
+
+class ReachDrag final : public HandleDrag {
+public:
+    ReachDrag(Document& document, Reach reach);
+    // A snapped distance is a multiple of the grid.
+    void update(Vec2 pointer, const SnapSettings& snap) override;
+
+private:
+    Reach reach_;
+};
+
 }  // namespace mutt::shepherd
