@@ -69,14 +69,50 @@ Object* findComponent(Object& object, Id64 id) {
     return nullptr;
 }
 
-// Whether every reference leads to something in the file.
+Object* findInTree(Object& object, Id64 id) {
+    if (idIn(object) == id) {
+        return &object;
+    }
+    if (Value* children = object.find("children"); children && children->asArray()) {
+        for (Value& child : *children->asArray()) {
+            if (Object* found = child.asObject() ? findInTree(*child.asObject(), id) : nullptr) {
+                return found;
+            }
+        }
+    }
+    return nullptr;
+}
+
+// Among the objects that the instances in this list add to themselves.
+Object* findAddedObject(Array& objects, Id64 id) {
+    for (Value& item : objects) {
+        Value* prefab = item.asObject()->find("prefab");
+        Value* added = prefab && prefab->asObject() ? prefab->asObject()->find("added") : nullptr;
+        if (!added || !added->asArray()) {
+            continue;
+        }
+        for (Value& entry : *added->asArray()) {
+            Value* content = entry.asObject() ? entry.asObject()->find("object") : nullptr;
+            if (Object* found = content && content->asObject() ? findInTree(*content->asObject(), id) : nullptr) {
+                return found;
+            }
+        }
+    }
+    return nullptr;
+}
+
+// Whether every reference leads to something in the file. What is inside an instance is not checked further.
 bool isClosed(Value& content, Array& objects) {
     bool closed = true;
     forEachReference(content, [&](Value& reference) {
         Object& data = *reference.asObject();
-        Object* target = findObject(objects, parseId(*data.find("$object")));
+        const std::vector<Id64> path = readPath(*data.find("$object"));
+        Object* target = path.empty() ? nullptr : findObject(objects, path.front());
+        target = target || path.empty() ? target : findAddedObject(objects, path.front());
+        const bool isInstance = target && target->contains("prefab");
         const Value* component = data.find("component");
-        closed = closed && target && (!component || findComponent(*target, parseId(*component)));
+        closed = closed && target && (isInstance || path.size() == 1) &&
+                 (isInstance || !component || findComponent(*target, parseId(*component)));
     });
     return closed;
 }
@@ -84,12 +120,19 @@ bool isClosed(Value& content, Array& objects) {
 // Moves entries of a scene file into the objects of a prefab.
 class Merger {
 public:
-    Merger(const Object& file, Id64 instance) : objects(listIn(file, "objects")), instance_(instance) {
+    // The path leads from the scene to the instance of this prefab, with one ID for each level.
+    Merger(const Object& file, const Object& flat, std::vector<Id64> path)
+        : objects(listIn(file, "objects")), path_(std::move(path)), instance_(idAt(path_)) {
         root_ = idIn(*findPrefabRoot(file));
-        for (const Value& item : objects) {
-            known_.insert(idIn(*item.asObject()));
-            for (const Value& component : listIn(*item.asObject(), "components")) {
-                known_.insert(component.asObject() ? idIn(*component.asObject()) : Id64{});
+        for (const Value& item : listIn(flat, "objects")) {
+            const Object& object = *item.asObject();
+            known_.insert(idIn(object));
+            parents_.emplace_back(idIn(object), idIn(object, "parent"));
+            if (const Value* inside = object.find(pathKey)) {
+                known_.insert(readPath(*inside).back());
+            }
+            for (const Value& component : listIn(object, "components")) {
+                known_.insert(component.asObject() ? innerIdOf(*component.asObject()) : Id64{});
             }
         }
     }
@@ -97,41 +140,51 @@ public:
     // Returns the content that came from the scene, to check its references once everything is there.
     Value merge(const PrefabDifference& difference) {
         const Object& entry = *difference.entry.asObject();
-        const Array& path = listIn(entry, "target");
-        const Id64 id = path.empty() ? root_ : parseId(path.front());
-        Object* target = findObject(objects, id);
-        if (!target) {
+        std::vector<Id64> target = pathIn(entry, "target");
+        target.erase(target.begin(), target.begin() + static_cast<std::ptrdiff_t>(path_.size() - 1));
+        const Place place = find(target);
+        if (!place.object) {
             return {};  // it is in something that was removed by another difference
         }
+        const Id64 component = idIn(entry, "component");
         switch (difference.kind) {
         case Kind::Property: {
             Value value = *entry.find("value");
             localize(value);
-            const Id64 component = idIn(entry, "component");
-            Object* owner = component ? findComponent(*target, component) : target;
-            if (owner) {
-                setProperty(*owner, component != Id64{}, *entry.find("property")->asString(), value);
-            }
+            change(place, component, *entry.find("property")->asString(), value);
             return value;
         }
         case Kind::AddedComponent: {
-            Value component = *entry.find("component");
-            adopt(*component.asObject());
-            componentsOf(*target).push_back(component);
-            return component;
+            Value content = *entry.find("component");
+            adopt(*content.asObject());
+            if (place.isInstance) {
+                Object item;
+                item.set("target", listOf(place.inside));
+                item.set("component", content);
+                entriesOf(*place.object, "added").emplace_back(std::move(item));
+            } else {
+                componentsOf(*place.object).push_back(content);
+            }
+            return content;
         }
         case Kind::AddedObject: {
-            Array added;
-            addObject(*entry.find("object")->asObject(), id, added);
-            objects.insert(objects.end(), added.begin(), added.end());
-            return Value(std::move(added));
+            Object content = *entry.find("object")->asObject();
+            adoptTree(content);
+            const Value result = content;
+            if (place.isInstance) {
+                Object item;
+                item.set("target", listOf(place.inside));
+                item.set("object", std::move(content));
+                entriesOf(*place.object, "added").emplace_back(std::move(item));
+            } else if (place.isInTree) {
+                childrenOf(*place.object).emplace_back(std::move(content));
+            } else {
+                flattenInto(std::move(content), idIn(*place.object));
+            }
+            return result;
         }
-        case Kind::RemovedComponent:
-            std::erase_if(componentsOf(*target), [&](const Value& item) {
-                return item.asObject() && idIn(*item.asObject()) == idIn(entry, "component");
-            });
-            return {};
-        case Kind::RemovedObject: removeTree(id); return {};
+        case Kind::RemovedComponent: removeComponent(place, component); return {};
+        case Kind::RemovedObject: removeTree(target); return {};
         }
         return {};
     }
@@ -139,12 +192,119 @@ public:
     Array objects;
 
 private:
-    static Array& componentsOf(Object& object) {
-        Value* list = object.find("components");
+    struct Place {
+        Object* object = nullptr;
+        bool isInstance = false;     // the object is the entry of an instance, and the rest leads into that
+        bool isInTree = false;       // it is among the objects that were added to an instance
+        std::vector<Id64> inside{};  // empty for the root of the instance
+    };
+
+    static std::vector<Id64> pathIn(const Object& object, std::string_view key) {
+        const Value* value = object.find(key);
+        return value ? readPath(*value) : std::vector<Id64>();
+    }
+    static Array listOf(const std::vector<Id64>& ids) {
+        Array list;
+        for (const Id64 id : ids) {
+            list.emplace_back(id.toString());
+        }
+        return list;
+    }
+    static Array& arrayIn(Object& object, std::string_view key) {
+        Value* list = object.find(key);
         if (!list || !list->asArray()) {
-            list = &object.set("components", Array());
+            list = &object.set(key, Array());
         }
         return *list->asArray();
+    }
+    static Array& componentsOf(Object& object) { return arrayIn(object, "components"); }
+    static Array& childrenOf(Object& object) { return arrayIn(object, "children"); }
+    // The differences of an instance from its prefab.
+    static Array& entriesOf(Object& instance, std::string_view key) {
+        return arrayIn(*instance.find("prefab")->asObject(), key);
+    }
+
+    Place find(const std::vector<Id64>& target) {
+        const Id64 first = target.empty() ? root_ : target.front();
+        if (Object* object = findObject(objects, first)) {
+            return object->contains("prefab") ? Place{object, true, false, {target.begin() + 1, target.end()}}
+                                              : Place{object};
+        }
+        if (Object* added = findAddedObject(objects, first)) {
+            return {added, false, true};
+        }
+        return {};
+    }
+
+    static bool isAbout(const Value& item, const std::vector<Id64>& target, Id64 component) {
+        const Object* entry = item.asObject();
+        return entry && pathIn(*entry, "target") == target && idIn(*entry, "component") == component;
+    }
+
+    // A component that the outer prefab adds to an instance inside it.
+    static Object* findAdded(const Place& place, Id64 component) {
+        for (Value& item : entriesOf(*place.object, "added")) {
+            Object* entry = item.asObject();
+            Value* content = entry ? entry->find("component") : nullptr;
+            if (content && content->asObject() && idIn(*content->asObject()) == component &&
+                pathIn(*entry, "target") == place.inside) {
+                return content->asObject();
+            }
+        }
+        return nullptr;
+    }
+
+    void change(const Place& place, Id64 component, const std::string& name, const Value& value) {
+        if (!place.isInstance) {
+            if (Object* owner = component ? findComponent(*place.object, component) : place.object) {
+                setProperty(*owner, component != Id64{}, name, value);
+            }
+            return;
+        }
+        if (Object* added = component ? findAdded(place, component) : nullptr) {
+            setProperty(*added, true, name, value);
+            return;
+        }
+        if (!component && place.inside.empty() && (name == "name" || name == "position" || name == "rotation")) {
+            setProperty(*place.object, false, name, value);  // these belong to the instance itself
+            return;
+        }
+        Array& overrides = entriesOf(*place.object, "overrides");
+        for (Value& item : overrides) {
+            if (isAbout(item, place.inside, component) && textIn(*item.asObject(), "property", "") == name) {
+                item.asObject()->set("value", value);
+                return;
+            }
+        }
+        Object entry;
+        entry.set("target", listOf(place.inside));
+        if (component) {
+            entry.set("component", component.toString());
+        }
+        entry.set("property", name);
+        entry.set("value", value);
+        overrides.emplace_back(std::move(entry));
+    }
+
+    static void removeComponent(const Place& place, Id64 component) {
+        const auto isIt = [&](const Value& item) { return item.asObject() && idIn(*item.asObject()) == component; };
+        if (!place.isInstance) {
+            std::erase_if(componentsOf(*place.object), isIt);
+            return;
+        }
+        if (findAdded(place, component)) {
+            std::erase_if(entriesOf(*place.object, "added"), [&](const Value& item) {
+                const Value* content = item.asObject() ? item.asObject()->find("component") : nullptr;
+                return content && isIt(*content);
+            });
+            return;
+        }
+        std::erase_if(entriesOf(*place.object, "overrides"),
+                      [&](const Value& item) { return isAbout(item, place.inside, component); });
+        Object entry;
+        entry.set("target", listOf(place.inside));
+        entry.set("component", component.toString());
+        entriesOf(*place.object, "removed").emplace_back(std::move(entry));
     }
 
     // What the prefab does not have yet gets the ID that leads to the one in the scene.
@@ -153,12 +313,21 @@ private:
     void localize(Value& value) const {
         forEachReference(value, [&](Value& reference) {
             Object& data = *reference.asObject();
-            const Value& path = *data.find("$object");
-            const Array list = path.asArray() ? *path.asArray() : Array{path};
-            const bool inside = !list.empty() && parseId(list.front()) == instance_;
-            // An object outside keeps an ID that the prefab does not have.
-            const Id64 target = !inside ? Id64{} : list.size() == 1 ? root_ : inPrefab(parseId(list.back()));
-            data.set("$object", target.toString());
+            std::vector<Id64> path = readPath(*data.find("$object"));
+            const bool leadsHere = path.size() >= path_.size() && std::equal(path_.begin(), path_.end(), path.begin());
+            // The path to an object that the scene added does not say on which level it is. If it is not in this prefab
+            // in the end, the reference is refused.
+            const bool isAdded = !leadsHere && path.size() == 2 && path.front() == path_.front();
+            const bool inside = leadsHere || isAdded;
+            const std::size_t known = leadsHere ? path_.size() : isAdded ? 1 : path.size();
+            path.erase(path.begin(), path.begin() + static_cast<std::ptrdiff_t>(known));
+            if (path.size() > 1) {
+                data.set("$object", listOf(path));
+            } else {
+                // An object outside keeps an ID that the prefab does not have.
+                const Id64 target = !inside ? Id64{} : path.empty() ? root_ : inPrefab(path.front());
+                data.set("$object", target.toString());
+            }
             if (const Value* component = data.find("component")) {
                 data.set("component", inPrefab(parseId(*component)).toString());
             }
@@ -172,38 +341,96 @@ private:
         }
     }
 
-    void addObject(Object object, Id64 parent, Array& added) const {
-        const Id64 id = idInPrefab(instance_, idIn(object));
-        const Array children = listIn(object, "children");
-        object.erase("children");
-        object.set("id", id.toString());
-        object.set("parent", parent.toString());
+    void adoptTree(Object& object) const {
+        object.set("id", idInPrefab(instance_, idIn(object)).toString());
         for (Value& component : componentsOf(object)) {
             adopt(*component.asObject());
         }
-        added.emplace_back(std::move(object));
-        for (const Value& child : children) {
-            addObject(*child.asObject(), id, added);
-        }
-    }
-
-    void removeTree(Id64 id) {
-        std::vector<Id64> gone{id};
-        for (std::size_t i = 0; i < gone.size(); ++i) {
-            for (const Value& item : objects) {
-                if (idIn(*item.asObject(), "parent") == gone[i]) {
-                    gone.push_back(idIn(*item.asObject()));
-                }
+        if (object.contains("children")) {
+            for (Value& child : childrenOf(object)) {
+                adoptTree(*child.asObject());
             }
         }
-        std::erase_if(objects, [&](const Value& item) {
-            return std::ranges::find(gone, idIn(*item.asObject())) != gone.end();
-        });
     }
 
+    void flattenInto(Object object, Id64 parent) {
+        const Array children = listIn(object, "children");
+        const Id64 id = idIn(object);
+        object.erase("children");
+        object.set("parent", parent.toString());
+        objects.emplace_back(std::move(object));
+        for (const Value& child : children) {
+            flattenInto(*child.asObject(), id);
+        }
+    }
+
+    // With everything below it, also what is inside instances.
+    void removeTree(const std::vector<Id64>& target) {
+        const Id64 id = idAt(target);
+        std::unordered_set<Id64> gone{id};
+        for (bool changed = true; changed;) {
+            changed = false;
+            for (const auto& [object, parent] : parents_) {
+                changed = (gone.contains(parent) && gone.insert(object).second) || changed;
+            }
+        }
+        const auto isGone = [&](const Object& object) {
+            return gone.contains(idIn(object)) || gone.contains(idAt(pathIn(object, "parent")));
+        };
+        std::erase_if(objects, [&](const Value& item) { return isGone(*item.asObject()); });
+        for (Value& item : objects) {
+            Object& instance = *item.asObject();
+            if (!instance.contains("prefab")) {
+                continue;
+            }
+            bool isInside = false;
+            const auto flatId = [&](std::vector<Id64> target) {
+                target.insert(target.begin(), idIn(instance));
+                return idAt(target);
+            };
+            for (const char* key : {"overrides", "added", "removed"}) {
+                std::erase_if(entriesOf(instance, key), [&](const Value& entry) {
+                    return entry.asObject() && gone.contains(flatId(pathIn(*entry.asObject(), "target")));
+                });
+            }
+            for (Value& added : entriesOf(instance, "added")) {
+                if (Value* content = added.asObject()->find("object"); content && content->asObject()) {
+                    isInside = removeInTree(*content->asObject(), id) || isInside;
+                }
+            }
+            isInside = std::erase_if(entriesOf(instance, "added"), [&](const Value& added) {
+                const Value* content = added.asObject()->find("object");
+                return content && content->asObject() && idIn(*content->asObject()) == id;
+            }) != 0 || isInside;
+            if (isInside) {
+                continue;
+            }
+            if (target.size() > 1 && target.front() == idIn(instance)) {
+                // It came with the prefab of this instance, so it has to be named.
+                Object entry;
+                entry.set("target", listOf({target.begin() + 1, target.end()}));
+                entriesOf(instance, "removed").emplace_back(std::move(entry));
+            }
+        }
+    }
+
+    static bool removeInTree(Object& object, Id64 id) {
+        if (!object.contains("children")) {
+            return false;
+        }
+        Array& children = childrenOf(object);
+        bool removed = std::erase_if(children, [&](const Value& child) { return idIn(*child.asObject()) == id; }) != 0;
+        for (Value& child : children) {
+            removed = removeInTree(*child.asObject(), id) || removed;
+        }
+        return removed;
+    }
+
+    std::vector<Id64> path_;
     Id64 instance_;
     Id64 root_;
     std::unordered_set<Id64> known_;
+    std::vector<std::pair<Id64, Id64>> parents_;  // of every object of the flat file
 };
 
 }  // namespace
@@ -234,7 +461,7 @@ struct PrefabEdits {
             for (std::size_t i = 0; i + unused.size() < list.size(); ++i) {
                 const Object& item = *list[i].asObject();
                 const Array& path = listIn(item, "target");
-                add(item, path.empty() ? root.prefabId_ : parseId(path.front()));
+                add(item, path.empty() ? root.prefabId_ : idAt(readPath(*item.find("target"))));
                 result.back().entry = list[i];
             }
         };
@@ -245,7 +472,9 @@ struct PrefabEdits {
             found.property = textIn(item, "property", "");
             if (const Id64 id = idIn(item, "component")) {
                 const auto component = std::ranges::find_if(
-                    object.components_, [&](const auto& other) { return other->prefabId_ == id && !other->isDestroyed(); });
+                    object.components_, [&](const auto& other) {
+                        return other->prefabId_ && writer.innerId(root, other->prefabId_) == id && !other->isDestroyed();
+                    });
                 found.component = (*component)->fileId();
                 found.name = (*component)->typeName();
             }
@@ -268,7 +497,7 @@ struct PrefabEdits {
             found.object = owner != parts.end() ? owner->second->fileId() : root.fileId();
             found.name = before ? textIn(*before, "name", "GameObject") : "";
             for (const Value& component : id && before ? listIn(*before, "components") : Array()) {
-                if (idIn(*component.asObject()) == id) {
+                if (innerIdOf(*component.asObject()) == id) {
                     found.name = textIn(*component.asObject(), "type", "");
                 }
             }
@@ -349,21 +578,52 @@ struct PrefabEdits {
     }
 
     static Result<void> link(GameObject& root, const labrador::AssetRef<PrefabAsset>& prefab) {
+        World& world = root.scene().world();
+        MUTT_TRY_ASSIGN(const auto flat, flatten(world.assets(), prefab));
+        const Id64 instance = root.fileId();
+        const Id64 rootId = idIn(*findPrefabRoot(*flat->file));
+        const SceneWriter writer(root.scene());
+        // The IDs come first, because instances inside lose their own links.
+        struct Ids {
+            GameObject* object;
+            Id64 id;
+            Id64 parent;
+            std::vector<Id64> components;
+        };
+        std::vector<Ids> all;
+        const auto collect = [&](const auto& self, GameObject& object, const GameObject* inner, Id64 parent) -> void {
+            inner = &object != &root && object.prefab() ? &object : inner;
+            // What came from a prefab inside gets the ID that it has in the flat file.
+            const Id64 outer = inner ? idInPrefab(instance, inner->fileId()) : Id64{};
+            const auto part = inner ? writer.partsOf(*inner).find(object.prefabId_) : SceneWriter::Parts::const_iterator();
+            const bool isPart = inner && part != writer.partsOf(*inner).end() && part->second == &object;
+            Ids& ids = all.emplace_back(Ids{&object, {}, parent, {}});
+            ids.id = &object == &root                ? rootId
+                     : isPart && &object != inner ? idInInstance(outer, object.prefabId_)
+                                                  : idInPrefab(instance, object.fileId());
+            for (const auto& component : object.components_) {
+                ids.components.push_back(isPart && component->prefabId_ ? idInInstance(outer, component->prefabId_)
+                                                                        : idInPrefab(instance, component->fileId()));
+            }
+            const Id64 id = ids.id;
+            for (const auto& child : object.children_) {
+                self(self, *child, inner, id);
+            }
+        };
+        collect(collect, root, nullptr, {});
+        for (const Ids& ids : all) {
+            ids.object->prefab_.reset();
+            ids.object->prefabId_ = ids.id;
+            ids.object->prefabParent_ = ids.parent;
+            for (std::size_t i = 0; i < ids.components.size(); ++i) {
+                ids.object->components_[i]->prefabId_ = ids.components[i];
+            }
+        }
         root.prefab_ = std::make_unique<PrefabLink>();
         root.prefab_->asset = prefab;
-        root.prefab_->file = prefab->file;
-        root.prefab_->version = prefab->version;
-        root.scene().world().prefabVersions_.emplace(prefab->version, prefab->file);
-        const Id64 instance = root.fileId();
-        const Id64 rootId = idIn(*findPrefabRoot(*prefab->file));
-        const auto inPrefab = [&](Id64 id) { return id == instance ? rootId : idInPrefab(instance, id); };
-        forEachInTree(root, [&](GameObject& object) {
-            object.prefabId_ = inPrefab(object.fileId());
-            object.prefabParent_ = &object == &root ? Id64{} : inPrefab(object.parent()->fileId());
-            for (const auto& component : object.components_) {
-                component->prefabId_ = component.get() == &object.transform() ? Id64{} : inPrefab(component->fileId());
-            }
-        });
+        root.prefab_->file = flat->file;
+        root.prefab_->version = flat->version;
+        world.prefabVersions_.emplace(flat->version, flat->file);
         return {};
     }
 
@@ -404,22 +664,114 @@ bool hasOutdatedInstances(const Scene& scene) {
     for (const auto& root : scene.roots()) {
         forEachInTree(*root, [&](const GameObject& object) {
             const PrefabLink* link = object.prefab();
-            outdated = outdated || (link && link->asset && link->asset->version != link->version);
+            if (outdated || !link || !link->asset) {
+                return;
+            }
+            const auto flat = flatten(scene.world().assets(), link->asset);
+            outdated = flat ? (*flat)->version != link->version : link->file != nullptr;
         });
     }
     return outdated;
 }
 
-Result<AppliedDifferences> applyDifferences(const GameObject& instance, std::span<const PrefabDifference> differences) {
+namespace {
+
+const Object* findFlat(const Object& file, Id64 id) {
+    for (const Value& item : listIn(file, "objects")) {
+        if (idIn(*item.asObject()) == id) {
+            return item.asObject();
+        }
+    }
+    return nullptr;
+}
+
+// Where a difference can go, with the path to the instance of each prefab, starting in the scene.
+struct Level {
+    labrador::AssetRef<PrefabAsset> prefab;
+    std::vector<Id64> path;
+};
+std::vector<Level> levelsOf(const GameObject& instance, const PrefabDifference& difference) {
+    const PrefabLink& link = *instance.prefab();
+    std::vector<Level> levels{{link.asset, {instance.fileId()}}};
+    const Object& entry = *difference.entry.asObject();
+    const Value* listed = entry.find("target");
+    const std::vector<Id64> target = listed ? readPath(*listed) : std::vector<Id64>();
+    for (std::size_t i = 1; i <= target.size() && link.file; ++i) {
+        const Object* object = findFlat(*link.file, idAt(std::span(target).first(i)));
+        const Value* asset = object ? object->find(nestedKey) : nullptr;
+        const auto reference = asset ? collie::readAssetReference(*asset) : Error(ErrorCode::NotFound, "");
+        // Some of what an instance has is never a matter of its own prefab.
+        const bool isOwn = i == target.size() &&
+                           (difference.kind == Kind::RemovedObject ||
+                            (difference.kind == Kind::Property && !entry.contains("component") &&
+                             (difference.property == "name" || difference.property == "position" ||
+                              difference.property == "rotation" || difference.property == "persistent")));
+        if (!reference || isOwn) {
+            break;
+        }
+        std::vector<Id64> path = levels.front().path;
+        path.insert(path.end(), target.begin(), target.begin() + static_cast<std::ptrdiff_t>(i));
+        levels.push_back({instance.world().assets().load<PrefabAsset>(*reference, instance.name()), std::move(path)});
+    }
+    return levels;
+}
+
+}  // namespace
+
+std::vector<labrador::AssetRef<PrefabAsset>> prefabsOf(const GameObject& instance, const PrefabDifference& difference) {
+    MUTT_ASSERT_MSG(instance.prefab(), "the object is not a prefab instance");
+    std::vector<labrador::AssetRef<PrefabAsset>> prefabs;
+    for (Level& level : levelsOf(instance, difference)) {
+        prefabs.push_back(std::move(level.prefab));
+    }
+    return prefabs;
+}
+
+Result<void> checkNesting(labrador::AssetManager& assets, const std::string& outer,
+                          const labrador::AssetRef<PrefabAsset>& inner) {
+    if (!inner) {
+        return Error(ErrorCode::NotFound, "the prefab did not load");
+    }
+    const auto refuse = [&] {
+        return Error(ErrorCode::InvalidArgument,
+                     std::format("{} cannot be placed in {}, which would then contain itself", inner.path(), outer));
+    };
+    if (inner.path() == outer) {
+        return refuse();
+    }
+    MUTT_TRY_ASSIGN(const auto flat, flatten(assets, inner));
+    const bool contains =
+        std::ranges::any_of(flat->parts, [&](const auto& part) { return part.first.path() == outer; });
+    return contains ? Result<void>(refuse()) : Result<void>();
+}
+
+Result<AppliedDifferences> applyDifferences(const GameObject& instance, std::span<const PrefabDifference> differences,
+                                            std::size_t level) {
     const PrefabLink* link = instance.prefab();
     if (!link || !link->file) {
         return Error(ErrorCode::NotFound, std::format("the prefab of \"{}\" did not load", instance.name()));
     }
+    Level chosen{link->asset, {instance.fileId()}};
+    for (std::size_t i = 0; i < differences.size() && level != 0; ++i) {
+        std::vector<Level> levels = levelsOf(instance, differences[i]);
+        if (level >= levels.size() || (i != 0 && levels[level].path != chosen.path)) {
+            return Error(ErrorCode::InvalidArgument, "these changes do not belong to the same prefab");
+        }
+        chosen = std::move(levels[level]);
+    }
+    if (!chosen.prefab) {
+        return Error(ErrorCode::NotFound, chosen.prefab.path() + " did not load");
+    }
+    MUTT_TRY_ASSIGN(const auto flat, flatten(instance.world().assets(), chosen.prefab));
+    // Without prefabs inside, the version that the instance was built from is enough.
+    const bool isFlat = flat->parts.empty() && level == 0;
+    const Object& flatFile = isFlat ? *link->file : *flat->file;
+    const Object& source = isFlat ? *link->file : *chosen.prefab->file;
     AppliedDifferences result;
     result.applied.assign(differences.begin(), differences.end());
     // Leaving one out can break another one that refers to it, so this is repeated.
     while (true) {
-        Merger merger(*link->file, instance.fileId());
+        Merger merger(source, flatFile, chosen.path);
         std::vector<Value> contents;
         for (const PrefabDifference& difference : result.applied) {
             contents.push_back(merger.merge(difference));
@@ -456,77 +808,111 @@ Result<NewPrefab> makePrefab(const GameObject& root) {
     const Id64 rootId = Id64::random();
     std::unordered_set<Id64> objects;
     std::unordered_set<Id64> components;
-    std::optional<std::string> inner;
+    std::unordered_set<Id64> instances;
     forEachInTree(root, [&](const GameObject& object) {
         objects.insert(object.fileId());
+        if (&object != &root && object.prefab()) {
+            instances.insert(object.fileId());
+        }
         for (const Component* component : object.allComponents()) {
             components.insert(component->fileId());
         }
-        if (&object != &root && object.prefab()) {
-            inner = object.name();
-        }
     });
-    if (inner) {
-        return Error(ErrorCode::Unsupported,
-                     std::format("\"{}\" is an instance of another prefab. A prefab cannot contain others yet, so unlink it first", *inner));
-    }
+    SceneWriter writer(root.scene());
+    writer.baked = &root;
     const auto inPrefab = [&](Id64 id) { return id == instance ? rootId : idInPrefab(instance, id); };
-    Array list;
-    std::optional<Error> error;
-    forEachInTree(root, [&](const GameObject& object) {
-        auto written = writeObject(object);
-        if (!written) {
-            error = std::move(written).error();
-            return;
+    // The first ID is that of an object of the scene. Those after it lead into an instance, and stay.
+    const auto pathInPrefab = [&](const Value& path) {
+        Value translated = path;
+        Value& first = translated.asArray() ? translated.asArray()->front() : translated;
+        first = Value(inPrefab(parseId(first)).toString());
+        if (translated.asArray() && translated.asArray()->size() == 2) {
+            // It can also be an object that was added to the instance.
+            Value& last = translated.asArray()->back();
+            last = objects.contains(parseId(last)) ? Value(inPrefab(parseId(last)).toString()) : last;
         }
-        Object data;
-        for (auto& [key, value] : *written) {
-            if (key == "id") {
-                data.set("id", inPrefab(object.fileId()).toString());
-            } else if (key != linkKey && key != prefabIdKey && key != prefabParentKey) {
-                if (&object != &root && !data.contains("parent") && (key == "transform" || key == "components")) {
-                    data.set("parent", inPrefab(object.parent()->fileId()).toString());
+        return translated;
+    };
+    // Returns whether something was cleared.
+    const auto translate = [&](Value& value) {
+        bool cleared = false;
+        forEachReference(value, [&](Value& reference) {
+            Object& target = *reference.asObject();
+            const std::vector<Id64> path = readPath(*target.find("$object"));
+            const Value* part = target.find("component");
+            const Id64 component = part ? parseId(*part) : Id64{};
+            // The component of an instance has the ID that it has in its prefab, so it cannot be checked here.
+            const bool isKnown = !part || path.size() > 1 || instances.contains(path.front()) ||
+                                 components.contains(component);
+            if (!objects.contains(path.front()) || !isKnown) {
+                reference = Value();
+                cleared = true;
+                return;
+            }
+            target.set("$object", pathInPrefab(*target.find("$object")));
+            if (part) {
+                target.set("component", (components.contains(component) ? inPrefab(component) : component).toString());
+            }
+        });
+        return cleared;
+    };
+    const auto translateComponent = [&](Object& component, const std::string& owner) {
+        component.set("id", inPrefab(idIn(component)).toString());
+        for (auto& [name, value] : *component.find("properties")->asObject()) {
+            if (translate(value)) {
+                result.cleared.push_back(std::format("{}.{} on \"{}\"", textIn(component, "type", ""), name, owner));
+            }
+        }
+    };
+    const auto translateTree = [&](const auto& self, Object& object) -> void {
+        object.set("id", inPrefab(idIn(object)).toString());
+        for (Value& item : *object.find("components")->asArray()) {
+            translateComponent(*item.asObject(), textIn(object, "name", "GameObject"));
+        }
+        if (Value* children = object.find("children")) {
+            for (Value& child : *children->asArray()) {
+                self(self, *child.asObject());
+            }
+        }
+    };
+
+    MUTT_TRY_ASSIGN(Array list, writer.tree(root));
+    for (Value& item : list) {
+        Object& data = *item.asObject();
+        const bool isRoot = idIn(data) == instance;
+        if (isRoot) {
+            data.erase("parent");
+            if (Value* transform = data.find("transform")) {
+                transform->asObject()->erase("position");
+                transform->asObject()->erase("rotation");
+                if (transform->asObject()->empty()) {
+                    data.erase("transform");
                 }
-                data.set(key, std::move(value));
+            }
+        } else {
+            data.set("parent", pathInPrefab(*data.find("parent")));
+        }
+        const Value* prefab = data.find("prefab");
+        if (!prefab) {
+            translateTree(translateTree, data);
+            continue;
+        }
+        const std::string name = textIn(data, "name", "GameObject");
+        data.set("id", inPrefab(idIn(data)).toString());
+        Object& differences = *data.find("prefab")->asObject();
+        for (Value& entry : *differences.find("overrides")->asArray()) {
+            Value* value = entry.asObject()->find("value");
+            if (value && translate(*value)) {
+                result.cleared.push_back(std::format("{} on \"{}\"", textIn(*entry.asObject(), "property", ""), name));
             }
         }
-        if (Value* transform = data.find("transform"); transform && &object == &root) {
-            transform->asObject()->erase("position");
-            transform->asObject()->erase("rotation");
-            if (transform->asObject()->empty()) {
-                data.erase("transform");
+        for (Value& entry : *differences.find("added")->asArray()) {
+            if (Value* component = entry.asObject()->find("component")) {
+                translateComponent(*component->asObject(), name);
+            } else if (Value* object = entry.asObject()->find("object")) {
+                translateTree(translateTree, *object->asObject());
             }
         }
-        for (Value& item : *data.find("components")->asArray()) {
-            Object& component = *item.asObject();
-            component.set("id", inPrefab(idIn(component)).toString());
-            component.erase(prefabIdKey);
-            Object& properties = *component.find("properties")->asObject();
-            for (auto& [name, value] : properties) {
-                bool cleared = false;
-                forEachReference(value, [&](Value& reference) {
-                    Object& target = *reference.asObject();
-                    const Id64 id = parseId(*target.find("$object"));
-                    const Value* part = target.find("component");
-                    if (!objects.contains(id) || (part && !components.contains(parseId(*part)))) {
-                        reference = Value();
-                        cleared = true;
-                        return;
-                    }
-                    target.set("$object", inPrefab(id).toString());
-                    if (part) {
-                        target.set("component", inPrefab(parseId(*part)).toString());
-                    }
-                });
-                if (cleared) {
-                    result.cleared.push_back(std::format("{}.{} on \"{}\"", textIn(component, "type", ""), name, object.name()));
-                }
-            }
-        }
-        list.emplace_back(std::move(data));
-    });
-    if (error) {
-        return *error;
     }
     Object file = collie::makeFile("mutt.prefab", sceneVersion);
     file.set("objects", std::move(list));

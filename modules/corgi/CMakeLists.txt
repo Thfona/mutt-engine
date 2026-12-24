@@ -21,6 +21,7 @@ mutt_add_tests(corgi
     tests/event_tests.cpp
     tests/hierarchy_tests.cpp
     tests/lifecycle_tests.cpp
+    tests/nested_prefab_tests.cpp
     tests/persistent_tests.cpp
     tests/prefab_edit_tests.cpp
     tests/prefab_tests.cpp

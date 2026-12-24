@@ -1,9 +1,11 @@
 #pragma once
 
+#include <cstddef>
 #include <span>
 #include <string>
 #include <vector>
 
+#include "mutt/corgi/prefab.h"
 #include "mutt/corgi/scene_edit.h"
 
 // Compares prefab instances with their prefab, and moves values between them, for the editor. In edit mode only.
@@ -45,8 +47,15 @@ struct AppliedDifferences {
     // Those that refer to objects outside of the prefab, which its file cannot do.
     std::vector<PrefabDifference> refused;
 };
-// Moves differences into the prefab. The scene does not change.
-Result<AppliedDifferences> applyDifferences(const GameObject& instance, std::span<const PrefabDifference> differences);
+// The prefabs that a difference can move into. The first is that of the instance, and each of the others is inside the
+// one before it.
+std::vector<labrador::AssetRef<PrefabAsset>> prefabsOf(const GameObject& instance, const PrefabDifference& difference);
+// Moves differences into one of these prefabs, which must be the same for all of them. The scene does not change.
+Result<AppliedDifferences> applyDifferences(const GameObject& instance, std::span<const PrefabDifference> differences,
+                                            std::size_t level = 0);
+// Whether an instance of one prefab can be placed in another, which must not end up inside itself.
+Result<void> checkNesting(labrador::AssetManager& assets, const std::string& outer,
+                          const labrador::AssetRef<PrefabAsset>& inner);
 
 struct NewPrefab {
     std::string text;  // of its file
@@ -54,11 +63,11 @@ struct NewPrefab {
     // "Follow.target on \"Arrow\"".
     std::vector<std::string> cleared;
 };
-// The object and its descendants as a prefab. They must not contain an instance of another prefab.
+// The object and its descendants as a prefab. Instances below the object stay instances.
 Result<NewPrefab> makePrefab(const GameObject& object);
 // Turns the object into an instance of the prefab that was made from it. Everything keeps its ID.
 Result<void> linkToPrefab(GameObject& object, const labrador::AssetRef<PrefabAsset>& prefab);
-// Turns an instance into ordinary objects.
+// Turns an instance into ordinary objects, on every level.
 void unlinkFromPrefab(GameObject& instance);
 
 // The content of a prefab file, from a scene with one root that was loaded from one.

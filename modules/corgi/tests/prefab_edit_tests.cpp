@@ -292,16 +292,6 @@ TEST_CASE("an object becomes an instance of the prefab that is made from it") {
     CHECK(f.world->find(recorder((*copy)->findChild("Wheel")).other) == &recorder(*copy));
 }
 
-TEST_CASE("a prefab cannot be made from an object that contains an instance") {
-    Editing f;
-    REQUIRE(f.first()->setParent(f.car()).ok());
-    const auto made = makePrefab(*f.car());
-    REQUIRE_FALSE(made.ok());
-    CHECK(made.error().text().find("First") != std::string::npos);
-    // The instance itself can be the start of another prefab.
-    CHECK(makePrefab(*f.first()).ok());
-}
-
 TEST_CASE("an unlinked instance is made of ordinary objects with the same content") {
     Editing f;
     f.changeEverything();
