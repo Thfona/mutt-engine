@@ -326,3 +326,29 @@ TEST_CASE("a font shows its sample text, and animation states show their lists")
     keep(ui.picture(), "editor-states.png");
     CHECK(ui.has("At the end", "Animation/Transitions"));
 }
+
+TEST_CASE("the window for exports and its settings can be looked at") {
+    UiDriver ui(true);
+    const std::string folder = ui.makeProject();
+    const auto write = [&](const char* name, std::string_view text) {
+        REQUIRE(ui.platform().files().writeAtomic(folder + "/" + name, text).ok());
+    };
+    write("start.scene", R"({"format": "mutt.scene", "version": 1, "objects": []})");
+    write("project.mutt", R"({"format": "mutt.project", "version": 1, "name": "Good Boy", "startScene": "res://start.scene"})");
+    EditorHost host;
+    host.program = {MUTT_WHIPPET, {}, "the command"};
+    ui.start(folder, std::move(host));
+    ui.click("Project", "MainMenuBar");
+    ui.click("Export...");
+    ui.frames(3);
+    ui.click("Export game", "Export");
+    ui.frames(3);
+    REQUIRE(ui.editor().exportWindow().job());
+    ui.editor().exportWindow().job()->wait();
+    ui.frames(3);
+    CHECK(ui.has("Open folder", "Export"));
+    keep(ui.picture(), "editor_export.png");
+    ui.click("Settings...", "Export");
+    ui.frames(3);
+    keep(ui.picture(), "editor_settings_Export.png");
+}

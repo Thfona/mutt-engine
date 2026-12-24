@@ -61,6 +61,35 @@ jobs:
       - name: Report the GPU adapter
         run: ./build/${{ matrix.preset }}/modules/terrier/mutt_gpu_smoke
       - run: ctest --preset ${{ matrix.preset }}
+      # See docs/specs/bernard.md §7. The container has a graphics driver and nothing else that a game could need.
+      - name: Export the sample game and test it in an empty container
+        if: runner.os == 'Linux' && matrix.preset == 'release'
+        run: |
+          build/release/modules/bernard/bernard --project samples/good_boy --out "$RUNNER_TEMP/good-boy"
+          ldd "$RUNNER_TEMP/good-boy/good-boy"
+          docker run --rm --volume "$RUNNER_TEMP/good-boy:/game" ubuntu:24.04 bash -c \
+            'apt-get update -q && apt-get install -qy --no-install-recommends mesa-vulkan-drivers && /game/good-boy --check'
+          # An archive of its own, because downloads from GitHub lose the permission to run the program.
+          tar -C "$RUNNER_TEMP" -czf good-boy-linux.tar.gz good-boy
+      - name: Export the sample game and test it without build tools
+        if: runner.os == 'Windows' && matrix.preset == 'release'
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:SystemRoot\System32"
+          & build/release/modules/bernard/bernard.exe --project samples/good_boy --out good-boy-windows
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # PowerShell does not wait for a program without a console window by itself.
+          $game = Start-Process -FilePath "good-boy-windows/Good Boy.exe" -ArgumentList "--check" -Wait -PassThru
+          exit $game.ExitCode
+      - name: Keep the exported game
+        if: matrix.preset == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: good-boy-${{ runner.os }}
+          path: |
+            good-boy-linux.tar.gz
+            good-boy-windows
+          include-hidden-files: true
       - name: Build with the editor excluded
         if: runner.os == 'Linux' && matrix.preset == 'release'
         run: |

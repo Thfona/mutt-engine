@@ -44,6 +44,7 @@ public:
     ScenePanel& scenePanel() { return scene_; }
     AssetPreview& assetPreview() { return preview_; }
     GamePanel& gamePanel() { return game_; }
+    ExportWindow& exportWindow() { return exportWindow_; }
     const Notices& notices() const { return notices_; }
     // Called before the editor is destroyed without having finished. Unsaved work is then offered at the next start.
     void keepForRecovery();
@@ -122,6 +123,7 @@ private:
     // Of the editor without the game.
     beagle::Statistics statistics_;
     ProjectSettingsWindow projectSettings_;
+    ExportWindow exportWindow_;
     PreferencesWindow preferencesWindow_;
     Preferences preferences_;
     std::shared_ptr<LogHistory> log_ = std::make_shared<LogHistory>();

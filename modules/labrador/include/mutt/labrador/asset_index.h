@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 #include "mutt/basenji/id.h"
 #include "mutt/basenji/result.h"
@@ -51,6 +52,12 @@ public:
                             const AssetIndex* previous = nullptr);
     static Result<AssetIndex> load(const newfoundland::FileSystem& files, const std::string& projectFolder);
     Result<void> save(const newfoundland::FileSystem& files, const std::string& projectFolder) const;
+
+    // An index of a part of a project.
+    static AssetIndex of(std::vector<AssetEntry> entries);
+    // The content of a file with this format, which has the list in "assets".
+    collie::Object toObject(std::string_view format) const;
+    static Result<AssetIndex> fromObject(const collie::Object& file);
 
     const AssetEntry* find(Id128 id) const;
     const AssetEntry* find(std::string_view path) const;

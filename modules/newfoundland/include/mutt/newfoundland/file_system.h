@@ -7,6 +7,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "mutt/basenji/result.h"
@@ -40,16 +41,38 @@ private:
     std::intptr_t file_;
 };
 
+// Writes a new file piece by piece, for files that are too large to be in memory. If it goes away before `finish`, the
+// file is removed.
+class FileWriter {
+public:
+    ~FileWriter();
+    FileWriter(const FileWriter&) = delete;
+    FileWriter& operator=(const FileWriter&) = delete;
+    Result<void> write(std::span<const std::byte> bytes);
+    Result<void> finish();
+
+private:
+    friend class FileSystem;
+    FileWriter(std::string path, void* stream) : path_(std::move(path)), stream_(stream) {}
+    std::string path_;
+    void* stream_;
+};
+
 // Real files. Paths are UTF-8 with forward slashes on every platform. Virtual paths such as res:// belong to Labrador.
 class FileSystem {
 public:
     Result<std::vector<std::byte>> read(const std::string& path) const;
     Result<std::string> readText(const std::string& path) const;
+    // Only some of the bytes. An error if the file ends before.
+    Result<std::vector<std::byte>> readPart(const std::string& path, std::uint64_t position, std::uint64_t size) const;
 
     // Writes a temporary file in the same folder, flushes it to disk, then renames it over the target. If the process
     // stops at any point, the old file or the new file is intact.
     Result<void> writeAtomic(const std::string& path, std::span<const std::byte> bytes) const;
     Result<void> writeAtomic(const std::string& path, std::string_view text) const;
+
+    // Replaces an existing file at once, unlike writeAtomic.
+    Result<std::unique_ptr<FileWriter>> create(const std::string& path) const;
 
     bool isFile(const std::string& path) const;
     bool isFolder(const std::string& path) const;
@@ -71,6 +94,9 @@ public:
     Result<void> move(const std::string& from, const std::string& to) const;
     // Copies a file, or a folder with everything in it. The target must not exist.
     Result<void> copy(const std::string& from, const std::string& to) const;
+
+    // Lets the system run the file as a program. Windows decides that by its name, so nothing happens there.
+    Result<void> makeExecutable(const std::string& path) const;
 
     // The platform's folder for a game's saves and logs, without a trailing slash. Created if missing.
     Result<std::string> userDataFolder(const std::string& game) const;

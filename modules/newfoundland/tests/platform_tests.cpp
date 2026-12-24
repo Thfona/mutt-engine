@@ -6,6 +6,7 @@
 
 #include "mutt/basenji/assert.h"
 #include "mutt/basenji/id.h"
+#include "mutt/newfoundland/icon.h"
 #include "mutt/newfoundland/platform.h"
 
 using namespace mutt;
@@ -110,3 +111,33 @@ TEST_CASE("the name of a file cannot run a command through a script of the Windo
     }
 }
 #endif
+
+TEST_CASE("an icon is made smaller without a dark edge, and only a square one is accepted") {
+    // The left half is red, and the right half cannot be seen.
+    const auto encode = [](int width, int height) {
+        SDL_Surface* image = SDL_CreateSurface(width, height, SDL_PIXELFORMAT_RGBA32);
+        const SDL_Rect left{0, 0, width / 2, height};
+        SDL_FillSurfaceRect(image, nullptr, 0);
+        SDL_FillSurfaceRect(image, &left, SDL_MapSurfaceRGBA(image, 255, 0, 0, 255));
+        SDL_IOStream* stream = SDL_IOFromDynamicMem();
+        SDL_SavePNG_IO(image, stream, false);
+        std::vector<std::byte> bytes(static_cast<std::size_t>(SDL_TellIO(stream)));
+        SDL_SeekIO(stream, 0, SDL_IO_SEEK_SET);
+        SDL_ReadIO(stream, bytes.data(), bytes.size());
+        SDL_CloseIO(stream);
+        SDL_DestroySurface(image);
+        return bytes;
+    };
+    const auto small = scaleIcon(encode(6, 6), 1);
+    REQUIRE(small.ok());
+    SDL_Surface* image = SDL_LoadPNG_IO(SDL_IOFromConstMem(small->data(), small->size()), true);
+    REQUIRE(image);
+    Uint8 color[4] = {};
+    SDL_ReadSurfacePixel(image, 0, 0, &color[0], &color[1], &color[2], &color[3]);
+    SDL_DestroySurface(image);
+    CHECK(color[0] == 255);
+    CHECK(color[3] == 128);
+    CHECK(iconSize(encode(6, 6)).value() == 6);
+    CHECK_FALSE(iconSize(encode(6, 4)).ok());
+    CHECK_FALSE(iconSize({}).ok());
+}

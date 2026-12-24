@@ -187,6 +187,46 @@ TEST_CASE("the level of the sample game looks right") {
     CHECK(compareWithReference(drawImage(engine, **gpu, {640, 352}), "platformer") == "");
 }
 
+TEST_CASE("the menus and levels of Good Boy look right") {
+    basenji::setMainThread();
+    const auto gpu = createOffscreenGpuDevice();
+    REQUIRE(gpu.ok());
+    HeadlessOptions options;
+    options.gpu = gpu->get();
+    options.copyOf = std::string(MUTT_SAMPLES_FOLDER) + "/good_boy";
+    HeadlessEngine engine(std::move(options));
+    const auto check = [&](const char* name) {
+        INFO(name);
+        // The size that the menus are made for. At others, edges of buttons and of picture pixels can lie on the centres
+        // of screen pixels, where each graphics card rounds in its own way.
+        CHECK(compareWithReference(drawFrame(engine, **gpu, {1280, 720}), name) == "");
+    };
+    const auto press = [&](const char* input) {
+        engine.press(input);
+        engine.run(2);
+        engine.release(input);
+        engine.run(2);
+    };
+    engine.loadScene("res://scenes/menu.scene");
+    engine.run(30);
+    check("good_boy_menu");
+    press("key:Down");
+    press("key:Enter");
+    engine.run(5);
+    check("good_boy_options");
+    engine.loadScene("res://scenes/level1.scene");
+    engine.run(30);
+    press("key:Escape");
+    engine.run(5);
+    check("good_boy_pause");
+    engine.loadScene("res://scenes/level3.scene");
+    engine.run(5);
+    engine.find("Player")->transform().teleport({38.5f, 6.5f});
+    engine.run(60);
+    check("good_boy_level3");
+    CHECK(engine.log().errorCount() == 0);
+}
+
 TEST_CASE("a rotated and scaled child follows its parent") {
     const std::string child = sprite(2, "[1.5, 0]", arrow, R"(, "rotation": 45, "scale": [0.5, 1])");
     CHECK(checkScene("hierarchy", sprite(1, "[-1, -1]", arrow, R"(, "rotation": 30, "scale": [2, 2])") + "," +

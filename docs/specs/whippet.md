@@ -23,7 +23,7 @@ whippet --project <folder> [options]
 | `--build-index` | Create the [asset index](labrador.md#21-asset-index) and exit, without a window |
 | `--gpu <name>` | `d3d12` or `vulkan` |
 | `--log-level <level>` | Lowest severity to log |
-| `--check` | From M2. Load every asset without a window, then exit |
+| `--check` | From M2. Load every asset without a window, check the syntax of every script, then exit |
 | `--profile <frames> <file>` | From M2, in development builds. Write a [capture](beagle.md#32-m2-profiling) |
 | `--resource-report <file>` | From M2. Write a [resource report](beagle.md#33-m2-resource-report) when the game ends |
 
@@ -72,7 +72,7 @@ From M2, the release build on Windows does not open a console window. It still w
 
 ### 3.2 M2: The sample game
 
-`samples/good_boy` is the M2 exit test: a small complete platformer about a dog collecting bones (DEC-065). It is built in the editor and exported on both platforms.
+`samples/good_boy` is the M2 exit test: a small complete platformer about a dog collecting bones (DEC-065). It is exported on both platforms in every CI run.
 
 | Part | Shows |
 |---|---|
@@ -84,6 +84,8 @@ From M2, the release build on Windows does not open a console window. It still w
 
 It uses the same kind of assets as the M0 sample: original pixel art and sounds made by scripts in its `tools` folder, and fonts under the SIL Open Font License. The music is a simple original tune made the same way, and stored as Ogg Vorbis. The scripts are not needed for building.
 
+The scenes and prefabs are written by `tools/make_scenes.py` from pictures of the levels, like those of the M0 sample. They are ordinary files that the editor opens and changes. The first dog, its house, and most tiles are those of the M0 sample. `make_sounds.py` needs `ffmpeg` to write the music as Ogg Vorbis.
+
 ## 4. Tests
 
 - Whippet builds and runs with Shepherd excluded.
@@ -92,7 +94,8 @@ It uses the same kind of assets as the M0 sample: original pixel art and sounds 
 - F3 shows and hides the outlines of colliders in development builds, and does nothing in release builds.
 - A missing project, a missing index, and an invalid scene return the documented exit codes.
 - With `project.mutt` or `game.pack` beside the program, `--scene` and `--project` are refused.
-- In M2: the sample game runs headless from start to finish with recorded input, and restores its progress after a restart.
+- In M2: a test plays the sample game headless from the menu to the ending, using nothing but input that it chooses from what is ahead. It restarts the program after the first level and goes on from there.
+- In M2: every button of the pause menu and the options is reached with a gamepad. The volume and a changed key are still there after a restart.
 - In M2, by hand: the exported sample game is completed on a clean Windows machine and a clean Linux machine.
 
 ## 5. Requirements owned

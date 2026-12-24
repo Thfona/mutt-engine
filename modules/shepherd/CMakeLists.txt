@@ -7,6 +7,7 @@ mutt_add_module(shepherd
     src/command.cpp
     src/document.cpp
     src/editor_module.cpp
+    src/export_job.cpp
     src/game_platform.cpp
     src/history.cpp
     src/inspection.cpp
@@ -24,7 +25,7 @@ mutt_add_module(shepherd
     src/statistic_rows.cpp
     src/tile_tools.cpp
     src/transform_tool.cpp
-  DEPENDS engine)
+  DEPENDS engine bernard)
 
 # Dear ImGui is a set of source files, and its settings are in ui/imgui_settings.h.
 function(mutt_add_imgui target)
@@ -62,6 +63,7 @@ set(MUTT_SHEPHERD_UI_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/asset_preview.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/assets_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/editor.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ui/export_window.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/game_panel.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/gui.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/ui/hierarchy_panel.cpp"
@@ -137,6 +139,7 @@ if(MUTT_BUILD_TESTS)
       tests/ui_asset_tests.cpp
       tests/ui_canvas_tests.cpp
       tests/ui_control_tests.cpp
+      tests/ui_export_tests.cpp
       tests/ui_media_tests.cpp
       tests/ui_prefab_tests.cpp
       tests/ui_tile_tests.cpp
@@ -155,9 +158,13 @@ if(MUTT_BUILD_TESTS)
     target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/resources")
     add_dependencies(${target} mutt_shepherd_resources)
   endforeach()
+  add_dependencies(mutt_shepherd_ui_tests whippet)
+  add_dependencies(mutt_shepherd_picture_tests whippet)
   target_compile_definitions(mutt_shepherd_ui_tests PRIVATE
+    MUTT_WHIPPET="$<TARGET_FILE:whippet>"
     MUTT_ENGINE_FONT="${PROJECT_SOURCE_DIR}/modules/dalmatian/resources/Anta-Regular.ttf")
   target_compile_definitions(mutt_shepherd_picture_tests PRIVATE
+    MUTT_WHIPPET="$<TARGET_FILE:whippet>"
     MUTT_ENGINE_FONT="${PROJECT_SOURCE_DIR}/modules/dalmatian/resources/Anta-Regular.ttf"
     MUTT_TUTORIAL_FOLDER="${PROJECT_SOURCE_DIR}/docs/tutorial"
     MUTT_OUTPUT_FOLDER="${CMAKE_BINARY_DIR}/test-output")

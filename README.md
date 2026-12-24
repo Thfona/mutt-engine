@@ -21,7 +21,7 @@ The first configure also builds the shader compiler, which takes a few minutes. 
 
 ## Making a game
 
-[Your first game](docs/tutorial/first-game.md) is a tutorial that takes about 30 minutes. It begins with an empty project in the editor and ends with a character that runs and jumps. The [Lua reference](docs/reference/lua.md) lists everything that scripts can use.
+[Your first game](docs/tutorial/first-game.md) is a tutorial that takes about 30 minutes. It begins with an empty project in the editor and ends with a character that runs and jumps. The [manual](docs/manual/README.md) has a page for each topic, and the [Lua reference](docs/reference/lua.md) lists everything that scripts can use.
 
 A game with its own C++ code is a separate CMake project that uses an installed copy of the engine:
 
@@ -33,7 +33,13 @@ cmake --build build/game
 
 The second and third command build `samples/cpp_module`, which is such a project. Its `CMakeLists.txt` is all it needs to build the game and an editor that knows its components.
 
-## Playing the sample
+## Playing the samples
+
+```text
+build/dev/modules/whippet/whippet --project samples/good_boy
+```
+
+Good Boy has three levels, menus, music, and saves. Its options show the keys, and can change them.
 
 ```text
 build/dev/modules/whippet/whippet --project samples/platformer

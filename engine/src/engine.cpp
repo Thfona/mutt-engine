@@ -62,7 +62,8 @@ Result<void> Engine::start(EngineOptions options) {
     }
     jobs_ = std::make_unique<JobSystem>(options.workers);
     assets_ = std::make_unique<labrador::AssetManager>(
-        platform_.files(), labrador::AssetFolders{project_.folder, std::move(options.userFolder)}, jobs_.get());
+        platform_.files(),
+        labrador::AssetFolders{project_.folder, std::move(options.userFolder), project_.archive}, jobs_.get());
     for (const auto& module : modules_) {
         module->registerLoaders(*assets_);
     }

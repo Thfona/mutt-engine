@@ -59,6 +59,7 @@ struct ProjectState {
     std::string gameSize{};
     HandleAxes axes = HandleAxes::World;
     SnapSettings snap{};
+    std::string exportFolder{};  // empty for the default
     friend bool operator==(const ProjectState&, const ProjectState&) = default;
 };
 // The defaults if there is none, or for entries that make no sense.

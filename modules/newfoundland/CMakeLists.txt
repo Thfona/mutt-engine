@@ -2,9 +2,12 @@ mutt_add_module(newfoundland
   SOURCES
     src/file_lock.cpp
     src/file_system.cpp
+    src/icon.cpp
     src/keys.cpp
     src/null_platform.cpp
+    src/process.cpp
     src/sdl_platform.cpp
+    src/thread.cpp
   DEPENDS basenji beagle
   PRIVATE_LIBRARIES SDL3::SDL3)
 

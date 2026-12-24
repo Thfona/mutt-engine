@@ -216,33 +216,45 @@ Result<AssetIndex> AssetIndex::load(const FileSystem& files, const std::string& 
                                  "--build-index",
                                  file, projectFolder));
     }
-    AssetIndex index;
-    auto result = [&]() -> Result<void> {
+    auto result = [&]() -> Result<AssetIndex> {
         MUTT_TRY_ASSIGN(const std::string text, files.readText(file));
         MUTT_TRY_ASSIGN(const collie::Object object, collie::parseFile(text, "mutt.index", indexVersion));
-        const collie::Value* assets = object.find("assets");
-        if (!assets || !assets->asArray()) {
-            return Error(ErrorCode::InvalidData, "\"assets\" is missing");
-        }
-        for (const collie::Value& item : *assets->asArray()) {
-            const collie::Object* fields = item.asObject();
-            const collie::Value* path = fields ? fields->find("path") : nullptr;
-            if (!path || !path->asString()) {
-                return Error(ErrorCode::InvalidData, "an asset has no \"path\"");
-            }
-            MUTT_TRY_ASSIGN(AssetEntry entry, readEntry(*fields));
-            entry.path = *path->asString();
-            index.add(std::move(entry));
-        }
-        return {};
+        return fromObject(object);
     }();
     if (!result) {
         return std::move(result).error().withContext("invalid asset index " + file);
     }
+    return result;
+}
+
+Result<AssetIndex> AssetIndex::fromObject(const collie::Object& file) {
+    AssetIndex index;
+    const collie::Value* assets = file.find("assets");
+    if (!assets || !assets->asArray()) {
+        return Error(ErrorCode::InvalidData, "\"assets\" is missing");
+    }
+    for (const collie::Value& item : *assets->asArray()) {
+        const collie::Object* fields = item.asObject();
+        const collie::Value* path = fields ? fields->find("path") : nullptr;
+        if (!path || !path->asString()) {
+            return Error(ErrorCode::InvalidData, "an asset has no \"path\"");
+        }
+        MUTT_TRY_ASSIGN(AssetEntry entry, readEntry(*fields));
+        entry.path = *path->asString();
+        index.add(std::move(entry));
+    }
     return index;
 }
 
-Result<void> AssetIndex::save(const FileSystem& files, const std::string& projectFolder) const {
+AssetIndex AssetIndex::of(std::vector<AssetEntry> entries) {
+    AssetIndex index;
+    for (AssetEntry& entry : entries) {
+        index.add(std::move(entry));
+    }
+    return index;
+}
+
+collie::Object AssetIndex::toObject(std::string_view format) const {
     collie::Array assets;
     for (const auto& [path, entry] : entries_) {
         collie::Object item;
@@ -254,9 +266,13 @@ Result<void> AssetIndex::save(const FileSystem& files, const std::string& projec
         item.set("settings", entry.settings);
         assets.emplace_back(std::move(item));
     }
-    collie::Object file = collie::makeFile("mutt.index", indexVersion);
+    collie::Object file = collie::makeFile(format, indexVersion);
     file.set("assets", std::move(assets));
-    MUTT_TRY_ASSIGN(const std::string text, collie::write(std::move(file)));
+    return file;
+}
+
+Result<void> AssetIndex::save(const FileSystem& files, const std::string& projectFolder) const {
+    MUTT_TRY_ASSIGN(const std::string text, collie::write(toObject("mutt.index")));
     const std::string path = joinPath(projectFolder, relativePath);
     MUTT_TRY(files.createFolder(path.substr(0, path.rfind('/'))));
     return files.writeAtomic(path, text);

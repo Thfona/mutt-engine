@@ -6,6 +6,7 @@
 
 #include "mutt/basenji/id.h"
 #include "mutt/newfoundland/file_system.h"
+#include "mutt/newfoundland/process.h"
 
 using namespace mutt;
 using namespace mutt::newfoundland;
@@ -150,4 +151,40 @@ TEST_CASE_METHOD(FolderFixture, "a folder is copied and removed with everything 
     CHECK_FALSE(files.isFolder(path("a")));
     CHECK(files.isFile(path("b/deep/x.txt")));
     CHECK(files.removeAll(path("a")).ok());
+}
+
+TEST_CASE_METHOD(FolderFixture, "a part of a file is read, and never more than there is") {
+    REQUIRE(files.writeAtomic(path("a.txt"), std::string_view("0123456789")).ok());
+    const auto part = files.readPart(path("a.txt"), 3, 4).value();
+    CHECK(std::string(reinterpret_cast<const char*>(part.data()), part.size()) == "3456");
+    CHECK(files.readPart(path("a.txt"), 10, 0).value().empty());
+    CHECK_FALSE(files.readPart(path("a.txt"), 8, 3).ok());
+    CHECK_FALSE(files.readPart(path("a.txt"), 11, 0).ok());
+    CHECK_FALSE(files.readPart(path("a.txt"), 1, ~std::uint64_t{0}).ok());
+}
+
+TEST_CASE_METHOD(FolderFixture, "a file that is written in pieces only stays when it is finished") {
+    const auto bytes = std::as_bytes(std::span("abc", 3));
+    {
+        const auto writer = files.create(path("a.txt")).value();
+        REQUIRE(writer->write(bytes).ok());
+        REQUIRE(writer->write(bytes).ok());
+        REQUIRE(writer->finish().ok());
+    }
+    {
+        const auto writer = files.create(path("b.txt")).value();
+        REQUIRE(writer->write(bytes).ok());
+    }
+    CHECK(files.readText(path("a.txt")).value() == "abcabc");
+    CHECK_FALSE(files.isFile(path("b.txt")));
+    CHECK_FALSE(files.create(path("missing/a.txt")).ok());
+}
+
+TEST_CASE("a program that was started returns its output and exit code") {
+    const auto version = runProgram({MUTT_CMAKE, "--version"});
+    REQUIRE(version.ok());
+    CHECK(version->exitCode == 0);
+    CHECK(version->output.find("cmake version") != std::string::npos);
+    CHECK(runProgram({MUTT_CMAKE, "-E", "false"}).value().exitCode != 0);
+    CHECK_FALSE(runProgram({"no-such-program"}).ok());
 }

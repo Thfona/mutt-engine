@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_set>
@@ -15,6 +16,7 @@
 #include "mutt/dalmatian/text.h"
 #include "mutt/shepherd/asset_data.h"
 #include "mutt/shepherd/canvas_tools.h"
+#include "mutt/shepherd/export_job.h"
 #include "mutt/shepherd/inspection.h"
 #include "mutt/shepherd/log_view.h"
 #include "mutt/shepherd/preferences.h"
@@ -114,6 +116,8 @@ private:
 class ProjectSettingsWindow {
 public:
     void draw(Session& session);
+    // Opens the window with one of its pages, such as "Export".
+    void show(std::string_view page);
     bool open = false;
 
 private:
@@ -135,6 +139,7 @@ private:
     bool inputPage(Session& session, collie::Object& data);
     bool contexts(Session& session, collie::Object& data);
     bool audioPage(Session& session, collie::Object& data);
+    bool exportPage(Session& session, collie::Object& data);
     bool action(const std::string& name, collie::Object& data);
     bool inputChoice(const char* id, std::string& input, vizsla::ActionType type);
 
@@ -146,6 +151,25 @@ private:
     std::string context_ = "default";  // whose actions are shown
     std::optional<Recording> recording_;
     bool openRecording_ = false;
+};
+
+// Makes a folder with the finished game. See docs/specs/bernard.md §2.
+class ExportWindow {
+public:
+    // Returns whether the user wants to export the game now. Unsaved changes have to be saved before `start`.
+    bool draw(Session& session);
+    void start(Session& session, const EditorHost& host);
+    void folderChosen(Session& session, const newfoundland::FolderChosenEvent& event);
+    // nullptr before the first export.
+    ExportJob* job() { return job_.get(); }
+    bool open = false;
+    bool openSettings = false;  // the user wants to see the page in the project settings
+
+private:
+    static std::string folderOf(const Session& session);
+    std::unique_ptr<ExportJob> job_;
+    std::string problem_;
+    bool choosing_ = false;
 };
 
 // See docs/specs/shepherd.md §4.5.

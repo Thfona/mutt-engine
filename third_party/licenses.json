@@ -1,0 +1,151 @@
+{
+  "about": "Every third-party library, checked by cmake/MuttLicenses.cmake. The texts of those with \"usedIn\": \"games\" are copied into each exported game. \"pin\" and \"source\" repeat cmake/MuttPins.cmake, so that a new version cannot be used without a look at its license.",
+  "libraries": [
+    {
+      "name": "Mutt Engine",
+      "license": "MIT",
+      "usedIn": "games",
+      "text": "../../LICENSE"
+    },
+    {
+      "name": "SDL",
+      "version": "3.4.22",
+      "license": "Zlib",
+      "usedIn": "games",
+      "text": "sdl3.txt",
+      "pin": "SDL3",
+      "source": "https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz"
+    },
+    {
+      "name": "HIDAPI, a part of SDL",
+      "license": "HIDAPI",
+      "usedIn": "games",
+      "text": "sdl3-hidapi.txt"
+    },
+    {
+      "name": "yuv2rgb, a part of SDL",
+      "license": "BSD-3-Clause",
+      "usedIn": "games",
+      "text": "sdl3-yuv2rgb.txt"
+    },
+    {
+      "name": "Mathematical functions of Sun Microsystems, a part of SDL",
+      "license": "SunPro",
+      "usedIn": "games",
+      "text": "sdl3-libm.txt"
+    },
+    {
+      "name": "SDL_ttf",
+      "version": "3.2.2",
+      "license": "Zlib",
+      "usedIn": "games",
+      "text": "sdl3-ttf.txt",
+      "pin": "SDL3_TTF",
+      "source": "https://github.com/libsdl-org/SDL_ttf/releases/download/release-3.2.2/SDL3_ttf-3.2.2.tar.gz"
+    },
+    {
+      "name": "FreeType",
+      "version": "2.13.2",
+      "license": "FTL",
+      "usedIn": "games",
+      "text": "freetype.txt",
+      "pin": "FREETYPE",
+      "source": "https://github.com/libsdl-org/freetype/archive/9973564cfa63763a3e4ac67c09147899539b1e07.tar.gz"
+    },
+    {
+      "name": "HarfBuzz",
+      "version": "8.5.0",
+      "license": "MIT-Modern-Variant",
+      "usedIn": "games",
+      "text": "harfbuzz.txt",
+      "pin": "HARFBUZZ",
+      "source": "https://github.com/libsdl-org/harfbuzz/archive/564bf9818a18709776856533829c0c04950773d6.tar.gz"
+    },
+    {
+      "name": "SDL_mixer",
+      "version": "3.2.6",
+      "license": "Zlib",
+      "usedIn": "games",
+      "text": "sdl3-mixer.txt",
+      "pin": "SDL3_MIXER",
+      "source": "https://github.com/libsdl-org/SDL_mixer/releases/download/release-3.2.6/SDL3_mixer-3.2.6.tar.gz"
+    },
+    {
+      "name": "stb_vorbis, a part of SDL_mixer",
+      "license": "MIT",
+      "usedIn": "games",
+      "text": "stb-vorbis.txt"
+    },
+    {
+      "name": "Box2D",
+      "version": "3.2.0",
+      "license": "MIT",
+      "usedIn": "games",
+      "text": "box2d.txt",
+      "pin": "BOX2D",
+      "source": "https://github.com/erincatto/box2d/archive/refs/tags/v3.2.0.tar.gz"
+    },
+    {
+      "name": "Lua",
+      "version": "5.4.9",
+      "license": "MIT",
+      "usedIn": "games",
+      "text": "lua.txt",
+      "pin": "LUA",
+      "source": "https://www.lua.org/ftp/lua-5.4.9.tar.gz"
+    },
+    {
+      "name": "JSON for Modern C++",
+      "version": "3.12.0",
+      "license": "MIT",
+      "usedIn": "games",
+      "text": "nlohmann-json.txt",
+      "pin": "JSON",
+      "source": "https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz"
+    },
+    {
+      "name": "Anta, the font of the engine",
+      "license": "OFL-1.1",
+      "usedIn": "games",
+      "text": "anta-font.txt"
+    },
+    {
+      "name": "Dear ImGui",
+      "version": "1.93.1",
+      "license": "MIT",
+      "usedIn": "editor",
+      "text": "dear-imgui.txt",
+      "pin": "IMGUI",
+      "source": "https://github.com/ocornut/imgui/archive/refs/tags/v1.93.1-docking.tar.gz"
+    },
+    {
+      "name": "Catch2",
+      "version": "3.16.1",
+      "license": "BSL-1.0",
+      "usedIn": "tests",
+      "pin": "CATCH2",
+      "source": "https://github.com/catchorg/Catch2/archive/refs/tags/v3.16.1.tar.gz"
+    },
+    {
+      "name": "Noto Sans",
+      "license": "OFL-1.1",
+      "usedIn": "tests",
+      "pin": "NOTO_SANS",
+      "source": "https://raw.githubusercontent.com/notofonts/notofonts.github.io/fbe71b8489db71939ab646f91dd3fb6e8d9cdc82/fonts/NotoSans/hinted/ttf/NotoSans-Regular.ttf"
+    },
+    {
+      "name": "Noto Sans JP",
+      "license": "OFL-1.1",
+      "usedIn": "tests",
+      "pin": "NOTO_SANS_JP",
+      "source": "https://raw.githubusercontent.com/notofonts/noto-cjk/523d033d6cb47f4a80c58a35753646f5c3608a78/Sans/SubsetOTF/JP/NotoSansJP-Regular.otf"
+    },
+    {
+      "name": "SDL_shadercross",
+      "license": "Zlib",
+      "usedIn": "build",
+      "pin": "SHADERCROSS",
+      "source": "45ffcfb83004651755c816c196666d0d7456ee63"
+    }
+  ]
+}

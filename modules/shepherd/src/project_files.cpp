@@ -162,6 +162,7 @@ ProjectState loadProjectState(const FileSystem& files, const std::string& projec
     read(*file, "showColliders", state.showColliders);
     state.axes = text(*file, "axes") == "object" ? HandleAxes::Object : HandleAxes::World;
     state.gameSize = text(*file, "gameSize");
+    state.exportFolder = text(*file, "exportFolder");
     read(*file, "snap", state.snap.enabled);
     read(*file, "snapGrid", state.snap.grid, true);
     read(*file, "snapRotation", state.snap.rotation, true);
@@ -181,6 +182,9 @@ Result<void> saveProjectState(const FileSystem& files, const std::string& projec
     file.set("showColliders", state.showColliders);
     file.set("axes", state.axes == HandleAxes::Object ? "object" : "world");
     file.set("gameSize", state.gameSize);
+    if (!state.exportFolder.empty()) {
+        file.set("exportFolder", state.exportFolder);
+    }
     file.set("snap", state.snap.enabled);
     file.set("snapGrid", state.snap.grid);
     file.set("snapRotation", state.snap.rotation);

@@ -96,4 +96,17 @@ Result<Project> loadProject(const newfoundland::FileSystem& files, const std::st
     return project;
 }
 
+Result<Project> loadPackedProject(const newfoundland::FileSystem& files, const std::string& archive) {
+    MUTT_TRY_ASSIGN(labrador::Archive opened, labrador::Archive::open(files, archive));
+    auto project = [&]() -> Result<Project> {
+        MUTT_TRY_ASSIGN(const std::string text, opened.readText("project.mutt"));
+        return parseProject(text);
+    }();
+    if (!project) {
+        return std::move(project).error().withContext("invalid project in " + archive);
+    }
+    project->archive = std::make_shared<const labrador::Archive>(std::move(opened));
+    return project;
+}
+
 }  // namespace mutt

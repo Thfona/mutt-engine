@@ -163,6 +163,8 @@ self.loading = Assets.loadAsync({ "res://boss.png", "res://boss.ogg" })
 
 `res://` reads from a source, which is either a folder or an [archive](bernard.md#42-archive-format). Game code cannot tell the difference. Whippet uses `game.pack` if it is next to the program, and otherwise the folder. Editing and development always use the folder.
 
+Every read opens the archive on its own and reads only the part it needs, so loading several assets on different threads needs no lock. The project file is in the archive as well. The archive's index takes the place of the saved asset index, so a packed game never scans anything, not even in a development build.
+
 ### 4.4 M2: Save data
 
 ```lua

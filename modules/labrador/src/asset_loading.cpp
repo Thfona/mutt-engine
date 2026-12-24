@@ -120,8 +120,13 @@ void AssetManager::startReading(Loading& item) {
     if (const auto it = builtIn_.find(path); it != builtIn_.end()) {
         item.bytes = it->second.size();
     } else if (const auto parsed = parseVirtualPath(path); parsed) {
-        const auto stamp = files_.stamp(newfoundland::joinPath(folders_.project, parsed->relative));
-        item.bytes = stamp ? stamp->size : 0;
+        if (folders_.archive) {
+            const auto size = folders_.archive->sizeOf(parsed->relative);
+            item.bytes = size ? static_cast<std::size_t>(*size) : 0;
+        } else {
+            const auto stamp = files_.stamp(newfoundland::joinPath(folders_.project, parsed->relative));
+            item.bytes = stamp ? stamp->size : 0;
+        }
     }
     item.stage = Loading::Stage::Reading;
     item.read = jobs_->submit(Priority::Normal, [this, path](JobContext&) { return readFile(path); }, JobKind::Disk);

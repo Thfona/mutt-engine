@@ -5,6 +5,7 @@
 #include <format>
 
 #include "mutt/beagle/log.h"
+#include "mutt/newfoundland/thread.h"
 
 namespace mutt::labrador {
 
@@ -68,6 +69,10 @@ bool AssetManager::hasType(std::string_view typeName) const {
 }
 
 Result<void> AssetManager::openIndex(IndexSource source) {
+    if (folders_.archive) {
+        index_ = folders_.archive->index();
+        return {};
+    }
     if (source == IndexSource::Saved) {
         MUTT_TRY_ASSIGN(index_, AssetIndex::load(files_, folders_.project));
         return {};
@@ -365,6 +370,7 @@ void AssetManager::startUpdate() {
     if (scanned_ && !reading_.valid()) {
         readingIsOld_ = false;
         reading_ = std::async(std::launch::async, [&files = files_, folder = folders_.project] {
+            const newfoundland::ThreadCleanup cleanup;
             return ProjectListing::read(files, folder);
         });
     }
@@ -570,7 +576,11 @@ void AssetManager::collect() {
 Result<std::vector<std::byte>> AssetManager::readFile(std::string_view text) const {
     MUTT_TRY_ASSIGN(const VirtualPath path, parseVirtualPath(text));
     switch (path.root) {
-        case Root::Res: return files_.read(joinPath(folders_.project, path.relative));
+        case Root::Res:
+            if (folders_.archive) {
+                return folders_.archive->read(path.relative);
+            }
+            return files_.read(joinPath(folders_.project, path.relative));
         case Root::User: return files_.read(joinPath(folders_.user, path.relative));
         case Root::Engine: break;
     }

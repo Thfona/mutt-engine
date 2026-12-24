@@ -35,7 +35,7 @@ It uses the null platform and null GPU device, supplied time, and an in-memory l
 
 The project is either an existing folder or a temporary one made from files that the test supplies. A failed assertion throws an exception, which fails the test.
 
-A test can also run a copy of a project such as a sample, with `copyOf`.
+A test can also run a copy of a project such as a sample, with `copyOf`, or an exported game, whose folder has a `game.pack`. With `userFolder`, a second engine finds the saves of the first, as after a restart.
 
 `CallbackRecorder` records lifecycle callbacks and frame phases for the ordering tests.
 
