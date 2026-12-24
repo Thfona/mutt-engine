@@ -53,7 +53,16 @@ void EventChannel::cancelAll(Handle<Component> owner) {
     }
 }
 
-void EventChannel::emitTyped(std::type_index event, std::shared_ptr<const void> object) {
+bool EventChannel::emitNow(std::type_index event, const void* object) {
+    if (world_.eventDispatcher().dispatching_) {
+        return false;
+    }
+    // Owns nothing, because everyone is done with the event when this returns.
+    emitLater(event, std::shared_ptr<const void>(std::shared_ptr<const void>(), object));
+    return true;
+}
+
+void EventChannel::emitLater(std::type_index event, std::shared_ptr<const void> object) {
     EventDispatcher& dispatcher = world_.eventDispatcher();
     const EventType* type = dispatcher.find(event);
     MUTT_ASSERT_MSG(type, "the event type is not registered");

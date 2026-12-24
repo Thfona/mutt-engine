@@ -880,13 +880,9 @@ void Simulation::collectEvents() {
 }
 
 void Simulation::sendEvents() {
-    struct Report {
-        ColliderPair pair;
-        Touch touch;
-        bool begin = false;
-    };
     // Handlers may change the simulation, so the list is complete before the first one runs.
-    std::vector<Report> reports;
+    std::vector<TouchReport> reports = std::exchange(reports_, {});
+    reports.clear();
     for (const ColliderPair& pair : changes_) {
         const auto it = touches_.find(pair);
         Touch& touch = it->second;
@@ -931,6 +927,7 @@ void Simulation::sendEvents() {
             send(CollisionEnd{a, b, pair.first, pair.second});
         }
     }
+    reports_ = std::move(reports);  // keeps its memory
 }
 
 // --- Characters --------------------------------------------------------------------------------------------------

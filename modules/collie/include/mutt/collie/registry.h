@@ -122,6 +122,8 @@ struct Method {
 
     // Fills in empty optional parameters and checks the number of arguments. Several results are returned as a list.
     Result<Var> call(void* object, std::vector<Var> arguments) const;
+    // The same with a list that the caller can use again.
+    Result<Var> callWith(void* object, std::vector<Var>& arguments) const;
 
     std::function<Result<Var>(void*, const std::vector<Var>&)> invoke;
     std::function<void(Method&, const TypeRegistry&)> describe;

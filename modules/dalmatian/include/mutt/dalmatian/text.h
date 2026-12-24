@@ -61,6 +61,7 @@ private:
     std::unique_ptr<Font> engineFont_;
     labrador::AssetRef<Font> default_;
     std::vector<labrador::AssetRef<Font>> fallbacks_;
+    std::vector<std::uint64_t> currentDefaults_;  // only used in closeUnused, which runs in every frame
     std::vector<std::uint64_t> usedDefaults_;
     // By font and line height.
     std::map<std::pair<std::uint64_t, int>, std::shared_ptr<Size>> sizes_;

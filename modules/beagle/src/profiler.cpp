@@ -9,7 +9,6 @@
 #include <cxxabi.h>
 
 #include <cstdlib>
-#include <memory>
 #endif
 
 #include "mutt/basenji/assert.h"
@@ -46,11 +45,11 @@ std::string plainTypeName(const std::type_info& type) {
     std::string name = type.name();
 #ifndef _MSC_VER
     int status = 0;
-    const std::unique_ptr<char, decltype(&std::free)> readable(
-        abi::__cxa_demangle(type.name(), nullptr, nullptr, &status), &std::free);
+    char* const readable = abi::__cxa_demangle(type.name(), nullptr, nullptr, &status);
     if (status == 0 && readable) {
-        name = readable.get();
+        name = readable;
     }
+    std::free(readable);
 #endif
     // Arguments of templates can have namespaces of their own.
     const std::size_t arguments = name.find('<');

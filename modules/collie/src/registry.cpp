@@ -149,7 +149,9 @@ Result<void> Property::set(void* object, Var value) const {
     return rawSet(object, value);
 }
 
-Result<Var> Method::call(void* object, std::vector<Var> arguments) const {
+Result<Var> Method::call(void* object, std::vector<Var> arguments) const { return callWith(object, arguments); }
+
+Result<Var> Method::callWith(void* object, std::vector<Var>& arguments) const {
     if (arguments.size() > parameters.size()) {
         return Error(ErrorCode::InvalidArgument, std::format("{} takes at most {} argument(s), but got {}", name,
                                                              parameters.size(), arguments.size()));

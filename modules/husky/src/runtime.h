@@ -384,6 +384,8 @@ private:
     std::chrono::steady_clock::time_point callStart_;
     std::chrono::milliseconds timeLimit_{5000};
     std::deque<Field> fields_;
+    // Lists for the arguments of methods. A method can call a script that calls another.
+    std::vector<std::vector<collie::Var>> freeArguments_;
     LuaRef objectMetatable_;
     std::unordered_map<const collie::TypeInfo*, LuaRef> componentMetatables_;
     LuaRef instanceMembers_;

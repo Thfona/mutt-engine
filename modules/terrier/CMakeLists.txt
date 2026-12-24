@@ -55,8 +55,8 @@ if(GIT_FOUND)
   execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --short HEAD
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" OUTPUT_VARIABLE mutt_commit OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 endif()
-add_executable(mutt_bench bench/bench.cpp)
-target_link_libraries(mutt_bench PRIVATE mutt_engine mutt_compiler)
+add_executable(mutt_bench bench/allocations.cpp bench/bench.cpp)
+target_link_libraries(mutt_bench PRIVATE mutt_engine mutt_compiler SDL3::SDL3 box2d)
 target_compile_definitions(mutt_bench PRIVATE
   MUTT_BENCH_PROJECT="${CMAKE_CURRENT_SOURCE_DIR}/bench/project"
   MUTT_COMMIT="${mutt_commit}")

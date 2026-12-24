@@ -663,11 +663,13 @@ int Runtime::callMethod(Runtime& runtime, lua_State* L) {
     const auto& method = *static_cast<const collie::Method*>(lua_touserdata(L, lua_upvalueindex(1)));
     const auto& type = *static_cast<const TypeInfo*>(lua_touserdata(L, lua_upvalueindex(2)));
     const bool service = lua_toboolean(L, lua_upvalueindex(3)) != 0;
-    const std::string name = type.name + (service ? "." : ":") + method.name;
+    const auto name = [&] { return type.name + (service ? "." : ":") + method.name; };  // for messages
     Reflected* object = nullptr;
     int first = 1;
     if (service) {
-        runtime.refuseWhileDeclaring(name);
+        if (runtime.isDeclaring()) {
+            runtime.refuseWhileDeclaring(name());
+        }
         object = runtime.world_.findService(type.cppType);
         if (!object) {
             throw ScriptError{type.name + " is not available in this world"};
@@ -680,26 +682,43 @@ int Runtime::callMethod(Runtime& runtime, lua_State* L) {
         const bool matches = component ? component->type() && component->type()->isA(type)
                                        : type.cppType == std::type_index(typeid(*object));
         if (!matches) {
-            throw ScriptError{std::format("{} cannot be used on {}", name, describe(L, 1))};
+            throw ScriptError{std::format("{} cannot be used on {}", name(), describe(L, 1))};
         }
     }
 
     const int count = lua_gettop(L) - first + 1;
-    std::vector<collie::Var> arguments;
+    struct Arguments {
+        std::vector<std::vector<collie::Var>>& free;
+        std::vector<collie::Var> list{};
+        explicit Arguments(std::vector<std::vector<collie::Var>>& lists) : free(lists) {
+            if (!free.empty()) {
+                list = std::move(free.back());
+                free.pop_back();
+            }
+        }
+        ~Arguments() {
+            list.clear();
+            free.push_back(std::move(list));
+        }
+        Arguments(const Arguments&) = delete;
+        Arguments& operator=(const Arguments&) = delete;
+    } kept(runtime.freeArguments_);
+    std::vector<collie::Var>& arguments = kept.list;
     for (int i = 0; i < count && static_cast<std::size_t>(i) < method.parameters.size(); ++i) {
         const collie::Parameter& parameter = method.parameters[static_cast<std::size_t>(i)];
         try {
             arguments.push_back(runtime.read(L, first + i, parameter.type));
         } catch (ScriptError& error) {
-            throw ScriptError{std::format("{}: {}: {}", name, parameter.name, error.text)};
+            throw ScriptError{std::format("{}: {}: {}", name(), parameter.name, error.text)};
         }
     }
     if (static_cast<std::size_t>(std::max(count, 0)) > method.parameters.size()) {
-        throw ScriptError{std::format("{} takes at most {} argument(s), but got {}", name, method.parameters.size(), count)};
+        throw ScriptError{std::format("{} takes at most {} argument(s), but got {}", name(),
+                                      method.parameters.size(), count)};
     }
-    auto result = method.call(TypeInfo::pointer(*object), std::move(arguments));
+    auto result = method.callWith(TypeInfo::pointer(*object), arguments);
     if (!result) {
-        throw ScriptError{std::format("{}: {}", name, result.error().text())};
+        throw ScriptError{std::format("{}: {}", name(), result.error().text())};
     }
     if (method.results.size() > 1) {
         const auto& values = *result->get<collie::VarList>();

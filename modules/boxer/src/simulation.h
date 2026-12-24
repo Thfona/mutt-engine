@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <map>
+#include <memory_resource>
 #include <memory>
 #include <set>
 #include <string>
@@ -209,11 +210,19 @@ private:
     std::map<Handle<Component>, Character, ComponentLess> characters_;
     std::unordered_map<std::uint64_t, Shapes*> byShape_;
 
-    std::map<ColliderPair, Touch, PairLess> touches_;
-    std::map<ShapePair, ColliderPair> shapeTouches_;
+    struct TouchReport {
+        ColliderPair pair;
+        Touch touch;
+        bool begin = false;
+    };
+    // Touches come and go all the time, so their memory is used again.
+    std::pmr::unsynchronized_pool_resource touchMemory_;
+    std::pmr::map<ColliderPair, Touch, PairLess> touches_{&touchMemory_};
+    std::pmr::map<ShapePair, ColliderPair> shapeTouches_{&touchMemory_};
+    std::vector<TouchReport> reports_;  // only used in sendEvents
     std::vector<ColliderPair> changes_;
     // Bodies on one-way shapes, and those that pass through one in this step.
-    std::set<ShapePair> landed_;
+    std::pmr::set<ShapePair> landed_{&touchMemory_};
     std::set<ShapePair> passing_;
     float stepSeconds_ = 0.0f;
 };
