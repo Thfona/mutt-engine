@@ -198,6 +198,13 @@ TEST_CASE("in a view from above, characters are in front of and behind trees, ro
                      R"([{"name": "default", "sort": "vertical"}])") == "");
 }
 
+TEST_CASE("mirrored and turned tiles look right") {
+    // Mirrored ones are in the upper row. Both rows are turned further from left to right.
+    CHECK(checkScene("turned_tiles", R"({"id": "0000000000000060", "name": "Map", "transform": {"position": [-2, -1]},
+        "components": [{"id": "0000000000000061", "type": "Tilemap", "properties": {"tileset": {"path": "res://image.tileset"},
+            "cells": {"0,0": "0 0r90 0r180 0r270 28x-1 0f 0fr90 0fr180 0fr270 988x-1"}}}]})") == "");
+}
+
 TEST_CASE("the level of the sample game looks right") {
     basenji::setMainThread();
     const auto gpu = createOffscreenGpuDevice();

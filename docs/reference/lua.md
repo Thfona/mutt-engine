@@ -445,7 +445,8 @@ It is also a Collider, and has everything listed there.
 | Function | Returns | Meaning |
 |---|---|---|
 | `component:getTile(x: integer, y: integer)` | integer | The number of the tile in a cell, or -1 if it is empty. |
-| `component:setTile(x: integer, y: integer, tile: integer)` | nothing | Changes a cell. -1 empties it. Collision changes before the next physics step. |
+| `component:setTile(x: integer, y: integer, tile: integer, orientation: TileOrientation or nil)` | nothing | Changes a cell. -1 empties it. The orientation is optional, such as { flipX = true, rotation = 90 }. Collision changes before the next physics step. |
+| `component:getTileOrientation(x: integer, y: integer)` | TileOrientation or nil | How the tile in a cell is mirrored and turned, or nil if it is empty. |
 | `component:worldToCell(position: Vec2)` | integer, integer | The column and the row of the cell at a world position. |
 | `component:getTileProperty(x: integer, y: integer, name: string)` | any | A value that the tileset gives to the tile in a cell, or nil. |
 | `component:findTiles(name: string, value: any)` | list of Cell | Every cell whose tile has this value, in rows from the bottom up. |
@@ -870,6 +871,15 @@ What happened when a character moved.
 | `hitCeiling` | boolean |  |
 | `groundNormal` | Vec2 | Zero if the character is in the air |
 | `groundVelocity` | Vec2 | Of the surface under the character. Zero if it does not move |
+
+### TileOrientation
+
+How a tile lies in its cell.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `flipX` | boolean | Mirrors left and right, before it is turned |
+| `rotation` | integer | Counterclockwise: 0, 90, 180, or 270 degrees. Only square tiles can lie on their side |
 
 ### Cell
 

@@ -148,7 +148,7 @@ ObjectEdit& ObjectEdit::setTiles(Id64 id, std::span<const dachshund::CellTile> c
     if (record) {
         before.reserve(cells.size());
         for (const dachshund::CellTile& cell : cells) {
-            before.push_back({cell.cell, tilemap->getTile(cell.cell.x, cell.cell.y)});
+            before.push_back({cell.cell, tilemap->placedTile(cell.cell)});
         }
     }
     if (auto result = tilemap->setTiles(cells); !result) {
@@ -158,7 +158,7 @@ ObjectEdit& ObjectEdit::setTiles(Id64 id, std::span<const dachshund::CellTile> c
     if (record) {
         auto& changed = scope_->tiles_[{id_, id}];
         for (std::size_t i = 0; i < cells.size(); ++i) {
-            changed.try_emplace(cells[i].cell, CommandScope::Cells{before[i].tile, 0}).first->second.after = cells[i].tile;
+            changed.try_emplace(cells[i].cell, CommandScope::Cells{before[i].tile, {}}).first->second.after = cells[i].tile;
         }
     }
     return *this;

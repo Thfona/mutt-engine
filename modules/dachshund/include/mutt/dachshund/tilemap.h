@@ -41,15 +41,38 @@ struct CellArea {
     friend bool operator==(const CellArea&, const CellArea&) = default;
 };
 
+// How a tile lies in its cell: mirrored left to right first, and then turned.
+struct TileOrientation {
+    bool flipX = false;
+    int rotation = 0;  // counterclockwise: 0, 90, 180, or 270
+    // What it becomes when the picture of the map around it is mirrored or turned.
+    TileOrientation mirroredX() const { return {!flipX, (360 - rotation) % 360}; }
+    TileOrientation mirroredY() const { return {!flipX, (540 - rotation) % 360}; }
+    TileOrientation turned() const { return {flipX, (rotation + 90) % 360}; }
+    friend bool operator==(const TileOrientation&, const TileOrientation&) = default;
+};
+
+// A tile as it is placed on a map. -1 is no tile, which has no orientation.
+struct PlacedTile {
+    int number = -1;
+    TileOrientation orientation{};
+    PlacedTile() = default;
+    // Most tiles are placed as they are.
+    PlacedTile(int tile, TileOrientation place = {})
+        : number(tile), orientation(tile < 0 ? TileOrientation() : place) {}
+    friend bool operator==(const PlacedTile&, const PlacedTile&) = default;
+};
+
 // What a cell holds, or shall hold.
 struct CellTile {
     Cell cell;
-    int tile = -1;
+    PlacedTile tile;
     friend bool operator==(const CellTile&, const CellTile&) = default;
 };
 
-// The tiles of a chunk as text that groups repeated ones, such as "31x3 -1 992x7", in rows from the bottom up.
-std::string writeTiles(std::span<const std::int32_t> tiles);
+// The tiles of a chunk as text that groups repeated ones, such as "31x3 -1 991x7 7fr90", in rows from the bottom up. The
+// marks say that a tile is mirrored, and how it is turned.
+std::string writeTiles(std::span<const PlacedTile> tiles);
 
 // A grid of tiles that is drawn and solid. Cell (0, 0) has its bottom left corner at the position of the object.
 // See docs/specs/dachshund.md §2.
@@ -82,7 +105,10 @@ public:
 
     // empty for a cell without a tile.
     int getTile(int x, int y) const;
-    Result<void> setTile(int x, int y, int tile);
+    Result<void> setTile(int x, int y, int tile, const std::optional<TileOrientation>& orientation = {});
+    // Empty for a cell without a tile.
+    std::optional<TileOrientation> getTileOrientation(int x, int y) const;
+    PlacedTile placedTile(Cell cell) const;
     // Changes many cells at once. If one of the tiles is refused, nothing changes.
     Result<void> setTiles(std::span<const CellTile> cells);
     // The same for cells that had these tiles before. The tileset may have become smaller since then.
@@ -113,24 +139,33 @@ public:
     float opacity() const { return opacity_; }
 
 private:
+    // The tiles of a chunk that come from the same image, in rows from the bottom up. rows holds where each begins, and
+    // the end.
+    struct Batch {
+        std::size_t part = 0;  // of the tileset
+        dalmatian::TexturePlace place;
+        std::vector<dalmatian::SpriteInstance> sprites;
+        std::array<std::uint32_t, chunkSize + 1> rows{};
+    };
     struct Chunk {
+        // The number of the tile, and above it three bits for the orientation.
         std::array<std::int32_t, chunkSize * chunkSize> tiles;
         int used = 0;
-        // What was drawn last, in rows from the bottom up. rows holds where each begins, and the end.
-        mutable std::vector<dalmatian::SpriteInstance> sprites;
-        mutable std::array<std::uint32_t, chunkSize + 1> rows{};
+        // What was drawn last.
+        mutable std::vector<Batch> batches;
         mutable Affine2 matrix;
         mutable Vec2 cellSize;
-        mutable dalmatian::TexturePlace place;
         mutable bool drawn = false;
         Chunk() { tiles.fill(empty); }
     };
 
     static Cell chunkOf(Cell cell);
     static std::size_t indexIn(Cell cell);
-    int tileAt(Cell cell) const;
-    Result<void> checkTile(int tile) const;
-    void replace(Cell cell, int tile);
+    // As it is stored.
+    std::int32_t codeAt(Cell cell) const;
+    Result<void> checkTile(const PlacedTile& tile) const;
+    void replace(Cell cell, std::int32_t code);
+    bool isUpToDate(const Chunk& chunk) const;
     void rebuildSprites(Cell position, const Chunk& chunk, const Affine2& matrix, Vec2 cellSize) const;
     void forgetSprites();
 

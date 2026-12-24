@@ -51,13 +51,13 @@ void convertChunks(collie::Value& cells) {
         if (!list) {
             continue;
         }
-        std::vector<std::int32_t> tiles;
+        std::vector<PlacedTile> tiles;
         for (const collie::Value& item : *list) {
             const std::int64_t* tile = item.asInt();
-            if (!tile || !std::in_range<std::int32_t>(*tile)) {
+            if (!tile || *tile < Tilemap::empty || *tile >= Tileset::mostTiles) {
                 break;
             }
-            tiles.push_back(static_cast<std::int32_t>(*tile));
+            tiles.emplace_back(static_cast<int>(*tile));
         }
         // Anything else is left as it is, and reported when the tilemap reads it.
         if (tiles.size() == list->size()) {
@@ -111,6 +111,11 @@ void DachshundModule::registerTypes(collie::TypeRegistry& registry) {
         .description("The place of a tile.")
         .property("x", &Cell::x, Attr::tooltip("The column, which increases to the right"))
         .property("y", &Cell::y, Attr::tooltip("The row, which increases up"));
+    registry.struct_<TileOrientation>("TileOrientation")
+        .description("How a tile lies in its cell.")
+        .property("flipX", &TileOrientation::flipX, Attr::tooltip("Mirrors left and right, before it is turned"))
+        .property("rotation", &TileOrientation::rotation,
+                  Attr::tooltip("Counterclockwise: 0, 90, 180, or 270 degrees. Only square tiles can lie on their side"));
     registry.component<Tilemap>("Tilemap")
         .category("Tiles")
         .base<boxer::Collider>()
@@ -126,8 +131,11 @@ void DachshundModule::registerTypes(collie::TypeRegistry& registry) {
                   Attr::tooltip("From the bottom of each row to its foot, in a layer that is sorted by height"))
         .property("cells", &Tilemap::cells, &Tilemap::setCells)
         .method("getTile", &Tilemap::getTile, {"x", "y"}, "The number of the tile in a cell, or -1 if it is empty.")
-        .method("setTile", &Tilemap::setTile, {"x", "y", "tile"},
-                "Changes a cell. -1 empties it. Collision changes before the next physics step.")
+        .method("setTile", &Tilemap::setTile, {"x", "y", "tile", "orientation"},
+                "Changes a cell. -1 empties it. The orientation is optional, such as { flipX = true, rotation = 90 }. "
+                "Collision changes before the next physics step.")
+        .method("getTileOrientation", &Tilemap::getTileOrientation, {"x", "y"},
+                "How the tile in a cell is mirrored and turned, or nil if it is empty.")
         .method("worldToCell", &Tilemap::worldToCell, {"position"},
                 "The column and the row of the cell at a world position.")
         .method("getTileProperty", &Tilemap::getTileProperty, {"x", "y", "name"},

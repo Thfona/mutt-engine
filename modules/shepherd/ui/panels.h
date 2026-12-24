@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <functional>
 #include <map>
 #include <memory>
@@ -358,6 +359,12 @@ private:
     void drawTile(Session& session, const TextureLookup& textures);
     void tileProperties(Session& session);
     void tilesetCombo(Session& session);
+    // Mirrors or turns the tiles that are painted.
+    struct Change;
+    static const std::array<Change, 3> changes;
+    void changeBlock(Session& session, const Change& change);
+    // Which part of a combined tileset the palette shows.
+    const dachshund::Tileset::Part& choosePart(const dachshund::Tileset& tileset);
     // Loads tileset_ again if it has changed. Returns nullptr if it cannot be shown.
     const dachshund::Tileset* load(Session& session);
     // All tiles as in the image. Returns the tile under the pointer, or -1.
@@ -373,6 +380,7 @@ private:
 
     std::string tileset_;
     std::string layerTileset_;
+    std::size_t part_ = 0;
     std::string search_;
     bool showTileset_ = false;
     labrador::AssetRef<dachshund::Tileset> loaded_;

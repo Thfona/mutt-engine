@@ -31,6 +31,17 @@ constexpr ToolInfo tools[] = {
     {TileTool::Pick, ImGuiKey_I, "Pick", "Take tiles from the map (I)"},
 };
 
+}  // namespace
+
+struct TilesPanel::Change {
+    ImGuiKey key;
+    const char* label;
+    const char* tooltip;
+    void (TileBlock::*make)();
+};
+
+namespace {
+
 // The solid area of a tile in an area of the window.
 void drawCollision(ImDrawList& list, const Tileset& tileset, int tile, const ImRect& area) {
     const Tile& data = tileset.tile(tile);
@@ -53,6 +64,12 @@ void drawCollision(ImDrawList& list, const Tileset& tileset, int tile, const ImR
 
 }  // namespace
 
+const std::array<TilesPanel::Change, 3> TilesPanel::changes{{
+    {ImGuiKey_X, "Mirror X", "Mirror the chosen tiles left to right (X)", &TileBlock::mirrorX},
+    {ImGuiKey_Y, "Mirror Y", "Mirror the chosen tiles top to bottom (Y)", &TileBlock::mirrorY},
+    {ImGuiKey_Z, "Turn", "Turn the chosen tiles to the left (Z)", &TileBlock::turn},
+}};
+
 void TilesPanel::show(std::string tileset) {
     tileset_ = std::move(tileset);
     showTileset_ = true;
@@ -71,6 +88,26 @@ void TilesPanel::keys(Session& session) {
             session.painting.on = true;
             session.painting.tool = tool.tool;
         }
+    }
+    for (const Change& change : changes) {
+        if (ImGui::IsKeyChordPressed(change.key) && session.painting.on) {
+            changeBlock(session, change);
+        }
+    }
+}
+
+void TilesPanel::changeBlock(Session& session, const Change& change) {
+    Session::TilePainting& painting = session.painting;
+    const Tilemap* tilemap = findTilemap(session.document(), painting.layer.object, painting.layer.component);
+    const Tileset* tileset = tilemap ? tilemap->tileset().get() : nullptr;
+    if (change.make == &TileBlock::turn && tileset && tileset->tileSize().width != tileset->tileSize().height) {
+        session.notices().warn("Only square tiles can be turned.");
+        return;
+    }
+    (painting.block.*change.make)();
+    painting.on = true;
+    if (painting.tool == TileTool::Eraser || painting.tool == TileTool::Pick) {
+        painting.tool = TileTool::Brush;
     }
 }
 
@@ -187,6 +224,24 @@ int TilesPanel::palette(const char* id, const Tileset& tileset, const TextureLoo
     return hovered;
 }
 
+const Tileset::Part& TilesPanel::choosePart(const Tileset& tileset) {
+    const auto parts = tileset.parts();
+    part_ = std::min(part_, parts.size() - 1);
+    if (parts.size() > 1) {
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        if (beginCombo("##part", parts[part_].loaded.path().c_str())) {
+            for (std::size_t i = 0; i < parts.size(); ++i) {
+                if (ImGui::Selectable(parts[i].loaded.path().c_str(), i == part_)) {
+                    part_ = i;
+                }
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::SetItemTooltip("The tileset of this layer is made of several");
+    }
+    return parts[part_];
+}
+
 void TilesPanel::paintPage(Session& session, const TextureLookup& textures) {
     Session::TilePainting& painting = session.painting;
     if (layers_.empty()) {
@@ -260,12 +315,22 @@ void TilesPanel::paintPage(Session& session, const TextureLookup& textures) {
     if (!tileset || !tileset->tileCount()) {
         ImGui::TextWrapped("This layer has no tileset that can be shown. Choose one in the Inspector.");
     } else {
+        for (const Change& change : changes) {
+            if (ImGui::Button(change.label)) {
+                changeBlock(session, change);
+            }
+            ImGui::SetItemTooltip("%s", change.tooltip);
+            if (&change != &changes.back()) {
+                ImGui::SameLine(0.0f, 2.0f);
+            }
+        }
+        const Tileset::Part& part = choosePart(*tileset);
         ImGui::SetNextItemWidth(-FLT_MIN);
         ImGui::SliderFloat("##zoom", &zoom_, 0.5f, 8.0f, "Zoom %.1f", ImGuiSliderFlags_Logarithmic);
-        const int columns = std::max(tileset->columns(), 1);
-        const int tile = palette("Tiles", *tileset, textures, {0, 0}, [&](ImDrawList& list, int number, const ImRect& area) {
+        const int columns = std::max(part.tileset().columns(), 1);
+        const int tile = palette("Tiles", part.tileset(), textures, {0, 0}, [&](ImDrawList& list, int number, const ImRect& area) {
             const auto& chosen = painting.block.tiles;
-            if (painting.on && std::ranges::find(chosen, number) != chosen.end()) {
+            if (painting.on && std::ranges::find(chosen, part.first + number, &dachshund::PlacedTile::number) != chosen.end()) {
                 list.AddRect(area.Min, area.Max, Colors::selection, 0.0f, 2.0f);
             }
         });
@@ -280,10 +345,10 @@ void TilesPanel::paintPage(Session& session, const TextureLookup& textures) {
         if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
             pressed_ = -1;
         } else if (pressed_ >= 0 && tile >= 0) {
-            painting.block = blockOfPalette(pressed_, tile, columns);
+            painting.block = blockOfPalette(pressed_, tile, columns, part.first);
             // The last row of an image can be shorter.
-            for (int& number : painting.block.tiles) {
-                number = number < *tileset->tileCount() ? number : Tilemap::empty;
+            for (dachshund::PlacedTile& placed : painting.block.tiles) {
+                placed = tileset->contains(placed.number) ? placed : dachshund::PlacedTile();
             }
         }
     }
@@ -441,6 +506,15 @@ void TilesPanel::tilesetPage(Session& session, const TextureLookup& textures) {
     if (!tileset) {
         ImGui::TextWrapped("%s", tileset_.empty() ? "Create tilesets in the Assets panel."
                                                   : "This tileset or its image could not be loaded.");
+        return;
+    }
+    if (tileset->isCombined()) {
+        ImGui::TextWrapped("This tileset is made of others, which have the images and the collision:");
+        for (const Tileset::Part& part : tileset->parts()) {
+            if (ImGui::Selectable(part.loaded.path().c_str())) {
+                show(part.loaded.path());
+            }
+        }
         return;
     }
     sizes(session);

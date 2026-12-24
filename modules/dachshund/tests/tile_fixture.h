@@ -34,6 +34,14 @@ inline const std::string plainTileset = R"({"format": "mutt.tileset", "version":
   "tiles": {"1": {"collision": "full"}, "2": {"collision": [[0, 0], [16, 0], [16, 16]]},
             "3": {"collision": "full"}, "4": {"collision": "none"}}})";
 
+// Tiles 0 to 7 are those of plain.tileset, and 100 to 107 are those of other.tileset. In between, there is nothing.
+inline const std::string combinedTileset = R"({"format": "mutt.tileset", "version": 2, "tilesets": [
+  {"first": 100, "tileset": {"path": "res://other.tileset"}}, {"first": 0, "tileset": {"path": "res://plain.tileset"}}]})";
+// Tile 1 is solid, and tile 5 has a property. The image is too large to share a texture.
+inline const std::string otherTileset = R"({"format": "mutt.tileset", "version": 1,
+  "texture": {"path": "res://large.png"}, "tileSize": [16, 16],
+  "tiles": {"1": {"collision": "full"}, "5": {"properties": {"kind": "door"}}}})";
+
 struct Tiles {
     newfoundland::FileSystem files;
     std::filesystem::path root = std::filesystem::temp_directory_path() / ("mutt-tiles-" + Id64::random().toString());
@@ -94,6 +102,13 @@ struct Tiles {
     }
     labrador::AssetRef<Tileset> tileset(const std::string& name = "plain.tileset") {
         return assets->load<Tileset>("res://" + name);
+    }
+    // Prepares the combined tileset.
+    labrador::AssetRef<Tileset> combined() {
+        writeImage("large.png", 1024, 16);
+        write("other.tileset", otherTileset);
+        write("all.tileset", combinedTileset);
+        return tileset("all.tileset");
     }
     Tilemap& map(Vec2 position = {}) {
         GameObject* object = world->scene().createObject("Map");

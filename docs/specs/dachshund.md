@@ -114,7 +114,9 @@ The chunks are independent, so all of them are calculated on every worker at onc
 - In files, a mark follows the tile number: `7f` is mirrored left to right, `7r90` is turned, and `7fr90` is both. `4x7f` is four such tiles in a row. The marks belong to the text format that M2 introduces (§5.5), so M3 needs no new version. An M2 engine reports a marked tile as an error that names the cell.
 - Lua uses `setTile(x, y, tile, { flipX = true, rotation = 90 })`. Without the last argument, the tile is placed normally. `getTile` still returns only the number, and `getTileOrientation(x, y)` returns the rest.
 - Collision shapes turn with the tile. A one-way tile always blocks from above.
-- Only square tiles can turn by 90 or 270 degrees.
+- Only square tiles can turn by 90 or 270 degrees. `setTile` refuses others, and a file with them logs an error.
+- `getTileOrientation` returns `nil` for an empty cell. Another rotation than 0, 90, 180, and 270 is an error.
+- In the editor, X and Y mirror the chosen tiles as one picture, and Z turns them to the left. Fill goes by the number of a tile and ignores its orientation.
 - The importer converts Tiled's three flip flags to this form.
 
 **Several tilesets (DEC-071).** A tileset can be made of other tilesets instead of an image:
@@ -134,6 +136,10 @@ The chunks are independent, so all of them are calculated on every worker at onc
 - The importer creates one combined tileset for each map. A `Tilemap` still has exactly one tileset, so painting, scripts, collision, and pathfinding work without changes.
 - Collision and tile properties stay in the smaller tilesets, and maps that share a tileset share its data.
 - All parts must have the same tile size. A combined tileset cannot contain another combined one.
+- The number of a tile must be below 16,777,216. A tile that lies between the ranges does not exist. If a tileset has more tiles than fit before the next range, the rest is left out, with a warning.
+- A part that is missing leaves its tiles empty. The others stay as they are.
+- A tileset with an image is still written as version 1, because nothing about it changed.
+- In the editor, the palette shows one part at a time. Collision and properties are edited in the parts.
 - A chunk that uses several images is drawn with one call for each. Tiles in a layer never overlap, so their order does not matter.
 
 ### 5.7 M3: Importing maps from Tiled
