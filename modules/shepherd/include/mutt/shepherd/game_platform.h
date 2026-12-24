@@ -56,6 +56,11 @@ public:
     std::span<const newfoundland::PlatformEvent> pumpEvents() override;
     std::span<const newfoundland::PlatformEvent> events() const override { return current_; }
     newfoundland::PixelSize windowSize(newfoundland::WindowId) const override { return area_.size; }
+    // The window belongs to the editor, which hides the cursor only over the game.
+    Result<void> setFullscreen(newfoundland::WindowId, bool fullscreen) override;
+    bool isFullscreen(newfoundland::WindowId) const override { return false; }
+    void setCursorVisible(bool visible) override { cursorVisible_ = visible; }
+    bool isCursorVisible() const { return cursorVisible_; }
 
     newfoundland::FileSystem& files() override { return platform_.files(); }
     std::string keyLabel(newfoundland::Key key) const override { return platform_.keyLabel(key); }
@@ -96,6 +101,7 @@ private:
     newfoundland::Platform& platform_;
     GameArea area_;
     bool focused_ = false;
+    bool cursorVisible_ = true;
     Devices real_;   // what is held now
     Devices known_;  // what the game believes
     std::vector<newfoundland::PlatformEvent> queued_;

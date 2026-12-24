@@ -686,6 +686,17 @@ The focus of menus, for players without a pointer.
 | `UI.focused()` | GameObject | The object that is in focus, or nil. |
 | `UI.clearFocus()` | nothing | Takes the focus away, so that all keys work in the game again. |
 
+### Window
+
+The window of the game.
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `Window.setFullscreen(fullscreen: boolean)` | nothing | Fills the screen, or goes back to a window. In the editor, it only writes a message. |
+| `Window.isFullscreen()` | boolean | Whether the game fills the screen. |
+| `Window.setCursor(mode: CursorMode)` | nothing | Shows or hides the mouse cursor from the next frame: "visible", "hidden", or "autoHide", which hides it while the mouse is not used. |
+| `Window.cursor()` | CursorMode | When the mouse cursor is shown, as in setCursor. |
+
 ## Events
 
 ### AnimationEvent
@@ -976,4 +987,5 @@ Text with one of these values.
 | StackDistribute | `"start"`, `"center"`, `"end"`, `"space"` |
 | VerticalAlign | `"top"`, `"middle"`, `"bottom"` |
 | TextOverflow | `"show"`, `"shrink"` |
+| CursorMode | `"visible"`, `"hidden"`, `"autoHide"` |
 | ActionType | `"button"`, `"axis"`, `"vector"` |

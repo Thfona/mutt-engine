@@ -10,6 +10,7 @@
 #include <mutex>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 #include "interop/sdl_interop.h"
@@ -277,6 +278,7 @@ public:
         }
         const auto id = static_cast<WindowId>(SDL_GetWindowID(window));
         windows_[id] = window;
+        setKnownFullscreen(id, desc.fullscreen);
         if (!desc.icon.empty()) {
             setIcon(window, desc.icon);
         }
@@ -287,6 +289,29 @@ public:
         if (SDL_Window* found = find(window)) {
             SDL_DestroyWindow(found);
             windows_.erase(window);
+            fullscreen_.erase(window);
+        }
+    }
+
+    Result<void> setFullscreen(WindowId window, bool fullscreen) override {
+        MUTT_ASSERT_MAIN_THREAD();
+        SDL_Window* found = find(window);
+        if (!found) {
+            return Error(ErrorCode::NotFound, "there is no window");
+        }
+        if (!SDL_SetWindowFullscreen(found, fullscreen)) {
+            return Error(ErrorCode::Unavailable, SDL_GetError());
+        }
+        // Some systems do it later, and an event tells if they refuse.
+        setKnownFullscreen(window, fullscreen);
+        return {};
+    }
+    bool isFullscreen(WindowId window) const override { return fullscreen_.contains(window); }
+
+    void setCursorVisible(bool visible) override {
+        MUTT_ASSERT_MAIN_THREAD();
+        if (!(visible ? SDL_ShowCursor() : SDL_HideCursor())) {
+            MUTT_LOG_WARN("newfoundland", "the cursor was not changed: {}", SDL_GetError());
         }
     }
 
@@ -425,6 +450,14 @@ public:
     }
 
 private:
+    void setKnownFullscreen(WindowId window, bool fullscreen) {
+        if (fullscreen) {
+            fullscreen_.insert(window);
+        } else {
+            fullscreen_.erase(window);
+        }
+    }
+
     // SDL reports the pointer in window units, but the engine uses pixels.
     float density(SDL_WindowID window) const {
         SDL_Window* found = find(static_cast<WindowId>(window));
@@ -460,6 +493,11 @@ private:
             case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
                 events_.push_back(WindowResizedEvent{static_cast<WindowId>(event.window.windowID),
                                                      {event.window.data1, event.window.data2}});
+                break;
+            case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+            case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+                setKnownFullscreen(static_cast<WindowId>(event.window.windowID),
+                                   event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN);
                 break;
             case SDL_EVENT_WINDOW_FOCUS_GAINED:
             case SDL_EVENT_WINDOW_FOCUS_LOST:
@@ -543,6 +581,7 @@ private:
 
     FileSystem files_;
     std::unordered_map<WindowId, SDL_Window*> windows_;
+    std::unordered_set<WindowId> fullscreen_;
     std::unordered_map<SDL_JoystickID, SDL_Gamepad*> gamepads_;
     SDL_JoystickID newestGamepad_ = 0;
     std::vector<PlatformEvent> events_;

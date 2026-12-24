@@ -46,7 +46,7 @@ Hold the middle mouse button to move the view, and turn the wheel to zoom.
 | Page | Contents |
 |---|---|
 | Project | Name, first scene, and the identifier that names the folder for saves |
-| Window | Title, size, and full screen |
+| Window | Title, size, full screen, and when the mouse cursor is shown |
 | Time | How often physics runs per second |
 | Rendering | Drawing layers, from back to front, and the default font |
 | Resolution | The size that the game is designed for, and what happens on other screens |

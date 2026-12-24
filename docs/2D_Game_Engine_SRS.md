@@ -5,7 +5,7 @@
 |---|---|
 | Document | Software Requirements Specification |
 | Project | 2D Game Engine |
-| Version | 1.12 |
+| Version | 1.13 |
 | Status | Approved for M0 to M3 |
 | Last updated | December 24, 2026 |
 | Target platforms | Windows, Linux |
@@ -74,7 +74,7 @@ Each requirement is assigned to the milestone in which it must first be verified
 | M0 | Runtime | A Lua-scripted platformer level runs from a hand-written scene file on Windows and Linux. | 121 | 7 | 0 |
 | M1 | Editor core | The same level is built entirely in the editor, with undo, play mode, and saving. | 25 | 14 | 0 |
 | M2 | Shippable | A small complete game with UI, audio, saves, and prefabs is exported and runs on clean Windows and Linux machines. | 33 | 29 | 0 |
-| M3 | Breadth | An RPG or strategy sample adds Tiled import, pathfinding, and lighting. | 1 | 13 | 0 |
+| M3 | Breadth | An RPG or strategy sample adds Tiled import, pathfinding, and lighting. | 1 | 16 | 0 |
 
 ## 1.7 Platform Coverage by Milestone
 
@@ -2432,6 +2432,26 @@ The engine should provide safe mechanisms for deferring GameObject and component
 
 *Verification:* An object destroyed during its own update causes no crash and is gone by the next frame.
 
+**RUN-008 — Fullscreen Switching**
+
+- Priority: Should
+- Status: Confirmed
+- Milestone: M3
+
+Scripts should be able to switch a running game between a window and the full screen, and to ask which of them is active.
+
+*Verification:* An option in the sample game fills the screen without a title bar, goes back to a window, and is remembered after a restart.
+
+**RUN-009 — Cursor Visibility**
+
+- Priority: Should
+- Status: Confirmed
+- Milestone: M3
+
+A project should be able to show the mouse cursor always, never, or only while the mouse is used, and scripts should be able to change this at any time.
+
+*Verification:* The cursor of the sample game is hidden in a level and visible in its menus.
+
 ---
 
 # 18. Navigation Requirements (NAV)
@@ -2912,6 +2932,7 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-080 | Language tables | One file per language, with values to insert and without rules for plurals | Confirmed | M3 |
 | DEC-081 | M3 sample game | Night Watch, a small role-playing game about a sheepdog at night | Confirmed | M3 |
 | DEC-082 | Drop to ground | The bottom of an object's character controller or colliders, or else of its picture, lands on solid tiles, solid colliders, and one-way platforms of layers it collides with | Confirmed | M3 |
+| DEC-083 | Window and cursor while playing in the editor | The cursor is hidden only over the Game view and returns when the game stops. Fullscreen is refused with a message | Confirmed | M3 |
 
 ---
 
@@ -3006,6 +3027,11 @@ All requirements are confirmed, and so are their decisions. Changes to them foll
 ---
 
 # 27. Revision History
+
+## Version 1.13
+
+- Added RUN-008 (fullscreen switching) and RUN-009 (cursor visibility) to M3, and DEC-083, all confirmed.
+- Corrected the number of M3 requirements in the milestone table, which did not count EDT-027.
 
 ## Version 1.12
 

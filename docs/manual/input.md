@@ -27,6 +27,26 @@ end
 return Pointer
 ```
 
+A game that is not played with the mouse can hide the cursor. `Window.setCursor("hidden")` hides it, `Window.setCursor("visible")` shows it again, and with `"autoHide"` it is hidden while the mouse is not used. The project settings have the same choice on the page **Window**, for the start of the game.
+
+## The full screen
+
+This script lets a button switch between a window and the full screen:
+
+```lua
+local Switch = {}
+
+function Switch:OnCreate()
+    self:subscribe("Clicked", function()
+        Window.setFullscreen(not Window.isFullscreen())
+    end)
+end
+
+return Switch
+```
+
+The engine does not remember the choice of the player, so [save it](saving.md) with the other options. In the editor, a game cannot fill the screen. Try it with an [exported game](exporting.md).
+
 ## Contexts
 
 A context is a set of actions that is only used at times, for example while the player drives a car. Add one in the project settings. `Input.pushContext(self, "vehicle")` turns it on, and `Input.popContext(self, "vehicle")` turns it off again. While it is on, its keys do not reach the other actions.

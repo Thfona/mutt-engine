@@ -29,6 +29,7 @@ Result<std::unique_ptr<Engine>> Engine::create(newfoundland::Platform& platform,
 
 Result<void> Engine::start(EngineOptions options) {
     project_ = std::move(options.project);
+    window_ = options.window;
 
     if (!options.gpu) {
         nullGpu_ = std::make_unique<dalmatian::NullGpuDevice>();
@@ -130,6 +131,9 @@ std::unique_ptr<corgi::World> Engine::createWorld(corgi::WorldMode mode) {
     for (const auto& module : modules_) {
         module->addSystems(*world);
     }
+    // Mistakes in the settings were reported when the window was opened.
+    const auto settings = readWindowSettings(project_);
+    greyhound::addWindow(*world, platform_, window_, settings ? settings->cursor : greyhound::CursorMode::Visible);
     return world;
 }
 

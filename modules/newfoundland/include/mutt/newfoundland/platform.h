@@ -111,6 +111,12 @@ public:
     virtual Result<WindowId> createWindow(const WindowDesc& desc) = 0;
     virtual void destroyWindow(WindowId window) = 0;
     virtual PixelSize windowSize(WindowId window) const = 0;
+    // Fills the screen without a border, or goes back to the size before. The system may take a moment to do it.
+    virtual Result<void> setFullscreen(WindowId window, bool fullscreen) = 0;
+    // Also true as soon as it was requested, unless the system refuses.
+    virtual bool isFullscreen(WindowId window) const = 0;
+    // Of the mouse, over all windows of the program.
+    virtual void setCursorVisible(bool visible) = 0;
 
     // Collects new events. The result is valid until the next call.
     virtual std::span<const PlatformEvent> pumpEvents() = 0;
@@ -150,6 +156,10 @@ public:
     Result<WindowId> createWindow(const WindowDesc& desc) override;
     void destroyWindow(WindowId window) override;
     PixelSize windowSize(WindowId window) const override;
+    Result<void> setFullscreen(WindowId window, bool fullscreen) override;
+    bool isFullscreen(WindowId window) const override;
+    void setCursorVisible(bool visible) override { cursorVisible_ = visible; }
+    bool isCursorVisible() const { return cursorVisible_; }
     std::span<const PlatformEvent> pumpEvents() override;
     std::span<const PlatformEvent> events() const override { return current_; }
     std::uint64_t ticksNs() const override { return ticks_; }
@@ -180,6 +190,8 @@ public:
 private:
     FileSystem files_;
     std::unordered_map<WindowId, PixelSize> windows_;
+    std::unordered_map<WindowId, bool> fullscreen_;
+    bool cursorVisible_ = true;
     std::uint32_t nextWindow_ = 1;
     std::vector<PlatformEvent> queued_;
     std::vector<PlatformEvent> current_;

@@ -20,6 +20,8 @@ struct EngineOptions {
     Project project;
     // Must outlive the engine. Without one, nothing is drawn.
     dalmatian::GpuDevice* gpu = nullptr;
+    // Of the game, if it has one. In the editor, the platform stands for it.
+    newfoundland::WindowId window = newfoundland::WindowId::None;
     // user://. By default, the player's data folder for this project.
     std::string userFolder;
     // Development builds read the asset folder, and release builds read the saved index.
@@ -58,6 +60,7 @@ private:
     newfoundland::Platform& platform_;
     greyhound::GameLoop loop_;
     Project project_;
+    newfoundland::WindowId window_ = newfoundland::WindowId::None;
     collie::TypeRegistry registry_;
     std::unique_ptr<dalmatian::GpuDevice> nullGpu_;
     // Assets are freed before the modules that made them.

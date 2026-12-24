@@ -195,7 +195,7 @@ def options():
     scene = Builder()
     shade = ("UIImage", {"tint": "#00000080"})
     root = scene.add("Options", [0, 0], [("UIRect", {}), canvas(20), shade, script("options")], active=False, runWhilePaused=True)
-    panel = scene.panel(root, [620, 600])
+    panel = scene.panel(root, [620, 660])
     scene.label("Title", panel, "Options", {"size": [560, 48]}, size=40)
     first = None
 
@@ -212,6 +212,7 @@ def options():
         inside = {"horizontal": "stretch", "vertical": "stretch", "margins": [4, 4, 4, 4]}
         scene.element("Bar", back, inside, [("UIImage", {"tint": "#70C45CFF"})])
         scene.button("More", found, "+", (48, 48))
+    scene.button("Switch", row("Fullscreen", "Full screen"), "", (300, 48))
     for name, text in (("Left", "Run left"), ("Right", "Run right"), ("Jump", "Jump"), ("Pad jump", "Jump (gamepad)")):
         scene.button("Key", row(name, text), "", (300, 48))
     scene.button("Reset", panel, "Use the usual keys", (560, 48))

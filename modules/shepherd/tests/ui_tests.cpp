@@ -5,6 +5,7 @@
 #include "mutt/dalmatian/camera.h"
 #include "mutt/dalmatian/sprite_renderer.h"
 #include "mutt/engine/engine.h"
+#include "mutt/greyhound/window_service.h"
 #include "mutt/shepherd/preferences.h"
 #include "mutt/shepherd/object_commands.h"
 #include "mutt/terrier/headless_engine.h"
@@ -627,6 +628,36 @@ TEST_CASE("the game gets the keyboard only while its view has the focus") {
 }
 
 #if MUTT_DEV
+
+TEST_CASE("a game hides the cursor only over its picture, and does not change the window of the editor") {
+    UiDriver ui;
+    startWithRunner(ui);
+    ui.key(ImGuiKey_F5);
+    ui.frames(3);
+    auto* window = ui.session().game()->world().service<greyhound::WindowService>();
+    REQUIRE(window);
+    window->setCursor(greyhound::CursorMode::Hidden);
+    const ImVec2 middle = ui.editor().gamePanel().shownArea().GetCenter();
+    ui.clickAt(middle);
+    ui.frames(2);
+    CHECK(ImGui::GetMouseCursor() == ImGuiMouseCursor_None);
+    CHECK(ui.platform().isCursorVisible());
+    ui.moveTo(ui.centerOf("Hero###object", "Hierarchy"));
+    ui.frames(2);
+    CHECK(ImGui::GetMouseCursor() != ImGuiMouseCursor_None);
+    ui.moveTo(middle);
+    ui.key(ImGuiKey_F6);
+    ui.frames(2);
+    CHECK(ImGui::GetMouseCursor() != ImGuiMouseCursor_None);
+
+    window->setFullscreen(true);
+    CHECK_FALSE(window->isFullscreen());
+    CHECK(ui.log().contains("cannot fill the screen while it runs in the editor"));
+    ui.key(shift | ImGuiKey_Escape);
+    ui.moveTo(middle);
+    ui.frames(2);
+    CHECK(ImGui::GetMouseCursor() != ImGuiMouseCursor_None);
+}
 
 TEST_CASE("the Stats panel shows the numbers of the running game") {
     UiDriver ui;

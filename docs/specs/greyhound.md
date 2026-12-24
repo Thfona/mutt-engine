@@ -87,8 +87,29 @@ Once a scene has settled, a frame makes no heap allocations, apart from those ma
 
 Two things still allocate now and then: buffers that grow, some of them inside Box2D, and parts of a tilemap that come into view for the first time. A benchmark therefore fails if more than 6 frames per second allocate after the warm-up. Work that allocates in each fixed step would do so 60 times per second. Frames in which the benchmark changes a tile are not counted, because the scene has not settled then, and Box2D allocates every new shape.
 
+### 5.3 M3: Window and cursor
+
+| Lua | Effect |
+|---|---|
+| `Window.setFullscreen(fullscreen)` | Fills the current display without a border, or goes back to a window of the size before |
+| `Window.isFullscreen()` | What was asked for last, unless the system refused |
+| `Window.setCursor(mode)` | Shows or hides the mouse cursor from the next frame |
+| `Window.cursor()` | The current mode |
+
+| Mode | The cursor is |
+|---|---|
+| `"visible"` | Always visible |
+| `"hidden"` | Always hidden |
+| `"autoHide"` | Hidden after 2 seconds without moving the mouse, a click, or the wheel. The time runs on during a pause |
+
+- A game starts with `fullscreen` and `cursor` of its [window settings](mutt.md#61-window-settings). Both stay as they are when the scene changes, and the engine does not save them. A game that offers them as options saves them itself.
+- The cursor is visible in every mode while another window has the focus, and when the game ends.
+- In the editor, the cursor is hidden only over the Game view, while that has the focus and the game is not suspended. `setFullscreen` writes a warning and changes nothing (DEC-083).
+- The engine adds the service `Window` to each world, because it knows the window and the settings. A world in edit mode changes neither the window nor the cursor.
+
 ## 6. Tests
 
+- In M3: the cursor follows its mode, and comes back without the focus and at the end. The window fills the screen and becomes a window again.
 - Recorded phases match the documented order over several frames.
 - The number of fixed steps matches elapsed time, and stops at the limit after a stall.
 - An object moving by `speed × dt` covers the same distance at 30 and 144 FPS.
@@ -105,5 +126,7 @@ Two things still allocate now and then: buffers that grow, some of them inside B
 | RUN-004 | §1 and [mutt.md §3](mutt.md#3-frame-order) |
 | RUN-005 | §3 |
 | RUN-006 | §5.1 |
+| RUN-008 | §5.3 |
+| RUN-009 | §5.3 |
 | NFR-004 | §4 |
 | NFR-005 | §5.2 |

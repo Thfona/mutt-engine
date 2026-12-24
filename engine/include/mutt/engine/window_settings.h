@@ -4,6 +4,7 @@
 
 #include "mutt/collie/registry.h"
 #include "mutt/engine/project.h"
+#include "mutt/greyhound/window_service.h"
 
 namespace mutt {
 
@@ -15,8 +16,10 @@ struct WindowSettings {
     bool resizable = true;
     bool fullscreen = false;
     bool vsync = true;
+    greyhound::CursorMode cursor = greyhound::CursorMode::Visible;
 };
 
+// The registry also needs greyhound::CursorMode, which is one of the types of Greyhound.
 void registerWindowSettings(collie::TypeRegistry& registry);
 // The window opens before the modules start, so this does not need an engine.
 Result<WindowSettings> readWindowSettings(const Project& project);

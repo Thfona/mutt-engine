@@ -141,3 +141,24 @@ TEST_CASE("an icon is made smaller without a dark edge, and only a square one is
     CHECK_FALSE(iconSize(encode(6, 4)).ok());
     CHECK_FALSE(iconSize({}).ok());
 }
+
+TEST_CASE("a window can fill the screen and become a window again, and the cursor can be hidden") {
+    Programs programs;
+    Platform& platform = *programs.platform;
+    const auto window = platform.createWindow({.width = 320, .height = 200});
+    REQUIRE(window.ok());
+    CHECK_FALSE(platform.isFullscreen(*window));
+    REQUIRE(platform.setFullscreen(*window, true).ok());
+    platform.pumpEvents();
+    CHECK(platform.isFullscreen(*window));
+    REQUIRE(platform.setFullscreen(*window, false).ok());
+    platform.pumpEvents();
+    CHECK_FALSE(platform.isFullscreen(*window));
+    CHECK(platform.windowSize(*window) == PixelSize{320, 200});
+    CHECK_FALSE(platform.setFullscreen(WindowId::None, true).ok());
+
+    platform.setCursorVisible(false);
+    CHECK_FALSE(SDL_CursorVisible());
+    platform.setCursorVisible(true);
+    CHECK(SDL_CursorVisible());
+}
