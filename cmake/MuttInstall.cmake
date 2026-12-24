@@ -45,6 +45,10 @@ foreach(target IN LISTS mutt_package_targets)
 endforeach()
 install(EXPORT MuttTargets NAMESPACE mutt:: DESTINATION "${mutt_package_cmake}")
 install(TARGETS ${mutt_package_programs} RUNTIME DESTINATION "bin${mutt_variant}")
+if(MUTT_BUILD_EDITOR)
+  # The compiler for the shaders of games, which the build types share.
+  install(PROGRAMS ${MUTT_SHADERCROSS_FILES} DESTINATION bin)
+endif()
 
 include(CMakePackageConfigHelpers)
 configure_file(cmake/package/MuttConfig.cmake.in "${PROJECT_BINARY_DIR}/package/MuttConfig.cmake" @ONLY)

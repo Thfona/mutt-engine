@@ -104,6 +104,15 @@ public:
             waiting_.pop_front();
             MUTT_TRY(follow(*entry));
         }
+        for (const std::string& assetPath : added_) {
+            auto content = assets_.importForGame(assetPath);
+            if (!content) {
+                problem(std::format("{} cannot be imported: {}", assetPath, content.error().text()));
+            } else if (*content) {
+                plan.imported.emplace(withoutPrefix(assetPath),
+                                      std::string(reinterpret_cast<const char*>((*content)->data()), (*content)->size()));
+            }
+        }
         if (!problems_.empty()) {
             return failure();
         }
@@ -114,7 +123,7 @@ public:
         for (const auto& [assetPath, entry] : assets_.index().entries()) {
             if (added_.contains(assetPath)) {
                 entries.push_back(entry);
-            } else {
+            } else if (assets_.belongsInGames(assetPath)) {
                 plan.leftOut.push_back(assetPath);
             }
         }
@@ -143,7 +152,7 @@ private:
     }
 
     void addAsset(const AssetEntry& entry) {
-        if (added_.insert(entry.path).second) {
+        if (assets_.belongsInGames(entry.path) && added_.insert(entry.path).second) {
             files_.insert(withoutPrefix(entry.path));
             waiting_.push_back(&entry);
         }

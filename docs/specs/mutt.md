@@ -382,7 +382,7 @@ A game's own CMake project then finds the engine with `find_package(Mutt)`, if `
 
 | Folder | Content |
 |---|---|
-| `bin` | Whippet, Shepherd, and Bernard |
+| `bin` | Whippet, Shepherd, and Bernard. From M3 also `shadercross`, which compiles the shaders of games ([dalmatian.md §7.10](dalmatian.md#710-m3-shader-import)) |
 | `include` | The public headers. Third-party headers are not included, because public headers never need them. The only exception is Dear ImGui, in a folder of its own, for the [controls that a game adds to its editor](shepherd.md#93-m2-custom-property-controls) |
 | `lib` | Every module and the third-party libraries, as static libraries |
 | `lib/cmake/Mutt` | The CMake package |

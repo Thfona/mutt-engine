@@ -143,9 +143,23 @@
     {
       "name": "SDL_shadercross",
       "license": "Zlib",
-      "usedIn": "build",
+      "usedIn": "editor",
+      "text": "sdl3-shadercross.txt",
       "pin": "SHADERCROSS",
       "source": "45ffcfb83004651755c816c196666d0d7456ee63"
+    },
+    {
+      "name": "SPIRV-Cross, a part of SDL_shadercross",
+      "license": "Apache-2.0",
+      "usedIn": "editor",
+      "text": "spirv-cross.txt"
+    },
+    {
+      "name": "DirectX Shader Compiler, which SDL_shadercross uses",
+      "version": "1.9.2602",
+      "license": "NCSA",
+      "usedIn": "editor",
+      "text": "directx-shader-compiler.txt"
     }
   ]
 }

@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -36,6 +37,8 @@ struct ExportPlan {
     ExportSettings settings;
     std::string projectText;         // project.mutt, without what only matters to the editor
     std::vector<std::string> files;  // such as "sprites/hero.png", sorted
+    // The content of those files that the game gets in another form, such as compiled shaders.
+    std::map<std::string, std::string> imported{};
     labrador::AssetIndex index;
     std::vector<std::string> warnings{};  // what the developer should change before players get the game
     std::vector<std::string> leftOut;  // paths of assets, such as "res://old.png", sorted
