@@ -3,6 +3,11 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <chrono>
+#include <exception>
+#include <filesystem>
+#include <string>
+#include <system_error>
 #include <utility>
 
 #ifndef _WIN32
@@ -127,6 +132,23 @@ Result<void> FileSystem::makeExecutable([[maybe_unused]] const std::string& path
     return {};
 }
 
+// Changes are found by the size and the time of a file, and two writes can be faster than the clock of the file system.
+// So the new file gets a later time than the one that it replaces.
+static void makeNewer(const std::string& file, const std::string& replaced) {
+    try {
+        const auto native = [](const std::string& path) {
+            return std::filesystem::path(std::u8string(path.begin(), path.end()));
+        };
+        std::error_code missing;
+        const auto before = std::filesystem::last_write_time(native(replaced), missing);
+        if (!missing && std::filesystem::last_write_time(native(file)) <= before) {
+            std::filesystem::last_write_time(native(file), before + std::chrono::milliseconds(1));
+        }
+    } catch (const std::exception&) {
+        // The content counts, and it is there.
+    }
+}
+
 Result<void> FileSystem::writeAtomic(const std::string& path, std::span<const std::byte> bytes) const {
     const std::string temporary = path + "." + Id64::random().toString() + ".tmp";
     SDL_IOStream* stream = SDL_IOFromFile(temporary.c_str(), "wb");
@@ -140,6 +162,7 @@ Result<void> FileSystem::writeAtomic(const std::string& path, std::span<const st
         reason = SDL_GetError();
     }
     if (written && closed) {
+        makeNewer(temporary, path);
         if (SDL_RenamePath(temporary.c_str(), path.c_str())) {
             return {};
         }
