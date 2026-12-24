@@ -1,0 +1,55 @@
+{
+  "format": "mutt.project",
+  "version": 1,
+  "name": "Night Watch",
+  "identifier": "org.mutt.nightwatch",
+  "saveVersion": 1,
+  "startScene": "res://scenes/menu.scene",
+  "sections": {
+    "window": { "title": "Night Watch", "width": 1280, "height": 720 },
+    "time": { "fixedRate": 60, "maxFixedSteps": 8 },
+    "rendering": {
+      "pixelsPerUnit": 32,
+      "layers": ["default", { "name": "world", "sort": "vertical" }, { "name": "glow", "lit": false }],
+      "defaultFont": { "path": "res://fonts/Silkscreen-Regular.ttf" },
+      "resolution": { "size": [1280, 720], "mode": "expand" }
+    },
+    "physics": { "gravity": [0, 0] },
+    "audio": {
+      "groups": {
+        "music": { "volume": 0.5, "playsWhilePaused": true },
+        "effects": { "volume": 0.8 },
+        "ui": { "volume": 0.8, "playsWhilePaused": true }
+      }
+    },
+    "input": {
+      "actions": {
+        "horizontal": {
+          "type": "axis",
+          "bindings": [
+            { "negative": "key:A", "positive": "key:D" },
+            { "negative": "key:Left", "positive": "key:Right" },
+            { "negative": "pad:DPadLeft", "positive": "pad:DPadRight" },
+            "pad:LeftStickX"
+          ]
+        },
+        "vertical": {
+          "type": "axis",
+          "bindings": [
+            { "negative": "key:S", "positive": "key:W" },
+            { "negative": "key:Down", "positive": "key:Up" },
+            { "negative": "pad:DPadDown", "positive": "pad:DPadUp" },
+            "pad:LeftStickY"
+          ]
+        },
+        "bark": { "type": "button", "bindings": ["key:Space", "pad:South"] },
+        "pause": { "type": "button", "bindings": ["key:Escape", "pad:Start"] }
+      }
+    },
+    "localization": {
+      "default": "en",
+      "languages": { "en": { "path": "res://text/en.strings" }, "de": { "path": "res://text/de.strings" } }
+    },
+    "export": { "version": "1.0.0", "icon": "res://art/icon.png" }
+  }
+}

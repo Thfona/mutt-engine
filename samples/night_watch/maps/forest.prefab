@@ -1,0 +1,4025 @@
+{
+  "format": "mutt.prefab",
+  "version": 2,
+  "objects": [
+    {
+      "id": "8e194c3bf884848b",
+      "name": "forest",
+      "components": []
+    },
+    {
+      "id": "fb80800de8942b4b",
+      "name": "Grass",
+      "parent": "8e194c3bf884848b",
+      "components": [
+        {
+          "id": "f2780b21b09b15df",
+          "type": "Tilemap",
+          "properties": {
+            "tileset": {
+              "$asset": "73aace85f58009b7cffcb20db85ce324",
+              "path": "res://maps/forest.tileset"
+            },
+            "cells": {
+              "0,0": "1 0 1 2x0 1 2x0 2 1 0 3x1 2x2 5x1 2x0 1 2 1 2x2 2x1 0 3x1 2x0 4x1 0 4x1 0 1 0 5x1 2x0 2x1 0 1 2 1 2 0 2 0 2x1 0 2x1 0 1 0 2x1 0 1 2 1 0 3x1 0 1 0 2 2x1 0 2x1 0 5x1 3x0 2x1 2 2x1 2 0 1 0 2x1 0 4x1 2 0 2x1 0 4x1 0 2 0 1 0 1 3x0 2 5x1 2 1 2x0 1 2x2 2x0 3x1 0 1 2x2 3x1 2x0 2 0 3x1 0 2x1 0 2 1 2x0 3x1 0 3x2 3x1 2 1 2 0 3x1 0 2 0 2x1 3x0 1 2x2 2x1 2 2x0 4x1 2x0 3x1 0 3x1 0 2x1 2x0 2x1 2x0 2x1 2 1 0 1 2x0 2x1 0 3x1 0 6x1 0 5x1 0 2 1 0 1 0 2x1 3x0 1 0 2x1 0 1 2x0 1 2x0 2x1 2 2x1 2x0 2 1 0 4x1 0 2x1 0 2 2x1 2x0 2 3x1 2x0 2x1 0 6x1 0 8x1 0 1 3x0 2 1 0 2 5x1 3x2 4x1 0 2 1 2x0 2 3x1 0 2x1 0 1 0 1 2x0 1 0 2 6x1 0 2 3x1 3x0 5x1 2x0 1 0 2 2x0 2x1 3x0 3x1 3x0 2 8x1 2x0 1 2x0 6x1 0 2 1 0 2x1 2x0 1 3x0 1 2x2 2x1 0 3x1 2 2x1 2 1 0 1 2 2x0 4x1 2x0 1 2 0 2x1 2 7x1 2x0 1 2x0 1 4x0 3x1 2 2x0 1 2 1 2x0 2x1 2x2 3x1 2 1 3x0 2x1 5x0 2 3x0 3x1 2 5x0 6x1 0 5x1 2 0 1 0 2x1 2 0 1 2 1 2 0 1 2x0 2 3x1 0 6x1 2 1 2x0 1 0 1 3x0 1 0 1 2 2x0 1 0 1 0 1 2x0 1 2x0 1 3x0 1 0 2x1 0 1 0 1 0 1 2 0 2x1 2 1 0 2 0 3x1 2 2x1 2 3x1 3x0 1 0 2 1 3x0 1 0 1 0 2 1 2 3x1 3x0 1 0 1 0 3x1 2 8x1 0 2x1 0 2 2x1 2x0 2x1 2 0 2 7x1 0 5x1 2x0 2 0 1 2 0 2x1 0 1 0 1 2 2x1 2 1 0 2x1 2 1 0 2 1 0 3x1 2x0 5x1 3x0 2 3x1 2x0 4x1 2 3x1 2 4x1 2 0 1 2x0 1 0 1 0 2x1 3x0 2x1 2 1 0 1 0 2x1 0 2x1 0 1 2 4x1 0 3x1 0 1 0 2x1 2 0 3x1 2 1 2 1 0 1 0 1 2 2x0 2 2x0 2x1 2x0 3x1 2x2 0 1 0 2x1 0 8x1 4x0 2x2 0 2 3x1 0 2 2x1 0 1 0 1 0 3x1 5x0 3x1 2x0 1 2x2 4x0 4x1 2x0 1 0 1 4x0 2x1 2 0 2x1 2 3x1 0 2 1 6x0 4x1 2x0 2x1 0 1 0 4x1 0 1 2 2x0 2x1 0 2 3x0 2 2x1 0 3x1 2 1 0 2x1 2 0 1 0 2 2x0 1 2 1 3x0 1 0 2 0 1 0 1 0 3x1 2x0 3x1 0 2 3x1 2 0 1 2 2x1 0 2 1 2 1 0 1 0 1 2 1 0 2x2 1 0 1 2x0 2 0 6x1 0 1 3x0 1 2 1 2x0 1",
+              "0,1": "2x0 4x1 0 7x1 2x0 2x1 4x0 1 2 2x1 0 1 0 2x1 2x0 3x1 0 1 2 0 2 0 2x2 2x0 2x1 0 1 3x0 2 1 3x0 3x1 2 0 1 2 3x1 0 1 2x0 8x1 0 4x1 2x0 2 1 2x0 2 0 2x1 2x0 1 0 3x1 2 1 0 1 0 1 3x0 5x1 0 2 3x0 2 1 2 0 2x1 0 3x1 0 1 2 3x0 1 2 0 1 2x2 3x1 0 2x1 0 2x2 1 0 2 0 1 0 1 4x0 1 0 1 2 3x1 0 1 2x0 1 2 0 1 0 3x1 3x0 2x1 0 3x1 0 1 2 5x0 1 0 2 3x0 2 0 1 0 2x1 2 2x0 1 2 1 0 2 1 2x0 2x2 1 3x0 1 3x2 3x1 3x0 1 0 2 2x1 0 2 2x1 2x0 4x1 0 1 0 768x-1",
+              "1,0": "2x1 0 1 3x0 2x1 0 1 0 1 0 3x1 3x0 1 2x0 3x1 0 9x1 0 5x1 3x2 0 3x1 0 2 0 2x1 2 1 0 2x1 4x0 1 2x0 1 2x0 2x1 2x0 2x1 0 2 2x1 0 2x1 0 3x1 3x0 5x1 0 1 4x0 2x1 0 1 2x0 1 0 3x1 0 2x1 6x0 1 3x0 5x1 2x2 1 0 1 2x0 2 2x0 1 3x0 2 1 2x0 1 2x0 3x1 0 2 2x1 0 1 0 1 0 3x1 0 1 2x0 2 2x0 1 0 1 0 2 3x0 2 3x1 0 2x1 0 1 2 1 0 2 1 0 1 2x0 1 2 1 2x2 3x1 0 5x1 0 2x1 2x0 3x1 0 9x1 2x0 2x1 0 1 0 3x1 0 1 0 2x1 2 1 0 1 2x2 0 1 2x0 1 0 2x1 2x0 2 0 1 0 2x1 2 4x0 1 0 2x1 2x2 0 2x1 2x2 1 0 1 3x0 1 2x0 5x1 0 3x1 6x0 3x1 2 1 2 4x0 2x1 0 1 0 2 1 0 3x1 4x0 2x1 3x2 6x1 0 2 4x0 2 3x1 2x0 2x1 2x0 1 0 2x1 2 0 1 0 2 0 1 0 1 0 1 2x0 3x1 2x0 2 0 1 2x2 0 1 4x0 2x1 3x0 3x1 2x0 1 2 7x1 0 1 0 2x1 2 0 6x1 2 1 2x0 2x1 0 1 2x0 2x1 2x0 2x1 2 5x0 2 1 0 2x1 0 1 2 1 0 5x1 2 1 2x0 2x1 2 2x0 2 0 2 3x0 2x1 3x0 1 2x0 2x1 2x0 1 0 2x1 3x2 0 4x1 2 6x1 0 3x1 0 2x1 2 3x1 0 1 2x0 6x1 2x0 1 2x0 1 0 2 1 0 1 0 1 2 4x1 0 2x1 0 1 2 4x1 0 2x1 2 1 0 3x1 2x0 2x2 1 0 2 2x1 0 1 3x0 2 1 0 2x1 0 1 0 2 2x0 5x1 0 2 0 2x1 2 1 6x0 2 0 3x1 2 0 1 3x0 2x1 0 5x1 2 2x1 0 2x1 0 1 2 1 0 1 0 1 2 1 0 1 2 2x0 1 0 1 0 3x1 0 1 0 2 0 3x1 2 1 0 1 2x0 1 2 1 2x0 2 0 6x1 2 2x0 2x1 0 1 0 1 3x0 1 2 2x1 0 2 0 5x1 2 4x1 0 1 2 2x1 3x0 3x1 2 0 1 2x2 3x1 3x0 2x1 2 2x1 0 2x1 3x0 3x1 0 1 0 1 2x2 2x1 2x0 3x1 0 2 1 2 0 1 0 1 0 1 0 2 1 2x0 2 0 1 0 3x1 0 2x1 2x0 1 0 1 3x0 2x1 0 1 4x0 4x1 2 1 4x0 1 0 1 0 1 2x0 1 0 2x2 2x0 1 0 2 1 2x0 1 0 1 0 1 0 1 0 2x1 2 0 2 1 2 3x0 2x1 0 1 0 4x1 0 2 0 5x1 0 2 0 2 1 0 1 0 1 0 2x1 4x0 1 2 0 1 2x0 1 0 4x1 0 3x1 2 4x1 0 4x1 0 2x1 2 1 2 2x0 2x1 0 1 2x0 2x1 0 3x1 0 1 2x0 1 2 0 2 2x1 0 1 2 2x1 0 1 2x0 2 4x1 0 1 0 4x1 3x0 1 0 2 2x1 2 0 2x1 2x0 4x1 0 1 0 3x1 2 2x1 2 1 4x0 1 0 3x1 2x2 3x1 2 1 2x0 1 0 1 0 1 0 1 2x0 2x1 0 1 0 2x1 2 2x1",
+              "1,1": "3x1 0 1 0 1 4x0 1 0 2 1 4x0 2x1 6x0 2 0 2x1 2 2x1 2 2x0 1 2 2x0 1 2x0 1 2x2 0 1 2x0 1 0 1 2x0 4x1 3x0 1 2 0 4x1 2 9x1 0 2x1 2 0 6x1 2 0 2x1 0 1 2x0 1 2x0 1 2x2 0 2x1 0 5x1 0 1 2 0 2x1 3x0 1 0 1 2 2x0 2 0 2 5x1 0 1 2 2x0 2x1 2x0 1 2 2x0 1 4x0 2 1 2x0 1 2x0 2x1 2x0 2 6x1 0 3x1 2x0 4x1 0 4x1 0 2 5x1 0 2 0 2 2x0 2 2x0 3x1 0 3x1 0 2x1 0 4x1 2 1 0 1 0 2x1 2 2x0 5x1 0 2x2 2x1 0 2x1 0 2x1 2x2 1 0 2 0 2x1 3x0 768x-1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "fb768e0de88bee90",
+      "name": "Path",
+      "parent": "8e194c3bf884848b",
+      "components": [
+        {
+          "id": "4816011fe19c270a",
+          "type": "Tilemap",
+          "properties": {
+            "tileset": {
+              "$asset": "73aace85f58009b7cffcb20db85ce324",
+              "path": "res://maps/forest.tileset"
+            },
+            "order": 1,
+            "cells": {
+              "0,0": "181x-1 5fr180 2x4fr180 5r180 27x-1 3 6fr180 2x4 5f 28x-1 3 27x-1 3 30x-1 5fr180 4r270 29x-1 5fr180 6fr180 5f 28x-1 5fr180 6fr180 5f 29x-1 4fr90 4r270 30x-1 4fr90 4r270 30x-1 4fr90 4r270 30x-1 4fr90 4r270 29x-1 5fr180 6fr180 5f 29x-1 4fr90 4r270 30x-1 4fr90 4r270 30x-1 4fr90 4r270 17x-1 5fr180 12x4fr180 6fr180 6r180 8x4fr180 5r180 4x-1 5fr180 3x4fr180 5 9x4 6 3 6f 10x4 5f 4x-1 5 3x4 10x-1 4fr90 6f 5f 29x-1 4fr90 4r270 30x-1 4fr90 4r270 29x-1 5fr180 6fr180 5f 29x-1 4fr90 4r270 30x-1 4fr90 4r270 30x-1 5 6r180 5r180 30x-1 4fr90 4r270 30x-1 4fr90 4r270 30x-1 5 6r180 5r180 19x-1",
+              "0,1": "11x-1 4fr90 4r270 30x-1 5 5f 979x-1",
+              "1,0": "139x-1 5fr180 7x4fr180 5r180 13x-1 5fr180 9x4fr180 6fr180 6f 6x4 6r180 4fr180 5r180 11x-1 5 3x4 6 3 6f 4x4 5f 6x-1 5 4 6r180 4fr180 5r180 13x-1 5 6 4r270 13x-1 5 4 6r180 4fr180 5r180 12x-1 4fr90 4r270 15x-1 5 4 5f 12x-1 5 4r270 31x-1 4fr90 5r180 30x-1 4fr90 4r270 30x-1 5 5f 159x-1 3 31x-1 5 4fr180 5r180 30x-1 4fr90 4r270 21x-1 5x4fr180 5r180 3x-1 4fr90 4r270 11x-1 5fr180 2x4fr180 5r180 6x-1 5x4 6r180 3x4fr180 6fr180 4r270 7x-1 5fr180 3x4fr180 6fr180 6f 4 5f 11x-1 5 2x4 6 3 6r180 5r180 2x-1 5fr180 3x4fr180 6fr180 6f 3x4 5f 16x-1 5 2x4 6r180 2x4fr180 6fr180 6f 3x4 5f 23x-1 4fr90 3 6f 4 5f 27x-1 4fr90 6f 5f 29x-1 4fr90 4r270 30x-1 4fr90 4r270 29x-1 5fr180 6fr180 5f 29x-1 4fr90 4r270 30x-1 4fr90 4r270 29x-1 5fr180 6fr180 5f 20x-1",
+              "1,1": "9x-1 4fr90 4r270 30x-1 5 5f 981x-1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "fb79f40de88ed1b9",
+      "name": "Mud",
+      "parent": "8e194c3bf884848b",
+      "components": [
+        {
+          "id": "7ad98d7160718bb1",
+          "type": "Tilemap",
+          "properties": {
+            "tileset": {
+              "$asset": "73aace85f58009b7cffcb20db85ce324",
+              "path": "res://maps/forest.tileset"
+            },
+            "order": 2,
+            "cells": {
+              "0,0": "153x-1 14fr180 6x13fr180 25x-1 13fr90 6x7 25x-1 13fr90 6x7 19x-1 14fr180 14r180 4x-1 14 6x13 18x-1 14fr180 15fr180 15r180 14r180 28x-1 14 15 15f 14f 29x-1 14 14f 683x-1",
+              "1,0": "128x-1 14r180 31x-1 13r270 31x-1 13r270 31x-1 14f 168x-1 14fr180 14r180 29x-1 14fr180 15fr180 15r180 14r180 28x-1 13fr90 2x7 13r270 28x-1 13fr90 2x7 13r270 28x-1 14 15 15f 14f 29x-1 14 14f 469x-1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "fb8af20de89d4186",
+      "name": "Water",
+      "parent": "8e194c3bf884848b",
+      "components": [
+        {
+          "id": "bf3d4d05cfc787ac",
+          "type": "Tilemap",
+          "properties": {
+            "tileset": {
+              "$asset": "73aace85f58009b7cffcb20db85ce324",
+              "path": "res://maps/forest.tileset"
+            },
+            "order": 3,
+            "cells": {
+              "0,0": "26x-1 10fr180 9fr180 10r180 29x-1 9fr90 8 11r180 10r180 28x-1 10 11 8 9r270 29x-1 10 2x9 8 156x-1 10fr180 2x9fr180 10r180 28x-1 9fr90 8 11f 10f 27x-1 10fr180 11fr180 8 9r270 28x-1 9fr90 2x8 9r270 28x-1 9fr90 8 11f 10f 27x-1 10fr180 11fr180 8 9r270 28x-1 9fr90 2x8 9r270 28x-1 9fr90 8 11f 10f 27x-1 10fr180 11fr180 8 9r270 28x-1 9fr90 2x8 9r270 28x-1 9fr90 2x8 9r270 28x-1 9fr90 2x8 9r270 92x-1 10 11 8 9r270 29x-1 9fr90 8 11r180 10r180 28x-1 9fr90 2x8 9r270 28x-1 10 11 8 9r270 29x-1 9fr90 8 11r180 10r180 28x-1 10 11 8 9r270 29x-1 9fr90 8 11r180 10r180 28x-1 9fr90 2x8 9r270 28x-1 9fr90 2x8 9r270 28x-1 9fr90 2x8 9r270 -1",
+              "0,1": "27x-1 9fr90 2x8 9r270 28x-1 9fr90 2x8 9r270 28x-1 9fr90 8 11f 10f 27x-1 10fr180 11fr180 8 9r270 28x-1 9fr90 2x8 9r270 28x-1 9fr90 8 11f 10f 27x-1 10fr180 11fr180 8 9r270 28x-1 10 2x9 10f 771x-1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "fb8e180de89fb7ef",
+      "name": "Bridge",
+      "parent": "8e194c3bf884848b",
+      "components": [
+        {
+          "id": "487b6f9cc591be8b",
+          "type": "Tilemap",
+          "properties": {
+            "tileset": {
+              "$asset": "73aace85f58009b7cffcb20db85ce324",
+              "path": "res://maps/forest.tileset"
+            },
+            "order": 4,
+            "cells": {
+              "0,0": "664x-1 4x12 28x-1 4x12 324x-1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "fb84260de8977b34",
+      "name": "Solid",
+      "parent": "8e194c3bf884848b",
+      "components": [
+        {
+          "id": "04e2afff1fc22596",
+          "type": "Tilemap",
+          "properties": {
+            "tileset": {
+              "$asset": "73aace85f58009b7cffcb20db85ce324",
+              "path": "res://maps/forest.tileset"
+            },
+            "order": 5,
+            "opacity": 0,
+            "cells": {
+              "0,0": "34x16 2x-1 22x16 6x-1 2x16 2x-1 22x16 6x-1 2x16 2x-1 6x16 2x-1 4x16 16x-1 10x16 2x-1 4x16 16x-1 10x16 2x-1 4x16 16x-1 16x16 16x-1 14x16 18x-1 14x16 10x-1 2x16 6x-1 12x16 12x-1 2x16 6x-1 12x16 12x-1 2x16 4x-1 14x16 20x-1 12x16 6x-1 4x16 10x-1 12x16 6x-1 4x16 10x-1 12x16 6x-1 6x16 6x-1 14x16 6x-1 6x16 6x-1 14x16 6x-1 6x16 6x-1 4x16 30x-1 2x16 30x-1 16 31x-1 16 31x-1 16 31x-1 2x16 30x-1 2x16 30x-1 8x16 6x-1 10x16 6x-1 10x16 8x-1 8x16 6x-1 10x16 4x-1 2x16 2x-1 10x16 4x-1 10x16 8x-1 4x16 2x-1 4x16 6x-1 8x16 6x-1 6x16 2x-1 4x16 6x-1 8x16 8x-1 4x16 2x-1 4x16 6x-1 8x16 8x-1 10x16 6x-1 2x16 2x-1 2x16 10x-1 4x16 2x-1 4x16 6x-1",
+              "0,1": "2x16 2x-1 2x16 10x-1 4x16 2x-1 4x16 6x-1 2x16 2x-1 2x16 10x-1 4x16 2x-1 4x16 6x-1 6x16 10x-1 10x16 6x-1 6x16 10x-1 10x16 6x-1 6x16 2x-1 2x16 6x-1 10x16 4x-1 8x16 2x-1 2x16 6x-1 8x16 6x-1 26x16 6x-1 34x16 768x-1",
+              "1,0": "34x16 2x-1 6x16 10x-1 8x16 2x-1 4x16 2x-1 6x16 10x-1 8x16 2x-1 2x16 30x-1 2x16 28x-1 4x16 30x-1 2x16 30x-1 2x16 30x-1 4x16 8x-1 10x16 10x-1 4x16 8x-1 6x16 2x-1 2x16 10x-1 6x16 6x-1 6x16 2x-1 4x16 6x-1 4x16 2x-1 2x16 8x-1 4x16 2x-1 4x16 6x-1 4x16 2x-1 4x16 6x-1 12x16 2x-1 6x16 2x-1 4x16 6x-1 6x16 2x-1 2x16 4x-1 12x16 6x-1 6x16 2x-1 2x16 2x-1 14x16 6x-1 6x16 2x-1 2x16 6x-1 10x16 6x-1 6x16 2x-1 2x16 6x-1 4x16 12x-1 6x16 12x-1 2x16 12x-1 8x16 10x-1 2x16 30x-1 2x16 30x-1 2x16 30x-1 2x16 30x-1 2x16 30x-1 10x16 12x-1 2x16 8x-1 4x16 2x-1 4x16 12x-1 2x16 8x-1 4x16 2x-1 6x16 6x-1 2x16 2x-1 14x16 2x-1 2x16 10x-1 2x16 2x-1 18x16 10x-1 22x16 10x-1 10x16 2x-1 10x16 8x-1 12x16 2x-1 10x16 8x-1 4x16 2x-1 2x16 2x-1 2x16 2x-1 4x16",
+              "1,1": "6x16 8x-1 4x16 2x-1 2x16 2x-1 10x16 2x-1 2x16 8x-1 4x16 2x-1 2x16 8x-1 4x16 2x-1 2x16 8x-1 4x16 2x-1 2x16 8x-1 4x16 2x-1 2x16 8x-1 4x16 2x-1 2x16 8x-1 4x16 2x-1 4x16 6x-1 20x16 2x-1 4x16 6x-1 82x16 768x-1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "fb878c0de89a5e5d",
+      "name": "Places",
+      "parent": "8e194c3bf884848b",
+      "components": []
+    },
+    {
+      "id": "165e668bd83dc114",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [1, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "fce3598bc9f3e9e9",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [4, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "eb23638bbfc71ab3",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [8, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "f3f2408bc4cedc21",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [12, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "da992f8bb6a1e490",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [16, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c898e78bac3ea60f",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [19, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c8a2d98bac46e2ca",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [21, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d1b9148bb18b4695",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [23, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "861bd1a098bcbb8d",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [32, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "9f9a44a0a70975e1",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [36, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "967a17a0a1bcd55b",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [40, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "6b4caca08951bb9e",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [43, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "63e60ba0857c092a",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [45, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "7cfe8aa0937224b0",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [48, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "744777a08e7e9961",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [51, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "3ff2d3a070c0ac0c",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [54, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c397e88837a6f4c5",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [57, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c38d7688379dde8a",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [60, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d572ce8841ea7083",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [63, 38.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "aa04918829480dfb",
+      "name": "Stream",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [27.778223, 37]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "8a81dec6cdd8dc3716bb603103e27c4f",
+          "path": "res://prefabs/stream.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "1661cc8bd840a43d",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [1, 36.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "fcdfb38bc9f09a00",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [3, 36.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "05ebfc8bcf2cc110",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [5, 36.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "f3dab68bc4bb12c2",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [9, 36.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "e221cc8bba94769e",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [18, 36.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c891db8bac3872fd",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [22, 36.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "8f2474a09df592b4",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [25, 36.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "86182ba098b96ba4",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [32, 36.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "96986da0a1d6650c",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [38, 36.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "7d01f0a0937507d9",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [48, 36.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "744451a08e7c22f8",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [51, 36.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "48ea78a075eb1366",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [54, 36.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c394828837a4119c",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [57, 36.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c38a1088379afb61",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [60, 36.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d56f688841e78d5a",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [63, 36.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "de6dd9884717bb06",
+      "name": "Sheep",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [12.5, 34.5]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "82db21c7cb309b99235a05e6c80fbacc",
+          "path": "res://prefabs/sheep.prefab"
+        },
+        "overrides": [
+          {
+            "target": [],
+            "component": "0000000000000005",
+            "property": "properties.number",
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "de5cdb8847094b39",
+      "name": "Sheep",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [42.5, 34.5]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "82db21c7cb309b99235a05e6c80fbacc",
+          "path": "res://prefabs/sheep.prefab"
+        },
+        "overrides": [
+          {
+            "target": [],
+            "component": "0000000000000005",
+            "property": "properties.number",
+            "value": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "1672ca8bd84f140a",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [2, 34.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "05ef628bcf2fa439",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [5, 34.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "e224f28bba96ed07",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [17, 34.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c895418bac3b5626",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [20, 34.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d193f28bb16bf092",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [24, 34.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "9fa81ca0a7156f45",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [33, 34.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "96a29fa0a1df0e87",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [37, 34.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "63c775a085620cb9",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [47, 34.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "745875a08e8d092e",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [49, 34.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "48ee1ea075ee634f",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [53, 34.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d55e6a8841d91d8d",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [63, 34.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "1676308bd851f733",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [1, 32.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "05f2888bcf321aa2",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [5, 32.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "e20d688bba8323a8",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [18, 32.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d197188bb16e66fb",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [24, 32.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "8636c1a098d36815",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [34, 32.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "969f79a0a1dc981e",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [37, 32.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "63c40fa0855f2990",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [47, 32.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "7d19faa09389aab8",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [49, 32.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "48f184a075f14678",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [53, 32.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "3fdb09a070ac75ed",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [58, 32.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "cc9d25883cdce8c3",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [61, 32.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d55ac48841d5cda4",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [63, 32.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "aa016b8829459792",
+      "name": "Fireflies",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [12, 31]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "b14a39d718dd3706d3dd1c018ca2919e",
+          "path": "res://prefabs/fireflies.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "a9fe05882942b469",
+      "name": "Fireflies",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [42, 31]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "b14a39d718dd3706d3dd1c018ca2919e",
+          "path": "res://prefabs/fireflies.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "166c3e8bd849ba78",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [2, 30.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "05f5ee8bcf34fdcb",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [6, 30.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "e210ce8bba8606d1",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [18, 30.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c88e758bac358fd4",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [22, 30.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "8f27daa09df875dd",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [25, 30.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "86339ba098d0f1ac",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [34, 30.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "968e7ba0a1ce2851",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [37, 30.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "63f709a0858a78f7",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [48, 30.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "744e43a08e845fb3",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [51, 30.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "48f4aaa075f3bce1",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [53, 30.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "3fe57ba070b58c28",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [55, 30.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "3fd7e3a070a9ff84",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [57, 30.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "cca08b883cdfcbec",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [62, 30.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "a0f8c888240cc06b",
+      "name": "Owl",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [38, 29]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "e4fbe50cae607c0d8c271fd7db43c033",
+          "path": "res://prefabs/owl.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "a10cec88241da6a1",
+      "name": "Stream",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [28.816929, 29]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "8a81dec6cdd8dc3716bb603103e27c4f",
+          "path": "res://prefabs/stream.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "166f648bd84c30e1",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [1, 28.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "fcf7bd8bca053cdf",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [4, 28.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "eb1ffd8bbfc4378a",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [7, 28.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "dacc298bb6cd33f7",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [15, 28.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "e213f48bba887d3a",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [17, 28.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c884438bac2ce659",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [19, 28.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d18ce68bb165bd80",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [24, 28.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "8614c5a098b6887b",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [34, 28.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "968b15a0a1cb4528",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [37, 28.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "7d1d20a0938c2121",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [49, 28.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "744adda08e817c8a",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [51, 28.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "48f810a075f6a00a",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [54, 28.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "3fef6da070bdc8e3",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [58, 28.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "cca3b1883ce24255",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [61, 28.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d565368841dee3df",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [63, 28.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "1680628bd85aa0ae",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [2, 26.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "05f9948bcf384db4",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [6, 26.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "dab7c58bb6bbe101",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [13, 26.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "e2175a8bba8b6063",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [17, 26.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c880dd8bac2a0330",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [20, 26.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d1908c8bb1690d69",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [24, 26.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "8f4670a09e12724e",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [32, 26.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "969507a0a1d381e3",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [38, 26.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "6b3baea089434bd1",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [41, 26.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "7d12eea0938377a6",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [49, 26.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "48fb76a075f98333",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [53, 26.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "3ffd05a070c95587",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [56, 26.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c386ea88379884f8",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [60, 26.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d561d08841dc00b6",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [63, 26.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "a0f1bc8824068d59",
+      "name": "Owl",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [8, 26]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "e4fbe50cae607c0d8c271fd7db43c033",
+          "path": "res://prefabs/owl.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "de856388472b8465",
+      "name": "Wolf",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [47.5, 24.5]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "633148b89a7d4de1e8328011121b0bc1",
+          "path": "res://prefabs/wolf.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "1683c88bd85d83d7",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [1, 24.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "fcf4578bca0259b6",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [4, 24.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "eb2a6f8bbfcd4dc5",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [7, 24.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "dac8c38bb6ca50ce",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [16, 24.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c88b4f8bac33196b",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [20, 24.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d1a18a8bb1777d36",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [23, 24.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "8f49d6a09e155577",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [31, 24.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "86119fa098b41212",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [34, 24.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "9691a1a0a1d09eba",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [37, 24.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "967671a0a1b98572",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [39, 24.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "48ff1ca075fcd31c",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [53, 24.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d550d28841cd90e9",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [63, 24.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "de670d884711f4b4",
+      "name": "To the farm",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [1.6, 21]
+      },
+      "components": [
+        {
+          "id": "2e8e715b3715b2da",
+          "type": "MapObject",
+          "properties": {
+            "kind": "exit",
+            "size": [1.2, 4],
+            "properties": [
+              {
+                "name": "scene",
+                "text": "res://scenes/farm.scene"
+              },
+              {
+                "name": "entry",
+                "text": "From the forest"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "1679d68bd855471c",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [1, 22.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d54d2c8841ca4100",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [63, 22.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "de70ff88471a316f",
+      "name": "Bridge area",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [26, 21]
+      },
+      "components": [
+        {
+          "id": "3d48b7e2935910b5",
+          "type": "MapObject",
+          "properties": {
+            "kind": "bridge",
+            "size": [4, 2]
+          }
+        }
+      ]
+    },
+    {
+      "id": "a9fa5f88293f6480",
+      "name": "Fireflies",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [55, 22]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "b14a39d718dd3706d3dd1c018ca2919e",
+          "path": "res://prefabs/fireflies.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "de59758847066810",
+      "name": "Sheep",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [58.5, 21.5]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "82db21c7cb309b99235a05e6c80fbacc",
+          "path": "res://prefabs/sheep.prefab"
+        },
+        "overrides": [
+          {
+            "target": [],
+            "component": "0000000000000005",
+            "property": "properties.number",
+            "value": 4
+          }
+        ]
+      }
+    },
+    {
+      "id": "de6a73884714d7dd",
+      "name": "From the farm",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [3, 21]
+      },
+      "components": [
+        {
+          "id": "7250fe1bd9e0fe23",
+          "type": "MapObject",
+          "properties": {
+            "kind": "entry"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a109c688241b3038",
+      "name": "Stream",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [26.125706, 21]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "8a81dec6cdd8dc3716bb603103e27c4f",
+          "path": "res://prefabs/stream.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d5575e8841d2ea7b",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [63, 20.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "167d3c8bd8582a45",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [1, 18.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "63e2a5a085792601",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [46, 18.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "7d1694a09386c78f",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [49, 18.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "74554fa08e8a92c5",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [51, 18.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d554388841d07412",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [63, 18.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "a0ee56882403aa30",
+      "name": "Wolf",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [41.5, 17.5]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "633148b89a7d4de1e8328011121b0bc1",
+          "path": "res://prefabs/wolf.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d72e932d0c2db04f",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [2, 16.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "05fcfa8bcf3b30dd",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [6, 16.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "f3de1c8bc4bdf5eb",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [10, 16.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c887e98bac303642",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [20, 16.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d1a4f08bb17a605f",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [23, 16.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "8f16dca09dea0610",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [32, 16.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "9fab42a0a717e5ae",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [35, 16.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "9f8946a0a6fb0614",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [37, 16.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "63deffa08575d618",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [46, 16.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "7d0c22a0937db154",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [49, 16.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "490282a075ffb645",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [53, 16.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "cca717883ce5257e",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [62, 16.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "a0fbee88240f36d4",
+      "name": "Owl",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [52, 15]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "e4fbe50cae607c0d8c271fd7db43c033",
+          "path": "res://prefabs/owl.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d72aed2d0c2a6066",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [2, 14.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "0600608bcf3e1406",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [6, 14.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "f3d3aa8bc4b4dfb0",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [10, 14.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "e1f8c48bba7163f2",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [20, 14.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d19a7e8bb1714a24",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [23, 14.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "8f1a42a09dece939",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [31, 14.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "860e39a098b12ee9",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [34, 14.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "9f8caca0a6fde93d",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [37, 14.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "6b23a4a0892ea8f2",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [46, 14.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "7d0f88a09380947d",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [49, 14.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "4905a8a076022cae",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [53, 14.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "3fec07a070bae5ba",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [58, 14.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "ccaabd883ce87567",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [61, 14.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "cc8c27883cce78f6",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [63, 14.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "a0f562882409dd42",
+      "name": "Owl",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [22, 14]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "e4fbe50cae607c0d8c271fd7db43c033",
+          "path": "res://prefabs/owl.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "a106608824184d0f",
+      "name": "Stream",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [27.326887, 13]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "8a81dec6cdd8dc3716bb603103e27c4f",
+          "path": "res://prefabs/stream.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d7351f2d0c3309e1",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [2, 12.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "0603868bcf408a6f",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [5, 12.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "eb27098bbfca6a9c",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [7, 12.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "f3d7108bc4b7c2d9",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [10, 12.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "e1fc6a8bba74b3db",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [20, 12.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "9faea8a0a71ac8d7",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [35, 12.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "9f9daaa0a70c590a",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [37, 12.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "6b274aa08931f8db",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [45, 12.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "63f3a3a0858795ce",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [47, 12.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "7d0596a0937857c2",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [50, 12.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "49090ea076050fd7",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [53, 12.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "3ff9dfa070c6df1e",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [55, 12.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c39e748837ac4e57",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [60, 12.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "cc8f8d883cd15c1f",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [63, 12.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d731f92d0c309378",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [2, 10.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "fd0be18bca162315",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [5, 10.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "eb30fb8bbfd2a757",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [7, 10.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "eb160b8bbfbbfacf",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [9, 10.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "f3e80e8bc4c632a6",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [11, 10.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "8f2b40a09dfb5906",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [25, 10.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "8f1d68a09def5fa2",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [32, 10.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "9fa4b6a0a7128c1c",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [35, 10.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "6b4fd2a089543207",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [43, 10.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "6b45a0a0894b888c",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [45, 10.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "63effda0858445e5",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [47, 10.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "7451e9a08e87af9c",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [52, 10.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c37c7888378f6ebd",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [62, 10.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "aa1269882954075f",
+      "name": "Fireflies",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [56, 10]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "b14a39d718dd3706d3dd1c018ca2919e",
+          "path": "res://prefabs/fireflies.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "aa0f038829512436",
+      "name": "Fireflies",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [20, 10]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "b14a39d718dd3706d3dd1c018ca2919e",
+          "path": "res://prefabs/fireflies.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "a0ff5488241219fd",
+      "name": "Owl",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [47, 9]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "e4fbe50cae607c0d8c271fd7db43c033",
+          "path": "res://prefabs/owl.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "de636788470ea4cb",
+      "name": "Sheep",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [58.5, 8.5]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "82db21c7cb309b99235a05e6c80fbacc",
+          "path": "res://prefabs/sheep.prefab"
+        },
+        "overrides": [
+          {
+            "target": [],
+            "component": "0000000000000005",
+            "property": "properties.number",
+            "value": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": "d73beb2d0c38d033",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [1, 8.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "fcf0f18bc9ff768d",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [4, 8.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "eb2d958bbfcfc42e",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [8, 8.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "f3ebb48bc4c9828f",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [12, 8.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "8f2e66a09dfdcf6f",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [25, 8.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "860a93a098addf00",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [33, 8.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "6b3848a0894068a8",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [44, 8.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "63ec97a0858162bc",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [48, 8.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "745bdba08e8fec57",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [51, 8.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "cc92b3883cd3d288",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [63, 8.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "de600188470bc1a2",
+      "name": "Wolf",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [36.5, 7.5]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "633148b89a7d4de1e8328011121b0bc1",
+          "path": "res://prefabs/wolf.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d738852d0c35ed0a",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [2, 6.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "fd08bb8bca13acac",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [6, 6.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "eb12658bbfb8aae6",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [9, 6.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "f3e1428bc4c06c54",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [12, 6.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "dac51d8bb6c700e5",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [15, 6.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "cc9619883cd6b5b1",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [63, 6.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "de81fd884728a13c",
+      "name": "Wolf",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [50.5, 5.5]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "633148b89a7d4de1e8328011121b0bc1",
+          "path": "res://prefabs/wolf.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d742f72d0c3f0345",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [2, 4.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "fce9e58bc9f9437b",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [5, 4.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "061b908bcf552d4e",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [7, 4.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "eb1c978bbfc15461",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [9, 4.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "dab41f8bb6b89118",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [13, 4.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "dac1b78bb6c41dbc",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [15, 4.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c3791288378c8b94",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [62, 4.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "a102ba882414fd26",
+      "name": "Stream",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [28.590622, 3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "8a81dec6cdd8dc3716bb603103e27c4f",
+          "path": "res://prefabs/stream.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d73f912d0c3c201c",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [1, 2.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "fce6bf8bc9f6cd12",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [6, 2.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "eb19718bbfbeddf8",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [10, 2.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "f3ef1a8bc4cc65b8",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [13, 2.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "dabe918bb6c1a753",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [16, 2.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "e21ac08bba8e438c",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [20, 2.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d19e248bb1749a0d",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [23, 2.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d1b5ee8bb188d02c",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [25, 2.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "86229da098c281df",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [33, 2.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "9fa110a0a70f3c33",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [38, 2.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "6b3ed4a08945c23a",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [41, 2.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "7440eba08e793fcf",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [53, 2.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "3ff679a070c3fbf5",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [56, 2.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c39b0e8837a96b2e",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [59, 2.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "cc99bf883cda059a",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [63, 2.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "d749832d0c445cd7",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [1, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "fced4b8bc9fc26a4",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [4, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "061ef68bcf581077",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [8, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "f3e4a88bc4c34f7d",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [12, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "dabb2b8bb6bec42a",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [15, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "da9c958bb6a4c7b9",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [17, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "e21e668bba919375",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [20, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c8a63f8bac49c5f3",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [24, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "8f20cea09df242cb",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [31, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "861f37a098bf9eb6",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [34, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "9f971ea0a706ff78",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [37, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "969c13a0a1d9b4f5",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [39, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "6b423aa08948a563",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [42, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "6b4946a0894ed875",
+      "name": "Tree",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [45, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "856f223ce85d1a3375d1bf02919b0bec",
+          "path": "res://prefabs/tree.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "63e971a0857eec53",
+      "name": "Pine",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [47, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "49f2eb14f2ef79c88a8234e07df13a90",
+          "path": "res://prefabs/pine.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "7d08fca0937b3aeb",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [50, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "743d45a08e75efe6",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [54, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "3fe8e1a070b86f51",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [58, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": "c390dc8837a0c1b3",
+      "name": "Grove",
+      "parent": "fb878c0de89a5e5d",
+      "transform": {
+        "position": [62, 0.3]
+      },
+      "prefab": {
+        "asset": {
+          "$asset": "458c22d4d7535772e207058a96c22423",
+          "path": "res://prefabs/grove.prefab"
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

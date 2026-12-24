@@ -62,25 +62,32 @@ jobs:
         run: ./build/${{ matrix.preset }}/modules/terrier/mutt_gpu_smoke
       - run: ctest --preset ${{ matrix.preset }}
       # See docs/specs/bernard.md §7. The container has a graphics driver and nothing else that a game could need.
-      - name: Export the sample game and test it in an empty container
+      - name: Export the sample games and test them in an empty container
         if: runner.os == 'Linux' && matrix.preset == 'release'
         run: |
           build/release/modules/bernard/bernard --project samples/good_boy --out "$RUNNER_TEMP/good-boy"
           ldd "$RUNNER_TEMP/good-boy/good-boy"
           docker run --rm --volume "$RUNNER_TEMP/good-boy:/game" ubuntu:24.04 bash -c \
             'apt-get update -q && apt-get install -qy --no-install-recommends mesa-vulkan-drivers && /game/good-boy --check'
-          # An archive of its own, because downloads from GitHub lose the permission to run the program.
+          build/release/modules/bernard/bernard --project samples/night_watch --out "$RUNNER_TEMP/night-watch"
+          docker run --rm --volume "$RUNNER_TEMP/night-watch:/game" ubuntu:24.04 bash -c \
+            'apt-get update -q && apt-get install -qy --no-install-recommends mesa-vulkan-drivers && /game/night-watch --check'
+          # Archives of their own, because downloads from GitHub lose the permission to run the program.
           tar -C "$RUNNER_TEMP" -czf good-boy-linux.tar.gz good-boy
-      - name: Export the sample game and test it without build tools
+          tar -C "$RUNNER_TEMP" -czf night-watch-linux.tar.gz night-watch
+      - name: Export the sample games and test them without build tools
         if: runner.os == 'Windows' && matrix.preset == 'release'
         shell: pwsh
         run: |
           $env:PATH = "$env:SystemRoot\System32"
-          & build/release/modules/bernard/bernard.exe --project samples/good_boy --out good-boy-windows
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          # PowerShell does not wait for a program without a console window by itself.
-          $game = Start-Process -FilePath "good-boy-windows/Good Boy.exe" -ArgumentList "--check" -Wait -PassThru
-          exit $game.ExitCode
+          foreach ($sample in @(@("good_boy", "Good Boy"), @("night_watch", "Night Watch"))) {
+            $out = $sample[0].Replace("_", "-") + "-windows"
+            & build/release/modules/bernard/bernard.exe --project "samples/$($sample[0])" --out $out
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            # PowerShell does not wait for a program without a console window by itself.
+            $game = Start-Process -FilePath "$out/$($sample[1]).exe" -ArgumentList "--check" -Wait -PassThru
+            if ($game.ExitCode -ne 0) { exit $game.ExitCode }
+          }
       - name: Keep the exported game
         if: matrix.preset == 'release'
         uses: actions/upload-artifact@v7
@@ -89,6 +96,15 @@ jobs:
           path: |
             good-boy-linux.tar.gz
             good-boy-windows
+          include-hidden-files: true
+      - name: Keep the second exported game
+        if: matrix.preset == 'release'
+        uses: actions/upload-artifact@v7
+        with:
+          name: night-watch-${{ runner.os }}
+          path: |
+            night-watch-linux.tar.gz
+            night-watch-windows
           include-hidden-files: true
       - name: Build with the editor excluded
         if: runner.os == 'Linux' && matrix.preset == 'release'

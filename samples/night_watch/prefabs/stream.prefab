@@ -1,0 +1,30 @@
+{
+  "format": "mutt.prefab",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Stream",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "AudioSource",
+          "properties": {
+            "clip": {
+              "path": "res://sounds/stream.wav"
+            },
+            "positional": true,
+            "loop": true,
+            "volume": 0.6,
+            "minDistance": 2,
+            "playOnStart": true,
+            "maxDistance": 11
+          }
+        }
+      ]
+    }
+  ]
+}

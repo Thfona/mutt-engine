@@ -1,0 +1,278 @@
+{
+  "format": "mutt.prefab",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Pause menu",
+      "active": false,
+      "runWhilePaused": true,
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "UIRect"
+        },
+        {
+          "id": "0000000000000003",
+          "type": "Canvas",
+          "properties": {
+            "order": 10,
+            "modal": true,
+            "firstFocus": {
+              "$object": "000000000000000e"
+            }
+          }
+        },
+        {
+          "id": "0000000000000004",
+          "type": "UIImage",
+          "properties": {
+            "tint": "#00000090"
+          }
+        },
+        {
+          "id": "0000000000000005",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/pause.lua"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000006",
+      "name": "Panel",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000007",
+          "type": "UIRect",
+          "properties": {
+            "size": [400, 380]
+          }
+        },
+        {
+          "id": "0000000000000008",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#1B2340FF"
+          }
+        },
+        {
+          "id": "0000000000000009",
+          "type": "UIStack",
+          "properties": {
+            "spacing": 14,
+            "padding": [28, 24, 28, 24],
+            "fit": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000000a",
+      "name": "Title",
+      "parent": "0000000000000006",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000000b",
+          "type": "UIRect",
+          "properties": {
+            "size": [340, 48]
+          }
+        },
+        {
+          "id": "000000000000000c",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#FFF0D6FF",
+            "size": 40
+          }
+        },
+        {
+          "id": "000000000000000d",
+          "type": "LocalizedText",
+          "properties": {
+            "key": "pause"
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000000e",
+      "name": "Resume",
+      "parent": "0000000000000006",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000000f",
+          "type": "UIRect",
+          "properties": {
+            "size": [340, 52]
+          }
+        },
+        {
+          "id": "0000000000000010",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#C8D4F0FF"
+          }
+        },
+        {
+          "id": "0000000000000011",
+          "type": "UIButton",
+          "properties": {
+            "hoverTint": "#FACE4AFF",
+            "focusTint": "#FACE4AFF",
+            "pressedTint": "#CE8A22FF",
+            "disabledTint": "#00000040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000012",
+      "name": "Label",
+      "parent": "000000000000000e",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000013",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "0000000000000014",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#1B2340FF",
+            "size": 26
+          }
+        },
+        {
+          "id": "0000000000000015",
+          "type": "LocalizedText",
+          "properties": {
+            "key": "resume"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000016",
+      "name": "Choices",
+      "transform": {
+        "position": [0, 0]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/choices.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      },
+      "parent": "0000000000000006"
+    },
+    {
+      "id": "0000000000000017",
+      "name": "Menu",
+      "parent": "0000000000000006",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000018",
+          "type": "UIRect",
+          "properties": {
+            "size": [340, 52]
+          }
+        },
+        {
+          "id": "0000000000000019",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#C8D4F0FF"
+          }
+        },
+        {
+          "id": "000000000000001a",
+          "type": "UIButton",
+          "properties": {
+            "hoverTint": "#FACE4AFF",
+            "focusTint": "#FACE4AFF",
+            "pressedTint": "#CE8A22FF",
+            "disabledTint": "#00000040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000001b",
+      "name": "Label",
+      "parent": "0000000000000017",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000001c",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "000000000000001d",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#1B2340FF",
+            "size": 26
+          }
+        },
+        {
+          "id": "000000000000001e",
+          "type": "LocalizedText",
+          "properties": {
+            "key": "menu"
+          }
+        }
+      ]
+    }
+  ]
+}

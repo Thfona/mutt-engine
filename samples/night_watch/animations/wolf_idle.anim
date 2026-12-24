@@ -1,0 +1,10 @@
+{
+  "format": "mutt.anim",
+  "version": 1,
+  "texture": { "path": "res://art/wolf.png" },
+  "loop": true,
+  "frames": [
+    { "region": [0, 0, 32, 32], "duration": 0.6 },
+    { "region": [32, 0, 32, 32], "duration": 0.4 }
+  ]
+}

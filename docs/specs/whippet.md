@@ -101,6 +101,11 @@ The scenes and prefabs are written by `tools/make_scenes.py` from pictures of th
 | Dust, fireflies, and a flash when the dog is hurt | Particles, custom shaders |
 | The name of the dog, and two languages | Text field, language tables |
 
+- **How it goes.** The farmer gives the dog a lantern, without which the forest is too dark to enter. A sheep that the dog finds follows it, also from one scene to the next. A bark drives wolves away. After three bites, the dog wakes up at home, and the sheep behind it have run back. The bridge falls once the dog has crossed it, so the way home leads through a ford with mud.
+- **Files.** `tools/make_maps.py` writes the maps as Tiled would, and Tiled can open and change them. The prefabs in `maps` are what the editor's import makes of them. A test imports the maps again and expects no difference. The target `mutt_update_samples` keeps a new result.
+- **The rest.** `tools/make_scenes.py`, `make_art.py`, and `make_sounds.py` work as for Good Boy. The languages are English and German.
+- **Saves.** The name, the sheep at home, the lantern, and the bridge are saved. Sheep that are still following are not.
+
 Like Good Boy, it has original art and sound, runs from start to finish in a test, and is exported in every CI run. Together, the two games show that the engine is not made for one kind of game (SER-003).
 
 ## 4. Tests
@@ -113,6 +118,8 @@ Like Good Boy, it has original art and sound, runs from start to finish in a tes
 - With `project.mutt` or `game.pack` beside the program, `--scene` and `--project` are refused.
 - In M2: a test plays the sample game headless from the menu to the ending, using nothing but input that it chooses from what is ahead. It restarts the program after the first level and goes on from there.
 - In M2: every button of the pause menu and the options is reached with a gamepad. The volume and a changed key are still there after a restart.
+- In M3: a test plays Night Watch from the menu to the ending, using nothing but input. It types a name, restarts the program after the first sheep, and finds the way back after the bridge has fallen. Others cover the wolves and both languages, and pictures of five places are compared.
+- In M3, by hand: Night Watch is completed on Windows and Linux, and a name is entered with an input method.
 - In M2, by hand: the exported sample game is completed on a clean Windows machine and a clean Linux machine.
 
 ## 5. Requirements owned

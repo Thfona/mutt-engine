@@ -1,0 +1,20 @@
+{
+  "format": "mutt.tileset",
+  "version": 2,
+  "tilesets": [
+    {
+      "first": 0,
+      "tileset": {
+        "$asset": "55ea13317273a618eb331648f659a176",
+        "path": "res://maps/ground.tileset"
+      }
+    },
+    {
+      "first": 16,
+      "tileset": {
+        "$asset": "6e4c4dbcfa4964afdedda49f513e8a19",
+        "path": "res://maps/things.tileset"
+      }
+    }
+  ]
+}

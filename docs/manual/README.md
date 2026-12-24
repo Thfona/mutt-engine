@@ -23,4 +23,4 @@ How to make a 2D game with Mutt. If you are new, start with [your first game](..
 
 The [Lua reference](../reference/lua.md) lists every function and property. The [specifications](../specs/README.md) describe how the engine works inside.
 
-**The examples.** Every Lua example is a complete script. They use the assets of `samples/good_boy`, a small game with menus, three levels, sounds, and saves. Open it in the editor to see how everything on these pages fits together.
+**The examples.** Every Lua example is a complete script. They use the assets of `samples/good_boy`, a small game with menus, three levels, sounds, and saves. Open it in the editor to see how everything on these pages fits together. `samples/night_watch` is a second one, seen from above. It shows lights, shaders, particles, paths, maps from Tiled, and two languages.

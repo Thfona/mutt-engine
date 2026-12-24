@@ -1,0 +1,132 @@
+{
+  "format": "mutt.prefab",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Dog",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "SpriteRenderer",
+          "properties": {
+            "sprite": {
+              "path": "res://art/dog.png"
+            },
+            "layer": "world",
+            "region": [0, 0, 32, 32],
+            "material": {
+              "path": "res://shaders/flash.material"
+            },
+            "sortOffset": [0, -0.45]
+          }
+        },
+        {
+          "id": "0000000000000003",
+          "type": "Animator",
+          "properties": {
+            "clip": {
+              "path": "res://animations/dog_idle.anim"
+            }
+          }
+        },
+        {
+          "id": "0000000000000004",
+          "type": "CharacterController",
+          "properties": {
+            "size": [0.6, 0.6],
+            "offset": [0, -0.2],
+            "hasGround": false
+          }
+        },
+        {
+          "id": "0000000000000005",
+          "type": "AudioListener"
+        },
+        {
+          "id": "0000000000000006",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/dog.lua"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000007",
+      "name": "Dust",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, -0.42]
+      },
+      "components": [
+        {
+          "id": "0000000000000008",
+          "type": "ParticleEmitter",
+          "properties": {
+            "sprite": {
+              "path": "res://art/dot.png"
+            },
+            "rate": 14,
+            "lifetime": [0.3, 0.6],
+            "speed": [0.2, 0.6],
+            "size": [0.1, 0.2],
+            "spread": 160,
+            "sizeOverLife": [1, 2],
+            "colors": [
+              "#C0A88090",
+              "#C0A88000"
+            ],
+            "layer": "default",
+            "order": 20,
+            "playOnStart": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000009",
+      "name": "Glow",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000000a",
+          "type": "PointLight",
+          "properties": {
+            "color": "#A8B8E8FF",
+            "radius": 3,
+            "intensity": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000000b",
+      "name": "Lantern",
+      "parent": "0000000000000001",
+      "active": false,
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000000c",
+          "type": "PointLight",
+          "properties": {
+            "color": "#FFC870FF",
+            "radius": 6.5,
+            "intensity": 1.25
+          }
+        }
+      ]
+    }
+  ]
+}

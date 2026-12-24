@@ -1,0 +1,177 @@
+{
+  "format": "mutt.scene",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Level",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/level.lua"
+            },
+            "properties": {
+              "music": {
+                "path": "res://music/night.ogg"
+              },
+              "map": {
+                "$object": "0000000000000004"
+              },
+              "dog": {
+                "$object": "0000000000000005"
+              },
+              "pauseMenu": {
+                "$object": "000000000000000b"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000004",
+      "name": "Map",
+      "transform": {
+        "position": [0, 0]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://maps/farm.prefab"
+        },
+        "overrides": [
+          {
+            "target": [
+              "fb79f40de88ed1b9"
+            ],
+            "component": "7ad98d7160718bb1",
+            "property": "material",
+            "value": {
+              "path": "res://shaders/water.material"
+            }
+          },
+          {
+            "target": [
+              "fb8af20de89d4186"
+            ],
+            "component": "bf3d4d05cfc787ac",
+            "property": "renderLayer",
+            "value": "world"
+          },
+          {
+            "target": [
+              "fb8af20de89d4186"
+            ],
+            "component": "bf3d4d05cfc787ac",
+            "property": "order",
+            "value": 0
+          }
+        ],
+        "added": [
+          {
+            "target": [],
+            "component": {
+              "id": "0000000000000003",
+              "type": "NavGrid"
+            }
+          }
+        ],
+        "removed": []
+      }
+    },
+    {
+      "id": "0000000000000005",
+      "name": "Dog",
+      "transform": {
+        "position": [5, 5]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/dog.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "0000000000000006",
+      "name": "Moon",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000007",
+          "type": "AmbientLight",
+          "properties": {
+            "color": "#8FA4E8FF",
+            "intensity": 0.55
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000008",
+      "name": "Camera",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000009",
+          "type": "Camera",
+          "properties": {
+            "height": 11.25,
+            "background": "#10131FFF",
+            "effects": [
+              {
+                "path": "res://shaders/night.material"
+              }
+            ],
+            "follow": {
+              "$object": "0000000000000005"
+            },
+            "smoothTime": 0.12,
+            "bounds": [0, 0, 40, 28]
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000000a",
+      "name": "Display",
+      "transform": {
+        "position": [0, 0]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/display.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    },
+    {
+      "id": "000000000000000b",
+      "name": "Pause menu",
+      "transform": {
+        "position": [0, 0]
+      },
+      "prefab": {
+        "asset": {
+          "path": "res://prefabs/pause.prefab"
+        },
+        "overrides": [],
+        "added": [],
+        "removed": []
+      }
+    }
+  ]
+}

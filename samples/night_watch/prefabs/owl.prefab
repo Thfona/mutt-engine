@@ -1,0 +1,37 @@
+{
+  "format": "mutt.prefab",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Owl",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "AudioSource",
+          "properties": {
+            "clip": {
+              "path": "res://sounds/owl.wav"
+            },
+            "positional": true,
+            "playOnStart": false,
+            "minDistance": 2,
+            "maxDistance": 14
+          }
+        },
+        {
+          "id": "0000000000000003",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/owl.lua"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

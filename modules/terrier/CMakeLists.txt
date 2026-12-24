@@ -14,6 +14,7 @@ mutt_add_tests(terrier
     tests/lifecycle_tests.cpp
     tests/lua_reference_tests.cpp
     tests/manual_tests.cpp
+    tests/night_watch_tests.cpp
     tests/script_api_tests.cpp
     tests/sample_tests.cpp
     tests/view_from_above_tests.cpp)

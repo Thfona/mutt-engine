@@ -1,0 +1,26 @@
+{
+  "format": "mutt.prefab",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Pine",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "SpriteRenderer",
+          "properties": {
+            "sprite": {
+              "path": "res://art/pine.png"
+            },
+            "layer": "world",
+            "pivot": [0.5, 0.05]
+          }
+        }
+      ]
+    }
+  ]
+}

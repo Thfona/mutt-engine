@@ -42,6 +42,12 @@ build/dev/modules/whippet/whippet --project samples/good_boy
 Good Boy has three levels, menus, music, and saves. Its options show the keys, and can change them.
 
 ```text
+build/dev/modules/whippet/whippet --project samples/night_watch
+```
+
+Night Watch is seen from above. Lead five lost sheep home through a dark forest, and bark at wolves. Move with WASD, the arrow keys, or the left stick, and bark with Space or the south button.
+
+```text
 build/dev/modules/whippet/whippet --project samples/platformer
 ```
 

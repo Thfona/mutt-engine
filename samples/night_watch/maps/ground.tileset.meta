@@ -1,0 +1,11 @@
+{
+  "format": "mutt.meta",
+  "version": 1,
+  "id": "55ea13317273a618eb331648f659a176",
+  "importer": "tileset",
+  "settings": {},
+  "origin": {
+    "file": "maps/ground.tsj",
+    "hash": "f715508d7a2614f9"
+  }
+}

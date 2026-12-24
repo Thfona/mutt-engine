@@ -1,0 +1,96 @@
+{
+  "format": "mutt.prefab",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "House",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "SpriteRenderer",
+          "properties": {
+            "sprite": {
+              "path": "res://art/house.png"
+            },
+            "layer": "world",
+            "pivot": [0.5, 0]
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000003",
+      "name": "Left window",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [-1.72, 1.1]
+      },
+      "components": [
+        {
+          "id": "0000000000000004",
+          "type": "PointLight",
+          "properties": {
+            "color": "#FFC46BFF",
+            "radius": 3.2,
+            "intensity": 1.3
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000005",
+      "name": "Right window",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [1.72, 1.1]
+      },
+      "components": [
+        {
+          "id": "0000000000000006",
+          "type": "PointLight",
+          "properties": {
+            "color": "#FFC46BFF",
+            "radius": 3.2,
+            "intensity": 1.3
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000007",
+      "name": "Smoke",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [1.1, 4.9]
+      },
+      "components": [
+        {
+          "id": "0000000000000008",
+          "type": "ParticleEmitter",
+          "properties": {
+            "sprite": {
+              "path": "res://art/dot.png"
+            },
+            "rate": 2.5,
+            "lifetime": [2.5, 4],
+            "speed": [0.4, 0.7],
+            "size": [0.3, 0.5],
+            "direction": 80,
+            "spread": 20,
+            "sizeOverLife": [0.6, 2],
+            "colors": [
+              "#B8BCCC00",
+              "#B8BCCC70",
+              "#B8BCCC00"
+            ],
+            "layer": "glow"
+          }
+        }
+      ]
+    }
+  ]
+}

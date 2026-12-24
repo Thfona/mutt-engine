@@ -1,0 +1,6 @@
+{
+  "format": "mutt.material",
+  "version": 1,
+  "shader": { "path": "res://shaders/water.hlsl" },
+  "values": { "speed": 0.35, "strength": 0.12 }
+}

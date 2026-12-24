@@ -1,0 +1,182 @@
+{
+  "format": "mutt.prefab",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Choices",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "UIRect",
+          "properties": {
+            "size": [340, 118]
+          }
+        },
+        {
+          "id": "0000000000000003",
+          "type": "UIStack",
+          "properties": {
+            "spacing": 14
+          }
+        },
+        {
+          "id": "0000000000000004",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/choices.lua"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000005",
+      "name": "Language",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000006",
+          "type": "UIRect",
+          "properties": {
+            "size": [340, 52]
+          }
+        },
+        {
+          "id": "0000000000000007",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#C8D4F0FF"
+          }
+        },
+        {
+          "id": "0000000000000008",
+          "type": "UIButton",
+          "properties": {
+            "hoverTint": "#FACE4AFF",
+            "focusTint": "#FACE4AFF",
+            "pressedTint": "#CE8A22FF",
+            "disabledTint": "#00000040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000009",
+      "name": "Label",
+      "parent": "0000000000000005",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000000a",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "000000000000000b",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#1B2340FF",
+            "size": 26
+          }
+        },
+        {
+          "id": "000000000000000c",
+          "type": "LocalizedText",
+          "properties": {
+            "key": "language"
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000000d",
+      "name": "Sound",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000000e",
+          "type": "UIRect",
+          "properties": {
+            "size": [340, 52]
+          }
+        },
+        {
+          "id": "000000000000000f",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/rounded.png"
+            },
+            "border": [10, 10, 10, 10],
+            "tint": "#C8D4F0FF"
+          }
+        },
+        {
+          "id": "0000000000000010",
+          "type": "UIButton",
+          "properties": {
+            "hoverTint": "#FACE4AFF",
+            "focusTint": "#FACE4AFF",
+            "pressedTint": "#CE8A22FF",
+            "disabledTint": "#00000040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000011",
+      "name": "Label",
+      "parent": "000000000000000d",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000012",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "0000000000000013",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#1B2340FF",
+            "size": 26
+          }
+        },
+        {
+          "id": "0000000000000014",
+          "type": "LocalizedText",
+          "properties": {
+            "key": "sound"
+          }
+        }
+      ]
+    }
+  ]
+}

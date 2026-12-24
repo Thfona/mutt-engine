@@ -1,0 +1,287 @@
+{
+  "format": "mutt.prefab",
+  "version": 2,
+  "objects": [
+    {
+      "id": "0000000000000001",
+      "name": "Display",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000002",
+          "type": "Canvas",
+          "properties": {
+            "order": 0
+          }
+        },
+        {
+          "id": "0000000000000003",
+          "type": "Script",
+          "properties": {
+            "script": {
+              "path": "res://scripts/display.lua"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000004",
+      "name": "Name",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000005",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "left",
+            "vertical": "top",
+            "offset": [24, 18],
+            "size": [300, 34]
+          }
+        },
+        {
+          "id": "0000000000000006",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#FFF0D6FF",
+            "size": 28,
+            "align": "left"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000007",
+      "name": "Heart 1",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000008",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "left",
+            "vertical": "top",
+            "offset": [24, 56],
+            "size": [32, 32]
+          }
+        },
+        {
+          "id": "0000000000000009",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/heart.png"
+            },
+            "tint": "#E0484AFF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000000a",
+      "name": "Heart 2",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000000b",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "left",
+            "vertical": "top",
+            "offset": [64, 56],
+            "size": [32, 32]
+          }
+        },
+        {
+          "id": "000000000000000c",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/heart.png"
+            },
+            "tint": "#E0484AFF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000000d",
+      "name": "Heart 3",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000000e",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "left",
+            "vertical": "top",
+            "offset": [104, 56],
+            "size": [32, 32]
+          }
+        },
+        {
+          "id": "000000000000000f",
+          "type": "UIImage",
+          "properties": {
+            "sprite": {
+              "path": "res://art/heart.png"
+            },
+            "tint": "#E0484AFF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000010",
+      "name": "Home",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000011",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "right",
+            "vertical": "top",
+            "offset": [24, 18],
+            "size": [420, 34]
+          }
+        },
+        {
+          "id": "0000000000000012",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#FFF0D6FF",
+            "size": 28,
+            "align": "right"
+          }
+        },
+        {
+          "id": "0000000000000013",
+          "type": "LocalizedText",
+          "properties": {
+            "key": "home"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000014",
+      "name": "Behind",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000015",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "right",
+            "vertical": "top",
+            "offset": [24, 56],
+            "size": [420, 34]
+          }
+        },
+        {
+          "id": "0000000000000016",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#FACE4AFF",
+            "size": 24,
+            "align": "right"
+          }
+        },
+        {
+          "id": "0000000000000017",
+          "type": "LocalizedText",
+          "properties": {
+            "key": "behind"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0000000000000018",
+      "name": "Message",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "0000000000000019",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "bottom",
+            "margins": [80, 0, 80, 0],
+            "offset": [0, 40],
+            "size": [0, 60]
+          }
+        },
+        {
+          "id": "000000000000001a",
+          "type": "UIText",
+          "properties": {
+            "text": "",
+            "color": "#FFF0D6FF",
+            "size": 28
+          }
+        },
+        {
+          "id": "000000000000001b",
+          "type": "LocalizedText",
+          "properties": {
+            "key": "hint.house"
+          }
+        }
+      ]
+    },
+    {
+      "id": "000000000000001c",
+      "name": "Shade",
+      "parent": "0000000000000001",
+      "transform": {
+        "position": [0, 0]
+      },
+      "components": [
+        {
+          "id": "000000000000001d",
+          "type": "UIRect",
+          "properties": {
+            "horizontal": "stretch",
+            "vertical": "stretch"
+          }
+        },
+        {
+          "id": "000000000000001e",
+          "type": "UIImage",
+          "properties": {
+            "tint": "#000000FF"
+          }
+        }
+      ]
+    }
+  ]
+}
