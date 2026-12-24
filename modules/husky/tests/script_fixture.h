@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include <chrono>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -81,7 +82,7 @@ public:
     }
 };
 struct Bang {
-    Handle<GameObject> source;
+    Handle<GameObject> source{};
     float power = 1.0f;
 };
 
@@ -123,6 +124,7 @@ struct TestModule final : corgi::Module {
 };
 
 struct Scene {
+    static inline std::chrono::system_clock::time_point now{};
     newfoundland::FileSystem files;
     std::filesystem::path root = std::filesystem::temp_directory_path() / ("mutt-husky-" + Id64::random().toString());
     std::shared_ptr<beagle::MemorySink> log = std::make_shared<beagle::MemorySink>();
@@ -132,6 +134,7 @@ struct Scene {
 
     explicit Scene(const Files& scripts = {}, corgi::WorldMode mode = corgi::WorldMode::Play) {
         basenji::setMainThread();
+        beagle::logger().setClock([] { return now; });
         beagle::logger().addSink(log);
         std::filesystem::create_directories(root / "user");
         for (const auto& [name, text] : scripts) {
@@ -161,6 +164,11 @@ struct Scene {
         world.reset();
         assets.reset();
         beagle::logger().removeSink(log.get());
+        // The logger forgets which messages repeated, so that no summary of them reaches the next test.
+        for (int i = 0; i < 2; ++i) {
+            now += std::chrono::hours(1);
+            beagle::logger().flushRepeated();
+        }
         std::error_code ignored;
         std::filesystem::remove_all(root, ignored);
     }

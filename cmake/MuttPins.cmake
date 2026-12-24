@@ -28,6 +28,9 @@ set(MUTT_FREETYPE_HASH "SHA256=026a05a49d114a1235d2926f4c03a9330e4b1a6efe7c217ec
 set(MUTT_HARFBUZZ_URL "https://github.com/libsdl-org/harfbuzz/archive/564bf9818a18709776856533829c0c04950773d6.tar.gz")
 set(MUTT_HARFBUZZ_HASH "SHA256=a448dd6c22d8e1e1cf39438c662251c1f97f810b8780eed4a6d6ada948c99ddc")
 
+set(MUTT_SDL3_MIXER_URL "https://github.com/libsdl-org/SDL_mixer/releases/download/release-3.2.6/SDL3_mixer-3.2.6.tar.gz")
+set(MUTT_SDL3_MIXER_HASH "SHA256=21ae2d101350e0aae075383c01a51aa5a66f18bf87181fd83df1707926b50569")
+
 # For the editor only.
 set(MUTT_IMGUI_URL "https://github.com/ocornut/imgui/archive/refs/tags/v1.93.1-docking.tar.gz")
 set(MUTT_IMGUI_HASH "SHA256=055a0b9023905e7ad9c0852706a7b19ca4cc8a34e56f4b25732edb9d8efda961")

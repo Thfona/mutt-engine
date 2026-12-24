@@ -52,6 +52,7 @@ std::string PropertyType::name() const {
         case Kind::Callback: return "function";
         case Kind::Raw: return "data";
         case Kind::Any: return "any";
+        case Kind::Data: return "table";
     }
     return "unknown";
 }

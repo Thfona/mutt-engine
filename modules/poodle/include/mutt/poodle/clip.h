@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "mutt/basenji/math.h"
@@ -16,6 +17,7 @@ public:
     struct Frame {
         Rect region;        // in pixels from the top left of the image
         double end = 0.0;   // seconds from the start of the clip
+        std::string event{};  // sent when the frame begins. Empty for none
     };
     struct Decoded {
         collie::AssetReference texture;

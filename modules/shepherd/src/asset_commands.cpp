@@ -170,7 +170,7 @@ Found searchText(const std::string& path, const std::string& text, const Targets
 
 // Assets that are text and can refer to others.
 bool canRefer(const std::string& path) {
-    constexpr std::string_view kinds[] = {".scene", ".tileset", ".anim", ".lua"};
+    constexpr std::string_view kinds[] = {".scene", ".tileset", ".anim", ".states", ".lua"};
     return std::ranges::find(kinds, labrador::extensionOf(path)) != std::end(kinds);
 }
 

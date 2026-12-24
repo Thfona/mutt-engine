@@ -63,6 +63,9 @@ Every script instance has these.
 | `self:getScript(path)` | The same as on the GameObject. |
 | `self:subscribe(event, handler)` | Calls handler(self, event) for events of the script's own object. Returns the subscription. |
 | `self:destroy()` | Removes this script from its object in step 6 of the frame. |
+| `self:start(function)` | Runs function(self) as a task until its first wait. Returns the task. |
+| `self:after(seconds, function)` | Calls function(self) once, after a time of the game. It can wait like a task. Returns the task. |
+| `self:every(seconds, function)` | Calls function(self) again and again. Calls that a slow frame missed are made up. Returns the task. |
 
 ### Subscription
 
@@ -71,6 +74,28 @@ Returned by every `subscribe`.
 | Member | Meaning |
 |---|---|
 | `subscription:cancel()` | Ends the subscription early. |
+
+### Task
+
+Returned by `start`, `after`, and `every`.
+
+| Member | Meaning |
+|---|---|
+| `task:cancel()` | Ends the task. A task that cancels itself goes on until its next wait. |
+| `task:isRunning()` | False once the task has ended. |
+
+### Wait
+
+These only work in a task. They stop it, and the game goes on.
+
+| Member | Meaning |
+|---|---|
+| `Wait.seconds(seconds)` | Waits for a time of the game. |
+| `Wait.unscaledSeconds(seconds)` | Waits for real time, which ignores Time.timeScale and pauses. |
+| `Wait.frame()` | Waits until the next frame. |
+| `Wait.fixedStep()` | Waits until the next fixed step. |
+| `Wait.event(object, event)` | Waits for an event of an object, or of World, and returns it. |
+| `Wait.condition(function)` | Waits until the function returns true. It is called once per frame. |
 
 ### Properties
 
@@ -172,9 +197,11 @@ Plays an animation clip with the SpriteRenderer of its object.
 | Field | Type | Meaning |
 |---|---|---|
 | `clip` | AnimationClip path | The current clip |
+| `states` | AnimationStates path | States that choose the clip. Used instead of a single clip |
 | `playOnStart` | boolean | Starts by itself |
 | `speed` | number | 1 is normal speed, and 0 freezes |
 | `loop` | boolean or nil | The clip decides if empty |
+| `state` | string | The name of the current state. Read-only |
 
 | Function | Returns | Meaning |
 |---|---|---|
@@ -182,6 +209,32 @@ Plays an animation clip with the SpriteRenderer of its object.
 | `component:restart()` | nothing | Plays the current clip from its first frame. |
 | `component:stop()` | nothing | Stops on the current frame. |
 | `component:isPlaying()` | boolean | False once a clip without looping has ended. |
+| `component:set(parameter: string, value: any)` | nothing | Changes a parameter of the states: a number, or true or false. |
+| `component:trigger(parameter: string)` | nothing | Sets a trigger of the states, until a transition uses it or the transitions have been checked. |
+
+### AudioSource
+
+Plays one sound at a time.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `clip` | AudioClip path | The sound |
+| `group` | string | The group that controls its volume, such as "effects", "music", or "ui" |
+| `volume` | number | From 0 to 1. From 0 to 1 |
+| `pitch` | number | From 0.25 to 4. Also changes the speed. From 0.25 to 4 |
+| `loop` | boolean | Repeats until it is stopped |
+| `playOnStart` | boolean | Starts by itself |
+| `priority` | integer | Higher values are kept when too many sounds play |
+| `time` | number | The position in seconds. 0 without a sound |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `component:play(options: FadeOptions or nil)` | nothing | Starts the sound from its beginning. { fade = 0.5 } fades it in. |
+| `component:stop(options: FadeOptions or nil)` | nothing | Stops the sound. { fade = 0.5 } fades it out. |
+| `component:pause()` | nothing | Stops the sound for now. It keeps its position. |
+| `component:resume()` | nothing | Continues after a pause. |
+| `component:fadeTo(volume: number, seconds: number)` | nothing | Changes the volume gradually. |
+| `component:isPlaying()` | boolean | False when stopped, paused, or finished. |
 
 ### BoxCollider
 
@@ -487,6 +540,18 @@ Loads assets ahead of time.
 |---|---|---|
 | `Assets.loadAsync(paths: list of string)` | AssetLoad | Loads assets while the game keeps running, together with those they need. |
 
+### Audio
+
+Music, sounds without an object, and the volume of groups.
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `Audio.playOnce(clip: AudioClip path, options: PlayOnceOptions or nil)` | nothing | Plays a sound that no object owns, so it is heard to its end. |
+| `Audio.playMusic(clip: AudioClip path, options: MusicOptions or nil)` | nothing | Plays music in place of the current track, also during a change of scene. Does nothing if the clip is already playing. |
+| `Audio.stopMusic(options: FadeOptions or nil)` | nothing | Fades out the music, over 1 second by default. |
+| `Audio.volume(group: string)` | number | The volume of a group from 0 to 1. "master" affects everything. |
+| `Audio.setVolume(group: string, volume: number)` | nothing | Changes the volume of a group, from 0 to 1. "master" affects everything. |
+
 ### Game
 
 The running game.
@@ -536,6 +601,17 @@ Questions about the physics world, as of the last physics step.
 | `Physics.overlapPoint(point: Vec2, options: QueryOptions or nil)` | list of Component | The colliders at a point. |
 | `Physics.castBox(from: Vec2, to: Vec2, size: Vec2, options: QueryOptions or nil)` | Hit or nil | The nearest hit of a box that moves along a line, or nil. |
 | `Physics.castCircle(from: Vec2, to: Vec2, radius: number, options: QueryOptions or nil)` | Hit or nil | The nearest hit of a circle that moves along a line, or nil. |
+
+### Save
+
+What the player keeps between two runs of the game.
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `Save.write(name: string, data: table)` | boolean, string or nil | Saves a table. Returns true, or false and the reason. A table with something that cannot be saved is an error. |
+| `Save.read(name: string)` | table or nil, SaveInfo or nil | The table and what is known about the save, or nil if there is no such save. |
+| `Save.list()` | list of SaveEntry | All saves, the newest first. |
+| `Save.delete(name: string)` | boolean, string or nil | Removes a save and its backup. Returns true, or false and the reason. |
 
 ### Scene
 
@@ -592,6 +668,23 @@ The focus of menus, for players without a pointer.
 | `UI.clearFocus()` | nothing | Takes the focus away, so that all keys work in the game again. |
 
 ## Events
+
+### AnimationEvent
+
+Sent to the object of an Animator when a frame begins that names an event.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | string | The name in the clip |
+| `clip` | AnimationClip path | The clip |
+
+### AnimationFinished
+
+Sent to the object of an Animator when a clip without looping has ended.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `clip` | AnimationClip path | The clip |
 
 ### Cancelled
 
@@ -673,6 +766,15 @@ Sent to the object of a UIButton when the pointer moved onto it. Focused is sent
 |---|---|---|
 | `button` | Component | The UIButton |
 
+### SoundFinished
+
+Sent to the object of an AudioSource when its sound has ended by itself.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `source` | Component | The AudioSource |
+| `clip` | AudioClip path | The sound that has ended |
+
 ### TriggerBegin
 
 A collider enters a trigger.
@@ -706,6 +808,14 @@ How an object gets another parent.
 | `keepLocal` | boolean | Keeps the local transform, which moves the object in the world |
 | `index` | integer or nil | The position among the new siblings, starting at 1. The last by default |
 
+### FadeOptions
+
+How a sound starts or stops.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `fade` | number or nil | Seconds from silence, or until it |
+
 ### MoveResult
 
 What happened when a character moved.
@@ -727,6 +837,26 @@ The place of a tile.
 |---|---|---|
 | `x` | integer | The column, which increases to the right |
 | `y` | integer | The row, which increases up |
+
+### PlayOnceOptions
+
+How Audio.playOnce plays a sound.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `volume` | number | From 0 to 1 |
+| `pitch` | number | From 0.25 to 4. Also changes the speed |
+| `group` | string | The group that controls its volume |
+| `priority` | integer | Higher values are kept when too many sounds play |
+
+### MusicOptions
+
+How Audio.playMusic plays a track.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `fade` | number or nil | Seconds. If empty, 1 to replace other music, and otherwise 0 |
+| `loop` | boolean | Whether it repeats until it is stopped |
 
 ### Binding
 
@@ -769,6 +899,26 @@ Something that a physics query found.
 | `point` | Vec2 |  |
 | `normal` | Vec2 | Points away from the collider |
 | `distance` | number | From the start of the query |
+
+### SaveInfo
+
+What is known about a save besides its data.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `version` | integer | The saveVersion of the project when it was written |
+| `time` | number | When it was written, in seconds since 1970, as in os.time |
+| `recovered` | boolean | Whether the save was damaged, and this is the one before it |
+
+### SaveEntry
+
+One of the saves that Save.list returns.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | string | The name that it was written with |
+| `version` | integer | The saveVersion of the project when it was written |
+| `time` | number | When it was written, in seconds since 1970, as in os.time |
 
 ### InstantiateOptions
 

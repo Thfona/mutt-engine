@@ -54,6 +54,8 @@ public:
     // Whether it runs while the world is only shown in the editor.
     virtual bool runsInEditMode() const { return false; }
     virtual void run(World& world, const FrameTime& time) = 0;
+    // The frames stop, or go on again, because of the editor's pause button. For what goes on without them.
+    virtual void onSuspended(World&, bool) {}
 };
 
 enum class WorldMode { Play, Edit };
@@ -184,6 +186,8 @@ public:
     // Runs the world's own work for a phase, such as OnUpdate, and then its systems.
     void runPhase(Phase phase, const FrameTime& time);
     Phase currentPhase() const { return phase_; }
+    // Tells the systems, if this is a change.
+    void setSuspended(bool suspended);
     // The time of the frame that is running, or of the last one.
     const FrameTime& frameTime() const { return time_; }
     // Called at the start of every phase, for tests.
@@ -267,6 +271,7 @@ private:
     std::vector<Handle<Component>> pendingDestroyComponents_;
 
     Phase phase_ = Phase::Input;
+    bool suspended_ = false;
     FrameTime time_;
     std::function<void(Phase)> observer_;
 };

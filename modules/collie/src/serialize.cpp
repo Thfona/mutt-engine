@@ -252,6 +252,7 @@ Result<Value> toValue(const PropertyType& type, const Var& var, const ReferenceW
         case Kind::None:
         case Kind::Shared:
         case Kind::Callback:
+        case Kind::Data:
         case Kind::Any: return Error(ErrorCode::InvalidArgument, "the value has a type that cannot be saved");
     }
     return wrongType(type.name(), var);
@@ -353,6 +354,7 @@ Result<Var> fromValue(const PropertyType& type, const Value& value, ReferenceRea
         case Kind::None:
         case Kind::Shared:
         case Kind::Callback:
+        case Kind::Data:
         case Kind::Any: break;
     }
     return Error(ErrorCode::InvalidData, "the property has a type that cannot be saved");

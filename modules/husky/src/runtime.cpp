@@ -6,6 +6,7 @@
 #include "mutt/beagle/log.h"
 #include "mutt/beagle/statistics.h"
 #include "mutt/husky/script_service.h"
+#include "tasks.h"
 
 namespace mutt::husky {
 namespace {
@@ -32,7 +33,9 @@ Result<void> ScriptService::run(std::string_view code, std::string_view name) {
     return error ? Result<void>(Error(ErrorCode::InvalidArgument, *error)) : Result<void>();
 }
 
-Runtime::Runtime(corgi::World& world) : world_(world) {
+Runtime::~Runtime() = default;
+
+Runtime::Runtime(corgi::World& world) : world_(world), tasks_(std::make_unique<Tasks>(*this)) {
     state_->L = luaL_newstate();
     MUTT_ASSERT_MSG(state_->L, "there is not enough memory for Lua");
     current_ = state_->L;
@@ -289,6 +292,15 @@ void Runtime::pushInstance(lua_State* L, const Script& script) {
     } else {
         lua_pushnil(L);
     }
+}
+
+bool Runtime::testInstance(lua_State* L, int index) {
+    lua_pushvalue(L, index);
+    lua_rawgetp(L, LUA_REGISTRYINDEX, &instancesKey);
+    lua_insert(L, -2);
+    const bool found = lua_rawget(L, -2) != LUA_TNIL;
+    lua_pop(L, 2);
+    return found;
 }
 
 Script* Runtime::findScript(lua_State* L, int index) const {

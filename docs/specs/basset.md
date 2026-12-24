@@ -11,12 +11,14 @@ Basset plays sound effects and music.
 
 ## 1. Audio files
 
-Basset loads WAV and Ogg Vorbis (DEC-049). SDL_mixer is built with its own WAV reader and `stb_vorbis`, and every other format is switched off, so no extra libraries ship with a game.
+Basset loads WAV and Ogg Vorbis (DEC-049). SDL_mixer is built with its own WAV reader and `stb_vorbis`, and every other format is switched off, so no extra libraries ship with a game. The asset type is called `AudioClip`.
 
 | Import setting | Default | Meaning |
 |---|---|---|
 | `mode` | `auto` | `decoded`, `streamed`, or `auto`, which streams anything longer than 10 seconds |
 | `loopStart` | `0` | Seconds. A looping sound returns here, so a track can have an introduction |
+
+Only these settings decide how a sound loops. Loops that a program for composers has written into a file, such as the `LOOPSTART` comment of an Ogg file, are ignored.
 
 - **Decoded** sounds are unpacked when loaded. They start quickly and use little processing time.
 - **Streamed** sounds stay compressed in memory and are unpacked while playing. A ten-minute track at 160 kbit/s takes about 12 MB instead of about 200 MB.
@@ -48,13 +50,18 @@ SDL_mixer loads audio from any thread, so decoding happens in the background lik
 
 A source plays one sound at a time. Disabling or destroying it stops the sound. When a sound ends by itself, the object receives `SoundFinished { source, clip }`.
 
+- `play` is an error on a disabled source, without a clip, or with an unknown group. A clip whose file is missing or broken is silent, because the problem was logged when it was loaded.
+- Changes of `volume`, `pitch`, `loop`, `group`, and `priority` are heard from the end of the frame. A new `clip` is used by the next `play`.
+- Setting `volume` ends a `fadeTo`. The time of a fade stands still while the sound is paused by the game.
+- Without a sound, `time` is 0, and changing it has no effect.
+
 ### 2.2 Audio service
 
 | Lua | Effect |
 |---|---|
 | `Audio.playOnce(clip, options)` | Plays a sound that no object owns, so destroying a coin does not cut off its sound. Options are `volume`, `pitch`, `group`, and `priority` |
-| `Audio.playMusic(clip, options)` | Plays music, crossfading from the current track over `fade` seconds, 1 by default. Does nothing if the clip is already playing |
-| `Audio.stopMusic(options)` | Fades out the music |
+| `Audio.playMusic(clip, options)` | Plays music, crossfading from the current track over `fade` seconds, 1 by default. Without other music, it starts at once unless `fade` is given. Does nothing if the clip is already playing |
+| `Audio.stopMusic(options)` | Fades out the music, over `fade` seconds, 1 by default |
 | `Audio.volume(group)`, `Audio.setVolume(group, volume)` | Group volume. `"master"` affects everything |
 
 Music belongs to the world, not to a scene, so it keeps playing during a scene change. It loops unless `loop = false` is given.
@@ -74,9 +81,9 @@ Groups are defined in the `audio` section of the project file:
 }
 ```
 
-These three groups exist by default. A project can change them and add others. An unknown group name is an error.
+These three groups exist by default. A project can change them and add others, but not one called `master`. `voices` is from 1 to 256. An unknown group name is an error.
 
-A sound's final volume is source × group × master. SDL_mixer has no group volume of its own, so Basset calculates the result and sends it to each track when any part changes.
+A sound's final volume is source × group × master. SDL_mixer has no group volume of its own, so Basset calculates source × group and sends it to each track when either part changes. The master volume is that of the whole mixer.
 
 Group volumes changed by the player are not saved automatically. The game stores them with its own [settings](labrador.md#44-m2-save-data).
 
@@ -85,21 +92,22 @@ Group volumes changed by the player are not saved automatically. The game stores
 | Situation | Effect |
 |---|---|
 | Game pause | Sounds pause, except in groups with `playsWhilePaused` and on objects marked `runWhilePaused` (DEC-050) |
-| Editor suspend | Everything pauses |
+| Editor suspend | Everything pauses, because the device does. `World::setSuspended` tells the systems of a world |
 | Window loses focus | No effect by default. With `"muteWhenUnfocused": true` in the `audio` section, all sound is silent until focus returns |
 | `timeScale` changes | No effect. Scripts can change `pitch` for slow motion |
 
 ## 5. Inside
 
+- Each world in play mode has its own mixer, so every sound ends with its world. A world in edit mode has none.
 - Each playing sound is one SDL_mixer track. Tracks are created once, up to `voices`, and reused.
-- When all are busy, the sound with the lowest priority is replaced, and among equals the quietest. If the new sound has a lower priority than every playing one, it is not played.
+- When all are busy, the sound with the lowest priority is replaced, and among equals the quietest, without a `SoundFinished` event. If the new sound has a lower priority than every playing one, it is not played.
 - Music uses two tracks of its own, which are never taken for other sounds.
 - Mixing runs on SDL's audio thread. Fades that start or stop a sound are done by SDL_mixer. `fadeTo` and group changes are applied once per frame.
-- SDL_mixer reports a finished track from the audio thread. Basset only adds it to a queue there, and sends the event in step 1 of the next frame.
-- With no audio device, the game runs silently and logs a warning. Sounds still advance and finish, so scripts that wait for them continue.
+- In step 1 of each frame, Basset looks for tracks that have ended, and sends their events. Nothing of the engine runs on the audio thread.
+- `Platform::hasSound` decides whether there is a device to open. With no audio device, the game runs silently and logs a warning. Sounds still advance and finish, so scripts that wait for them continue.
 - When the default device changes, for example when headphones are connected, sound follows it.
 
-Headless runs use a mixer with no device, which tests advance by exact amounts. They can then check the mixed samples directly.
+Headless runs use a mixer with no device, which advances by the time of each frame. Tests can then check the mixed samples directly, with `AudioService::mixed`.
 
 ## 6. Later milestones
 

@@ -42,6 +42,7 @@ enum class Kind {
     Callback,  // a function that the engine calls later
     Raw,   // a Value that is stored as it is
     Any,   // any Var, used by events that scripts define
+    Data,  // a PlainData, which only passes between scripts and the engine
 };
 
 struct PropertyType {
@@ -230,6 +231,18 @@ struct TypeTraits<Var> {
     static PropertyType describe(const TypeRegistry&) { return {.kind = Kind::Any}; }
     static Var toVar(const TypeRegistry&, const Var& value) { return value; }
     static Result<Var> fromVar(const TypeRegistry&, const Var& var) { return var; }
+};
+
+// A table of a script, copied with everything in it. It holds only bool, numbers, text, Vec2, Rect, Color, VarList, and
+// VarStruct.
+struct PlainData {
+    Var value;
+};
+template <>
+struct TypeTraits<PlainData> {
+    static PropertyType describe(const TypeRegistry&) { return {.kind = Kind::Data}; }
+    static Var toVar(const TypeRegistry&, const PlainData& data) { return data.value; }
+    static Result<PlainData> fromVar(const TypeRegistry&, const Var& var) { return PlainData{var}; }
 };
 
 template <class T, Kind K>

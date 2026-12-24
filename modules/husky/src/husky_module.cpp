@@ -3,6 +3,7 @@
 #include "mutt/husky/script.h"
 #include "mutt/husky/script_service.h"
 #include "runtime.h"
+#include "tasks.h"
 
 namespace mutt::husky {
 namespace {
@@ -28,6 +29,34 @@ public:
     }
 };
 
+// Tasks count frames, so this comes before anything that can start one.
+class BeginTaskFrame final : public corgi::System {
+public:
+    corgi::Phase phase() const override { return corgi::Phase::Input; }
+    int order() const override { return -1000; }
+    void run(corgi::World& world, const corgi::FrameTime&) override {
+        world.service<ScriptService>()->runtime().tasks().beginFrame();
+    }
+};
+
+// Systems of these phases run after OnFixedUpdate and OnUpdate.
+class RunTasks final : public corgi::System {
+public:
+    explicit RunTasks(corgi::Phase phase) : phase_(phase) {}
+    corgi::Phase phase() const override { return phase_; }
+    void run(corgi::World& world, const corgi::FrameTime& time) override {
+        Tasks& tasks = world.service<ScriptService>()->runtime().tasks();
+        if (phase_ == corgi::Phase::FixedUpdate) {
+            tasks.runFixedStep();
+        } else {
+            tasks.runFrame(time);
+        }
+    }
+
+private:
+    corgi::Phase phase_;
+};
+
 }  // namespace
 
 void HuskyModule::registerTypes(collie::TypeRegistry& registry) {
@@ -45,6 +74,9 @@ void HuskyModule::addSystems(corgi::World& world) {
     // While a scene is only edited, scripts are read for what they declare, but never run on an object (DEC-042).
     world.addService<ScriptService>(world);
     if (!world.isEditMode()) {
+        world.addSystem<BeginTaskFrame>();
+        world.addSystem<RunTasks>(corgi::Phase::FixedUpdate);
+        world.addSystem<RunTasks>(corgi::Phase::Update);
         world.addSystem<GarbageSystem>();
     }
 }

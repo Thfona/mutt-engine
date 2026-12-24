@@ -289,7 +289,7 @@ Fitting the game to different window shapes is described in [dalmatian.md §7.5]
 
 Two entries join `name` at the top of the project file:
 
-- `identifier`, such as `"com.example.goodboy"`, names the player's data folder. It should never change after release, or players would lose their saves. If it is missing, it is made from `name`, and export asks for it.
+- `identifier`, such as `"com.example.goodboy"`, names the player's data folder. It should never change after release, or players would lose their saves. It consists of letters, digits, dots, `-`, and `_`. If it is missing, the folder is called like the game's `name`, with `_` for characters that a folder cannot have, and export asks for it.
 - `saveVersion` is a whole number, 1 by default. The game raises it when the content of its [saves](labrador.md#44-m2-save-data) changes.
 
 ## 7. Build

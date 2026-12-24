@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <limits>
 
 #include "mutt/labrador/virtual_path.h"
 
@@ -15,6 +16,25 @@ Result<Project> parseProject(const std::string& text) {
         return Error(ErrorCode::InvalidData, "\"name\" is missing");
     }
     project.name = *name->asString();
+    if (const collie::Value* identifier = file.find("identifier")) {
+        const std::string* given = identifier->asString();
+        const auto isAllowed = [](char c) {
+            return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-' ||
+                   c == '_';
+        };
+        if (!given || given->empty() || given->front() == '.' || given->back() == '.' ||
+            !std::ranges::all_of(*given, isAllowed)) {
+            return Error(ErrorCode::InvalidData, "\"identifier\" must consist of letters, digits, dots, - and _, such as "
+                                                 "com.example.goodboy");
+        }
+        project.identifier = *given;
+    }
+    if (const collie::Value* version = file.find("saveVersion")) {
+        if (!version->asInt() || *version->asInt() < 1 || *version->asInt() > std::numeric_limits<int>::max()) {
+            return Error(ErrorCode::InvalidData, "\"saveVersion\" must be a whole number from 1");
+        }
+        project.saveVersion = static_cast<int>(*version->asInt());
+    }
     if (const collie::Value* scene = file.find("startScene")) {
         if (!scene->asString()) {
             return Error(ErrorCode::InvalidData, "\"startScene\" must be a path");
@@ -43,6 +63,23 @@ Result<Project> parseProject(const std::string& text) {
 collie::Value Project::section(std::string_view key) const {
     const collie::Value* found = sections.find(key);
     return found ? *found : collie::Value(collie::Object());
+}
+
+std::string Project::dataFolderName() const {
+    if (!identifier.empty()) {
+        return identifier;
+    }
+    // What Windows does not allow in the name of a folder.
+    std::string folderName = name;
+    for (char& c : folderName) {
+        if (static_cast<unsigned char>(c) < 0x20 || std::string_view("<>:\"/\\|?*").find(c) != std::string_view::npos) {
+            c = '_';
+        }
+    }
+    while (!folderName.empty() && (folderName.back() == '.' || folderName.back() == ' ')) {
+        folderName.pop_back();
+    }
+    return folderName.empty() ? "Game" : folderName;
 }
 
 Result<Project> loadProject(const newfoundland::FileSystem& files, const std::string& folder) {

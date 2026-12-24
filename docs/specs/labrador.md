@@ -175,11 +175,15 @@ local data, info = Save.read("slot1")       -- nil if it does not exist
 | `Save.write(name, table)` | `true`, or `false` and a reason |
 | `Save.read(name)` | The table, and `info` with `version`, `time`, and `recovered` |
 | `Save.list()` | Names, times, and versions, newest first |
-| `Save.delete(name)` | Removes a save and its backup |
+| `Save.delete(name)` | `true`, or `false` and a reason. Removes a save and its backup |
 
 - Saves are stored in `user://saves/<name>.save` as readable JSON (DEC-057). A name can contain letters, digits, `-`, and `_`.
 - A table can hold text, numbers, `true` and `false`, `Vec2`, `Rect`, `Color`, and other tables. Keys are either text or 1 to n in order. Anything else, such as a GameObject or a table that contains itself, is an error that names the key.
-- Writing is atomic, and the previous save is kept as a backup. If a save cannot be read, the backup is used and `info.recovered` is `true`.
+- Names that differ only in case name the same save on Windows, so a game should not use both.
+- A whole number is read as an integer, also if it was written as `3.0`.
+- `write` and `delete` return `false` and a reason if the disk refuses. A name or a table that cannot be saved is a mistake in the script, so it raises an error.
+- `info.time` counts seconds since 1970, like `os.time()`.
+- Writing is atomic, and the previous save is kept as a backup. If a save cannot be read, the backup is used and `info.recovered` is `true`. If neither can be read, the result is `nil`, and the log says why. A damaged save never replaces the backup.
 - A file holds the engine's format version and the game's own `saveVersion` from the project file. The engine converts its own format. The game converts its data by looking at `info.version`.
 - Saves are not encrypted or protected against editing.
 

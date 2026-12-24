@@ -28,6 +28,7 @@ FrameResult GameLoop::update(corgi::World& world, double elapsedSeconds) {
     GameService* game = world.service<GameService>();
     MUTT_ASSERT_MSG(service && game, "the world has no Time and Game services");
     FrameResult result;
+    world.setSuspended(suspended_);
     const bool step = std::exchange(stepRequested_, false) && suspended_;
     if (suspended_ && !step) {
         // Events stay in the platform until a frame can use them.
