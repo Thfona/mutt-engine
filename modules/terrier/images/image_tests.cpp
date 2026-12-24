@@ -458,11 +458,11 @@ float4 shade(float2 uv) {
     labrador::AssetManager& assets = ui.engine->world().assets();
     assets.refresh();
     const auto outline = assets.load<MaterialAsset>("res://outline.material");
-    // 20 pixels for each unit, so 80 pixels for the arrow and its square.
+    // 20 pixels for each unit, so 64 for the arrow and its square, and 2 for each pixel of the image.
     for (int i = 0; i < 3; ++i) {
         auto& object = *ui.engine->world().scene().createObject("Sprite");
         object.transform().setPosition({static_cast<float>(i) * 5 - 5, 1});
-        object.transform().setScale({4, 4});
+        object.transform().setScale({3.2f, 3.2f});
         auto& sprite = *object.addComponent<SpriteRenderer>();
         sprite.setSprite(assets.load<Texture>("res://image.png"));
         if (i > 0) {
