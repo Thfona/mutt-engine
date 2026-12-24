@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include <chrono>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -95,6 +96,9 @@ struct Tiles {
 
     void write(const std::string& name, std::string_view text) {
         REQUIRE(files.writeAtomic((root / name).generic_string(), text).ok());
+        // Changed files are found by their size and time, and two writes can be faster than the clock of the file system.
+        writes_ += std::chrono::seconds(1);
+        std::filesystem::last_write_time(root / name, std::filesystem::last_write_time(root / name) + writes_);
         REQUIRE(assets->openIndex(labrador::IndexSource::Scan).ok());
     }
     void writeImage(const std::string& name, int width, int height) {
@@ -153,6 +157,9 @@ struct Tiles {
             run(phase);
         }
     }
+
+private:
+    std::chrono::seconds writes_{0};
 };
 
 // Puts tile 1 where the picture has a #. The last row is y = 0.
