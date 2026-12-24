@@ -3,12 +3,15 @@
 #include <chrono>
 #include <utility>
 
+#include "mutt/newfoundland/thread.h"
+
 namespace mutt::shepherd {
 
 ExportJob::ExportJob(const newfoundland::FileSystem& files, bernard::ExportPlan plan, std::string folder,
                      std::string program)
     : plan_(std::move(plan)) {
     work_ = std::async(std::launch::async, [this, &files, folder = std::move(folder), program = std::move(program)] {
+        const newfoundland::ThreadCleanup cleanup;
         return bernard::runExport(files, plan_,
                                   {.folder = folder, .program = program, .progress = [this](float done, std::string_view step) {
                                        progress_ = done;

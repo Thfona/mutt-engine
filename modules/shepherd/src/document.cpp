@@ -159,10 +159,8 @@ void Document::updateInstances() {
 
 void Document::remember(Page& page, std::string text) {
     page.fileText = std::move(text);
+    // The first check reads the file. Another program could change it so soon that its time stays the same.
     page.fileStamp.reset();
-    if (const auto file = filePath(page.path)) {
-        page.fileStamp = engine_.assets().files().stamp(*file);
-    }
 }
 
 bool Document::isChangedOnDisk() { return !isUpToDate(pages_[shown_]); }

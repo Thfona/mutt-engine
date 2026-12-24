@@ -6,7 +6,7 @@
       "id": "0000000000000001",
       "name": "Scenery",
       "transform": {
-        "position": [-12, -5]
+        "position": [-16, -8]
       },
       "components": [
         {
@@ -18,7 +18,7 @@
             },
             "renderLayer": "background",
             "cells": {
-              "0,0": "66x-1 8 2x-1 9 5x-1 8 5x-1 9 4x-1 8 175x-1 10 11 8x-1 10 11 17x-1 10 11 15x-1 10 11 714x-1"
+              "0,0": "166x-1 8 2x-1 9 5x-1 8 5x-1 9 4x-1 8 175x-1 10 11 8x-1 10 11 17x-1 10 11 15x-1 10 11 614x-1"
             }
           }
         }
@@ -28,7 +28,7 @@
       "id": "0000000000000003",
       "name": "Ground",
       "transform": {
-        "position": [-12, -5]
+        "position": [-16, -8]
       },
       "components": [
         {
@@ -39,7 +39,7 @@
               "path": "res://tiles.tileset"
             },
             "cells": {
-              "0,0": "2 4x1 2 4x1 2 4x1 2 4x1 2 3x1 8x-1 24x0 968x-1"
+              "0,0": "2 4x1 2 4x1 2 4x1 2 4x1 2 4x1 2 4x1 2 2x1 2 4x1 2 4x1 2 4x1 2 4x1 2 4x1 2 4x1 2 2x1 2 4x1 2 4x1 2 4x1 2 4x1 2 4x1 2 7x1 2 4x1 2 4x1 2 4x1 2 4x1 2 4x1 2 3x1 32x0 864x-1"
             }
           }
         }
@@ -97,7 +97,7 @@
           "id": "000000000000000b",
           "type": "Camera",
           "properties": {
-            "height": 10,
+            "height": 11.25,
             "background": "#7EC8E3FF"
           }
         }

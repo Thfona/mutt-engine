@@ -7,6 +7,7 @@ mutt_add_module(newfoundland
     src/null_platform.cpp
     src/process.cpp
     src/sdl_platform.cpp
+    src/thread.cpp
   DEPENDS basenji beagle
   PRIVATE_LIBRARIES SDL3::SDL3)
 

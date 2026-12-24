@@ -55,6 +55,7 @@ SDL provides both parts: `SDL_FlushIO` flushes to disk, and `SDL_RenamePath` rep
 | `FileSystem::stamp` | Size and modification time of one file |
 | `FileSystem::readPart`, `create` | From M2. A part of a file, and a file that is written piece by piece. One that is not finished is removed |
 | `FileSystem::makeExecutable` | From M2. Allows running a file on Linux. Does nothing on Windows |
+| `ThreadCleanup` | From M2. Threads that use files hold one, so that SDL's memory for the thread is released when it ends |
 | `runProgram` | From M2. Runs another program without a window until it ends, and returns its exit code and what it wrote |
 | `scaleIcon` | From M2. Makes a square PNG smaller, for the icon of an exported game |
 | `FileSystem::lock` | Holds a file until it is released or the program ends, so that a second copy of the editor is noticed |
