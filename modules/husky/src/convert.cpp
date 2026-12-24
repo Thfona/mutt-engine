@@ -257,6 +257,7 @@ Var Runtime::read(lua_State* L, int index, const PropertyType& type) {
             lua_pushvalue(L, index);
             return std::shared_ptr<collie::Opaque>(std::make_shared<LuaValue>(keep(L)));
         }
+        case Kind::Plain: return read(L, index, {.kind = actual == LUA_TTABLE ? Kind::Data : Kind::Any});
         case Kind::Data: {
             if (actual != LUA_TTABLE) {
                 return fail();

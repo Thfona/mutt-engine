@@ -311,20 +311,22 @@ float4 shade(Sprite sprite)
 - **Sprites.** `mutt/sprite.hlsli` calls `shade` for each pixel. `SpriteRenderer`, `Tilemap`, `TextRenderer`, `ParticleEmitter`, and `UIImage` gain `material`.
 - **Full screen.** `mutt/screen.hlsli` offers `sampleScreen(uv)` and `screenSize` in place of the sprite. `Camera` gains `effects`, a list of materials that are applied to the picture of the world in order. The UI is drawn afterwards and is not affected.
 - Both files offer `time`, the game's time in seconds. Colours have premultiplied alpha.
-- `values` are numbers, `Vec2`, `Color`, and lists of up to four numbers. At most 256 bytes and four textures. A texture that a shader uses is not packed, so that its coordinates go from 0 to 1. The sprite itself can be packed, and `sprite.localUv` goes from 0 to 1 across its region.
-- `renderer:setValue("amount", 1)` changes a value for one object, and `renderer:clearValues()` returns to those of the material. Objects with values of their own are draw calls of their own.
+- `values` are numbers, `Vec2`, `Color`, and lists of up to four numbers. At most 256 bytes and four textures. A shader declares its inputs as global variables, such as `float2 speed;` or `Texture2D noise;`, and reads such a texture with `sampleTexture(noise, uv)`. For these textures, an unpacked copy is made if necessary, so that their coordinates go from 0 to 1. The sprite itself can be packed, and `sprite.localUv` goes from 0 to 1 across its region. `sprite.texel` is the size of one pixel of the image, and `sampleSprite` never reads beyond the region.
+- A value that the material does not set is 0, and a texture that it does not set is white. A value or texture that the shader does not have is a warning.
+- `renderer:setValue("amount", 1)` changes a value for one object, and `renderer:clearValues()` returns to those of the material. Objects with values of their own are draw calls of their own. These values are not saved in the scene.
 - Sprites with the same material and values are batched like others. Culling and draw order stay the same.
 - The vertex shader cannot be replaced, and there are no compute shaders.
-- If a material cannot be loaded, the object is drawn in magenta.
+- If a material cannot be loaded, the object is drawn in magenta. An effect that cannot be loaded is left out.
 
 ### 7.10 M3: Shader import
 
 - `.hlsl` files are assets. The files they include are `.hlsli` files in the project, which count as [dependencies](labrador.md#41-m1-import-and-reimport), so changing one compiles every shader that uses it.
-- Compiling is the slower `import` step that Labrador provides. It runs `shadercross`, a program of its own beside the editor, once for each format and once for the list of inputs. All formats are compiled on every system, so a mistake that only one of them reports is found early. The results are kept in the cache.
+- Before compiling, the engine puts the included files into one text and finds the inputs in it. It moves the values into one buffer and gives everything its register. A value cannot be an array, a matrix, or an integer, and the shader cannot give it a content.
+- Compiling is the slower `import` step that Labrador provides. It runs `shadercross`, a program of its own beside the editor, once for each format. All formats are compiled on every system, so a mistake that only one of them reports is found early. The results are kept in the cache.
 - Whippet uses the cache when it runs a project folder, and compiles if `shadercross` is beside it. Otherwise it reports that the shader must be imported in the editor first.
 - The compiler gives the file, line, and column of a mistake. The Log shows them and opens the file there, as it does for scripts. While a shader is broken, the last version that worked stays in use.
 - An exported game contains the compiled shaders in every format that its system can use: DXIL and SPIR-V on Windows, and SPIR-V on Linux. It contains neither the compiler nor the source.
-- The installed engine gains `shadercross` and the two DXC libraries that it needs. Their licences are added to the editor's, and not to those of games.
+- The installed engine gains `shadercross` and the library of DXC that it needs. The second library in the package of DXC, `dxil.dll`, is left out. This version of DXC never uses it, and it is the only file whose licence has conditions for passing it on. The other licences are added to the editor's, and not to those of games.
 
 ### 7.11 M3: Lighting
 

@@ -145,7 +145,11 @@ void PapillonModule::registerTypes(collie::TypeRegistry& registry) {
                   Attr::tooltip("The direction in which it grows"))
         .property("material", &UIImage::material, &UIImage::setMaterial,
                   Attr::tooltip("Draws with a shader of the project"))
-        .method("setValue", &UIImage::setValue, {"name", "value"},
+        .method("setValue",
+                [](UIImage& component, const std::string& name, const collie::PlainValue& value) {
+                    return component.setValue(name, value.value);
+                },
+                {"name", "value"},
                 "Changes a value of the material for this component only: a number, a Vec2, a Color, or a list of up to "
                 "four numbers.")
         .method("clearValues", &UIImage::clearValues, {}, "Goes back to the values of the material.");

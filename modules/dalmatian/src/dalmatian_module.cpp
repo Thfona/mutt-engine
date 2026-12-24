@@ -138,7 +138,11 @@ void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
                   Attr::tooltip("From the position to the foot, in a layer that is sorted by height"))
         .property("material", &SpriteRenderer::material, &SpriteRenderer::setMaterial,
                   Attr::tooltip("Draws with a shader of the project"))
-        .method("setValue", &SpriteRenderer::setValue, {"name", "value"},
+        .method("setValue",
+                [](SpriteRenderer& component, const std::string& name, const collie::PlainValue& value) {
+                    return component.setValue(name, value.value);
+                },
+                {"name", "value"},
                 "Changes a value of the material for this component only: a number, a Vec2, a Color, or a list of up to "
                 "four numbers.")
         .method("clearValues", &SpriteRenderer::clearValues, {}, "Goes back to the values of the material.");
@@ -169,7 +173,11 @@ void DalmatianModule::registerTypes(collie::TypeRegistry& registry) {
                   Attr::tooltip("From the position to the foot, in a layer that is sorted by height"))
         .property("material", &TextRenderer::material, &TextRenderer::setMaterial,
                   Attr::tooltip("Draws with a shader of the project"))
-        .method("setValue", &TextRenderer::setValue, {"name", "value"},
+        .method("setValue",
+                [](TextRenderer& component, const std::string& name, const collie::PlainValue& value) {
+                    return component.setValue(name, value.value);
+                },
+                {"name", "value"},
                 "Changes a value of the material for this component only: a number, a Vec2, a Color, or a list of up to "
                 "four numbers.")
         .method("clearValues", &TextRenderer::clearValues, {}, "Goes back to the values of the material.");

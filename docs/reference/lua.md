@@ -299,6 +299,7 @@ Shows a part of the world.
 | `smoothTime` | number | Seconds to cover about 63% of the distance to the target. 0 follows exactly. From 0 to 60 |
 | `deadZone` | Vec2 | Size of the area in which the target moves without moving the camera. At least 0 |
 | `bounds` | Rect | The view stays inside this area of the world. No limit if empty |
+| `effects` | list of Material path | Materials that change the whole picture of the world, in this order |
 
 | Function | Returns | Meaning |
 |---|---|---|
@@ -459,6 +460,12 @@ Draws an image.
 | `layer` | string | A render layer |
 | `order` | integer | Higher values are drawn on top within a layer |
 | `sortOffset` | Vec2 | From the position to the foot, in a layer that is sorted by height |
+| `material` | Material path | Draws with a shader of the project |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `component:setValue(name: string, value: any)` | nothing | Changes a value of the material for this component only: a number, a Vec2, a Color, or a list of up to four numbers. |
+| `component:clearValues()` | nothing | Goes back to the values of the material. |
 
 ### TextRenderer
 
@@ -476,6 +483,12 @@ Draws text in the world.
 | `layer` | string | A render layer |
 | `order` | integer | Higher values are drawn on top within a layer |
 | `sortOffset` | Vec2 | From the position to the foot, in a layer that is sorted by height |
+| `material` | Material path | Draws with a shader of the project |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `component:setValue(name: string, value: any)` | nothing | Changes a value of the material for this component only: a number, a Vec2, a Color, or a list of up to four numbers. |
+| `component:clearValues()` | nothing | Goes back to the values of the material. |
 
 ### Tilemap
 
@@ -490,11 +503,14 @@ It is also a Collider, and has everything listed there.
 | `renderLayer` | string | A render layer |
 | `order` | integer | Higher values are drawn on top within a layer |
 | `sortOffset` | Vec2 | From the bottom of each row to its foot, in a layer that is sorted by height |
+| `material` | Material path | Draws with a shader of the project |
 | `opacity` | number | 0 hides the tiles, which stay solid. From 0 to 1 |
 | `solid` | boolean | Makes tiles solid that have no collision in their tileset |
 
 | Function | Returns | Meaning |
 |---|---|---|
+| `component:setValue(name: string, value: any)` | nothing | Changes a value of the material for this component only: a number, a Vec2, a Color, or a list of up to four numbers. |
+| `component:clearValues()` | nothing | Goes back to the values of the material. |
 | `component:getTile(x: integer, y: integer)` | integer | The number of the tile in a cell, or -1 if it is empty. |
 | `component:setTile(x: integer, y: integer, tile: integer, orientation: TileOrientation or nil)` | nothing | Changes a cell. -1 empties it. The orientation is optional, such as { flipX = true, rotation = 90 }. Collision changes before the next physics step. |
 | `component:getTileOrientation(x: integer, y: integer)` | TileOrientation or nil | How the tile in a cell is mirrored and turned, or nil if it is empty. |
@@ -553,6 +569,12 @@ Draws an image or a plain rectangle in the UI.
 | `keepAspect` | boolean | Fits the image inside the element without distorting it |
 | `fill` | number | How much of the image is drawn, for example for a health bar. From 0 to 1 |
 | `fillDirection` | FillDirection | The direction in which it grows |
+| `material` | Material path | Draws with a shader of the project |
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `component:setValue(name: string, value: any)` | nothing | Changes a value of the material for this component only: a number, a Vec2, a Color, or a list of up to four numbers. |
+| `component:clearValues()` | nothing | Goes back to the values of the material. |
 
 ### UIRect
 

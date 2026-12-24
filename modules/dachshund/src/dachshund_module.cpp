@@ -132,7 +132,11 @@ void DachshundModule::registerTypes(collie::TypeRegistry& registry) {
                   Attr::tooltip("From the bottom of each row to its foot, in a layer that is sorted by height"))
         .property("material", &Tilemap::material, &Tilemap::setMaterial,
                   Attr::tooltip("Draws with a shader of the project"))
-        .method("setValue", &Tilemap::setValue, {"name", "value"},
+        .method("setValue",
+                [](Tilemap& component, const std::string& name, const collie::PlainValue& value) {
+                    return component.setValue(name, value.value);
+                },
+                {"name", "value"},
                 "Changes a value of the material for this component only: a number, a Vec2, a Color, or a list of up to "
                 "four numbers.")
         .method("clearValues", &Tilemap::clearValues, {}, "Goes back to the values of the material.")

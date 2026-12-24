@@ -27,13 +27,12 @@ std::vector<std::byte> bytesOf(const std::string& text) {
 // "use <path>" puts the content of another file in its place. An imported dish begins with "cooked".
 class DishLoader final : public AssetLoader<Dish> {
 public:
-    explicit DishLoader(int version) : version_(version) {}
-    std::atomic<int> imports = 0;
+    DishLoader(int version, std::atomic<int>& imports) : version_(version), imports_(imports) {}
 
     int importVersion() const override { return version_; }
     Result<std::vector<std::byte>> import(std::span<const std::byte> bytes, const collie::Value& settings,
                                           ImportContext& context) override {
-        ++imports;
+        ++imports_;
         std::string text = textOf(bytes);
         if (text.starts_with("use ")) {
             MUTT_TRY_ASSIGN(const auto other, context.read(text.substr(4)));
@@ -57,17 +56,17 @@ public:
 
 private:
     int version_;
+    std::atomic<int>& imports_;
 };
 
 struct Kitchen : Project {
-    DishLoader* dishes = nullptr;
+    std::atomic<int> imports = 0;  // since the last call of cook
 
     std::unique_ptr<AssetManager> cook(IndexSource source = IndexSource::Scan, int version = 1,
                                        JobSystem* jobs = nullptr) {
         auto assets = manager("game", jobs);
-        auto dishLoader = std::make_unique<DishLoader>(version);
-        dishes = dishLoader.get();
-        assets->addLoader<Dish>("dish", {".dish"}, std::move(dishLoader));
+        imports = 0;
+        assets->addLoader<Dish>("dish", {".dish"}, std::make_unique<DishLoader>(version, imports));
         REQUIRE(assets->openIndex(source).ok());
         return assets;
     }
@@ -85,10 +84,10 @@ TEST_CASE("an asset is imported once, and then comes from the cache") {
     kitchen.write("soup.dish", "soup");
 
     CHECK(kitchen.cook()->load<Dish>("res://soup.dish")->text == "cooked soup");
-    CHECK(kitchen.dishes->imports == 1);
+    CHECK(kitchen.imports == 1);
 
     CHECK(kitchen.cook()->load<Dish>("res://soup.dish")->text == "cooked soup");
-    CHECK(kitchen.dishes->imports == 0);
+    CHECK(kitchen.imports == 0);
 }
 
 TEST_CASE("an asset is imported again after a change of its file, its settings, or its loader") {
@@ -110,7 +109,7 @@ TEST_CASE("an asset is imported again after a change of its file, its settings, 
     SECTION("the loader") {
         CHECK(kitchen.cook(IndexSource::Scan, 2)->load<Dish>("res://soup.dish")->text == "cooked soup");
     }
-    CHECK(kitchen.dishes->imports == 1);
+    CHECK(kitchen.imports == 1);
     // The cache has one file for each asset, however often it changes.
     kitchen.cached();
 }
@@ -126,7 +125,7 @@ TEST_CASE("a damaged cache is replaced") {
     REQUIRE(kitchen.files.writeAtomic(path, damage == "cut" ? text.substr(0, text.size() - 2) : damage).ok());
 
     CHECK(kitchen.cook()->load<Dish>("res://soup.dish")->text == "cooked soup");
-    CHECK(kitchen.dishes->imports == 1);
+    CHECK(kitchen.imports == 1);
     CHECK(kitchen.files.readText(path).value() == text);
 }
 
@@ -189,7 +188,7 @@ TEST_CASE("assets are imported in the background") {
     REQUIRE(load->isReady());
     const auto soup = assets->load<Dish>("res://soup.dish");
     CHECK(soup->text == "cooked beef");
-    CHECK(kitchen.dishes->imports == 1);
+    CHECK(kitchen.imports == 1);
     kitchen.write("stock.part", "leek");
     assets->refresh();
     CHECK(soup->text == "cooked leek");
@@ -210,5 +209,5 @@ TEST_CASE("an exported game loads what was imported for it") {
     REQUIRE(kitchen.files.removeAll(kitchen.file(".mutt-cache/imported")).ok());
 
     CHECK(kitchen.cook(IndexSource::Saved)->load<Dish>("res://soup.dish")->text == "cooked soup to go");
-    CHECK(kitchen.dishes->imports == 0);
+    CHECK(kitchen.imports == 0);
 }

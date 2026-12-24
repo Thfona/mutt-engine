@@ -49,12 +49,12 @@ TEST_CASE("dimming a tilemap does not change its opacity") {
     map.setOpacity(0.5f);
     map.setDimming(0.5f);
     dalmatian::RenderList list;
-    map.draw(Affine2{}, {-10, -10, 20, 20}, {}, list);
+    map.draw(tiles.renderer(), Affine2{}, {-10, -10, 20, 20}, {}, list);
     REQUIRE(list.instances().size() == 1);
     CHECK(map.opacity() == 0.5f);
     map.setDimming(0.0f);
     dalmatian::RenderList hidden;
-    map.draw(Affine2{}, {-10, -10, 20, 20}, {}, hidden);
+    map.draw(tiles.renderer(), Affine2{}, {-10, -10, 20, 20}, {}, hidden);
     CHECK(hidden.instances().empty());
     CHECK(map.opacity() == 0.5f);
 }
