@@ -517,9 +517,14 @@ struct PrefabEdits {
         }
         const SceneWriter writer(root.scene());
         const SceneWriter::Parts& parts = writer.partsOf(root);
-        // The path leads from the prefab of the instance to the one that is looked at.
-        const auto visit = [&](const auto& self, const labrador::AssetRef<PrefabAsset>& prefab,
-                               const std::vector<Id64>& path) -> void {
+        struct Visit {
+            labrador::AssetRef<PrefabAsset> prefab;
+            std::vector<Id64> path;  // to it, from the prefab of the instance
+        };
+        // From the outside to the inside, because the outermost change counts.
+        std::vector<Visit> visits{{link.asset, {}}};
+        for (std::size_t next = 0; next < visits.size(); ++next) {
+            const auto [prefab, path] = visits[next];
             for (const Value& item : listIn(*prefab->file, "objects")) {
                 const Value* nested = item.asObject()->find("prefab");
                 if (!nested) {
@@ -558,11 +563,10 @@ struct PrefabEdits {
                 const auto inner = reference ? root.scene().world().assets().load<PrefabAsset>(*reference, root.name())
                                              : labrador::AssetRef<PrefabAsset>();
                 if (inner) {
-                    self(self, inner, inside);
+                    visits.push_back({inner, inside});
                 }
             }
-        };
-        visit(visit, link.asset, {});
+        }
         return result;
     }
 
