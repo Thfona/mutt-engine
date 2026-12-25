@@ -61,7 +61,8 @@ if(MUTT_BUILD_EDITOR)
 endif()
 # mutt_add_game takes its files from here. A copy of the engine has them in one folder.
 set(MUTT_GAME_FILES "${PROJECT_BINARY_DIR}/game-files")
-file(COPY cmake/package/game_main.cpp.in cmake/package/editor_main.cpp.in modules/whippet/src/whippet.manifest
+file(COPY cmake/package/game_main.cpp.in cmake/package/editor_main.cpp.in cmake/package/mcp_main.cpp.in
+  modules/whippet/src/whippet.manifest
   modules/shepherd/resources/shepherd.rc modules/shepherd/resources/shepherd.ico
   DESTINATION "${MUTT_GAME_FILES}")
 if(PROJECT_IS_TOP_LEVEL)

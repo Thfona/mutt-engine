@@ -20,6 +20,7 @@ How to make a 2D game with Mutt. If you are new, start with [your first game](..
 | [Saving](saving.md) | What the player keeps |
 | [Exporting](exporting.md) | Making a game that others can play |
 | [C++ modules](cpp.md) | Adding components of your own |
+| [AI assistants](assistants.md) | Letting an AI program look at a project, change it, and try it |
 
 The [Lua reference](../reference/lua.md) lists every function and property. The [specifications](../specs/README.md) describe how the engine works inside.
 

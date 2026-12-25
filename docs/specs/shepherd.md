@@ -90,7 +90,7 @@ One source file of the library says which class is the module, outside of any na
 MUTT_GAME_MODULE(my_module, my_game::MyModule);
 ```
 
-This creates two programs: `my_game`, which is Whippet with the module, and `my_game_editor`, which is Shepherd with the module. If the copy of the engine was built without the editor, only the first is created. The copy is described in [mutt.md §7.4](mutt.md#74-installed-copy).
+This creates `my_game`, which is Whippet with the module, `my_game_editor`, which is Shepherd with the module, and from M4 `my_game_mcp`, which gives [AI assistants](kelpie.md) access. If the copy of the engine was built without the editor, only the first is created. The copy is described in [mutt.md §7.4](mutt.md#74-installed-copy).
 
 `project.mutt` lists its modules as `"modules": ["my_module"]`, with the names that `Module::name()` returns. If an editor without them opens the project, a banner names the missing modules. Their components appear as unknown, cannot be edited, and are kept unchanged when the scene is saved. Play is disabled.
 

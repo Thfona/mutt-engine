@@ -64,7 +64,7 @@ install(FILES
 install(FILES cmake/package/game_main.cpp.in cmake/package/editor_main.cpp.in modules/whippet/src/whippet.manifest
   DESTINATION "${mutt_package_share}")
 if(MUTT_BUILD_EDITOR)
-  install(FILES modules/shepherd/resources/shepherd.rc modules/shepherd/resources/shepherd.ico
+  install(FILES cmake/package/mcp_main.cpp.in modules/shepherd/resources/shepherd.rc modules/shepherd/resources/shepherd.ico
     DESTINATION "${mutt_package_share}")
   # For the editor modules of games. This is the only third-party library whose headers are in the copy.
   install(FILES "${imgui_SOURCE_DIR}/imgui.h" "${imgui_SOURCE_DIR}/imconfig.h" "${imgui_SOURCE_DIR}/imgui_internal.h"
