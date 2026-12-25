@@ -1,0 +1,152 @@
+# Kelpie: Assistants
+
+| | |
+|---|---|
+| Target | `mutt_kelpie` (library) and `mutt_mcp` (program) |
+| First needed | M4 |
+| Depends on | all runtime modules, Shepherd without its interface |
+| Third-party | none |
+
+A kelpie is a sheepdog that works on command but thinks for itself. This module lets an AI assistant look at a project, change it, and try the game out, through the [Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28) (MCP).
+
+The program is called `mutt_mcp` and not after the breed, because its name is entered in the settings of other programs, where it has to say what it is.
+
+## 1. Usage
+
+```text
+mutt_mcp --project <folder> [options]
+```
+
+| Option | Effect |
+|---|---|
+| `--project <folder>` | The project. Required, and the only one that the program ever touches (DEC-087) |
+| `--read-only` | Leaves out every tool that changes the project |
+| `--gpu <name>` | `d3d12` or `vulkan` |
+| `--log-level <level>` | Lowest severity to log |
+
+The AI program starts it, and stops it by closing its input. The exit code is 0 then, and 1 if the arguments are wrong. A project that cannot be opened is not a reason to exit: every tool then answers with the reason, because an AI program may not show why a server ended.
+
+**The log** goes to standard error. Standard output belongs to the protocol, so Beagle's `ConsoleSink`, which writes there, is not used.
+
+## 2. Protocol
+
+Messages are JSON-RPC 2.0, one on each line, over standard input and output (DEC-085). No network is involved.
+
+- **Versions.** `2026-07-28`, in which each request names its version, and `2025-11-25`, which begins with `initialize`. Other versions get an answer that names these two.
+- **Methods.** `server/discover`, `tools/list`, `tools/call`, and for the older version `initialize` and `ping`. Of the notifications, `notifications/cancelled` is used, and others are ignored. The only capability is `tools`.
+- **Results.** A tool returns text, and a picture as PNG. Data is returned as JSON, in `structuredContent` and as text, as the protocol recommends for older clients.
+- **Mistakes.** Unknown methods and unknown tools are errors of the protocol. Everything else that goes wrong, including wrong arguments, is a result with `isError`, so that the assistant reads the reason and can react to it.
+- **Schemas.** Each tool describes its arguments with a JSON Schema. The same description checks them, so the two cannot differ. Unknown arguments are refused, because they are usually misspelled.
+- **Limits.** A message has at most 16 MB. A longer one is skipped and answered with an error.
+
+**Threads.** One thread reads lines and passes them on. The main thread answers them one after the other, since only it may touch a world or Lua. A cancelled request that has not started is dropped. A running game is stopped between two frames.
+
+**State.** The program remembers the opened project, the history of its own changes, and the game that it runs. Each tool names the scene or the run that it means, so an assistant never has to know what is "open".
+
+## 3. Tools
+
+Paths are virtual, such as `res://scenes/main.scene`. Objects are named by their file ID, or by their path in the tree such as `Level/Player` if only one object has it. Long results are cut off, say so, and say how to get the rest.
+
+### 3.1 Learning
+
+| Tool | Arguments | Result |
+|---|---|---|
+| `project_info` | | Name, first scene, layers, input actions, languages, version of the engine, and problems when opening |
+| `list_assets` | `folder`, `type`, `name` | Paths, types, and sizes |
+| `describe_component` | `name` | Properties with type, default, and range, then methods and events. Without a name, all components with one line each |
+| `search_docs` | `text` | Parts of the manual and the Lua reference that contain all words, the best first |
+| `read_docs` | `page`, `heading` | A page or a part of one |
+
+The documentation is built into the program, so it always belongs to the same version.
+
+### 3.2 Looking
+
+| Tool | Arguments | Result |
+|---|---|---|
+| `read_scene` | `path`, `depth` | The tree with names, IDs, components, and prefabs |
+| `read_object` | `path` or `game`, `object` | All components with their properties. In a game also those that are not saved, such as a velocity |
+| `draw_scene` | `path`, `center`, `height`, `width_pixels` | A picture. Without a place, all of the scene |
+| `read_file` | `path`, `first_line`, `lines` | A text file with line numbers |
+
+### 3.3 Changing
+
+| Tool | Arguments | Effect |
+|---|---|---|
+| `edit_scene` | `path`, `name`, `changes` | The changes below, as one step |
+| `create_prefab` | `scene`, `object`, `path` | Makes a prefab of an object |
+| `paint_tiles` | `scene`, `object`, `areas` | Sets or clears rectangles of cells |
+| `write_file` | `path`, `text`, or `old` and `new` | Writes a text file, or replaces one place in it. The answer has the errors of a script or shader |
+| `manage_asset` | `action`, `path`, `to`, `settings` | `create_folder`, `move`, `delete`, or `settings` |
+| `undo`, `redo` | | The last step of this program |
+
+A change of `edit_scene` has a `do`: `add_object`, `add_prefab`, `remove_object`, `move_object`, `add_component`, `remove_component`, `set`, or `reset`. The changes after it can name an object that was just added.
+
+- **Commands.** Everything goes through the [commands](shepherd.md#32-commands) of Shepherd, with the same checks. If one change fails, none is made, and the answer says which one failed and why.
+- **Saving.** Each step is saved at once (DEC-086). If another program changed the file since it was read, the edit is refused. The assistant then reads it again.
+- **History.** Opening a scene ends the history of a document (DEC-046). Kelpie therefore remembers what each step did to the files, so that undo also works after steps in several scenes. An undo is refused if another program changed one of the files since.
+
+### 3.4 Trying
+
+| Tool | Arguments | Result |
+|---|---|---|
+| `check_project` | | Everything that `whippet --check` finds |
+| `start_game` | `scene`, `width`, `height` | The name of the run, and what was logged |
+| `play_game` | `game`, `steps` | What was logged, the time, and whether the game ended |
+| `game_picture` | `game` | What the player would see |
+| `stop_game` | `game` | |
+
+A step of `play_game` presses or releases inputs such as `key:Space`, moves the pointer, types text, and then runs a number of frames.
+
+- Each frame takes 1/60 of a second, whatever the machine (DEC-088). Two runs with the same steps give the same result, unless the game uses random numbers without a seed. One call runs at most 3,600 frames.
+- The game has no window and makes no sound. It cannot fill the screen or change the clipboard.
+- `user://` points to `.mutt-cache/assistant`.
+- One game runs at a time. Starting another one ends the first.
+- A script that does not end is stopped, as in [husky.md §6.3](husky.md#63-m1-endless-loop-protection).
+
+## 4. Limits
+
+- Every path goes through Labrador, which refuses `..`. Kelpie also refuses a path that leaves the project through a link in the file system.
+- Only text files that belong to a project can be written, and nothing in `.mutt-cache`.
+- Deleting moves something to the project's trash (DEC-044).
+- No tool starts a program, uses the network, or runs Lua code that is not in the project.
+- `--read-only` leaves the changing tools out of the list, and refuses them as well. Games can still run. They only write to `.mutt-cache`.
+
+These limits hold for this program only. An assistant may have other tools with other limits.
+
+## 5. Sharing a project with the editor
+
+The editor and `mutt_mcp` can have the same project open. If the assistant changes the open scene, the editor asks whether to reload it ([shepherd.md §3.1](shepherd.md#31-scene-document)). Kelpie does not take the lock of the editor, or the editor would warn each time.
+
+Both write to `.mutt-cache`. Whether this is always safe is tested in the first stage, before anything can edit.
+
+## 6. Games with C++ modules
+
+`mutt_add_game` also creates `my_game_mcp`, which contains the modules of the game, in the same way as [its editor](shepherd.md#23-projects-with-c-modules).
+
+## 7. Tests
+
+- A client in the tests speaks both versions of the protocol with the real program, on both platforms, and uses every tool.
+- Broken messages, unknown methods, wrong arguments, and an endless script get an error, and the next request works.
+- What the tools report for both sample games matches the files.
+- A scene edited with the tools is byte for byte the one that the editor's commands make. Undoing all steps restores every file.
+- A file that another program changed is not overwritten.
+- Paths that lead outside are refused, also through links. `--read-only` changes no asset, scene, or setting.
+- The first level of Good Boy is finished with the tools alone, twice with the same result.
+- Pictures match the reference images of the same places. Without a GPU, a message says so, and other tools work.
+- Two programs that import the same project at once both succeed.
+- **Exit test:** the level of the M0 sample is built with the tools alone and played to the end.
+
+## 8. Requirements owned
+
+| Requirement | Where |
+|---|---|
+| AST-001 | §1, §2 |
+| AST-002 | §3.1, §3.2 |
+| AST-003 | §3.3 |
+| AST-004 | §3.3 |
+| AST-005 | §3.4 |
+| AST-006 | §3.2, §3.4 |
+| AST-007 | §4 |
+| AST-008 | §2, §3.4 |
+| AST-009 | §3.1 |
+| AST-010 | §6 |

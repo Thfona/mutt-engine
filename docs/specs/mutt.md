@@ -31,6 +31,7 @@ A module may include headers only from the modules in its row. Every module may 
 | Bernard | Newfoundland, Collie, Labrador | none |
 | Whippet | all runtime modules | none |
 | Shepherd | all runtime modules, Bernard | Dear ImGui |
+| Kelpie | all runtime modules, Shepherd | none |
 | Terrier | all runtime modules | Catch2 |
 
 "Runtime modules" means everything from Basenji to Bloodhound in this table. The graph has no cycles, and CMake enforces it: a module that is not linked cannot be included.
@@ -52,6 +53,7 @@ graph BT
   Engine[mutt_engine] --> Dachshund & Poodle & Papillon & Bloodhound & Husky & Greyhound & Basset
   Whippet --> Engine
   Shepherd --> Engine & Bernard
+  Kelpie --> Shepherd
   Bernard --> Labrador
 ```
 
@@ -451,7 +453,16 @@ Undo is built first on purpose. Adding it after the panels exist would mean rewr
 | 5 | Languages, text field | The game can be played in two languages |
 | 6 | Night Watch, new pages of the manual | The M3 exit test |
 
-### 8.5 User manual
+### 8.5 M4
+
+| Stage | Work | Result |
+|---|---|---|
+| 1 | Protocol, `mutt_mcp`, the tools that learn and look, documentation. Connect a real client to a prototype on both systems first | An assistant can answer questions about a project |
+| 2 | Editing, undo, limits, read-only option | It can change a project safely |
+| 3 | Running games, input, pictures | It can see whether its change works |
+| 4 | Games with C++ modules, a page in the manual | The M4 exit test |
+
+### 8.6 User manual
 
 NFR-009 asks for documentation of the engine, editor, scripting, and architecture:
 
@@ -483,4 +494,4 @@ It is plain Markdown in the repository, with no website in M2 (DEC-064). A test 
 | TST-003 | §7.3 |
 | NFR-001 | §1.2: each module has its own test target |
 | NFR-002 | §2 |
-| NFR-009 | §8.5 |
+| NFR-009 | §8.6 |
