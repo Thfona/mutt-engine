@@ -145,6 +145,7 @@ Before each tool, Kelpie looks for files that other programs have changed. If th
 - Pictures match the reference images of the same places. Without a GPU, a message says so, and other tools work.
 - Two programs that import the same project at once both succeed.
 - **Exit test:** the level of the M0 sample is built with the tools alone and played to the end.
+- **Exit test, by hand:** an assistant changes a sample game and shows that it works. On December 25, 2026, Claude in the desktop app on Windows raised the jump of Good Boy. It measured the jump before and after, kept the bounce from spikes as it was, and played the first level to the end.
 
 ## 8. Requirements owned
 

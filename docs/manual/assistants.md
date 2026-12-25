@@ -10,13 +10,15 @@ The AI program starts `mutt_mcp`, so you only have to enter it there once. It wo
 mutt_mcp --project <folder of the project>
 ```
 
-In Claude Code:
+In Claude Code in a terminal:
 
 ```text
 claude mcp add mutt -- <folder of the engine>/bin/mutt_mcp --project <folder of the project>
 ```
 
-Many other programs have a settings file with a part like this:
+In the Code tab of the Claude desktop app, there is no such command. Save the text below as a file with the name `.mcp.json` in the folder of the project. Then start a new session with that folder, and allow the server if the app asks.
+
+Many other programs have a settings file with the same part:
 
 ```text
 {
@@ -31,7 +33,7 @@ Many other programs have a settings file with a part like this:
 
 On Windows, the file is `mutt_mcp.exe`. Write the folders in full, and in a settings file with `/` in place of `\`.
 
-Then ask for something small first, such as "What is in the first scene of my game?".
+Then ask for something small first, such as "Which mutt tools do you have?" or "What is in the first scene of my game?".
 
 ## What an assistant can do
 
