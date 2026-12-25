@@ -59,6 +59,7 @@ public:
     // The window belongs to the editor, which hides the cursor only over the game.
     Result<void> setFullscreen(newfoundland::WindowId, bool fullscreen) override;
     bool isFullscreen(newfoundland::WindowId) const override { return false; }
+    bool ownsWindow() const override { return false; }
     void setCursorVisible(bool visible) override { cursorVisible_ = visible; }
     bool isCursorVisible() const { return cursorVisible_; }
 
@@ -69,6 +70,7 @@ public:
     void showTextInput(const Rect& line, float caret) override;
     void hideTextInput() override;
     std::uint64_t ticksNs() const override { return platform_.ticksNs(); }
+    void waitUntil(std::uint64_t ticks) override { platform_.waitUntil(ticks); }
     bool hasSound() const override { return platform_.hasSound(); }
     void showError(std::string_view title, std::string_view text) override { platform_.showError(title, text); }
     std::string clipboardText() override { return platform_.clipboardText(); }

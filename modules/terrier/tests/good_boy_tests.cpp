@@ -9,6 +9,7 @@
 #include "mutt/boxer/character_controller.h"
 #include "mutt/corgi/game_object.h"
 #include "mutt/dachshund/tilemap.h"
+#include "mutt/greyhound/window_service.h"
 #include "mutt/papillon/elements.h"
 #include "mutt/papillon/ui_service.h"
 #include "mutt/terrier/headless_engine.h"
@@ -224,6 +225,15 @@ TEST_CASE("Good Boy keeps the volume, the screen, and the keys that the player h
     CHECK(player.focused()->name() == "Switch");
     player.press("key:Enter");
     CHECK(player.game->platform().isFullscreen(newfoundland::WindowId::None));
+    const auto window = [&] { return player.game->world().service<greyhound::WindowService>(); };
+    player.press("key:Down");
+    player.press("key:Enter");
+    CHECK_FALSE(window()->vsync());
+    player.press("key:Down");
+    player.press("key:Enter");
+    CHECK(window()->maxFps() == 30);
+    player.press("key:Enter");
+    CHECK(window()->maxFps() == 60);
     for (int i = 0; i < 3; ++i) {
         player.press("key:Down");  // to the key for a jump
     }
@@ -236,6 +246,8 @@ TEST_CASE("Good Boy keeps the volume, the screen, and the keys that the player h
 
     player.start();
     CHECK(player.game->platform().isFullscreen(newfoundland::WindowId::None));
+    CHECK_FALSE(window()->vsync());
+    CHECK(window()->maxFps() == 60);
     CHECK(player.game->world().service<basset::AudioService>()->volume("music").value() == Catch::Approx(0.4));
     CHECK(player.game->world().service<vizsla::InputService>()->bindings("jump").value()[0].binding == "key:K");
     open();
@@ -275,6 +287,7 @@ TEST_CASE("the pause menu of Good Boy stops the level, and every button can be r
         }
     }
     CHECK(rows == std::set<std::string>{"Music/Less", "Music/More", "Effects/Less", "Effects/More", "Fullscreen/Switch",
+                                        "Vertical sync/Switch", "Frame limit/Switch",
                                         "Left/Key", "Right/Key", "Jump/Key", "Pad jump/Key", "Panel/Reset", "Panel/Back"});
     player.press("pad:East");
     CHECK(player.focused()->name() == "Options");

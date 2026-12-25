@@ -102,23 +102,41 @@ public:
             return sdlError("the GPU cannot draw to the window");
         }
         claimed_ = true;
-        SDL_GPUPresentMode mode = SDL_GPU_PRESENTMODE_VSYNC;
+        MUTT_TRY(setVerticalSync(true));
         if (!options.verticalSync) {
-            mode = SDL_WindowSupportsGPUPresentMode(device_, window_, SDL_GPU_PRESENTMODE_IMMEDIATE)
-                       ? SDL_GPU_PRESENTMODE_IMMEDIATE
-                   : SDL_WindowSupportsGPUPresentMode(device_, window_, SDL_GPU_PRESENTMODE_MAILBOX)
-                       ? SDL_GPU_PRESENTMODE_MAILBOX
-                       : SDL_GPU_PRESENTMODE_VSYNC;
-            if (mode == SDL_GPU_PRESENTMODE_VSYNC) {
-                MUTT_LOG_WARN("dalmatian", "vertical sync cannot be turned off on this system");
+            if (const auto off = setVerticalSync(false); !off) {
+                MUTT_LOG_WARN("dalmatian", "{}", off.error().text());
+            }
+        }
+        return {};
+    }
+
+    Result<void> setVerticalSync(bool on) override {
+        MUTT_ASSERT(!commands_);
+        if (!window_) {
+            return Error(ErrorCode::Unavailable, "there is no window that could wait for the display");
+        }
+        SDL_GPUPresentMode mode = SDL_GPU_PRESENTMODE_VSYNC;
+        if (!on) {
+            const auto supports = [&](SDL_GPUPresentMode wanted) {
+                return SDL_WindowSupportsGPUPresentMode(device_, window_, wanted);
+            };
+            if (supports(SDL_GPU_PRESENTMODE_IMMEDIATE)) {
+                mode = SDL_GPU_PRESENTMODE_IMMEDIATE;
+            } else if (supports(SDL_GPU_PRESENTMODE_MAILBOX)) {
+                mode = SDL_GPU_PRESENTMODE_MAILBOX;
+            } else {
+                return Error(ErrorCode::Unavailable, "vertical sync cannot be turned off on this system");
             }
         }
         // SDR does not convert colours, because they stay in sRGB (DEC-067).
         if (!SDL_SetGPUSwapchainParameters(device_, window_, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode)) {
             return sdlError("could not set up the window for drawing");
         }
+        verticalSync_ = on;
         return {};
     }
+    bool verticalSync() const override { return verticalSync_; }
 
     Result<TextureId> createTexture(const TextureDesc& desc) override {
         SDL_GPUTextureCreateInfo info{};
@@ -535,6 +553,7 @@ private:
     SDL_Window* window_ = nullptr;
     bool claimed_ = false;
     bool ownsVideo_ = false;
+    bool verticalSync_ = false;
 
     std::uint32_t nextId_ = 1;
     std::unordered_map<TextureId, Texture> textures_;

@@ -889,6 +889,10 @@ The window of the game.
 | `Window.isFullscreen()` | boolean | Whether the game fills the screen. |
 | `Window.setCursor(mode: CursorMode)` | nothing | Shows or hides the mouse cursor from the next frame: "visible", "hidden", or "autoHide", which hides it while the mouse is not used. |
 | `Window.cursor()` | CursorMode | When the mouse cursor is shown, as in setCursor. |
+| `Window.setVsync(on: boolean)` | nothing | Lets each frame wait for the display, which avoids tearing, or not. In the editor, it only writes a message. |
+| `Window.vsync()` | boolean | Whether frames wait for the display. Stays true on a system that cannot turn it off. |
+| `Window.setMaxFps(fps: integer)` | nothing | Limits the frames per second, or removes the limit with 0. The speed of the game stays the same. In the editor, it only writes a message. |
+| `Window.maxFps()` | integer | The limit for the frames per second, or 0 without one. |
 
 ## Events
 

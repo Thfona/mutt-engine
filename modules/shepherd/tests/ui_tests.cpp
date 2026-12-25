@@ -655,6 +655,13 @@ TEST_CASE("a game hides the cursor only over its picture, and does not change th
     window->setFullscreen(true);
     CHECK_FALSE(window->isFullscreen());
     CHECK(ui.log().contains("cannot fill the screen while it runs in the editor"));
+    const bool waits = window->vsync();
+    window->setVsync(!waits);
+    CHECK(window->vsync() == waits);
+    CHECK(ui.log().contains("cannot change vertical sync while it runs in the editor"));
+    REQUIRE(window->setMaxFps(30).ok());
+    CHECK(window->maxFps() == 0);
+    CHECK(ui.log().contains("cannot limit the frame rate while it runs in the editor"));
     ui.key(shift | ImGuiKey_Escape);
     ui.moveTo(middle);
     ui.frames(2);

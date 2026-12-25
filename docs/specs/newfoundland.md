@@ -89,6 +89,11 @@ Some Linux systems have no dialog service. If a dialog cannot open, the editor a
 - `TextInputEvent` is text that was typed or confirmed. `TextCompositionEvent` is what an input method is still composing, with the part that is being chosen, in characters. It is empty when composing has ended.
 - `NullPlatform` remembers the place of the text, and tests push the events themselves.
 
+### 3.5 M4: Frame rate
+
+- `waitUntil` waits for a time of `ticksNs`. It uses `SDL_DelayPrecise`, which sleeps first and uses the processor for the last part, because systems wake a program up late. `NullPlatform` only advances its clock.
+- `ownsWindow` is false for the platform of a game in the editor, whose window belongs to the editor.
+
 ## 4. Tests
 
 - Injected events arrive in order through the null platform.

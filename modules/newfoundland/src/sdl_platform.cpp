@@ -309,6 +309,8 @@ public:
         }
     }
 
+    bool ownsWindow() const override { return true; }
+
     Result<void> setFullscreen(WindowId window, bool fullscreen) override {
         MUTT_ASSERT_MAIN_THREAD();
         SDL_Window* found = find(window);
@@ -359,6 +361,11 @@ public:
 
     std::span<const PlatformEvent> events() const override { return events_; }
     std::uint64_t ticksNs() const override { return SDL_GetTicksNS(); }
+    void waitUntil(std::uint64_t ticks) override {
+        if (const std::uint64_t now = ticksNs(); now < ticks) {
+            SDL_DelayPrecise(ticks - now);
+        }
+    }
     FileSystem& files() override { return files_; }
 
     std::vector<std::string> preferredLanguages() const override {

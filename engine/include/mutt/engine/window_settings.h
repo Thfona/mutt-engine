@@ -16,6 +16,7 @@ struct WindowSettings {
     bool resizable = true;
     bool fullscreen = false;
     bool vsync = true;
+    int maxFps = 0;  // 0 is no limit
     greyhound::CursorMode cursor = greyhound::CursorMode::Visible;
 };
 

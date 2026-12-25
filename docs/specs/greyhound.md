@@ -107,8 +107,27 @@ Two things still allocate now and then: buffers that grow, some of them inside B
 - In the editor, the cursor is hidden only over the Game view, while that has the focus and the game is not suspended. `setFullscreen` writes a warning and changes nothing (DEC-083).
 - The engine adds the service `Window` to each world, because it knows the window and the settings. A world in edit mode changes neither the window nor the cursor.
 
+### 5.4 M4: Frame rate
+
+| Lua | Effect |
+|---|---|
+| `Window.setVsync(on)` | Lets each frame wait for the display, or not |
+| `Window.vsync()` | Whether frames really wait. Some systems cannot turn it off, and then it stays `true` |
+| `Window.setMaxFps(fps)` | Limits the frames per second, from 1 to 1000. 0 removes the limit |
+| `Window.maxFps()` | The limit, or 0 |
+
+- A game starts with `vsync` and `maxFps` of its [window settings](mutt.md#61-window-settings). As with the full screen, both stay as they are when the scene changes, and a game saves them itself.
+- With both, the lower rate wins (DEC-089).
+- A limit does not change the speed of the game, because each frame gets the time that really passed ([§2](#2-time)).
+- `FrameLimiter` waits at the end of a frame, so that the next one starts with fresh input. It plans the end of each frame from the planned end of the one before. Waking up late therefore does not lower the frame rate, and a display with a higher rate still shows the right number of frames. After a frame that took more than a whole one too long, it plans anew instead of hurrying.
+- Systems wake a program up late. The platform therefore sleeps for most of the time only, and uses the processor for the rest ([newfoundland.md §3.5](newfoundland.md#35-m4-frame-rate)).
+- [Whippet](whippet.md) keeps to the limit while a game has a window. Headless runs and games run by assistants ignore it.
+- In the editor, both functions write a warning and change nothing, because the editor and the game share a window.
+- Only the GPU can switch vertical sync, and this module does not know it. The engine passes two functions to the service.
+
 ## 6. Tests
 
+- In M4: frames with different work keep the pace of a limit, long ones do not make others hurry, and late ones do not lower the rate. A game learns when the system refuses to turn vertical sync off.
 - In M3: the cursor follows its mode, and comes back without the focus and at the end. The window fills the screen and becomes a window again.
 - Recorded phases match the documented order over several frames.
 - The number of fixed steps matches elapsed time, and stops at the limit after a stall.
@@ -128,5 +147,7 @@ Two things still allocate now and then: buffers that grow, some of them inside B
 | RUN-006 | §5.1 |
 | RUN-008 | §5.3 |
 | RUN-009 | §5.3 |
+| RUN-010 | §5.4 |
+| RUN-011 | §5.4 |
 | NFR-004 | §4 |
 | NFR-005 | §5.2 |

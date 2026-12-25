@@ -272,6 +272,7 @@ Each module reads the section named by `projectSection`. Unknown sections are ke
 | `resizable` | `true` | The player can resize the window |
 | `fullscreen` | `false` | Borderless fullscreen on the current display |
 | `vsync` | `true` | Wait for the display. If the system cannot turn it off, a warning is logged |
+| `maxFps`, from M4 | `0` | The most frames per second, up to 1000, or 0 for no limit, see [greyhound.md §5.4](greyhound.md#54-m4-frame-rate) |
 | `cursor`, from M3 | `visible` | `visible`, `hidden`, or `autoHide`, see [greyhound.md §5.3](greyhound.md#53-m3-window-and-cursor) |
 
 Fitting the game to different window shapes is described in [dalmatian.md §7.5](dalmatian.md#75-m2-game-resolution). Without a resolution, the camera shows more or less of the world horizontally.

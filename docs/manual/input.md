@@ -47,6 +47,26 @@ return Switch
 
 The engine does not remember the choice of the player, so [save it](saving.md) with the other options. In the editor, a game cannot fill the screen. Try it with an [exported game](exporting.md).
 
+## The frame rate
+
+A game draws one frame each time the display shows a new picture. This is called vertical sync. Players may want to turn it off, or to limit the frame rate so that the computer stays cool and quiet:
+
+```lua
+local Performance = {}
+
+function Performance:OnCreate()
+    Window.setVsync(false)
+    Window.setMaxFps(120)
+    print("Vertical sync is " .. (Window.vsync() and "on" or "off"))
+end
+
+return Performance
+```
+
+`Window.setMaxFps(0)` removes the limit. If both are on, the lower rate wins. Some systems cannot turn vertical sync off, so let a menu show `Window.vsync()` and not the choice of the player. The project settings have both on the page **Window**, for the start of the game.
+
+The speed of the game stays the same at every frame rate if scripts multiply movement by the `dt` of `OnUpdate`. In the editor, a game cannot change either of them.
+
 ## Contexts
 
 A context is a set of actions that is only used at times, for example while the player drives a car. Add one in the project settings. `Input.pushContext(self, "vehicle")` turns it on, and `Input.popContext(self, "vehicle")` turns it off again. While it is on, its keys do not reach the other actions.

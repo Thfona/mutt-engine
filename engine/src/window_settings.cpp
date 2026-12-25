@@ -14,6 +14,8 @@ void registerWindowSettings(collie::TypeRegistry& registry) {
         .property("resizable", &WindowSettings::resizable, Attr::tooltip("The player can resize the window"))
         .property("fullscreen", &WindowSettings::fullscreen, Attr::tooltip("Fills the screen without a border"))
         .property("vsync", &WindowSettings::vsync, Attr::tooltip("Waits for the display, which avoids tearing"))
+        .property("maxFps", &WindowSettings::maxFps, Attr::min(0), Attr::max(greyhound::WindowService::highestMaxFps),
+                  Attr::tooltip("The most frames per second, or 0 for no limit"))
         .property("cursor", &WindowSettings::cursor,
                   Attr::tooltip("When the mouse cursor is shown. With autoHide, it is hidden while the mouse is not used"));
 }

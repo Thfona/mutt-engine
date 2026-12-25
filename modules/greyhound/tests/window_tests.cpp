@@ -20,6 +20,8 @@ struct Game {
     labrador::AssetManager assets{platform->files(), {"unused", "unused"}};
     GreyhoundModule module;
     GameLoop loop{*platform};
+    bool waits = true;   // for the display
+    bool fixed = false;  // and the system cannot change it
     std::unique_ptr<corgi::World> world;
 
     explicit Game(CursorMode cursor, corgi::WorldMode mode = corgi::WorldMode::Play) {
@@ -31,7 +33,16 @@ struct Game {
         REQUIRE(module.configure(collie::Value(collie::Object())).ok());
         world = std::make_unique<corgi::World>(registry, assets, mode);
         module.addSystems(*world);
-        addWindow(*world, *platform, window, cursor);
+        addWindow(*world, *platform, window,
+                  {.cursor = cursor,
+                   .maxFps = 90,
+                   .verticalSync = {[this] { return waits; }, [this](bool on) -> Result<void> {
+                                        if (fixed) {
+                                            return Error(ErrorCode::Unavailable, "not on this system");
+                                        }
+                                        waits = on;
+                                        return {};
+                                    }}});
     }
     WindowService& service() const { return *world->service<WindowService>(); }
     void run(double seconds) {
@@ -91,10 +102,39 @@ TEST_CASE("the window fills the screen and gets its title bar back") {
     CHECK_FALSE(game.platform->isFullscreen(game.window));
 }
 
+TEST_CASE("a game turns vertical sync off and on, and learns when the system refuses") {
+    Game game(CursorMode::Visible);
+    CHECK(game.service().vsync());
+    game.service().setVsync(false);
+    CHECK_FALSE(game.waits);
+    CHECK_FALSE(game.service().vsync());
+    game.service().setVsync(true);
+    CHECK(game.waits);
+    game.fixed = true;
+    game.service().setVsync(false);
+    CHECK(game.service().vsync());
+}
+
+TEST_CASE("the frame rate limit starts as the project says, and a wrong one changes nothing") {
+    Game game(CursorMode::Visible);
+    CHECK(game.service().maxFps() == 90);
+    CHECK(game.service().setMaxFps(144).ok());
+    CHECK(game.service().maxFps() == 144);
+    CHECK_FALSE(game.service().setMaxFps(-1).ok());
+    CHECK_FALSE(game.service().setMaxFps(WindowService::highestMaxFps + 1).ok());
+    CHECK(game.service().maxFps() == 144);
+    CHECK(game.service().setMaxFps(0).ok());
+    CHECK(game.service().maxFps() == 0);
+}
+
 TEST_CASE("a world that is only edited leaves the window and the cursor alone") {
     Game game(CursorMode::Hidden, corgi::WorldMode::Edit);
     game.service().update(1.0f);
     game.service().setFullscreen(true);
+    game.service().setVsync(false);
+    CHECK(game.service().setMaxFps(30).ok());
+    CHECK(game.waits);
+    CHECK(game.service().maxFps() == 90);
     CHECK(game.platform->isCursorVisible());
     CHECK_FALSE(game.platform->isFullscreen(game.window));
 }

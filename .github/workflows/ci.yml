@@ -86,16 +86,16 @@ jobs:
         if: runner.os == 'Linux' && matrix.preset == 'release'
         run: |
           mkdir "$RUNNER_TEMP/speed-test"
-          cp build/release/modules/terrier/mutt_bench modules/terrier/bench/speed-test.sh "$RUNNER_TEMP/speed-test"
+          cp build/release/modules/terrier/mutt_bench modules/terrier/bench/*.sh "$RUNNER_TEMP/speed-test"
           cp -r modules/terrier/bench/project "$RUNNER_TEMP/speed-test/project"
-          chmod +x "$RUNNER_TEMP/speed-test/speed-test.sh"
+          chmod +x "$RUNNER_TEMP"/speed-test/*.sh
           tar -C "$RUNNER_TEMP" -czf speed-test-linux.tar.gz speed-test
       - name: Pack the benchmarks for the low-end machine on Windows
         if: runner.os == 'Windows' && matrix.preset == 'release'
         shell: pwsh
         run: |
           New-Item -ItemType Directory speed-test-windows | Out-Null
-          Copy-Item build/release/modules/terrier/mutt_bench.exe, modules/terrier/bench/speed-test.bat speed-test-windows
+          Copy-Item build/release/modules/terrier/mutt_bench.exe, modules/terrier/bench/*.bat speed-test-windows
           Copy-Item -Recurse modules/terrier/bench/project speed-test-windows/project
       - name: Keep the packed benchmarks
         if: matrix.preset == 'release'

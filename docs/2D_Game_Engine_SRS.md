@@ -5,9 +5,9 @@
 |---|---|
 | Document | Software Requirements Specification |
 | Project | 2D Game Engine |
-| Version | 1.15 |
+| Version | 1.16 |
 | Status | Approved for M0 to M4 |
-| Last updated | December 24, 2026 |
+| Last updated | December 25, 2026 |
 | Target platforms | Windows, Linux |
 
 ---
@@ -75,7 +75,7 @@ Each requirement is assigned to the milestone in which it must first be verified
 | M1 | Editor core | The same level is built entirely in the editor, with undo, play mode, and saving. | 25 | 14 | 0 |
 | M2 | Shippable | A small complete game with UI, audio, saves, and prefabs is exported and runs on clean Windows and Linux machines. | 33 | 29 | 0 |
 | M3 | Breadth | An RPG or strategy sample adds Tiled import, pathfinding, and lighting. | 1 | 16 | 0 |
-| M4 | Assistants | The M0 level is built and finished using only the tools for AI assistants. An assistant then changes a sample game and shows that it works. | 8 | 2 | 0 |
+| M4 | Assistants | The M0 level is built and finished using only the tools for AI assistants. An assistant then changes a sample game and shows that it works. | 8 | 4 | 0 |
 
 ## 1.7 Platform Coverage by Milestone
 
@@ -2453,6 +2453,26 @@ A project should be able to show the mouse cursor always, never, or only while t
 
 *Verification:* The cursor of the sample game is hidden in a level and visible in its menus.
 
+**RUN-010 — Vertical Sync**
+
+- Priority: Should
+- Status: Confirmed
+- Milestone: M4
+
+Scripts should be able to turn vertical sync on and off while a game runs, and to ask whether it is on.
+
+*Verification:* An option in the sample game switches it without a restart, and is remembered after a restart.
+
+**RUN-011 — Frame Rate Limit**
+
+- Priority: Should
+- Status: Confirmed
+- Milestone: M4
+
+A project should be able to limit the frame rate, and scripts should be able to change or remove the limit while the game runs. The limit never changes the speed of the game.
+
+*Verification:* With a limit of 120, a game without vertical sync stays at 120 FPS, and its objects move as far as without a limit.
+
 ---
 
 # 18. Navigation Requirements (NAV)
@@ -3045,6 +3065,7 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-086 | Edits by assistants | Each edit is saved at once, as one step. It is refused if another program changed the file since it was read | Confirmed | M4 |
 | DEC-087 | What assistants may change | The project folder only. Deleting uses the trash of DEC-044 | Confirmed | M4 |
 | DEC-088 | Games run by assistants | No window and no sound. Time is supplied, so results do not depend on the speed of the machine. Saves go to `.mutt-cache/assistant` | Confirmed | M4 |
+| DEC-089 | Vertical sync and frame rate limit | Both can be on, and the lower rate wins. There is no limit by default. If the system cannot turn vertical sync off, it stays on and scripts can tell. In the editor, changing them only writes a message | Confirmed | M4 |
 
 ---
 
@@ -3139,6 +3160,10 @@ All requirements are confirmed, and so are their decisions. Changes to them foll
 ---
 
 # 28. Revision History
+
+## Version 1.16
+
+- Added RUN-010 (vertical sync) and RUN-011 (frame rate limit) to M4, and DEC-089, all confirmed.
 
 ## Version 1.15
 
