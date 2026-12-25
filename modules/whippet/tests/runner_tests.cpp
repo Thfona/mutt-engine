@@ -110,7 +110,7 @@ TEST_CASE("a check finds mistakes in a script without functions that an object h
     Folder folder({{"project.mutt", project}, {"data.lua", "return { properties = { speed = 2 } }"},
                    {"a.scene", R"({"format": "mutt.scene", "version": 2, "objects": [{"id": "0000000000000001",
                        "name": "A", "components": [{"type": "Script", "id": "0000000000000002",
-                       "script": {"path": "res://data.lua"}}]}]})"}});
+                       "properties": {"script": {"path": "res://data.lua"}}}]}]})"}});
     folder.index();
     CHECK(folder.run({"--project", folder.root + "/game", "--check"}) == BadAssets);
 }
