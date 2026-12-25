@@ -5,6 +5,7 @@
 #include <chrono>
 #include <filesystem>
 #include <string>
+#include <system_error>
 #include <thread>
 
 #include "mutt/basenji/id.h"
@@ -92,6 +93,21 @@ TEST_CASE_METHOD(FolderFixture, "killing a process during an atomic write leaves
         SDL_DestroyProcess(process);
         REQUIRE(isWhole(files.readText(target).value()));
     }
+}
+
+TEST_CASE_METHOD(FolderFixture, "a path is inside a folder only if no link leads out of it") {
+    REQUIRE(files.createFolder(path("in/deep")).ok());
+    REQUIRE(files.createFolder(path("inner")).ok());
+    CHECK(files.isInside(path("in"), path("in")));
+    CHECK(files.isInside(path("in/deep/missing/file.txt"), path("in")));
+    CHECK_FALSE(files.isInside(path("inner"), path("in")));
+    CHECK_FALSE(files.isInside(path("in/../inner"), path("in")));
+    std::error_code failed;
+    std::filesystem::create_directory_symlink(path("inner"), path("in/link"), failed);
+    if (failed) {
+        SKIP("this user may not create links");
+    }
+    CHECK_FALSE(files.isInside(path("in/link/missing.txt"), path("in")));
 }
 
 TEST_CASE("joining paths uses exactly one slash") {

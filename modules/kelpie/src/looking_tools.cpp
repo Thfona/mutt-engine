@@ -85,7 +85,7 @@ private:
     bool isCut_ = false;
 };
 
-Result<Reply> readScene(const Workspace& workspace, const Arguments& arguments) {
+Result<Reply> readScene(Workspace& workspace, const Arguments& arguments) {
     MUTT_TRY_ASSIGN(const auto scene, workspace.open(arguments.text("path")));
     TreeWriter writer(arguments.integer("depth", 100));
     Array objects;
@@ -115,7 +115,7 @@ Result<Reply> readScene(const Workspace& workspace, const Arguments& arguments) 
     return Reply{.data = std::move(result)};
 }
 
-Result<Reply> readObject(const Workspace& workspace, const Arguments& arguments) {
+Result<Reply> readObject(Workspace& workspace, const Arguments& arguments) {
     MUTT_TRY_ASSIGN(const auto scene, workspace.open(arguments.text("path")));
     MUTT_TRY_ASSIGN(const GameObject* const object, findObject(*scene, arguments.text("object")));
     Object result;
@@ -167,7 +167,7 @@ bool hasTranslations(const GameObject& root) {
     return found;
 }
 
-Result<Reply> drawScene(const Workspace& workspace, const Arguments& arguments) {
+Result<Reply> drawScene(Workspace& workspace, const Arguments& arguments) {
     MUTT_TRY_ASSIGN(dalmatian::GpuDevice* const gpu, workspace.gpu());
     MUTT_TRY_ASSIGN(const auto scene, workspace.open(arguments.text("path")));
     corgi::World& world = scene->world();
@@ -244,16 +244,9 @@ Result<Reply> drawScene(const Workspace& workspace, const Arguments& arguments) 
     return reply;
 }
 
-Result<Reply> readFile(const Workspace& workspace, const Arguments& arguments) {
+Result<Reply> readFile(Workspace& workspace, const Arguments& arguments) {
     const std::string path = arguments.text("path");
-    MUTT_TRY_ASSIGN(const std::string file, workspace.realPath(path));
-    if (!workspace.files().isFile(file)) {
-        return Error(ErrorCode::NotFound, path + " does not exist");
-    }
-    MUTT_TRY_ASSIGN(const std::string text, workspace.files().readText(file));
-    if (text.find('\0') != std::string::npos || !collie::write(collie::Value(text)).ok()) {
-        return Error(ErrorCode::Unsupported, path + " is not a text file");
-    }
+    MUTT_TRY_ASSIGN(const std::string text, workspace.readText(path));
     const std::int64_t first = arguments.integer("first_line", 1);
     const std::int64_t count = arguments.integer("lines", 400);
     std::string shown;

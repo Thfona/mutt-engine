@@ -56,6 +56,12 @@ jobs:
         with:
           path: build/tools/*/bin
           key: shadercross-${{ matrix.os }}-${{ hashFiles('cmake/shadercross/CMakeLists.txt', 'cmake/MuttPins.cmake') }}
+      # Servers of libraries and fonts are sometimes not available. CMake checks what is kept here like a new download.
+      - name: Restore downloads
+        uses: actions/cache@v6
+        with:
+          path: build/*/_deps/*-subbuild/*-populate-prefix/src/*.*
+          key: downloads-${{ matrix.os }}-${{ matrix.preset }}-${{ hashFiles('cmake/MuttPins.cmake') }}
       - run: cmake --preset ${{ matrix.preset }} -DMUTT_WARNINGS_AS_ERRORS=ON
       - run: cmake --build --preset ${{ matrix.preset }} -- -k 0
       - name: Report the GPU adapter
@@ -167,6 +173,12 @@ jobs:
         with:
           path: build/tools/*/bin
           key: shadercross-clang-${{ hashFiles('cmake/shadercross/CMakeLists.txt', 'cmake/MuttPins.cmake') }}
+      # Servers of libraries and fonts are sometimes not available. CMake checks what is kept here like a new download.
+      - name: Restore downloads
+        uses: actions/cache@v6
+        with:
+          path: build/*/_deps/*-subbuild/*-populate-prefix/src/*.*
+          key: downloads-sanitizers-${{ hashFiles('cmake/MuttPins.cmake') }}
       - run: cmake --preset dev -DMUTT_WARNINGS_AS_ERRORS=ON "-DMUTT_SANITIZE=${{ matrix.sanitizer }}"
       - run: cmake --build --preset dev -- -k 0
       - run: ctest --preset dev -LE gpu

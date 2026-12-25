@@ -117,8 +117,8 @@ Result<ProjectListing> ProjectListing::read(const FileSystem& files, const std::
 
 class IndexBuilder {
 public:
-    IndexBuilder(const FileSystem& files, const std::string& folder, const AssetIndex* previous, bool mayWrite)
-        : files_(files), folder_(folder), previous_(previous), mayWrite_(mayWrite) {}
+    IndexBuilder(const FileSystem& files, const std::string& folder, const AssetIndex* previous, MetaFiles create)
+        : files_(files), folder_(folder), previous_(previous), create_(create) {}
 
     AssetIndex build(ProjectListing& listing, const AssetIndex::ImporterForExtension& importerFor) {
         std::vector<std::pair<std::string, FileStamp>> created;
@@ -152,7 +152,7 @@ public:
             } else {
                 report(beagle::Severity::Error, std::format("res://{} is left out: {}", relative, meta.problem));
             }
-            if (mayWrite_ && existing == listing.files.end() && meta.entry) {
+            if (existing == listing.files.end() && meta.entry && meta.stamp != FileStamp{}) {
                 created.emplace_back(metaPath, meta.stamp);
             }
             index_.metas_.emplace(std::move(metaPath), std::move(meta));
@@ -208,7 +208,8 @@ private:
 
     AssetIndex::Meta create(const std::string& relative, const std::string& importer) {
         AssetEntry entry{Id128::random(), {}, importer, {}};
-        if (!mayWrite_) {
+        const std::string file = joinPath(folder_, relative);
+        if (create_ == MetaFiles::None || (create_ == MetaFiles::Inside && !files_.isInside(file, folder_))) {
             if (previous_) {
                 const auto known = previous_->metas_.find(relative);
                 if (known != previous_->metas_.end() && known->second.entry) {
@@ -218,7 +219,6 @@ private:
             return {{}, std::move(entry)};
         }
         // Another program may do the same right now, and an asset must not get two IDs.
-        const std::string file = joinPath(folder_, relative);
         if (!lock_) {
             lock_ = waitForLock();
         }
@@ -253,15 +253,15 @@ private:
     const FileSystem& files_;
     const std::string& folder_;
     const AssetIndex* previous_;
-    bool mayWrite_;
+    MetaFiles create_;
     std::unique_ptr<FileLock> lock_;  // while .meta files are made
     AssetIndex index_;
 };
 
 AssetIndex AssetIndex::build(const FileSystem& files, const std::string& projectFolder, ProjectListing& listing,
                              const ImporterForExtension& importerFor, const AssetIndex* previous,
-                             bool mayWrite) {
-    return IndexBuilder(files, projectFolder, previous, mayWrite).build(listing, importerFor);
+                             MetaFiles create) {
+    return IndexBuilder(files, projectFolder, previous, create).build(listing, importerFor);
 }
 
 Result<AssetIndex> AssetIndex::load(const FileSystem& files, const std::string& projectFolder) {

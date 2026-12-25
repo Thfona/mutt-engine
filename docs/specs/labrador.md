@@ -58,6 +58,7 @@ The index maps every asset ID to its path, importer, and settings. It is saved a
 |---|---|
 | Development build opens a project | Scans the folder, creates missing `.meta` files, and saves the index |
 | Several programs open a project | One of them creates the missing `.meta` files, and the others wait for it, so that an asset never gets two IDs. `.mutt-cache/scan.lock` decides who does |
+| Opened by [Kelpie](kelpie.md#4-limits) for editing | The same, but no `.meta` file is created behind a link that leads out of the project. Such an asset has an ID until the project is closed |
 | Opened only to look at it, for [Kelpie](kelpie.md#4-limits) | Scans the folder, and writes neither `.meta` files nor the index. Assets without a `.meta` file have an ID until the project is closed |
 | Release build opens a project | Loads the saved index and never scans. If it is missing, startup fails with a message explaining how to create it |
 | `whippet --project <folder> --build-index`, any build | Scans, saves the index, and exits |

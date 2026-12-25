@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -53,8 +54,16 @@ public:
     // Where a file of the project is, whether it exists or not. Refuses everything that is not in the project, also if
     // only a link leads there, and hidden files and folders.
     Result<std::string> realPath(const std::string& path) const;
+    // Reads a file, and remembers that the assistant knows this version.
+    Result<std::string> readText(const std::string& path);
     // The content of a scene or prefab, as it is in the file.
-    Result<std::unique_ptr<shepherd::SceneObjects>> open(const std::string& path) const;
+    Result<std::unique_ptr<shepherd::SceneObjects>> open(const std::string& path);
+
+    // The text of every file that the assistant has read or written, by its path, as it was then.
+    std::map<std::string, std::string>& knownTexts() { return known_; }
+    // The text of a file that is about to be changed. Refused if it is not the one that the assistant knows, so that no
+    // work of others is lost.
+    Result<std::string> textToChange(const std::string& path) const;
 
 private:
     Result<void> start();
@@ -66,6 +75,7 @@ private:
     std::unique_ptr<Engine> engine_;
     std::optional<newfoundland::FileStamp> projectStamp_;
     std::vector<std::string> problems_;
+    std::map<std::string, std::string> known_;
 };
 
 // Finds an object by its ID, or by its path in the tree, such as "Level/Player". The beginning of the path can be left

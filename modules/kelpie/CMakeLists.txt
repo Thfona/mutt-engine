@@ -20,12 +20,14 @@ configure_file(src/documentation_pages.h.in "${CMAKE_CURRENT_BINARY_DIR}/resourc
 
 mutt_add_module(kelpie
   SOURCES
+    src/changing_tools.cpp
     src/describe.cpp
     src/documentation.cpp
     src/learning_tools.cpp
     src/looking_tools.cpp
     src/runner.cpp
     src/server.cpp
+    src/steps.cpp
     src/tool.cpp
     src/tools.cpp
     src/workspace.cpp
@@ -43,6 +45,7 @@ target_link_libraries(mutt_mcp PRIVATE mutt_kelpie mutt_compiler)
 
 mutt_add_tests(kelpie
   SOURCES
+    tests/changing_tests.cpp
     tests/documentation_tests.cpp
     tests/program_tests.cpp
     tests/server_tests.cpp

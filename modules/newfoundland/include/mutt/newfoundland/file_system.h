@@ -76,6 +76,8 @@ public:
 
     bool isFile(const std::string& path) const;
     bool isFolder(const std::string& path) const;
+    // Whether a path is a folder or in it once all links are followed. The path does not have to exist.
+    bool isInside(const std::string& path, const std::string& folder) const;
     // Empty if there is no such file.
     std::optional<FileStamp> stamp(const std::string& path) const;
     // Creates the file if it is missing. Unavailable if another program, or this one, holds the lock.
