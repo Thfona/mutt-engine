@@ -170,7 +170,8 @@ InputContext builtInUi() {
              direction("uiLeft", Key::Left, GamepadButton::DPadLeft, Side::Left),
              direction("uiRight", Key::Right, GamepadButton::DPadRight, Side::Right),
              {"uiAccept", ActionType::Button,
-              {{Key::Enter, std::nullopt}, {Key::Space, std::nullopt}, {GamepadButton::South, std::nullopt}}},
+              {{Key::Enter, std::nullopt}, {Key::Space, std::nullopt}, {GamepadButton::South, std::nullopt},
+               {Key::NumpadEnter, std::nullopt}}},
              {"uiCancel", ActionType::Button, {{Key::Escape, std::nullopt}, {GamepadButton::East, std::nullopt}}}}};
 }
 
@@ -268,7 +269,11 @@ InputSet inputsOf(const Source& source) {
 }
 
 InputSet allMouseButtons() {
-    return inputsOf(MouseButton::Left) | inputsOf(MouseButton::Middle) | inputsOf(MouseButton::Right);
+    InputSet result;
+    for (int button = 0; button < static_cast<int>(MouseButton::Count); ++button) {
+        result |= inputsOf(static_cast<MouseButton>(button));
+    }
+    return result;
 }
 
 InputSet allKeys() {

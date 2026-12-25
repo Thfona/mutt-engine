@@ -12,10 +12,15 @@ constexpr std::array<std::string_view, static_cast<std::size_t>(Key::Count)> key
     "F6", "F7", "F8", "F9", "F10", "F11", "F12", "Space", "Enter", "Escape", "Tab", "Backspace", "Delete", "Left",
     "Right", "Up", "Down", "Home", "End", "LeftShift", "RightShift", "LeftCtrl", "RightCtrl", "LeftAlt", "RightAlt", "Comma",
     "Period", "Slash", "Semicolon", "Apostrophe", "LeftBracket", "RightBracket", "Backslash", "Minus", "Equals",
-    "Grave"};
-static_assert(keyNames.back() == "Grave");
+    "Grave", "Insert", "PageUp", "PageDown", "CapsLock", "NumLock", "ScrollLock", "PrintScreen", "Pause", "Menu",
+    "IntlBackslash", "IntlRo", "Numpad0", "Numpad1", "Numpad2", "Numpad3", "Numpad4", "Numpad5", "Numpad6",
+    "Numpad7", "Numpad8", "Numpad9", "NumpadPeriod", "NumpadComma", "NumpadDivide", "NumpadMultiply", "NumpadMinus",
+    "NumpadPlus", "NumpadEquals", "NumpadEnter"};
+static_assert(keyNames.back() == "NumpadEnter");
 
-constexpr std::array<std::string_view, 3> mouseNames = {"Left", "Middle", "Right"};
+constexpr std::array<std::string_view, static_cast<std::size_t>(MouseButton::Count)> mouseNames = {"Left", "Middle", "Right",
+                                                                                                  "Back", "Forward"};
+static_assert(mouseNames.back() == "Forward");
 
 constexpr std::array<std::string_view, static_cast<std::size_t>(GamepadButton::Count)> buttonNames = {
     "South", "East", "West", "North", "Start", "Back", "LeftShoulder", "RightShoulder", "LeftStickPress",

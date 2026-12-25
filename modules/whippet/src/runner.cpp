@@ -246,8 +246,14 @@ private:
                 }
             } else {
                 limiter.wait(*platform_, window->maxFps());
-                if (gpu_->verticalSync() && platform_->ticksNs() - last < 1'000'000) {
-                    // Nothing waited for the display, for example because the window is minimized.
+                const std::uint64_t used = platform_->ticksNs() - last;
+                if (platform_->isMinimized(window_)) {
+                    // Nothing is drawn, so that nothing waits for the display either.
+                    if (used < 10'000'000) {
+                        std::this_thread::sleep_for(10ms);
+                    }
+                } else if (gpu_->verticalSync() && used < 1'000'000) {
+                    // The display did not wait for some other reason.
                     std::this_thread::sleep_for(5ms);
                 }
             }

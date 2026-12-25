@@ -14,12 +14,14 @@ using namespace mutt::newfoundland;
 
 namespace {
 
-SDL_JoystickID plugIn() {
+SDL_JoystickID plugIn(Uint16 vendor = 0, Uint16 product = 0) {
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
     desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
     desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
     desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.vendor_id = vendor;
+    desc.product_id = product;
     desc.name = "Test Gamepad";
     const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
     REQUIRE(id != 0);
@@ -105,4 +107,25 @@ TEST_CASE("a gamepad that is present at the start works") {
     (*platform)->pumpEvents();
     setSouth(id, true);
     CHECK(presses(**platform, id) == std::vector<bool>{true});
+}
+
+TEST_CASE("buttons have the labels of the gamepad that is used") {
+    basenji::setMainThread();
+    SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+    auto platform = createSdlPlatform();
+    REQUIRE(platform.ok());
+    (*platform)->pumpEvents();
+    const SDL_JoystickID xbox = plugIn(0x045e, 0x02ea);
+    const SDL_JoystickID playStation = plugIn(0x054c, 0x0ce6);
+    (*platform)->pumpEvents();
+    CHECK((*platform)->buttonLabel(GamepadButton::South) == "Cross");
+
+    setSouth(xbox, true);
+    (*platform)->pumpEvents();
+    CHECK((*platform)->buttonLabel(GamepadButton::South) == "A");
+
+    REQUIRE(SDL_DetachVirtualJoystick(xbox));
+    (*platform)->pumpEvents();
+    CHECK((*platform)->buttonLabel(GamepadButton::South) == "Cross");
+    REQUIRE(SDL_DetachVirtualJoystick(playStation));
 }

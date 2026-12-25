@@ -10,6 +10,10 @@
 namespace mutt::collie {
 
 Value* Object::find(std::string_view key) {
+    if (index_.places) {
+        const auto found = index_.places->find(key);
+        return found != index_.places->end() ? &entries_[found->second].second : nullptr;
+    }
     const auto it = std::ranges::find(entries_, key, &Entry::first);
     return it != entries_.end() ? &it->second : nullptr;
 }
@@ -23,10 +27,22 @@ Value& Object::set(std::string_view key, Value value) {
         *existing = std::move(value);
         return *existing;
     }
+    // Below this, looking at every entry is faster.
+    constexpr std::size_t many = 32;
+    if (index_.places) {
+        index_.places->emplace(key, entries_.size());
+    } else if (entries_.size() >= many) {
+        index_.places = std::make_unique<Index::Places>();
+        for (std::size_t i = 0; i < entries_.size(); ++i) {
+            index_.places->emplace(entries_[i].first, i);
+        }
+        index_.places->emplace(key, entries_.size());
+    }
     return entries_.emplace_back(std::string(key), std::move(value)).second;
 }
 
 bool Object::erase(std::string_view key) {
+    index_.places.reset();
     return std::erase_if(entries_, [&](const Entry& entry) { return entry.first == key; }) != 0;
 }
 

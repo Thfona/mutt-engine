@@ -2,9 +2,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -33,6 +36,7 @@ public:
     // Defined below, because they need the complete Value.
     std::size_t size() const;
     bool empty() const;
+    // The caller could change the keys.
     std::vector<Entry>::iterator begin();
     std::vector<Entry>::iterator end();
     std::vector<Entry>::const_iterator begin() const;
@@ -41,7 +45,27 @@ public:
     friend bool operator==(const Object&, const Object&);
 
 private:
+    // Finds entries by their key once there are many. Only made while the object is built, so that several threads can read
+    // an object. A copy makes its own.
+    struct Hash {
+        using is_transparent = void;
+        std::size_t operator()(std::string_view text) const { return std::hash<std::string_view>()(text); }
+    };
+    struct Index {
+        using Places = std::unordered_map<std::string, std::size_t, Hash, std::equal_to<>>;
+        std::unique_ptr<Places> places{};
+        Index() = default;
+        ~Index() = default;
+        Index(const Index&) {}
+        Index& operator=(const Index&) {
+            places.reset();
+            return *this;
+        }
+        Index(Index&&) noexcept = default;
+        Index& operator=(Index&&) noexcept = default;
+    };
     std::vector<Entry> entries_;
+    Index index_;
 };
 
 using Array = std::vector<Value>;
@@ -96,6 +120,7 @@ inline bool Object::empty() const {
     return entries_.empty();
 }
 inline std::vector<Object::Entry>::iterator Object::begin() {
+    index_.places.reset();
     return entries_.begin();
 }
 inline std::vector<Object::Entry>::iterator Object::end() {

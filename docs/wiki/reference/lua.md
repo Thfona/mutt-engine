@@ -858,7 +858,7 @@ The time of the game. Units are seconds.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `delta` | number | Time since the last frame, after time scaling. Read-only |
+| `delta` | number | Time since the last frame, after time scaling. In OnFixedUpdate, use fixedDelta instead. Read-only |
 | `unscaledDelta` | number | Time since the last frame, without scaling or pausing. Read-only |
 | `fixedDelta` | number | Length of a fixed step. Read-only |
 | `elapsed` | number | Game time since the first scene started. Read-only |
