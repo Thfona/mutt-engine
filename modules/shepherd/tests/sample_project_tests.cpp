@@ -285,7 +285,9 @@ TEST_CASE("the sample made in the editor is rebuilt from an empty project by com
         fs::remove_all(fs::path(committed) / ".mutt-cache");
     }
     const auto built = withoutIds(contentOf(folder));
-    const auto expected = withoutIds(contentOf(committed));
+    auto committedFiles = contentOf(committed);
+    committedFiles.erase("README.md");  // written by hand for people, and not a part of the project
+    const auto expected = withoutIds(std::move(committedFiles));
     std::set<std::string> names;
     for (const auto& [path, text] : built) {
         names.insert(path);

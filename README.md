@@ -1,8 +1,18 @@
 # Mutt Engine
 
-A general-purpose 2D game engine for Windows and Linux, written in C++20 with Lua scripting.
+A general-purpose 2D game engine for Windows and Linux, with a visual editor and Lua scripting. It is written in C++20, and its modules are named after dog breeds.
 
-The engine is being built milestone by milestone. See the [requirements](docs/2D_Game_Engine_SRS.md), the [specifications](docs/specs/README.md), and the [build order](docs/specs/mutt.md#8-build-order).
+![Good Boy, one of the sample games](docs/wiki/images/good_boy.png)
+
+**To make a game**, you do not need this repository:
+
+1. [Download the engine](https://thfona.github.io/mutt-engine/install/) from the [latest release](https://github.com/Thfona/mutt-engine/releases/latest). There is nothing to install.
+2. Start the editor, `bin/shepherd`.
+3. Follow [Your first game](https://thfona.github.io/mutt-engine/tutorial/first-game/), which takes about 30 minutes.
+
+The [wiki](https://thfona.github.io/mutt-engine/) has everything else about using the engine: a [manual](https://thfona.github.io/mutt-engine/manual/), the [Lua reference](https://thfona.github.io/mutt-engine/reference/lua/), and [how the engine works inside](https://thfona.github.io/mutt-engine/internals/).
+
+The rest of this page is for people who build or change the engine itself.
 
 ## Building
 
@@ -17,48 +27,48 @@ ctest --preset dev
 - **Windows:** run these from the *x64 Native Tools Command Prompt for VS 2022*, which provides CMake, Ninja, and the compiler.
 - **Linux:** install the packages listed under `LINUX_PACKAGES` in [action.yml](.github/actions/set-up/action.yml).
 
-The first configure also builds the shader compiler, which takes a few minutes. The `release` preset builds without development features, and `debug` builds without optimization.
+The first configure also builds the shader compiler, which takes a few minutes.
+
+| Preset | For |
+|---|---|
+| `dev` | Daily work: optimized, with checks and development features |
+| `debug` | Stepping through the code: not optimized |
+| `release` | What players get, without development features. The editor needs it to export games |
 
 In Visual Studio Code, open this folder and install the recommended extensions. Choose the `dev` preset, then press F5 to debug the editor, a sample, or a test program.
 
-## Making a game
+## Running
 
-The [wiki](https://thfona.github.io/mutt-engine/) explains how to use the engine. [Your first game](https://thfona.github.io/mutt-engine/tutorial/first-game/) is a tutorial that takes about 30 minutes. It begins with an empty project in the editor and ends with a character that runs and jumps. The [manual](https://thfona.github.io/mutt-engine/manual/) has a page for each topic, and the [Lua reference](https://thfona.github.io/mutt-engine/reference/lua/) lists everything that scripts can use.
-
-A game with its own C++ code is a separate CMake project that uses an installed copy of the engine:
-
-```text
-cmake --install build/dev --prefix <folder>
-cmake -S samples/cpp_module -B build/game -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_PREFIX_PATH=<folder>
-cmake --build build/game
-```
-
-The second and third command build `samples/cpp_module`, which is such a project. Its `CMakeLists.txt` is all it needs to build the game and an editor that knows its components.
-
-## Playing the samples
-
-```text
-build/dev/modules/whippet/whippet --project samples/good_boy
-```
-
-Good Boy has three levels, menus, music, and saves. Its options show the keys, and can change them.
-
-```text
-build/dev/modules/whippet/whippet --project samples/night_watch
-```
-
-Night Watch is seen from above. Lead five lost sheep home through a dark forest, and bark at wolves. Move with WASD, the arrow keys, or the left stick, and bark with Space or the south button.
-
-```text
-build/dev/modules/whippet/whippet --project samples/platformer
-```
-
-Help the dog find its doghouse, and collect coins on the way. Go into the doghouse at home to play again.
-
-| | Keyboard | Gamepad |
+| Program | What it does | Start it with |
 |---|---|---|
-| Move | A and D, or the arrow keys | Left stick or D-pad |
-| Jump | Space, W, or Up | South button (A or Cross) |
-| Start over | R | Start |
-| Quit | Escape | Back |
-| Show colliders, in development builds | F3 | |
+| Editor | Makes games | `build/dev/modules/shepherd/shepherd` |
+| Player | Runs a game | `build/dev/modules/whippet/whippet --project samples/good_boy` |
+| Export | Makes a game that runs on its own | `build/dev/modules/bernard/bernard --project samples/good_boy --out <folder>` |
+| Access for AI assistants | Is started by the assistant | `build/dev/modules/kelpie/mutt_mcp --project <folder>` |
+
+To use your own build in place of a download, [copy the programs into a folder](https://thfona.github.io/mutt-engine/install/#building-it-yourself).
+
+## Finding your way
+
+| Folder | Contents |
+|---|---|
+| [`modules`](modules) | The engine, in 21 modules. Each has a README that says what it does and how to use it, its code, and its tests |
+| [`engine`](engine/README.md) | The library that starts the modules together |
+| [`samples`](samples) | Five games, each with a README |
+| [`docs/wiki`](docs/wiki) | The pages of the wiki |
+| [`docs/specs`](docs/specs/README.md) | How each module does its work, and why |
+| [`cmake`](cmake) | Functions for the build, and the versions of all libraries |
+
+The modules and how they depend on each other are on [one page of the wiki](https://thfona.github.io/mutt-engine/internals/modules/).
+
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) first. It has the rules for changes, and applies to people as well as to AI agents. The [requirements](docs/2D_Game_Engine_SRS.md) say what the engine must do, and the [architecture](docs/specs/mutt.md) how its parts fit together.
+
+- Every change is made in a pull request, and is merged when all checks pass on both systems.
+- A change that people who make games will notice also changes the wiki. To see it as a website, follow [these steps](docs/specs/mutt.md#86-documentation).
+- To publish a new version, follow [these steps](docs/specs/mutt.md#75-versions-and-releases).
+
+## License
+
+[MIT](LICENSE). The libraries in the engine have [their own licences](third_party/licenses).
