@@ -15,7 +15,16 @@ namespace {
 
 using namespace newfoundland;
 
-constexpr GamepadId gamepad = 1;
+// The gamepad of an input such as "pad:South", which is the first one, or "pad2:South".
+std::optional<GamepadId> gamepadOf(std::string_view device) {
+    if (device == "pad") {
+        return 1;
+    }
+    if (device.size() == 4 && device.starts_with("pad") && device[3] >= '1' && device[3] <= '8') {
+        return static_cast<GamepadId>(device[3] - '0');
+    }
+    return std::nullopt;
+}
 
 // What happens when an input such as "key:Space" is pressed or released.
 Result<PlatformEvent> eventOf(const std::string& input, bool pressed) {
@@ -27,23 +36,26 @@ Result<PlatformEvent> eventOf(const std::string& input, bool pressed) {
             return PlatformEvent(KeyEvent{*key, pressed});
         }
     } else if (device == "mouse") {
+        if (name == "WheelUp" || name == "WheelDown") {
+            return PlatformEvent(MouseWheelEvent{{0.0f, name == "WheelUp" ? 1.0f : -1.0f}});
+        }
         if (const auto button = findMouseButton(name)) {
             return PlatformEvent(MouseButtonEvent{*button, pressed});
         }
-    } else if (device == "pad") {
+    } else if (const auto pad = gamepadOf(device)) {
         if (const auto button = findGamepadButton(name)) {
-            return PlatformEvent(GamepadButtonEvent{gamepad, *button, pressed});
+            return PlatformEvent(GamepadButtonEvent{*pad, *button, pressed});
         }
         // A stick goes all the way to the right or up, or with a minus to the left or down.
         const bool isNegative = name.starts_with('-');
         if (const auto axis = findGamepadAxis(isNegative ? name.substr(1) : name)) {
             const float value = isNegative ? -1.0f : 1.0f;
-            return PlatformEvent(GamepadAxisEvent{gamepad, *axis, pressed ? value : 0.0f});
+            return PlatformEvent(GamepadAxisEvent{*pad, *axis, pressed ? value : 0.0f});
         }
     }
     return Error(ErrorCode::NotFound,
                  std::format("there is no input \"{}\". Inputs look like key:Space, mouse:Left, pad:South, "
-                             "pad:LeftStickX, or pad:-LeftStickX",
+                             "pad:LeftStickX, or pad:-LeftStickX. pad2:South is that of the second gamepad",
                              input));
 }
 
@@ -106,12 +118,21 @@ Result<void> RunningGame::checkInput(const std::string& input) {
 void RunningGame::setPressed(const std::string& input, bool pressed) {
     const auto event = eventOf(input, pressed);
     MUTT_ASSERT_MSG(event.ok(), "the input was not checked");
+    if (std::holds_alternative<MouseWheelEvent>(*event)) {
+        // The wheel cannot be held.
+        if (pressed) {
+            platform_->push(*event);
+        }
+        return;
+    }
     if (held_.contains(input) == pressed) {
         return;
     }
-    if (input.starts_with("pad:") && !hasGamepad_) {
-        platform_->push(GamepadConnectedEvent{gamepad, "Gamepad"});
-        hasGamepad_ = true;
+    if (const auto pad = gamepadOf(std::string_view(input).substr(0, input.find(':')))) {
+        // The ones before it as well, so that the engine gives them the same numbers.
+        while (gamepads_ < *pad) {
+            platform_->push(GamepadConnectedEvent{++gamepads_, "Gamepad"});
+        }
     }
     platform_->push(*event);
     if (pressed) {

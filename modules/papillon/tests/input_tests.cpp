@@ -425,3 +425,88 @@ TEST_CASE("a button that a handler has hidden receives no more events") {
 
     CHECK(ui.takeEvents() == Events{"Once clicked"});
 }
+
+// --- One player ----------------------------------------------------------------------------------------------------
+
+namespace {
+
+void connect(Ui& ui, GamepadId id, const char* device, std::int64_t player) {
+    ui.platform.push(GamepadConnectedEvent{id, "Pad"});
+    ui.frame();
+    REQUIRE(ui.controlsService().assignDevice(device, player).ok());
+}
+
+void press(Ui& ui, GamepadId id, GamepadButton button) {
+    for (const bool down : {true, false}) {
+        ui.platform.push(GamepadButtonEvent{id, button, down});
+        ui.frame();
+    }
+}
+
+}  // namespace
+
+TEST_CASE("everyone can use a menu until it is limited to one player") {
+    Ui ui;
+    Menu menu(ui);
+    connect(ui, 1, "gamepad1", 1);
+    connect(ui, 2, "gamepad2", 2);
+    press(ui, 2, GamepadButton::DPadDown);
+    CHECK(ui.focused() == "Center");
+
+    REQUIRE(ui.service().setPlayer(1).ok());
+    press(ui, 2, GamepadButton::DPadDown);
+    ui.key(Key::Down, true);
+    ui.key(Key::Down, false);
+    CHECK(ui.focused() == "Center");
+    press(ui, 1, GamepadButton::DPadDown);
+    CHECK(ui.focused() == "Bottom");
+
+    REQUIRE(ui.service().setPlayer(std::nullopt).ok());
+    press(ui, 2, GamepadButton::DPadUp);
+    CHECK(ui.focused() == "Center");
+    CHECK_FALSE(ui.service().setPlayer(9).ok());
+}
+
+TEST_CASE("the mouse works in the menu of a player only if it is theirs") {
+    Ui ui;
+    Menu menu(ui);
+    connect(ui, 1, "gamepad1", 1);
+    REQUIRE(ui.controlsService().assignDevice("keyboard", 2).ok());
+    REQUIRE(ui.service().setPlayer(1).ok());
+    ui.frame();
+    ui.takeEvents();
+    const auto click = [&] {
+        ui.moveMouse(middle);
+        ui.mouse(true);
+        ui.mouse(false);
+        ui.frame();
+        const Events events = ui.takeEvents();
+        return std::ranges::find(events, "Center clicked") != events.end();
+    };
+    CHECK_FALSE(click());
+    REQUIRE(ui.service().setPlayer(2).ok());
+    CHECK(click());
+}
+
+TEST_CASE("everyone can use the menu of a player who has lost their gamepad") {
+    Ui ui;
+    Menu menu(ui);
+    connect(ui, 1, "gamepad1", 1);
+    REQUIRE(ui.service().setPlayer(1).ok());
+    ui.platform.push(GamepadDisconnectedEvent{1});
+    ui.frame();
+    ui.key(Key::Down, true);
+    CHECK(ui.focused() == "Center");
+}
+
+TEST_CASE("a display that one player uses takes no buttons from the others") {
+    Ui ui;
+    UIButton& button = ui.button("Slot", ui.canvas());
+    connect(ui, 1, "gamepad1", 1);
+    REQUIRE(ui.controlsService().assignDevice("keyboard", 2).ok());
+    REQUIRE(ui.service().setPlayer(1).ok());
+    REQUIRE(ui.service().focus(button.gameObject().handle()).ok());
+    ui.frame();
+    ui.key(Key::Space, true);
+    CHECK(*ui.controlsService().isDown("jump", 2));
+}

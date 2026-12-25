@@ -13,7 +13,7 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 | [Collie](collie.md) | 5 | 2 | 1 | 0 | 0 | 8 |
 | [Labrador](labrador.md) | 7 | 4 | 4 | 0 | 0 | 15 |
 | [Corgi](corgi.md) | 31 | 3 | 7 | 2 | 0 | 43 |
-| [Vizsla](vizsla.md) | 5 | 0 | 4 | 0 | 0 | 9 |
+| [Vizsla](vizsla.md) | 5 | 0 | 4 | 0 | 1 | 10 |
 | [Dalmatian](dalmatian.md) | 11 | 1 | 5 | 5 | 0 | 22 |
 | [Boxer](boxer.md) | 17 | 1 | 3 | 0 | 0 | 21 |
 | [Husky](husky.md) | 13 | 3 | 1 | 0 | 0 | 17 |
@@ -28,7 +28,7 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 | [Shepherd](shepherd.md) | 0 | 23 | 3 | 1 | 0 | 27 |
 | [Terrier](terrier.md) | 6 | 0 | 0 | 0 | 0 | 6 |
 | [Kelpie](kelpie.md) | 0 | 0 | 0 | 0 | 10 | 10 |
-| **Total** | 128 | 39 | 62 | 17 | 14 | 260 |
+| **Total** | 128 | 39 | 62 | 17 | 15 | 261 |
 
 ## M0
 
@@ -304,6 +304,7 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 | BLD-009* | Semantic Versions | [Mutt (architecture)](mutt.md) |
 | RUN-010* | Vertical Sync | [Greyhound](greyhound.md) |
 | RUN-011* | Frame Rate Limit | [Greyhound](greyhound.md) |
+| INP-010* | Several Players | [Vizsla](vizsla.md) |
 | AST-001 | Assistant Access | [Kelpie](kelpie.md) |
 | AST-002 | Reading a Project | [Kelpie](kelpie.md) |
 | AST-003 | Editing a Project | [Kelpie](kelpie.md) |

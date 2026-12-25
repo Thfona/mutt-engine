@@ -69,7 +69,7 @@ private:
     dalmatian::TextureId texture_ = dalmatian::TextureId::None;
     std::set<std::string> held_;
     Vec2 pointer_{};
-    bool hasGamepad_ = false;
+    newfoundland::GamepadId gamepads_ = 0;  // how many are connected
     bool hasEnded_ = false;
     int frames_ = 0;
 };

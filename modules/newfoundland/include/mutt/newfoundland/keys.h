@@ -25,8 +25,9 @@ enum class Key : std::uint8_t {
     Count,
 };
 
-// Back and Forward are on the side of many mice.
-enum class MouseButton : std::uint8_t { Left, Middle, Right, Back, Forward, Count };
+// Back and Forward are on the side of many mice. A platform reports the wheel as a MouseWheelEvent, and never as a button.
+// The last two only let an action use it like one.
+enum class MouseButton : std::uint8_t { Left, Middle, Right, Back, Forward, WheelUp, WheelDown, Count };
 
 // Buttons by position. South is A on Xbox controllers and Cross on PlayStation controllers.
 enum class GamepadButton : std::uint8_t {
