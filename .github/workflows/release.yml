@@ -61,6 +61,7 @@ jobs:
   build:
     needs: version
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { os: windows-2022, name: windows-x64 }
@@ -132,6 +133,8 @@ jobs:
           if ($editor.ExitCode -ne 2) { throw "the editor does not start" }
           & "$mutt/bin/mutt_mcp.exe" --help
           if ($LASTEXITCODE -ne 1) { throw "the program for assistants does not start" }
+          # Otherwise, the step would end with the 1 of that program.
+          exit 0
       - name: Try the download on Linux
         if: runner.os == 'Linux'
         run: |
