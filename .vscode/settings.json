@@ -2,7 +2,7 @@
   "cmake.useCMakePresets": "always",
   "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
   "Lua.runtime.version": "Lua 5.4",
-  // What the engine adds for scripts, as listed in docs/reference/lua.md
+  // What the engine adds for scripts, as listed in docs/wiki/reference/lua.md
   "Lua.diagnostics.globals": [
     "Assets",
     "Audio",
