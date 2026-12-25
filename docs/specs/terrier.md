@@ -66,6 +66,8 @@ On December 25, 2026, the low-end machine stayed within its limit of 16.6 ms, wh
 | `gameplay_1k` | 2.1 ms | 5.7 ms | 6.3 ms |
 | `tilemap_1m` | 0.7 ms | 3.1 ms | 45.7 ms |
 
+The longest frame of `tilemap_1m` comes from the engine, and not from the machine. It is a single one, seconds after the start, in a fixed step that changes a tile. On the reference machine it takes 13 ms in every run.
+
 ### 4.1 M2: Additions
 
 | Benchmark | Content | Limit on the reference machine |
