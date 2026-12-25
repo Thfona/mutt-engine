@@ -1,0 +1,50 @@
+{
+  "cmake.useCMakePresets": "always",
+  "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
+  "Lua.runtime.version": "Lua 5.4",
+  // What the engine adds for scripts, as listed in docs/wiki/reference/lua.md
+  "Lua.diagnostics.globals": [
+    "Assets",
+    "Audio",
+    "Color",
+    "Game",
+    "Input",
+    "Log",
+    "Physics",
+    "Property",
+    "Rect",
+    "Save",
+    "Scene",
+    "Screen",
+    "Text",
+    "Time",
+    "UI",
+    "Vec2",
+    "Wait",
+    "Window",
+    "World"
+  ],
+  "files.associations": {
+    "*.anim": "json",
+    "*.material": "json",
+    "*.meta": "json",
+    "*.mutt": "json",
+    "*.prefab": "json",
+    "*.scene": "json",
+    "*.states": "json",
+    "*.strings": "json",
+    "*.tileset": "json",
+    "*.tmj": "json",
+    "*.tsj": "json"
+  },
+  "files.watcherExclude": {
+    "**/build/**": true
+  },
+  "search.exclude": {
+    "**/build": true
+  },
+  // Format only what you change. Some files differ from .clang-format.
+  "[cpp]": {
+    "editor.formatOnSave": false
+  }
+}
