@@ -78,14 +78,17 @@ Scenes and prefabs are read from their files each time, so the answers never dep
 | `create_prefab` | `scene`, `object`, `path` | Makes a prefab of an object |
 | `paint_tiles` | `scene`, `object`, `areas` | Sets or clears rectangles of cells |
 | `write_file` | `path`, `text`, or `old` and `new` | Writes a text file, or replaces one place in it. The answer has the errors of a script or shader |
-| `manage_asset` | `action`, `path`, `to`, `settings` | `create_folder`, `move`, `delete`, or `settings` |
+| `manage_asset` | `action`, `path`, `to`, `settings` | `create_folder`, `create_scene`, `move`, `delete`, or `settings` |
 | `undo`, `redo` | | The last step of this program |
 
 A change of `edit_scene` has a `do`: `add_object`, `add_prefab`, `remove_object`, `move_object`, `add_component`, `remove_component`, `set`, or `reset`. The changes after it can name an object that was just added.
 
-- **Commands.** Everything goes through the [commands](shepherd.md#32-commands) of Shepherd, with the same checks. If one change fails, none is made, and the answer says which one failed and why.
-- **Saving.** Each step is saved at once (DEC-086). If another program changed the file since it was read, the edit is refused. The assistant then reads it again.
-- **History.** Opening a scene ends the history of a document (DEC-046). Kelpie therefore remembers what each step did to the files, so that undo also works after steps in several scenes. An undo is refused if another program changed one of the files since.
+Values have the form in which `read_object` shows them, so everything that was read can be set again. Assets are given by path, and objects by ID or by path in the tree. The answer lists the new objects, and problems such as a component that lacks something.
+
+- **Commands.** Everything goes through the [commands](shepherd.md#32-commands) of Shepherd, with the same checks. If one change fails, none is made, and the answer says which one failed and why. One step paints at most 250,000 cells.
+- **Saving.** Each step is saved at once (DEC-086). If another program changed the file since it was read, the edit is refused. The assistant then reads it again. A file that it never read can be changed in parts, because nothing is lost by that. `write_file` replaces all of an existing file only after it was read.
+- **Mistakes in scripts.** A file with a mistake is still written, and the answer names the mistake, so that the next step can repair it. Only `project.mutt` must be valid, or the project would not open any more.
+- **History.** Opening a scene ends the history of a document (DEC-046). Kelpie therefore remembers what each step did to the files, so that undo also works after steps in several scenes. An undo is refused if another program changed one of the files since, or put something into a folder that would go away. Such a step is then forgotten. The history has the [limits](shepherd.md#33-history) of the editor, and ends with the program. Folders that were made for a new file stay when it is undone.
 
 ### 3.4 Trying
 
@@ -108,7 +111,8 @@ A step of `play_game` presses or releases inputs such as `key:Space`, moves the 
 ## 4. Limits
 
 - Every path goes through Labrador, which refuses `..`. Kelpie also refuses a path that leaves the project through a link in the file system, and hidden files and folders such as `.git`, which can contain passwords.
-- Only text files that belong to a project can be written, and nothing in `.mutt-cache`.
+- `write_file` only writes `project.mutt` and files that end with `.lua`, `.hlsl`, `.hlsli`, `.material`, `.tileset`, `.anim`, `.states`, `.strings`, `.txt`, `.md`, `.json`, or `.csv`. None of them is a program that a system would start. Scenes and prefabs are changed with `edit_scene`, and `.meta` files with `manage_asset`.
+- Assets behind a link that leads out of the project can be used by the game, but not be read or changed as files. Their missing `.meta` files are not created.
 - Deleting moves something to the project's trash (DEC-044).
 - No tool starts a program, uses the network, or runs Lua code that is not in the project.
 - `--read-only` leaves the changing tools out of the list, and refuses them as well. Games can still run. They only write to `.mutt-cache`. Not even missing `.meta` files are created, which every other program does when it opens a project ([labrador.md §2.1](labrador.md#21-asset-index)).

@@ -1,9 +1,7 @@
 #include "mutt/kelpie/workspace.h"
 
 #include <algorithm>
-#include <filesystem>
 #include <format>
-#include <system_error>
 #include <utility>
 
 #include "mutt/labrador/virtual_path.h"
@@ -12,22 +10,8 @@ namespace mutt::kelpie {
 namespace {
 
 using corgi::GameObject;
-namespace fs = std::filesystem;
 
 constexpr std::size_t maximumLines = 40;
-
-fs::path toPath(const std::string& text) { return fs::path(std::u8string(text.begin(), text.end())); }
-
-// Whether a path is in a folder once all links are followed.
-bool isInside(const std::string& path, const std::string& folder) {
-    std::error_code error;
-    const fs::path root = fs::weakly_canonical(toPath(folder), error);
-    if (error) {
-        return false;
-    }
-    const fs::path target = fs::weakly_canonical(toPath(path), error);
-    return !error && std::ranges::mismatch(root, target).in1 == root.end();
-}
 
 }  // namespace
 
@@ -75,7 +59,7 @@ Result<void> Workspace::start() {
     // The saves of a player stay as they are.
     options.userFolder = newfoundland::joinPath(options_.folder, ".mutt-cache/assistant");
     MUTT_TRY(files().createFolder(options.userFolder));
-    options.indexSource = options_.readOnly ? labrador::IndexSource::View : labrador::IndexSource::Scan;
+    options.indexSource = options_.readOnly ? labrador::IndexSource::View : labrador::IndexSource::Inside;
     if (options_.modules) {
         options.modules = options_.modules();
     }
@@ -99,22 +83,45 @@ Result<std::string> Workspace::realPath(const std::string& path) const {
         return Error(ErrorCode::InvalidArgument, path + " is hidden, and does not belong to the game");
     }
     std::string real = newfoundland::joinPath(options_.folder, parsed.relative);
-    if (!isInside(real, options_.folder)) {
+    if (!files().isInside(real, options_.folder)) {
         return Error(ErrorCode::InvalidArgument, path + " leads out of the project through a link");
     }
     return real;
 }
 
-Result<std::unique_ptr<shepherd::SceneObjects>> Workspace::open(const std::string& path) const {
+Result<std::string> Workspace::readText(const std::string& path) {
     MUTT_TRY_ASSIGN(const std::string file, realPath(path));
+    if (!files().isFile(file)) {
+        return Error(ErrorCode::NotFound, path + " does not exist");
+    }
+    MUTT_TRY_ASSIGN(std::string text, files().readText(file));
+    if (text.find('\0') != std::string::npos || !collie::write(collie::Value(text)).ok()) {
+        return Error(ErrorCode::Unsupported, path + " is not a text file");
+    }
+    known_.insert_or_assign(path, text);
+    return text;
+}
+
+Result<std::string> Workspace::textToChange(const std::string& path) const {
+    MUTT_TRY_ASSIGN(const std::string file, realPath(path));
+    if (!files().isFile(file)) {
+        return Error(ErrorCode::NotFound, path + " does not exist");
+    }
+    MUTT_TRY_ASSIGN(std::string text, files().readText(file));
+    const auto known = known_.find(path);
+    if (known != known_.end() && known->second != text) {
+        return Error(ErrorCode::Unavailable,
+                     path + " was changed by another program since you read it. Nothing was done. Read it again first");
+    }
+    return text;
+}
+
+Result<std::unique_ptr<shepherd::SceneObjects>> Workspace::open(const std::string& path) {
     const bool isPrefab = path.ends_with(".prefab");
     if (!isPrefab && !path.ends_with(".scene")) {
         return Error(ErrorCode::InvalidArgument, path + " is neither a scene nor a prefab");
     }
-    if (!files().isFile(file)) {
-        return Error(ErrorCode::NotFound, path + " does not exist");
-    }
-    MUTT_TRY_ASSIGN(const std::string text, files().readText(file));
+    MUTT_TRY_ASSIGN(const std::string text, readText(path));
     auto scene = std::make_unique<shepherd::SceneObjects>(engine_->createWorld(corgi::WorldMode::Edit));
     MUTT_TRY(isPrefab ? scene->world().loadPrefabText(text, path) : scene->world().loadSceneText(text, path));
     return scene;

@@ -126,8 +126,30 @@ TEST_CASE("the program answers both versions of the protocol until its input is 
     CHECK(client.finish() == 0);
 }
 
+TEST_CASE("the program edits a scene and undoes it, but not if it may only read") {
+    const ProjectCopy project("platformer");
+    const std::string change = R"({"path": "res://scenes/level1.scene", "name": "Add a sign",
+        "changes": [{"do": "add_object", "name": "Sign", "components": ["SpriteRenderer"]}]})";
+    std::string line = change;
+    std::erase(line, '\n');
+    Client client({"--project", project.folder});
+    REQUIRE(has(client.ask("project_info"), R"("isError": false)"));
+    const Files before = project.content();
+
+    CHECK(has(client.ask("edit_scene", line), R"("isError": false)"));
+    CHECK(has(project.content().at("scenes/level1.scene"), "Sign"));
+    CHECK(has(client.ask("undo"), "Add a sign"));
+    CHECK(project.content() == before);
+    CHECK(client.finish() == 0);
+
+    Client reader({"--project", project.folder, "--read-only"});
+    CHECK(has(reader.ask("edit_scene", line), "error"));
+    CHECK(project.content() == before);
+    CHECK(reader.finish() == 0);
+}
+
 TEST_CASE("a message that is too long is skipped") {
-    const ProjectCopy project(std::map<std::string, std::string>{});
+    const ProjectCopy project(Files{});
     Client client({"--project", project.folder});
     client.send(std::string((std::size_t{16} << 20) + 10, ' ') + "\n");
     CHECK(has(client.receive(), "at most"));

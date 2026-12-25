@@ -18,13 +18,16 @@ namespace mutt::kelpie {
 
 // Described once, for the assistant and for the check of what it sends.
 struct Argument {
-    enum class Type { Text, Integer, Number, Point };
+    // A Map has any keys. A List has objects with the given fields.
+    enum class Type { Text, Texts, Flag, Integer, Number, Point, Map, List };
     std::string name;
     Type type = Type::Text;
     std::string description;
     bool required = false;
     std::optional<double> min{};
     std::optional<double> max{};
+    std::vector<std::string> choices{};
+    std::vector<Argument> fields{};
 };
 
 // Arguments that were checked, so that values have the right type.
@@ -34,13 +37,17 @@ public:
 
     // Empty if it is missing.
     std::string text(std::string_view name) const;
-    bool has(std::string_view name) const { return values_.contains(name); }
+    std::vector<std::string> texts(std::string_view name) const;
+    bool flag(std::string_view name) const;
+    bool has(std::string_view name) const { return values_.get().contains(name); }
     std::int64_t integer(std::string_view name, std::int64_t missing) const;
     double number(std::string_view name, double missing) const;
     Vec2 point(std::string_view name, Vec2 missing) const;
+    const collie::Object& map(std::string_view name) const;
+    std::vector<Arguments> list(std::string_view name) const;
 
 private:
-    const collie::Object& values_;
+    std::reference_wrapper<const collie::Object> values_;
 };
 
 struct Reply {
