@@ -21,7 +21,7 @@ mutt_mcp --project <folder> [options]
 |---|---|
 | `--project <folder>` | The project. Required, and the only one that the program ever touches (DEC-087) |
 | `--read-only` | Leaves out every tool that changes the project |
-| `--gpu <name>` | `d3d12` or `vulkan` |
+| `--gpu <name>` | `d3d12`, `vulkan`, or `none`, which gives up pictures, for a computer whose graphics driver causes trouble |
 | `--log-level <level>` | Lowest severity to log |
 
 The AI program starts it, and stops it by closing its input. The exit code is 0 then, and 1 if the arguments are wrong. A project that cannot be opened is not a reason to exit: every tool then answers with the reason, because an AI program may not show why a server ended.

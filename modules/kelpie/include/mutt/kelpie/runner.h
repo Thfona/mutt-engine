@@ -16,7 +16,7 @@ namespace mutt::kelpie {
 struct ProgramArguments {
     std::string project;
     bool readOnly = false;
-    std::string gpu;
+    std::string gpu;  // empty for the usual one, or "none"
     beagle::Severity logLevel = beagle::Severity::Info;
 };
 Result<ProgramArguments> parseArguments(const std::vector<std::string>& arguments);
