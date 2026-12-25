@@ -87,29 +87,35 @@ jobs:
         shell: bash
         run: |
           for preset in dev release; do
-            # Without the symbols for debuggers, the programs for Linux are much smaller.
+            # Without the symbols for debuggers, the programs and libraries for Linux are much smaller.
             cmake --install build/$preset --prefix "tools/$FOLDER" --component tools --strip
-            cmake --install build/$preset --prefix "cpp/$FOLDER"
+            cmake --install build/$preset --prefix "cpp/$FOLDER" --strip
           done
+          if [ "$RUNNER_OS" = Linux ]; then
+            find cpp -name '*.a' -exec strip --strip-debug {} +
+          fi
       - name: Pack for Windows
         if: runner.os == 'Windows'
         shell: bash
         run: |
           (cd tools && 7z a -tzip -mx=9 ../mutt-${{ matrix.name }}.zip "$FOLDER")
           (cd cpp && 7z a -tzip ../mutt-cpp-${{ matrix.name }}.zip "$FOLDER")
+          ls -l mutt-*.zip
           mkdir try && cd try && 7z x ../mutt-${{ matrix.name }}.zip
       - name: Pack for Linux
         if: runner.os == 'Linux'
         run: |
           tar -C tools -czf mutt-${{ matrix.name }}.tar.gz "$FOLDER"
           tar -C cpp -czf mutt-cpp-${{ matrix.name }}.tar.gz "$FOLDER"
+          ls -l mutt-*.tar.gz
           mkdir try && tar -C try -xzf mutt-${{ matrix.name }}.tar.gz
       # On a machine that has neither the source code nor a compiler, as far as possible.
       - name: Try the download on Windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Remove-Item -Recurse build
+          # Git makes some files read-only, so this needs -Force.
+          Remove-Item -Recurse -Force build
           $env:PATH = "$env:SystemRoot\System32"
           $mutt = Resolve-Path "try/$env:FOLDER"
           foreach ($file in "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll") {
