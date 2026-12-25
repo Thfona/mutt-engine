@@ -52,7 +52,7 @@ Result<void> Engine::start(EngineOptions options) {
     modules_.push_back(std::make_unique<vizsla::VizslaModule>(platform_));
     modules_.push_back(std::make_unique<papillon::PapillonModule>(platform_.preferredLanguages()));
     modules_.push_back(std::make_unique<basset::BassetModule>(platform_));
-    modules_.push_back(std::make_unique<husky::HuskyModule>());
+    modules_.push_back(std::make_unique<husky::HuskyModule>(options.scriptTimeLimit));
     for (auto& module : options.modules) {
         modules_.push_back(std::move(module));
     }

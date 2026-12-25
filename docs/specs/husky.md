@@ -139,7 +139,7 @@ A script that did not load when the game started can be corrected while it runs.
 
 ### 6.3 M1: Endless loop protection
 
-Development builds check the time every 100,000 Lua instructions. A call that has run for 5 seconds is stopped with a script error showing where it was. The error cannot be held back with `pcall`. The limit is a preference, and 0 turns it off for debugging. Release builds have no check.
+Development builds check the time every 100,000 Lua instructions. A call that has run for 5 seconds is stopped with a script error showing where it was. The error cannot be held back with `pcall`. The limit is a preference, and 0 turns it off for debugging. Games in release builds have no check. The editor and [Kelpie](kelpie.md#34-trying) set a limit in every build.
 
 ### 6.4 M2: Coroutines and timers
 

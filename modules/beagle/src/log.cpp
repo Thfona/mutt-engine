@@ -181,7 +181,7 @@ void Logger::writeRepeating(std::string_view key, Severity severity, std::string
     }
     std::scoped_lock lock(mutex_);
     const auto time = now();
-    flushRepeatedLocked(time);
+    flushRepeatedLocked(time, repeatWindow);
     auto [it, isNew] = repeats_.try_emplace(std::string(key));
     Repeat& repeat = it->second;
     if (!isNew) {
@@ -195,14 +195,20 @@ void Logger::writeRepeating(std::string_view key, Severity severity, std::string
 void Logger::flushRepeated() {
     std::scoped_lock lock(mutex_);
     if (!repeats_.empty()) {
-        flushRepeatedLocked(now());
+        flushRepeatedLocked(now(), repeatWindow);
     }
 }
 
-void Logger::flushRepeatedLocked(std::chrono::system_clock::time_point time) {
+void Logger::forgetRepeated() {
+    std::scoped_lock lock(mutex_);
+    flushRepeatedLocked(now(), {});
+    repeats_.clear();
+}
+
+void Logger::flushRepeatedLocked(std::chrono::system_clock::time_point time, std::chrono::seconds window) {
     for (auto it = repeats_.begin(); it != repeats_.end();) {
         Repeat& repeat = it->second;
-        if (time - repeat.windowStart < repeatWindow) {
+        if (time - repeat.windowStart < window) {
             ++it;
         } else if (repeat.count == 0) {
             it = repeats_.erase(it);

@@ -106,6 +106,19 @@ TEST_CASE_METHOD(LoggerFixture, "a repeated message is written once, then summar
     CHECK(memory->messages()[2].text == "coin.lua:3: oops\nstack trace");
 }
 
+TEST_CASE_METHOD(LoggerFixture, "a repeated message is written in full again once it was forgotten") {
+    const auto repeat = [&] { logger.writeRepeating("coin.lua:3", Severity::Error, "script", "coin.lua:3: oops\nstack trace"); };
+    repeat();
+    repeat();
+
+    logger.forgetRepeated();
+    repeat();
+
+    REQUIRE(memory->messages().size() == 3);
+    CHECK(memory->messages()[1].text == "coin.lua:3: oops (repeated 1 times)");
+    CHECK(memory->messages()[2].text == "coin.lua:3: oops\nstack trace");
+}
+
 TEST_CASE("messages from several threads are complete and keep their order per thread") {
     TemporaryFolder folder;
     constexpr int threadCount = 4;

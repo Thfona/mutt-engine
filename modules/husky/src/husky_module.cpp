@@ -72,7 +72,10 @@ void HuskyModule::registerLoaders(labrador::AssetManager& assets) {
 
 void HuskyModule::addSystems(corgi::World& world) {
     // While a scene is only edited, scripts are read for what they declare, but never run on an object (DEC-042).
-    world.addService<ScriptService>(world);
+    ScriptService& scripts = world.addService<ScriptService>(world);
+    if (timeLimit_) {
+        scripts.setTimeLimit(*timeLimit_);
+    }
     if (!world.isEditMode()) {
         world.addSystem<BeginTaskFrame>();
         world.addSystem<RunTasks>(corgi::Phase::FixedUpdate);

@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "mutt/labrador/virtual_path.h"
+#include "running_game.h"
 
 namespace mutt::kelpie {
 namespace {
@@ -14,6 +15,10 @@ using corgi::GameObject;
 constexpr std::size_t maximumLines = 40;
 
 }  // namespace
+
+std::string userFolderOf(const WorkspaceOptions& options) {
+    return newfoundland::joinPath(options.folder, ".mutt-cache/assistant");
+}
 
 Workspace::Workspace(WorkspaceOptions options)
     : options_(std::move(options)), platform_(newfoundland::createNullPlatform()) {}
@@ -56,8 +61,8 @@ Result<void> Workspace::start() {
         }
     }
     options.gpu = gpu_.get();
-    // The saves of a player stay as they are.
-    options.userFolder = newfoundland::joinPath(options_.folder, ".mutt-cache/assistant");
+    options.userFolder = userFolderOf(options_);
+    options.scriptTimeLimit = options_.scriptTimeLimit;
     MUTT_TRY(files().createFolder(options.userFolder));
     options.indexSource = options_.readOnly ? labrador::IndexSource::View : labrador::IndexSource::Inside;
     if (options_.modules) {
@@ -73,6 +78,18 @@ Result<dalmatian::GpuDevice*> Workspace::gpu() const {
     }
     return gpu_.get();
 }
+
+Result<RunningGame*> Workspace::game(const std::string& name) const {
+    if (!game_ || game_->name() != name) {
+        return Error(ErrorCode::NotFound, game_ ? std::format("{} does not run any more. {} does", name, game_->name())
+                                                : "no game runs. Start one with start_game");
+    }
+    return game_.get();
+}
+
+void Workspace::setGame(std::unique_ptr<RunningGame> game) { game_ = std::move(game); }
+
+void Workspace::endGame() { game_.reset(); }
 
 Result<std::string> Workspace::realPath(const std::string& path) const {
     MUTT_TRY_ASSIGN(const labrador::VirtualPath parsed, labrador::parseVirtualPath(path));
@@ -170,7 +187,11 @@ Result<GameObject*> findObject(const shepherd::SceneObjects& scene, const std::s
     return found.front();
 }
 
-LogWatch::LogWatch() : sink_(std::make_shared<beagle::MemorySink>()) { beagle::logger().addSink(sink_); }
+LogWatch::LogWatch(Kind kind) : kind_(kind), sink_(std::make_shared<beagle::MemorySink>()) {
+    // An answer has every problem in full, also if the one before had it too.
+    beagle::logger().forgetRepeated();
+    beagle::logger().addSink(sink_);
+}
 
 LogWatch::~LogWatch() { beagle::logger().removeSink(sink_.get()); }
 
@@ -178,13 +199,16 @@ std::vector<std::string> LogWatch::lines() const {
     std::vector<std::string> lines;
     std::size_t left = 0;
     for (const beagle::LogMessage& message : sink_->messages()) {
-        if (message.severity < beagle::Severity::Warning) {
+        const bool isProblem = message.severity >= beagle::Severity::Warning;
+        if (kind_ == Kind::Problems ? !isProblem : isProblem || message.category != "script") {
             continue;
         }
-        std::string line = std::format("{}: {}", message.severity == beagle::Severity::Error ? "error" : "warning",
-                                       message.text);
-        if (std::ranges::find(lines, line) != lines.end()) {
-            continue;
+        std::string line = message.text;
+        if (isProblem) {
+            line = (message.severity == beagle::Severity::Error ? "error: " : "warning: ") + line;
+            if (std::ranges::find(lines, line) != lines.end()) {
+                continue;
+            }
         }
         if (lines.size() < maximumLines) {
             lines.push_back(std::move(line));

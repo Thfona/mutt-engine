@@ -28,8 +28,9 @@ public:
     // was. Between frames only. Returns whether everything loaded. See docs/specs/husky.md §6.2.
     bool reload(std::span<const std::string> paths);
 
-    // Development builds stop a call into Lua that takes longer than this, so that an endless loop does not freeze the
-    // program. 0 turns it off. See docs/specs/husky.md §6.3.
+    // Stops a call into Lua that takes longer than this, so that an endless loop does not freeze the program. 0 turns it
+    // off. Until this is called, development builds stop one after 5 seconds, and release builds never do. See
+    // docs/specs/husky.md §6.3.
     void setTimeLimit(std::chrono::milliseconds limit);
 
     Runtime& runtime() const { return *runtime_; }

@@ -92,6 +92,8 @@ public:
     void writeRepeating(std::string_view key, Severity severity, std::string_view category, std::string text);
     // Writes summaries that are due. Called once per frame.
     void flushRepeated();
+    // The same for all of them at once. Each is then written in full the next time.
+    void forgetRepeated();
 
     // Replaces the source of timestamps, for tests. An empty function restores the real clock.
     void setClock(Clock clock);
@@ -107,7 +109,7 @@ private:
     };
 
     void dispatch(const LogMessage& message);
-    void flushRepeatedLocked(std::chrono::system_clock::time_point now);
+    void flushRepeatedLocked(std::chrono::system_clock::time_point now, std::chrono::seconds window);
     std::chrono::system_clock::time_point now() const;
 
     std::recursive_mutex mutex_;

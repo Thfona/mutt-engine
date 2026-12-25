@@ -75,3 +75,34 @@ TEST_CASE("an assistant can look at a menu, and at a single object") {
     REQUIRE(dog.ok());
     CHECK(dog->data.asObject()->find("pixelsPerUnit")->number() > 100);
 }
+
+TEST_CASE("pictures of a game that an assistant plays match the reference images") {
+    basenji::setMainThread();
+    HeadlessOptions options;
+    options.copyOf = std::string(MUTT_SAMPLES_FOLDER) + "/good_boy";
+    HeadlessEngine engine(std::move(options));  // only for its copy of the project
+    kelpie::Workspace workspace({.folder = engine.projectFolder()});
+    const auto tools = kelpie::makeTools(workspace);
+    const auto play = [&](const std::string& game, const std::string& steps) {
+        REQUIRE(run(tools, "play_game", std::format(R"({{"game": "{}", "steps": [{}]}})", game, steps)).ok());
+    };
+    const auto press = [](const std::string& input) {
+        return std::format(R"({{"press": ["{}"], "frames": 2}}, {{"release": ["{}"], "frames": 2}}, )", input, input);
+    };
+    const auto check = [&](const std::string& game, const std::string& name) {
+        INFO(name);
+        const auto reply = run(tools, "game_picture", R"({"game": ")" + game + R"("})");
+        REQUIRE(reply.ok());
+        CHECK(compareWithReference(decodePng(reply->picture).value(), name) == "");
+    };
+
+    REQUIRE(run(tools, "start_game", "{}").ok());
+    play("game1", R"({"frames": 30})");
+    check("game1", "good_boy_menu");
+    play("game1", press("key:Down") + press("key:Enter") + R"({"frames": 6})");
+    check("game1", "good_boy_options");
+
+    REQUIRE(run(tools, "start_game", R"({"scene": "res://scenes/level1.scene"})").ok());
+    play("game2", R"({"frames": 30}, )" + press("key:Escape") + R"({"frames": 5})");
+    check("game2", "good_boy_pause");
+}

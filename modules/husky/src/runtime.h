@@ -219,7 +219,7 @@ public:
     Script& checkScript(lua_State* L, int index) const;
     void collectGarbage();
     bool reload(std::span<const std::string> paths);
-    void setTimeLimit(std::chrono::milliseconds limit) { timeLimit_ = limit; }
+    void setTimeLimit(std::chrono::milliseconds limit);
 
     // Whether files are only read for what they declare, because the world is in edit mode.
     bool isDeclaring() const { return world_.isEditMode(); }

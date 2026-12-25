@@ -178,7 +178,6 @@ TEST_CASE("only finished changes to files are found") {
     CHECK(scene.assets->update().loaded.empty());
 }
 
-#if MUTT_DEV
 TEST_CASE("an endless loop is stopped, and other scripts continue") {
     const std::string loop = GENERATE("while true do end", "while true do pcall(function() while true do end end) end",
                                       "coroutine.wrap(function() while true do end end)()");
@@ -201,4 +200,3 @@ TEST_CASE("an endless loop is stopped, and other scripts continue") {
     CHECK(lines[1] == "other");
     CHECK(lines[2] == "update");
 }
-#endif
