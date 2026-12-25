@@ -10,6 +10,7 @@
 #include "mutt/collie/serialize.h"
 #include "mutt/corgi/prefab_edit.h"
 #include "mutt/dachshund/tilemap.h"
+#include "mutt/engine/check.h"
 #include "mutt/husky/script.h"
 #include "mutt/shepherd/asset_commands.h"
 #include "mutt/shepherd/command.h"
@@ -543,7 +544,7 @@ Result<void> checkAsset(Workspace& workspace, const std::string& path) {
     }
     const auto slot = assets.loadUntyped({{}, path}, type, "the check after writing it");
     if (type == husky::ScriptAsset::assetTypeName && slot->isLoaded()) {
-        return husky::checkSyntax(labrador::AssetRef<husky::ScriptAsset>(slot)->source, path);
+        return checkScript(workspace.engine(), path);
     }
     return {};
 }
