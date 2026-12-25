@@ -12,7 +12,7 @@ Vizsla turns key presses, mouse movement, and gamepad input into named actions s
 
 Vizsla reads the platform events collected in step 1 and keeps the state of the keyboard, mouse, and gamepads. The mouse position is in screen pixels. `Screen.toWorld(Input.mousePosition())` converts it to world coordinates. Dalmatian provides `Screen`, so input does not depend on rendering.
 
-In M0, all connected gamepads control the same actions. Assigning gamepads to separate players is not covered by the SRS. They can be connected and removed at any time, and removing one releases everything held on it.
+All connected gamepads control the same actions, unless a game asks for those of [one player](#45-m4-several-players). They can be connected and removed at any time, and removing one releases everything held on it.
 
 ## 2. Actions
 
@@ -39,7 +39,7 @@ Actions are defined in the `input` section of the project file.
 | Prefix | Names |
 |---|---|
 | `key:` | `A` to `Z`, `0` to `9`, `F1` to `F12`, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, `Left`, `Right`, `Up`, `Down`, `Home`, `End`, `LeftShift`, `RightShift`, `LeftCtrl`, `RightCtrl`, `LeftAlt`, `RightAlt`, `Insert`, `PageUp`, `PageDown`, `CapsLock`, `NumLock`, `ScrollLock`, `PrintScreen`, `Pause`, `Menu`, `Numpad0` to `Numpad9`, `NumpadEnter`, `NumpadPlus`, `NumpadMinus`, `NumpadMultiply`, `NumpadDivide`, `NumpadPeriod`, `NumpadComma`, `NumpadEquals`, and punctuation keys by their US name, such as `Comma`. `IntlBackslash` and `IntlRo` are the keys beside the Shift keys that US keyboards do not have |
-| `mouse:` | `Left`, `Middle`, `Right`, and `Back` and `Forward` on the side of many mice |
+| `mouse:` | `Left`, `Middle`, `Right`, and `Back` and `Forward` on the side of many mice. `WheelUp` and `WheelDown` press an action once for each step of the wheel |
 | `pad:` buttons | `South`, `East`, `West`, `North`, `Start`, `Back`, `LeftShoulder`, `RightShoulder`, `LeftStickPress`, `RightStickPress`, `DPadUp`, `DPadDown`, `DPadLeft`, `DPadRight` |
 | `pad:` stick directions, from M2 | `LeftStickUp`, `LeftStickDown`, `LeftStickLeft`, `LeftStickRight`, and the same for `RightStick` |
 | `pad:` analog | `LeftTrigger`, `RightTrigger`, `LeftStickX`, `LeftStickY`, `RightStickX`, `RightStickY`, and the vectors `LeftStick`, `RightStick` |
@@ -82,7 +82,7 @@ M2 adds the following.
 
 ### 4.1 M2: Connecting gamepads
 
-Connecting and removing gamepads already works in M0. In M2, the world channel also receives `GamepadConnected` and `GamepadDisconnected`, with the gamepad's `name`, so a game can pause and show a message.
+Connecting and removing gamepads already works in M0. In M2, the world channel also receives `GamepadConnected` and `GamepadDisconnected`, with the gamepad's `name`, `device`, and [`player`](#45-m4-several-players), so a game can pause and show a message.
 
 `Input.lastDevice()` returns `"keyboard"`, `"mouse"`, or `"gamepad"`, which helps a game show the right button prompts. Stick movement inside the dead zone does not count.
 
@@ -147,6 +147,34 @@ Papillon implements `InputFilter`. After each device event, Vizsla asks it wheth
 
 When the window loses focus, everything held is released. In the editor, this also happens when the Game view loses it. Input is ignored until focus returns, and gamepads follow the same rule. Pausing the game is a separate [setting](greyhound.md#51-m2-focus).
 
+### 4.5 M4: Several players
+
+A game can give devices to players, who have the numbers 1 to 8 (DEC-093). A device is `"keyboard"`, which includes the mouse, or a gamepad: `"gamepad1"`, `"gamepad2"`, and so on.
+
+```lua
+for _, device in ipairs(Input.pressedBy("join")) do
+    if not Input.playerOf(device) then Input.assignDevice(device, self:newPlayer()) end
+end
+if Input.wasPressed("jump", 2) then ... end
+```
+
+| Function | Result |
+|---|---|
+| `isDown`, `wasPressed`, `wasReleased`, `axis`, `vector`, each with a player as the last argument | The same for the devices of this player alone. Without a player, all devices count, also those that belong to somebody |
+| `Input.lastDevice(player)` | What this player used last |
+| `Input.pressedBy(action)` | The devices that pressed a button action, with the check points of `wasPressed`. A device also counts if another one holds the action already |
+| `Input.assignDevice(device, player)` | Gives the device to a player, or to nobody without a number. A player can have several devices, and a device has one player |
+| `Input.playerOf(device)`, `Input.devicesOf(player)` | The player or `nil`, and a list of connected devices |
+
+- The bindings are the same for all players. Two people at one keyboard need actions of their own, such as `jump` and `jump2`.
+- What is held on a device when it is assigned must be released before it counts for the player. Otherwise, the button for joining would also make them jump.
+- A gamepad that is removed leaves its number and its player behind. The next one that is connected takes this place, best one with the same name if several are free. A place without a player is only used if nobody has lost a gamepad.
+- Contexts apply to all players. Only the context `ui` can [belong to one](papillon.md#52-gamepad-and-keyboard), and then takes nothing from the others.
+- What belongs to whom stays when the scene changes, and is not saved.
+- Mouse position, movement, and wheel have no player, since there is one pointer.
+
+Inside, every action has nine values: one for all devices, and one for each player. Those of players without a device are not calculated.
+
 ## 5. Tests
 
 - Press, hold, and release are correct for keyboard, mouse, and gamepad events injected through the null platform.
@@ -155,6 +183,7 @@ When the window loses focus, everything held is released. In the editor, this al
 - Removing a gamepad releases its input, and reconnecting it restores control.
 - In M2: a changed binding works at once and after a restart. Resetting restores the default.
 - In M2: each `blocks` value works as described. A key held while a context is pushed does not trigger it.
+- In M4: players only control their own actions. A button for joining does nothing else. A removed gamepad gives its place to the next one.
 - By hand: the sample game can be completed with a gamepad.
 
 ## 6. Requirements owned
@@ -170,3 +199,4 @@ When the window loses focus, everything held is released. In the editor, this al
 | INP-007 | §4.2 |
 | INP-008 | §4.3 |
 | INP-009 | §4.3 |
+| INP-010 | §4.5, [papillon.md §5.2](papillon.md#52-gamepad-and-keyboard) |

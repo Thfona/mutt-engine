@@ -537,6 +537,10 @@ std::optional<std::string> recordedInput(std::span<const newfoundland::PlatformE
             if (mouse->down) {
                 return "mouse:" + std::string(mouseButtonName(mouse->button));
             }
+        } else if (const auto* wheel = std::get_if<newfoundland::MouseWheelEvent>(&event)) {
+            if (wheel->amount.y != 0.0f) {
+                return wheel->amount.y > 0.0f ? "mouse:WheelUp" : "mouse:WheelDown";
+            }
         } else if (const auto* button = std::get_if<newfoundland::GamepadButtonEvent>(&event)) {
             if (button->down) {
                 return "pad:" + std::string(gamepadButtonName(button->button));

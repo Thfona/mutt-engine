@@ -32,11 +32,11 @@ Overloaded(F...) -> Overloaded<F...>;
 
 float furthest(float a, float b) { return std::abs(b) > std::abs(a) ? b : a; }
 
-const char* nameOf(ActionType type) {
+const char* describe(ActionType type) {
     return type == ActionType::Button ? "a button" : type == ActionType::Axis ? "an axis" : "a vector";
 }
 
-std::string deviceOf(const Source& source) {
+std::string kindOf(const Source& source) {
     return std::holds_alternative<Key>(source) ? "keyboard"
            : std::holds_alternative<MouseButton>(source) ? "mouse"
                                                          : "gamepad";
@@ -67,10 +67,11 @@ InputService::InputService(corgi::World& world, Platform& platform, const InputS
         count += contexts_[i].actions.size();
     }
     states_.front().active = true;
-    values_.resize(count);
+    lastDevice_.fill("keyboard");
+    values_.resize(count * viewCount);
     for (Changes* changes : {&frame_, &fixedStep_}) {
-        changes->pressed.resize(count);
-        changes->released.resize(count);
+        changes->pressed.resize(count * viewCount);
+        changes->released.resize(count * viewCount);
     }
     if (!world.isEditMode()) {
         loadChanges();
@@ -82,6 +83,7 @@ void InputService::Changes::clear() {
     std::fill(released.begin(), released.end(), false);
     mouseDelta = {};
     wheel = 0.0f;
+    presses.clear();
 }
 
 // --- Finding actions -----------------------------------------------------------------------------------------------
@@ -130,13 +132,14 @@ Result<InputService::Place> InputService::place(const std::string& name) const {
     return found ? Result<Place>(*found) : noAction(name);
 }
 
-Result<std::size_t> InputService::find(const std::string& name, ActionType type) const {
+Result<std::size_t> InputService::find(const std::string& name, ActionType type, Player player) const {
+    MUTT_TRY(checkPlayer(player));
     MUTT_TRY_ASSIGN(const Place found, place(name));
     if (at(found).type != type) {
         return Error(ErrorCode::InvalidArgument,
-                     std::format("the action \"{}\" is {}, not {}", name, nameOf(at(found).type), nameOf(type)));
+                     std::format("the action \"{}\" is {}, not {}", name, describe(at(found).type), describe(type)));
     }
-    return indexOfValue(found);
+    return static_cast<std::size_t>(player.value_or(0)) * (values_.size() / viewCount) + indexOfValue(found);
 }
 
 const InputService::Changes& InputService::recent() const {
@@ -148,29 +151,183 @@ const InputService::Changes& InputService::recent() const {
     }
 }
 
-Result<bool> InputService::isDown(const std::string& action) const {
-    MUTT_TRY_ASSIGN(const std::size_t index, find(action, ActionType::Button));
+Result<bool> InputService::isDown(const std::string& action, Player player) const {
+    MUTT_TRY_ASSIGN(const std::size_t index, find(action, ActionType::Button, player));
     return values_[index].x > 0.0f;
 }
 
-Result<bool> InputService::wasPressed(const std::string& action) const {
-    MUTT_TRY_ASSIGN(const std::size_t index, find(action, ActionType::Button));
+Result<bool> InputService::wasPressed(const std::string& action, Player player) const {
+    MUTT_TRY_ASSIGN(const std::size_t index, find(action, ActionType::Button, player));
     return static_cast<bool>(recent().pressed[index]);
 }
 
-Result<bool> InputService::wasReleased(const std::string& action) const {
-    MUTT_TRY_ASSIGN(const std::size_t index, find(action, ActionType::Button));
+Result<bool> InputService::wasReleased(const std::string& action, Player player) const {
+    MUTT_TRY_ASSIGN(const std::size_t index, find(action, ActionType::Button, player));
     return static_cast<bool>(recent().released[index]);
 }
 
-Result<float> InputService::axis(const std::string& action) const {
-    MUTT_TRY_ASSIGN(const std::size_t index, find(action, ActionType::Axis));
+Result<float> InputService::axis(const std::string& action, Player player) const {
+    MUTT_TRY_ASSIGN(const std::size_t index, find(action, ActionType::Axis, player));
     return values_[index].x;
 }
 
-Result<Vec2> InputService::vector(const std::string& action) const {
-    MUTT_TRY_ASSIGN(const std::size_t index, find(action, ActionType::Vector));
+Result<Vec2> InputService::vector(const std::string& action, Player player) const {
+    MUTT_TRY_ASSIGN(const std::size_t index, find(action, ActionType::Vector, player));
     return values_[index];
+}
+
+Result<std::string> InputService::lastDevice(Player player) const {
+    MUTT_TRY(checkPlayer(player));
+    return std::string(lastDevice_[static_cast<std::size_t>(player.value_or(0))]);
+}
+
+// --- Players -------------------------------------------------------------------------------------------------------
+
+Result<void> InputService::checkPlayer(Player player) {
+    if (player && (*player < 1 || *player > mostPlayers)) {
+        return Error(ErrorCode::InvalidArgument,
+                     std::format("players have the numbers 1 to {}, so there is no player {}", mostPlayers, *player));
+    }
+    return {};
+}
+
+std::string InputService::nameOf(Device device) {
+    return device == 0 ? "keyboard" : std::format("gamepad{}", device);
+}
+
+Result<InputService::Device> InputService::findDevice(const std::string& name) const {
+    for (Device device = 0; device <= seats_.size(); ++device) {
+        if (name == nameOf(device)) {
+            return device;
+        }
+    }
+    return Error(ErrorCode::NotFound,
+                 std::format("there is no device \"{}\". The devices are \"keyboard\", which includes the mouse, and one "
+                             "for each gamepad that was connected, such as \"gamepad1\"",
+                             name));
+}
+
+Result<std::vector<std::string>> InputService::pressedBy(const std::string& action) const {
+    MUTT_TRY_ASSIGN(const std::size_t index, find(action, ActionType::Button, std::nullopt));
+    std::vector<std::string> names;
+    for (const Press& press : recent().presses) {
+        if (press.action == index && std::ranges::find(names, nameOf(press.device)) == names.end()) {
+            names.push_back(nameOf(press.device));
+        }
+    }
+    return names;
+}
+
+Result<void> InputService::assignDevice(const std::string& device, Player player) {
+    MUTT_TRY(checkPlayer(player));
+    MUTT_TRY_ASSIGN(const Device index, findDevice(device));
+    const auto view = static_cast<std::size_t>(player.value_or(0));
+    std::size_t& owner = index == 0 ? keyboardPlayer_ : seats_[index - 1].player;
+    if (owner == view) {
+        return {};
+    }
+    owner = view;
+    if (view == 0) {
+        return {};
+    }
+    // The button that a player joined with must not also make them jump.
+    InputSet inputs = index == 0 ? heldOnKeyboard() : InputSet();
+    for (const auto& entry : gamepads_) {
+        if (index != 0 && entry.second.seat == index - 1) {
+            inputs |= heldOn(entry.second);
+        }
+    }
+    for (ContextState& state : states_) {
+        state.views[view].waiting |= inputs;
+    }
+    lastDevice_[view] = index == 0 ? "keyboard" : "gamepad";
+    return {};
+}
+
+Result<InputService::Player> InputService::playerOf(const std::string& device) const {
+    MUTT_TRY_ASSIGN(const Device index, findDevice(device));
+    const std::size_t player = index == 0 ? keyboardPlayer_ : seats_[index - 1].player;
+    return player != 0 ? Player(static_cast<std::int64_t>(player)) : Player();
+}
+
+Result<std::vector<std::string>> InputService::devicesOf(std::int64_t player) const {
+    MUTT_TRY(checkPlayer(player));
+    std::vector<std::string> names;
+    if (hasKeyboard(player)) {
+        names.push_back(nameOf(0));
+    }
+    for (std::size_t i = 0; i < seats_.size(); ++i) {
+        if (seats_[i].connected && seats_[i].player == static_cast<std::size_t>(player)) {
+            names.push_back(nameOf(i + 1));
+        }
+    }
+    return names;
+}
+
+bool InputService::hasDevices(std::size_t view) const {
+    return hasKeyboardIn(view) ||
+           std::ranges::any_of(gamepads_, [&](const auto& entry) { return belongsTo(entry.second, view); });
+}
+
+InputService::Gamepad& InputService::gamepad(GamepadId id, const std::string& name) {
+    if (const auto it = gamepads_.find(id); it != gamepads_.end()) {
+        return it->second;
+    }
+    // A player who has lost a gamepad gets the next one, and best the same.
+    const auto isFree = [](const Seat& seat) { return !seat.connected; };
+    const auto isLost = [&](const Seat& seat) { return isFree(seat) && seat.player != 0; };
+    auto seat = std::ranges::find_if(seats_, [&](const Seat& s) { return isLost(s) && s.name == name; });
+    if (seat == seats_.end()) {
+        seat = std::ranges::find_if(seats_, isLost);
+    }
+    if (seat == seats_.end()) {
+        seat = std::ranges::find_if(seats_, isFree);
+    }
+    if (seat == seats_.end()) {
+        seat = seats_.insert(seats_.end(), Seat{});
+    }
+    seat->name = name;
+    seat->connected = true;
+    Gamepad& added = gamepads_[id];
+    added.name = name;
+    added.seat = static_cast<std::size_t>(seat - seats_.begin());
+    return added;
+}
+
+std::optional<InputService::Device> InputService::deviceOf(const PlatformEvent& event) const {
+    const auto seat = [&](GamepadId id) {
+        const auto it = gamepads_.find(id);
+        return it != gamepads_.end() ? std::optional<Device>(it->second.seat + 1) : std::nullopt;
+    };
+    if (const auto* button = std::get_if<GamepadButtonEvent>(&event)) {
+        return seat(button->gamepad);
+    }
+    if (const auto* axis = std::get_if<GamepadAxisEvent>(&event)) {
+        return seat(axis->gamepad);
+    }
+    if (std::holds_alternative<KeyEvent>(event) || std::holds_alternative<MouseMoveEvent>(event) ||
+        std::holds_alternative<MouseButtonEvent>(event) || std::holds_alternative<MouseWheelEvent>(event)) {
+        return 0;
+    }
+    return std::nullopt;
+}
+
+void InputService::addPresses(const Source& source, Device device) {
+    for (const std::size_t context : order()) {
+        const ContextState::View& view = states_[context].views[0];
+        if ((inputsOf(source) & view.received & ~view.waiting).none()) {
+            continue;
+        }
+        for (std::size_t a = 0; a < contexts_[context].actions.size(); ++a) {
+            const Action& action = contexts_[context].actions[a];
+            if (action.type == ActionType::Button && std::ranges::find(action.bindings, source, &Binding::positive) !=
+                                                         action.bindings.end()) {
+                for (Changes* changes : {&frame_, &fixedStep_}) {
+                    changes->presses.push_back({indexOfValue({context, a}), device});
+                }
+            }
+        }
+    }
 }
 
 // --- Contexts ------------------------------------------------------------------------------------------------------
@@ -311,6 +468,8 @@ Result<std::string> InputService::displayName(const std::string& binding) const 
     std::string label;
     if (const auto* key = std::get_if<Key>(&source)) {
         label = platform_.keyLabel(*key);
+    } else if (source == Source(MouseButton::WheelUp) || source == Source(MouseButton::WheelDown)) {
+        return source == Source(MouseButton::WheelUp) ? "Mouse wheel up" : "Mouse wheel down";
     } else if (const auto* button = std::get_if<GamepadButton>(&source)) {
         label = platform_.buttonLabel(*button);
     }
@@ -419,6 +578,7 @@ void InputService::beginFrame(std::span<const PlatformEvent> events, bool paused
             continue;
         }
         const bool heard = hear(event);
+        std::optional<Source> started = heard ? std::nullopt : startedBy(event, ActionType::Button);
         apply(event);
         if (heard) {
             // It does nothing until it is released. For a stick, that means all of it.
@@ -427,7 +587,9 @@ void InputService::beginFrame(std::span<const PlatformEvent> events, bool paused
                 inputs |= overlap(side, *listener_->heard) ? inputsOf(side) : InputSet();
             }
             for (ContextState& state : states_) {
-                state.waiting |= inputs;
+                for (ContextState::View& view : state.views) {
+                    view.waiting |= inputs;
+                }
             }
         } else if (filter_) {
             if (decision_.typing) {
@@ -453,7 +615,25 @@ void InputService::beginFrame(std::span<const PlatformEvent> events, bool paused
             frame_.wheel += wheel->amount.y;
             fixedStep_.wheel += wheel->amount.y;
         }
+        if (const auto* wheel = std::get_if<MouseWheelEvent>(&event)) {
+            // Pressed and released at once, for each whole step.
+            wheelRest_ = wheelRest_ * wheel->amount.y < 0.0f ? wheel->amount.y : wheelRest_ + wheel->amount.y;
+            if (std::abs(wheelRest_) < 1.0f || heard) {
+                started.reset();
+            } else {
+                bool& button = mouseButtons_[indexOf(wheelRest_ > 0.0f ? MouseButton::WheelUp : MouseButton::WheelDown)];
+                button = true;
+                update();
+                button = false;
+            }
+            wheelRest_ = std::fmod(wheelRest_, 1.0f);
+        }
         update();
+        if (started) {
+            if (const auto device = deviceOf(event)) {
+                addPresses(*started, *device);
+            }
+        }
     }
     if (paused) {
         fixedStep_.clear();
@@ -531,12 +711,8 @@ void InputService::setClipboardText(const std::string& text) {
 }
 
 void InputService::notify() {
-    for (auto& [connected, name] : std::exchange(connections_, {})) {
-        if (connected) {
-            world_.events().emit(GamepadConnected{std::move(name)});
-        } else {
-            world_.events().emit(GamepadDisconnected{std::move(name)});
-        }
+    for (const auto& connection : std::exchange(connections_, {})) {
+        std::visit([&](const auto& event) { world_.events().emit(event); }, connection);
     }
     if (listener_ && listener_->done) {
         // The handler may listen again.
@@ -559,8 +735,15 @@ bool InputService::isIgnored(const PlatformEvent& event) const {
 void InputService::apply(const PlatformEvent& event) {
     const auto used = [&](bool active, const char* device) {
         if (active && focused_) {
-            lastDevice_ = device;
+            lastDevice_[0] = device;
+            const auto index = deviceOf(event);
+            // Nobody, which is 0, is written twice.
+            lastDevice_[index.value_or(0) == 0 ? keyboardPlayer_ : seats_[*index - 1].player] = device;
         }
+    };
+    const auto playerOfSeat = [&](std::size_t seat) {
+        const std::size_t player = seats_[seat].player;
+        return player != 0 ? Player(static_cast<std::int64_t>(player)) : Player();
     };
     std::visit(Overloaded{
                    [&](const KeyEvent& e) {
@@ -577,19 +760,23 @@ void InputService::apply(const PlatformEvent& event) {
                    },
                    [&](const MouseWheelEvent&) { used(true, "mouse"); },
                    [&](const GamepadButtonEvent& e) {
-                       gamepads_[e.gamepad].buttons[indexOf(e.button)] = e.down;
+                       gamepad(e.gamepad).buttons[indexOf(e.button)] = e.down;
                        used(e.down, "gamepad");
                    },
                    [&](const GamepadAxisEvent& e) {
-                       gamepads_[e.gamepad].axes[indexOf(e.axis)] = e.value;
+                       gamepad(e.gamepad).axes[indexOf(e.axis)] = e.value;
                        used(std::abs(e.value) > deadZone_, "gamepad");
                    },
                    [&](const GamepadConnectedEvent& e) {
-                       gamepads_[e.gamepad].name = e.name;
-                       connections_.emplace_back(true, e.name);
+                       const std::size_t seat = gamepad(e.gamepad, e.name).seat;
+                       seats_[seat].name = e.name;
+                       connections_.emplace_back(GamepadConnected{e.name, nameOf(seat + 1), playerOfSeat(seat)});
                    },
                    [&](const GamepadDisconnectedEvent& e) {
-                       connections_.emplace_back(false, gamepads_[e.gamepad].name);
+                       const std::size_t seat = gamepad(e.gamepad).seat;
+                       seats_[seat].connected = false;
+                       connections_.emplace_back(
+                           GamepadDisconnected{seats_[seat].name, nameOf(seat + 1), playerOfSeat(seat)});
                        gamepads_.erase(e.gamepad);
                    },
                    [&](const WindowFocusEvent& e) {
@@ -604,7 +791,7 @@ void InputService::apply(const PlatformEvent& event) {
 }
 
 std::optional<Source> InputService::startedBy(const PlatformEvent& event, ActionType type) const {
-    const auto gamepad = [&](GamepadId id) {
+    const auto stateOf = [&](GamepadId id) {
         const auto it = gamepads_.find(id);
         return it != gamepads_.end() ? it->second : Gamepad{};
     };
@@ -620,14 +807,19 @@ std::optional<Source> InputService::startedBy(const PlatformEvent& event, Action
                            result = e.button;
                        }
                    },
+                   [&](const MouseWheelEvent& e) {
+                       if (e.amount.y != 0.0f) {
+                           result = e.amount.y > 0.0f ? MouseButton::WheelUp : MouseButton::WheelDown;
+                       }
+                   },
                    [&](const GamepadButtonEvent& e) {
-                       if (e.down && !gamepad(e.gamepad).buttons[indexOf(e.button)]) {
+                       if (e.down && !stateOf(e.gamepad).buttons[indexOf(e.button)]) {
                            result = e.button;
                        }
                    },
                    [&](const GamepadAxisEvent& e) {
                        if (std::abs(e.value) <= pressThreshold ||
-                           std::abs(gamepad(e.gamepad).axes[indexOf(e.axis)]) > pressThreshold) {
+                           std::abs(stateOf(e.gamepad).axes[indexOf(e.axis)]) > pressThreshold) {
                            return;
                        }
                        if (e.axis == GamepadAxis::LeftTrigger || e.axis == GamepadAxis::RightTrigger) {
@@ -663,7 +855,7 @@ bool InputService::hear(const PlatformEvent& event) {
     auto source = startedBy(event, ActionType::Button);
     if (!source || !listener_->cancel || source != listener_->cancel) {
         source = startedBy(event, listener_->type);
-        if (!source || (!listener_->device.empty() && listener_->device != deviceOf(*source))) {
+        if (!source || (!listener_->device.empty() && listener_->device != kindOf(*source))) {
             return false;
         }
     }
@@ -672,7 +864,7 @@ bool InputService::hear(const PlatformEvent& event) {
     return true;
 }
 
-InputSet InputService::held() const {
+InputSet InputService::heldOnKeyboard() const {
     InputSet result;
     for (std::size_t i = 1; i < keys_.size(); ++i) {
         if (keys_[i]) {
@@ -684,40 +876,72 @@ InputSet InputService::held() const {
             result |= inputsOf(static_cast<MouseButton>(i));
         }
     }
+    return result;
+}
+
+InputSet InputService::heldOn(const Gamepad& gamepad) const {
+    InputSet result;
+    for (std::size_t i = 0; i < gamepad.buttons.size(); ++i) {
+        if (gamepad.buttons[i]) {
+            result |= inputsOf(static_cast<GamepadButton>(i));
+        }
+    }
+    for (const GamepadAxis trigger : {GamepadAxis::LeftTrigger, GamepadAxis::RightTrigger}) {
+        if (gamepad.axes[indexOf(trigger)] > deadZone_) {
+            result |= inputsOf(trigger);
+        }
+    }
+    for (const Stick side : {Stick::Left, Stick::Right}) {
+        if (stick(gamepad, side, InputSet().set()) != Vec2{}) {
+            result |= inputsOf(side);
+        }
+    }
+    return result;
+}
+
+InputSet InputService::held(std::size_t view) const {
+    InputSet result = hasKeyboardIn(view) ? heldOnKeyboard() : InputSet();
     for (const auto& entry : gamepads_) {
-        const Gamepad& gamepad = entry.second;
-        for (std::size_t i = 0; i < gamepad.buttons.size(); ++i) {
-            if (gamepad.buttons[i]) {
-                result |= inputsOf(static_cast<GamepadButton>(i));
-            }
-        }
-        for (const GamepadAxis trigger : {GamepadAxis::LeftTrigger, GamepadAxis::RightTrigger}) {
-            if (gamepad.axes[indexOf(trigger)] > deadZone_) {
-                result |= inputsOf(trigger);
-            }
-        }
-        for (const Stick side : {Stick::Left, Stick::Right}) {
-            if (stick(gamepad, side, InputSet().set()) != Vec2{}) {
-                result |= inputsOf(side);
-            }
+        if (belongsTo(entry.second, view)) {
+            result |= heldOn(entry.second);
         }
     }
     return result;
 }
 
 void InputService::update() {
+    for (std::size_t view = 0; view < viewCount; ++view) {
+        // One more time after the last device is gone, so that what was held is released.
+        if (const bool has = hasDevices(view); has || hadDevices_[view]) {
+            hadDevices_[view] = has;
+            updateView(view);
+        }
+    }
+}
+
+void InputService::updateView(std::size_t view) {
     const InputSet all = InputSet().set();
-    const InputSet nowHeld = held();
+    const InputSet nowHeld = held(view);
     InputSet blocked;
     const std::vector<std::size_t>& active = order();
+    // The menu of one player takes nothing from the others.
+    const auto takesPart = [&](std::size_t context) {
+        return context != 1 || view == 0 || !decision_.uiPlayer || static_cast<std::size_t>(*decision_.uiPlayer) == view;
+    };
     for (std::size_t i = 0; i < states_.size(); ++i) {
-        states_[i].active = std::ranges::find(active, i) != active.end();
-        if (!states_[i].active) {
-            states_[i].received.reset();
+        const bool isActive = std::ranges::find(active, i) != active.end();
+        if (view == 0) {
+            states_[i].active = isActive;
+        }
+        if (!isActive || !takesPart(i)) {
+            states_[i].views[view].received.reset();
         }
     }
     for (const std::size_t index : active) {
-        ContextState& state = states_[index];
+        if (!takesPart(index)) {
+            continue;
+        }
+        ContextState::View& state = states_[index].views[view];
         InputSet received = focused_ ? ~blocked : InputSet();
         if (index != 1) {
             if (decision_.blockAll) {
@@ -747,25 +971,29 @@ void InputService::update() {
         }
     }
     for (std::size_t i = 0; i < contexts_.size(); ++i) {
-        updateActions(i);
+        updateActions(i, view);
     }
 }
 
-void InputService::updateActions(std::size_t context) {
-    const InputSet usable = states_[context].received & ~states_[context].waiting;
+void InputService::updateActions(std::size_t context, std::size_t view) {
+    const InputSet usable = states_[context].views[view].received & ~states_[context].views[view].waiting;
+    const std::size_t first = view * (values_.size() / viewCount) + states_[context].firstAction;
     for (std::size_t a = 0; a < contexts_[context].actions.size(); ++a) {
         const Action& action = contexts_[context].actions[a];
-        const std::size_t i = states_[context].firstAction + a;
+        const std::size_t i = first + a;
         Vec2 value;
         for (const Binding& binding : action.bindings) {
             if (action.type == ActionType::Vector) {
                 for (const auto& entry : gamepads_) {
+                    if (!belongsTo(entry.second, view)) {
+                        continue;
+                    }
                     const Vec2 candidate = stick(entry.second, std::get<Stick>(binding.positive), usable);
                     value = lengthSquared(candidate) > lengthSquared(value) ? candidate : value;
                 }
             } else {
-                const float amount = valueOf(binding.positive, usable) -
-                                     (binding.negative ? valueOf(*binding.negative, usable) : 0.0f);
+                const float amount = valueOf(binding.positive, usable, view) -
+                                     (binding.negative ? valueOf(*binding.negative, usable, view) : 0.0f);
                 value.x = action.type == ActionType::Button ? std::max(value.x, amount > pressThreshold ? 1.0f : 0.0f)
                                                             : furthest(value.x, std::clamp(amount, -1.0f, 1.0f));
             }
@@ -778,21 +1006,23 @@ void InputService::updateActions(std::size_t context) {
     }
 }
 
-float InputService::valueOf(const Source& source, const InputSet& usable) const {
+float InputService::valueOf(const Source& source, const InputSet& usable, std::size_t view) const {
     if ((inputsOf(source) & usable).none()) {
         return 0.0f;
     }
     const auto fromGamepads = [&](auto&& read) {
         float value = 0.0f;
         for (const auto& entry : gamepads_) {
-            value = furthest(value, read(entry.second));
+            if (belongsTo(entry.second, view)) {
+                value = furthest(value, read(entry.second));
+            }
         }
         return value;
     };
     return std::visit(
         Overloaded{
-            [&](Key key) { return keys_[indexOf(key)] ? 1.0f : 0.0f; },
-            [&](MouseButton button) { return mouseButtons_[indexOf(button)] ? 1.0f : 0.0f; },
+            [&](Key key) { return hasKeyboardIn(view) && keys_[indexOf(key)] ? 1.0f : 0.0f; },
+            [&](MouseButton button) { return hasKeyboardIn(view) && mouseButtons_[indexOf(button)] ? 1.0f : 0.0f; },
             [&](GamepadButton button) {
                 return fromGamepads([&](const Gamepad& pad) { return pad.buttons[indexOf(button)] ? 1.0f : 0.0f; });
             },

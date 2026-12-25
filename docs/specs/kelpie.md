@@ -100,7 +100,7 @@ Values have the form in which `read_object` shows them, so everything that was r
 | `game_picture` | `game` | What the player would see |
 | `stop_game` | `game` | |
 
-A step of `play_game` presses or releases inputs such as `key:Space`, moves the pointer, types text, and then runs a number of frames. `pad:-LeftStickX` pushes a stick the other way. All steps are checked before the first one runs.
+A step of `play_game` presses or releases inputs such as `key:Space`, moves the pointer, types text, and then runs a number of frames. `pad:-LeftStickX` pushes a stick the other way, `pad2:South` is on a second gamepad, and `mouse:WheelUp` turns the wheel by one step. All steps are checked before the first one runs.
 
 - Each frame takes 1/60 of a second, whatever the machine (DEC-088). Two runs with the same steps give the same result, unless the game uses random numbers without a seed. One call runs at most 3,600 frames, and ends early after a minute of real time. The game can then go on.
 - The game has no window and makes no sound. It cannot fill the screen or change the clipboard.

@@ -164,6 +164,8 @@ TEST_CASE("the next input that fits the action is recorded") {
     CHECK(recordedInput(std::vector<PlatformEvent>{events.back()}, ActionType::Button) == "key:Space");
     CHECK(recordedInput(std::vector<PlatformEvent>{MouseButtonEvent{MouseButton::Right, true}}, ActionType::Button) ==
           "mouse:Right");
+    CHECK(recordedInput(std::vector<PlatformEvent>{MouseWheelEvent{{0.0f, -1.0f}}}, ActionType::Button) ==
+          "mouse:WheelDown");
     CHECK_FALSE(recordedInput(std::vector<PlatformEvent>{events.back()}, ActionType::Vector));
     CHECK_FALSE(recordedInput({}, ActionType::Button));
 }

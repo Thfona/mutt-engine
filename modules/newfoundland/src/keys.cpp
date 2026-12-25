@@ -19,8 +19,9 @@ constexpr std::array<std::string_view, static_cast<std::size_t>(Key::Count)> key
 static_assert(keyNames.back() == "NumpadEnter");
 
 constexpr std::array<std::string_view, static_cast<std::size_t>(MouseButton::Count)> mouseNames = {"Left", "Middle", "Right",
-                                                                                                  "Back", "Forward"};
-static_assert(mouseNames.back() == "Forward");
+                                                                                                  "Back", "Forward",
+                                                                                                  "WheelUp", "WheelDown"};
+static_assert(mouseNames.back() == "WheelDown");
 
 constexpr std::array<std::string_view, static_cast<std::size_t>(GamepadButton::Count)> buttonNames = {
     "South", "East", "West", "North", "Start", "Back", "LeftShoulder", "RightShoulder", "LeftStickPress",

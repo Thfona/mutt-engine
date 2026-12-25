@@ -762,19 +762,23 @@ The running game.
 
 ### Input
 
-The actions of the project file, and the mouse.
+The actions of the project file, the mouse, and which device belongs to which player. A player is a number from 1 to 8. Without one, all devices count together.
 
 | Function | Returns | Meaning |
 |---|---|---|
-| `Input.isDown(action: string)` | boolean | Whether a button action is held now. |
-| `Input.wasPressed(action: string)` | boolean | Whether a button action was pressed since the previous frame, or the previous fixed step in OnFixedUpdate. |
-| `Input.wasReleased(action: string)` | boolean | Whether a button action was released since the previous frame, or the previous fixed step in OnFixedUpdate. |
-| `Input.axis(action: string)` | number | The value of an axis action, from -1 to 1. |
-| `Input.vector(action: string)` | Vec2 | The value of a vector action, with a length of at most 1. |
+| `Input.isDown(action: string, player: integer or nil)` | boolean | Whether a button action is held now. |
+| `Input.wasPressed(action: string, player: integer or nil)` | boolean | Whether a button action was pressed since the previous frame, or the previous fixed step in OnFixedUpdate. |
+| `Input.wasReleased(action: string, player: integer or nil)` | boolean | Whether a button action was released since the previous frame, or the previous fixed step in OnFixedUpdate. |
+| `Input.axis(action: string, player: integer or nil)` | number | The value of an axis action, from -1 to 1. |
+| `Input.vector(action: string, player: integer or nil)` | Vec2 | The value of a vector action, with a length of at most 1. |
 | `Input.mousePosition()` | Vec2 | The position of the pointer in pixels from the top left of the window. |
 | `Input.mouseDelta()` | Vec2 | The movement of the pointer in pixels, over the same time as wasPressed. |
 | `Input.mouseWheel()` | number | The movement of the wheel, over the same time as wasPressed. Positive is away from the player. |
-| `Input.lastDevice()` | string | The device that was used last: "keyboard", "mouse", or "gamepad". |
+| `Input.lastDevice(player: integer or nil)` | string | What was used last: "keyboard", "mouse", or "gamepad". |
+| `Input.pressedBy(action: string)` | list of string | The devices that pressed a button action, over the same time as wasPressed. A device is "keyboard", which includes the mouse, or a gamepad, such as "gamepad1". |
+| `Input.assignDevice(device: string, player: integer or nil)` | nothing | Gives a device to a player, or to nobody without one. A player can have several. |
+| `Input.playerOf(device: string)` | integer or nil | The player that a device belongs to, or nil. |
+| `Input.devicesOf(player: integer)` | list of string | The connected devices of a player. Empty if they have lost their gamepad. |
 | `Input.pushContext(self: Component, context: string)` | nothing | Activates an input context above the others from the next frame, until popContext or until the script is destroyed. |
 | `Input.popContext(self: Component, context: string)` | nothing | Ends an input context that this script has activated, from the next frame. |
 | `Input.bindings(action: string)` | list of Binding | The bindings of an action, in order. |
@@ -878,6 +882,7 @@ The focus of menus, for players without a pointer.
 | `UI.focus(object: GameObject)` | nothing | Puts the UIButton or UITextField of an object in focus. |
 | `UI.focused()` | GameObject | The object that is in focus, or nil. |
 | `UI.clearFocus()` | nothing | Takes the focus away, so that all keys work in the game again. |
+| `UI.setPlayer(player: integer or nil)` | nothing | Lets only one player use menus, or everyone without a number. While that player has no device, everyone can use them. |
 
 ### Window
 
@@ -976,6 +981,8 @@ Sent on the world channel when a gamepad was connected.
 | Field | Type | Meaning |
 |---|---|---|
 | `name` | string | The name of the gamepad |
+| `device` | string | What Input calls it, such as "gamepad1" |
+| `player` | integer or nil | The player who gets it because they lost one, or nil |
 
 ### GamepadDisconnected
 
@@ -984,6 +991,8 @@ Sent on the world channel when a gamepad was removed.
 | Field | Type | Meaning |
 |---|---|---|
 | `name` | string | The name of the gamepad |
+| `device` | string | What Input called it, such as "gamepad1" |
+| `player` | integer or nil | The player who has lost it, or nil |
 
 ### Hovered
 

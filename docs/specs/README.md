@@ -122,6 +122,7 @@ These points were open when the specs for each milestone were first written. All
 | DEC-090 | Where is the documentation for people who make games? | On a website built from Markdown in `docs/wiki` | It can be searched and has a menu, and the same files can still be read on GitHub. |
 | DEC-091 | How are versions numbered? | By Semantic Versioning, beginning with 0.1.0 | The number says whether an update can break a game. |
 | DEC-092 | How are releases made? | A workflow builds them. One download for making games, and one with the engine for C++ | The second is much larger, and few people need it. |
+| DEC-093 | How do several players share one computer? | The game gives devices to up to 8 players. Until then, all devices count together | Games for one player need no change, and a gamepad can be picked up at any time. Split screen would need several cameras at once, which no requirement asks for. |
 
 A later choice that the SRS does not cover should be raised here first, then added to the register once it is accepted.
 

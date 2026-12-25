@@ -195,9 +195,26 @@ Vec2 UiService::toPicture(Vec2 window) const {
 
 // --- Pointer -----------------------------------------------------------------------------------------------------
 
-vizsla::InputFilter::Decision UiService::decide(const Pointer& pointer) {
+Result<void> UiService::setPlayer(vizsla::InputService::Player player) {
+    MUTT_TRY(vizsla::InputService::checkPlayer(player));
+    player_ = player;
+    return {};
+}
+
+vizsla::InputService::Player UiService::player() const {
+    return player_ && input_.hasDevice(*player_) ? player_ : std::nullopt;
+}
+
+vizsla::InputFilter::Decision UiService::decide(const Pointer& actual) {
+    const auto user = player();
+    // The mouse of another player goes through the UI as if it was not there.
+    const bool canPoint = !user || input_.hasKeyboard(*user);
+    const Pointer pointer = canPoint ? actual : Pointer{.position = actual.position, .cancelled = true};
+    if (!canPoint) {
+        hovered_ = {};
+    }
     const Vec2 point = toPicture(pointer.position);
-    const auto element = canvases_.empty() ? std::nullopt : hit(point);
+    const auto element = canvases_.empty() || !canPoint ? std::nullopt : hit(point);
     const UIControl* control = element ? interactive(*canvases_[element->canvas], element->node) : nullptr;
     const Handle<GameObject> object = control ? control->gameObject().handle() : Handle<GameObject>();
 
@@ -253,7 +270,8 @@ vizsla::InputFilter::Decision UiService::decide(const Pointer& pointer) {
     return {.uiActive = isModal || (focused && listens(*canvases_[focused->canvas])),
             .blockAll = isModal,
             .blockPointer = element.has_value() || pressed_,
-            .typing = edit_ != nullptr};
+            .typing = edit_ != nullptr,
+            .uiPlayer = user};
 }
 
 // --- Focus -------------------------------------------------------------------------------------------------------
@@ -408,7 +426,7 @@ void UiService::move(int direction) {
 
 void UiService::navigate(const corgi::FrameTime& time) {
     for (int direction = 0; direction < 4; ++direction) {
-        if (isTrue(input_.wasPressed(directionActions[direction]))) {
+        if (isTrue(input_.wasPressed(directionActions[direction], player()))) {
             move(direction);
             repeating_ = direction;
             untilRepeat_ = repeatDelay;
@@ -418,7 +436,7 @@ void UiService::navigate(const corgi::FrameTime& time) {
     if (!repeating_) {
         return;
     }
-    if (!isTrue(input_.isDown(directionActions[*repeating_]))) {
+    if (!isTrue(input_.isDown(directionActions[*repeating_], player()))) {
         repeating_.reset();
         return;
     }
@@ -434,9 +452,9 @@ void UiService::update(const corgi::FrameTime& time) {
     if (editedField()) {
         edit_->sinceChange += time.unscaledDelta;
         // Keys do not get here, so these come from a gamepad.
-        if (isTrue(input_.wasPressed("ui/uiAccept"))) {
+        if (isTrue(input_.wasPressed("ui/uiAccept", player()))) {
             edit({vizsla::TextKey::Kind::Enter});
-        } else if (isTrue(input_.wasPressed("ui/uiCancel"))) {
+        } else if (isTrue(input_.wasPressed("ui/uiCancel", player()))) {
             edit({vizsla::TextKey::Kind::Escape});
         }
         sendEvents();
@@ -444,7 +462,7 @@ void UiService::update(const corgi::FrameTime& time) {
     }
     const auto current = find(focused_.object);
     const bool isUsable = current && current->canvas >= firstListening() && listens(*canvases_[current->canvas]);
-    if (isTrue(input_.wasPressed("ui/uiAccept")) && isUsable) {
+    if (isTrue(input_.wasPressed("ui/uiAccept", player())) && isUsable) {
         const UIControl* control = interactive(*canvases_[current->canvas], current->node);
         if (dynamic_cast<const UIButton*>(control)) {
             accepted_ = focused_.object;
@@ -452,10 +470,10 @@ void UiService::update(const corgi::FrameTime& time) {
         } else if (dynamic_cast<const UITextField*>(control)) {
             beginEditing(*papillon::find<UITextField>(world_, control->handle()));
         }
-    } else if (!isTrue(input_.isDown("ui/uiAccept"))) {
+    } else if (!isTrue(input_.isDown("ui/uiAccept", player()))) {
         accepted_ = {};
     }
-    if (isTrue(input_.wasPressed("ui/uiCancel"))) {
+    if (isTrue(input_.wasPressed("ui/uiCancel", player()))) {
         if (const auto canvas = isUsable ? std::optional(current->canvas) : modal()) {
             events_.push_back(Cancelled{canvases_[*canvas]->canvas(world_)->handle()});
         }

@@ -207,7 +207,8 @@ std::vector<Tool> runningTools(Workspace& workspace) {
                .fields =
                    {{"press", Type::Texts,
                      "Inputs that are held from now on, such as key:Space, key:Left, mouse:Left, pad:South, or "
-                     "pad:-LeftStickX for left"},
+                     "pad:-LeftStickX for left. pad2:South is on a second gamepad, for another player. mouse:WheelUp turns the "
+                     "wheel by one step"},
                     {"release", Type::Texts, "Inputs that are let go"},
                     {"pointer", Type::Point, "Moves the mouse to this pixel of the picture, from the top left"},
                     {"text", Type::Text, "Typed into the text field that has the focus"},
