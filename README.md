@@ -23,7 +23,7 @@ In Visual Studio Code, open this folder and install the recommended extensions. 
 
 ## Making a game
 
-[Your first game](docs/tutorial/first-game.md) is a tutorial that takes about 30 minutes. It begins with an empty project in the editor and ends with a character that runs and jumps. The [manual](docs/manual/README.md) has a page for each topic, and the [Lua reference](docs/reference/lua.md) lists everything that scripts can use.
+The [wiki](https://thfona.github.io/mutt-engine/) explains how to use the engine. [Your first game](https://thfona.github.io/mutt-engine/tutorial/first-game/) is a tutorial that takes about 30 minutes. It begins with an empty project in the editor and ends with a character that runs and jumps. The [manual](https://thfona.github.io/mutt-engine/manual/) has a page for each topic, and the [Lua reference](https://thfona.github.io/mutt-engine/reference/lua/) lists everything that scripts can use.
 
 A game with its own C++ code is a separate CMake project that uses an installed copy of the engine:
 

@@ -1,0 +1,27 @@
+/* The brown of the logo. */
+:root > * {
+  --md-primary-fg-color: #8a5a2b;
+  --md-primary-fg-color--light: #cda56e;
+  --md-primary-fg-color--dark: #5f3d1c;
+  --md-accent-fg-color: #b0712f;
+  --md-accent-fg-color--transparent: #b0712f1a;
+  --md-typeset-a-color: #8a5a2b;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-accent-fg-color: #e3bd87;
+  --md-accent-fg-color--transparent: #e3bd871a;
+  --md-typeset-a-color: #cda56e;
+}
+
+/* The pictures of the tutorial are pixel art, with a white cloud. */
+.md-typeset img[src$="dog.png"],
+.md-typeset img[src$="tiles.png"] {
+  background: #7ec8e3;
+  image-rendering: pixelated;
+}
+
+/* Tables without a heading, as on the first page. */
+.md-typeset table:not([class]) th:empty {
+  padding: 0;
+}

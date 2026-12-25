@@ -41,7 +41,8 @@ public:
     std::string write() {
         text_ =
             "# Lua reference\n\n"
-            "Everything that scripts can use in this version of the engine. [The Lua API](../specs/lua-api.md) explains "
+            "Everything that scripts can use in this version of the engine. [The Lua "
+            "API](https://github.com/Thfona/mutt-engine/blob/main/docs/specs/lua-api.md) explains "
             "how it fits together.\n\n"
             "This file is generated. To update it, build the target `mutt_update_reference`.\n";
         heading("Global functions");

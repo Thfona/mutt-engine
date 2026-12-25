@@ -2,11 +2,11 @@
 
 In this tutorial you make a small level with a dog that runs and jumps. It takes about 30 minutes, and you do not need to know Mutt or Lua.
 
-You need the editor. If you do not have it yet, build the engine as described in the [README](../../README.md#building), and start `build/dev/modules/shepherd/shepherd`.
+You need the editor. If you do not have it yet, [install Mutt](../install.md), and start `shepherd`.
 
-You also need two pictures from the folder [`docs/tutorial/images`](images):
+You also need these two pictures. Click each of them with the right mouse button, and save it as a file with the name below it:
 
-| ![](images/dog.png) | ![](images/tiles.png) |
+| ![A brown dog](images/dog.png) | ![Eight tiles with grass, earth, bricks, flowers, and a cloud](images/tiles.png) |
 |---|---|
 | `dog.png` | `tiles.png` |
 
@@ -33,7 +33,7 @@ In the Scene view, turn the mouse wheel to zoom, and drag with the middle mouse 
 
 ## 2. Import the pictures
 
-Open `docs/tutorial/images` in your file manager, and drag `dog.png` and `tiles.png` onto the window of the editor. Both appear in the Assets panel.
+Open the folder with the two pictures in your file manager, and drag `dog.png` and `tiles.png` onto the window of the editor. Both appear in the Assets panel.
 
 If dragging does not work on your system, copy the two files into the folder of the project. The editor finds them after a moment.
 
@@ -154,13 +154,15 @@ While the game runs, click `dog` in the Hierarchy, scroll down in the Inspector,
 The program `whippet` runs a game without the editor:
 
 ```text
-build/dev/modules/whippet/whippet --project <folder of your project>
+whippet --project <folder of your project>
 ```
+
+It is in the same folder as the editor. To give the game to somebody else, [export](../manual/exporting.md) it.
 
 ## What next
 
 - **Animate the dog.** `samples/platformer_editor/art/dog.png` has pictures of it running and jumping. Create an **Animation clip** from it in the Assets panel, and add an **Animator** to the dog.
-- **Look at a finished level.** Open `samples/platformer_editor` in the editor. Everything in it was made with the same tools, and its `player.lua` has a better feeling jump.
+- **Look at a finished level.** Open the [sample](../samples.md) `platformer_editor` in the editor. Everything in it was made with the same tools, and its `player.lua` has a better feeling jump.
 - **See a complete game.** `samples/good_boy` has menus, three levels, music, and saves.
 - **Look things up.** The [manual](../manual/README.md) has a page for each topic, and the [Lua reference](../reference/lua.md) lists everything that scripts can use.
 - **Use C++.** `samples/cpp_module` is a project that adds its own component and builds its own editor.

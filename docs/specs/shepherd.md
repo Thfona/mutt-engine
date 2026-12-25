@@ -351,7 +351,7 @@ Single-letter shortcuts work only when no text field is active. Tile tool shortc
 
 ## 8. Tutorial
 
-`docs/tutorial/first-game.md` takes a new user from an empty project to a controllable character. The target is 30 minutes, checked by someone who has not used Mutt before. It covers creating a project, importing an image, painting a level, writing a movement script, and playing.
+`docs/wiki/tutorial/first-game.md` takes a new user from an empty project to a controllable character. The target is 30 minutes, checked by someone who has not used Mutt before. It covers creating a project, importing an image, painting a level, writing a movement script, and playing.
 
 A test does every step of it with the same clicks, using the script and the images from the tutorial itself. It cannot tell whether a person understands the text.
 

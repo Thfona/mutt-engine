@@ -4,7 +4,8 @@ How to make a 2D game with Mutt. If you are new, start with [your first game](..
 
 | Page | About |
 |---|---|
-| [Projects and the editor](projects.md) | Folders, panels, shortcuts, and settings |
+| [The editor](editor.md) | Panels, moving around, playing, and shortcuts |
+| [Projects](projects.md) | Folders, files, and settings |
 | [Scripting](scripting.md) | Lua scripts, properties, events, and waiting |
 | [Scenes and prefabs](scenes.md) | Creating objects, changing scenes, and pausing |
 | [Sprites, cameras, and text](sprites.md) | Everything that is drawn in the world |
@@ -21,7 +22,8 @@ How to make a 2D game with Mutt. If you are new, start with [your first game](..
 | [Exporting](exporting.md) | Making a game that others can play |
 | [C++ modules](cpp.md) | Adding components of your own |
 | [AI assistants](assistants.md) | Letting an AI program look at a project, change it, and try it |
+| [When something goes wrong](problems.md) | Common problems, and what to do |
 
-The [Lua reference](../reference/lua.md) lists every function and property. The [specifications](../specs/README.md) describe how the engine works inside.
+To look something up, there are lists of [everything in Lua](../reference/lua.md), the [project settings](../reference/settings.md), the [file types](../reference/files.md), and the [programs](../reference/programs.md). [Inside the engine](../internals/README.md) explains how it all works.
 
-**The examples.** Every Lua example is a complete script. They use the assets of `samples/good_boy`, a small game with menus, three levels, sounds, and saves. Open it in the editor to see how everything on these pages fits together. `samples/night_watch` is a second one, seen from above. It shows lights, shaders, particles, paths, maps from Tiled, and two languages.
+**The examples.** Every Lua example is a complete script. They use the assets of [Good Boy](../samples.md#good-boy), one of the samples. Open it in the editor to see how everything on these pages fits together.

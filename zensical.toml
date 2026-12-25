@@ -1,0 +1,126 @@
+# The wiki, a website for people who make games. See docs/specs/mutt.md §8.6.
+#
+#   pip install -r docs/requirements.txt
+#   zensical serve
+#
+# shows it at http://localhost:8000 and follows every change.
+
+[project]
+site_name = "Mutt"
+site_description = "How to make 2D games with the Mutt engine"
+site_url = "https://thfona.github.io/mutt-engine/"
+repo_url = "https://github.com/Thfona/mutt-engine"
+repo_name = "Thfona/mutt-engine"
+edit_uri = "edit/main/docs/wiki/"
+copyright = "Mutt is available under the MIT License"
+docs_dir = "docs/wiki"
+site_dir = "build/wiki"
+extra_css = ["styles/mutt.css"]
+
+nav = [
+  { "Home" = "index.md" },
+  { "Get started" = [
+    { "Install Mutt" = "install.md" },
+    { "Your first game" = "tutorial/first-game.md" },
+    { "Samples" = "samples.md" },
+  ] },
+  { "Manual" = [
+    "manual/README.md",
+    { "Basics" = [
+      { "The editor" = "manual/editor.md" },
+      { "Projects" = "manual/projects.md" },
+      { "Scenes and prefabs" = "manual/scenes.md" },
+      { "Scripting" = "manual/scripting.md" },
+      { "Input" = "manual/input.md" },
+    ] },
+    { "Worlds" = [
+      { "Sprites, cameras, and text" = "manual/sprites.md" },
+      { "Animation" = "manual/animation.md" },
+      { "Tilemaps" = "manual/tilemaps.md" },
+      { "Physics" = "manual/physics.md" },
+      { "Particles and light" = "manual/particles.md" },
+      { "Shaders and effects" = "manual/shaders.md" },
+    ] },
+    { "The rest of a game" = [
+      { "Menus and displays" = "manual/ui.md" },
+      { "Audio" = "manual/audio.md" },
+      { "Saving" = "manual/saving.md" },
+      { "Languages" = "manual/languages.md" },
+      { "Exporting" = "manual/exporting.md" },
+    ] },
+    { "More" = [
+      { "C++ modules" = "manual/cpp.md" },
+      { "AI assistants" = "manual/assistants.md" },
+      { "When something goes wrong" = "manual/problems.md" },
+    ] },
+  ] },
+  { "Reference" = [
+    { "Lua" = "reference/lua.md" },
+    { "Project settings" = "reference/settings.md" },
+    { "File types" = "reference/files.md" },
+    { "Programs" = "reference/programs.md" },
+  ] },
+  { "Inside the engine" = [
+    "internals/README.md",
+    { "A frame" = "internals/frame.md" },
+    { "Objects and components" = "internals/objects.md" },
+    { "Assets and files" = "internals/assets.md" },
+    { "Modules" = "internals/modules.md" },
+  ] },
+]
+
+[project.theme]
+language = "en"
+# The fonts of the reader's system, so that no other server is asked for them.
+font = false
+logo = "images/logo.png"
+favicon = "images/logo.png"
+features = [
+  "content.action.edit",
+  "content.code.copy",
+  "content.tooltips",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.instant",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.tabs",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+  "toc.follow",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]

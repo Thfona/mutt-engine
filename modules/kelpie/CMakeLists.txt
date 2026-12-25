@@ -4,9 +4,11 @@
 set(headers)
 set(includes)
 set(pages)
-file(GLOB manual CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/docs/manual/*.md")
-list(SORT manual)
-foreach(page IN LISTS manual ITEMS "${PROJECT_SOURCE_DIR}/docs/reference/lua.md")
+file(GLOB files CONFIGURE_DEPENDS
+  "${PROJECT_SOURCE_DIR}/docs/wiki/manual/*.md"
+  "${PROJECT_SOURCE_DIR}/docs/wiki/reference/*.md")
+list(SORT files)
+foreach(page IN LISTS files)
   get_filename_component(name "${page}" NAME_WE)
   if(name STREQUAL "README")
     set(name manual)

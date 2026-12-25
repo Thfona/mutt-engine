@@ -11,7 +11,7 @@
 #include "mutt/husky/script.h"
 #include "mutt/terrier/headless_engine.h"
 
-// Runs every Lua example of docs/manual inside the first level of samples/good_boy.
+// Runs every Lua example of docs/wiki/manual inside the first level of samples/good_boy.
 
 using namespace mutt;
 using namespace mutt::terrier;

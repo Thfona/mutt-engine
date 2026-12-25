@@ -1,6 +1,6 @@
 # C++ modules
 
-Most games need only Lua. C++ is worth it for work that is too slow in Lua, or to use another library. `samples/cpp_module` is a complete example.
+Most games need only Lua. C++ is worth it for work that is too slow in Lua, or to use another library. [`samples/cpp_module`](https://github.com/Thfona/mutt-engine/tree/main/samples/cpp_module) is a complete example.
 
 A module adds component types. They appear in the Inspector, in scene files, and in Lua like those of the engine.
 
@@ -14,5 +14,7 @@ A module adds component types. They appear in the Inspector, in scene files, and
 3. Derive a class from `mutt::corgi::Component`, and describe its properties and methods in a function for the type registry. Copy the one of the sample to begin with.
 
 Open the project with its own editor. The ordinary editor shows components that it does not know, and keeps their values, but it cannot play such a project.
+
+[Inside the engine](../internals/README.md) explains worlds, components, and the order of a frame, which helps when you write one.
 
 **Exporting.** Players get a release build, which is made in a build folder of its own. If it is missing or older than your code, the export names the commands that build it.

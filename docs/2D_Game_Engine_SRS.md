@@ -5,7 +5,7 @@
 |---|---|
 | Document | Software Requirements Specification |
 | Project | 2D Game Engine |
-| Version | 1.16 |
+| Version | 1.17 |
 | Status | Approved for M0 to M4 |
 | Last updated | December 25, 2026 |
 | Target platforms | Windows, Linux |
@@ -3040,7 +3040,7 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-061 | Tilemap storage | Text that groups repeated tiles. The scene and prefab formats become version 2 | Confirmed | M2 |
 | DEC-062 | One-way platforms | Characters use a separate collision bit and query. To be prototyped before the rest of the platform work | Confirmed | M2 |
 | DEC-063 | Animation state editing | Lists of states and transitions, without a diagram editor | Confirmed | M2 |
-| DEC-064 | User manual | Markdown in the repository, without a website in M2 | Confirmed | M2 |
+| DEC-064 | User manual | Markdown in the repository, without a website in M2 | Retired, replaced by DEC-090 | M2 |
 | DEC-065 | M2 sample game | A three-level platformer with original art and sound | Confirmed | M2 |
 | DEC-066 | Windows signing | Exported Windows games are not signed by the engine in M2 | Confirmed | M2 |
 | DEC-067 | Color blending | Colors are tinted, filtered, and blended as stored, in sRGB, without converting to linear light | Confirmed | M0 |
@@ -3066,6 +3066,7 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-087 | What assistants may change | The project folder only. Deleting uses the trash of DEC-044 | Confirmed | M4 |
 | DEC-088 | Games run by assistants | No window and no sound. Time is supplied, so results do not depend on the speed of the machine. Saves go to `.mutt-cache/assistant` | Confirmed | M4 |
 | DEC-089 | Vertical sync and frame rate limit | Both can be on, and the lower rate wins. There is no limit by default. If the system cannot turn vertical sync off, it stays on and scripts can tell. In the editor, changing them only writes a message | Confirmed | M4 |
+| DEC-090 | Wiki | The tutorial, the manual, and the references are one website for people who make games. Zensical builds it from Markdown in `docs/wiki`, and GitHub Pages hosts it. The specifications and this document stay outside of it | Proposed | M4 |
 
 ---
 
@@ -3155,11 +3156,15 @@ The following decisions have been explicitly confirmed:
 
 **Important:** The confirmed decisions above establish the project's direction. They do not mean every associated feature has already been fully specified or implemented.
 
-All requirements are confirmed, and so are their decisions. Changes to them follow Section 26.3. New requirements should be reviewed and confirmed before the milestone they belong to starts.
+All requirements are confirmed, and so are their decisions, except for DEC-090, which is proposed. Changes to them follow Section 26.3. New requirements should be reviewed and confirmed before the milestone they belong to starts.
 
 ---
 
 # 28. Revision History
+
+## Version 1.17
+
+- Added DEC-090 (wiki), which is proposed, and retired DEC-064, which it replaces.
 
 ## Version 1.16
 

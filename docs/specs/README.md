@@ -93,7 +93,7 @@ These points were open when the specs for each milestone were first written. All
 | DEC-061 | How are large tilemaps stored? | As text that groups repeated tiles. The scene format becomes version 2 | Smaller files that are still easy to compare. It also gives migrations a real case to handle. |
 | DEC-062 | How do characters use one-way platforms? | A second collision bit and a separate query | Box2D's movement cast cannot skip single shapes. **Needs a prototype.** |
 | DEC-063 | Is there a diagram editor for animation states? | No, lists of states and transitions | Much less work, and enough for small state machines. |
-| DEC-064 | Where is the user manual published? | As Markdown in the repository | No website to build or host yet. |
+| DEC-064 | Where is the user manual published? | As Markdown in the repository. Since DEC-090, also as a website | No website to build or host yet. |
 | DEC-065 | What is the M2 sample game? | A new three-level platformer about a dog collecting bones, with original art and sound | The exit test needs a complete game. No outside licences apart from fonts. |
 | DEC-066 | Are exported Windows games signed? | Not by Mutt in M2 | No requirement asks for it, and it needs a paid certificate. Developers can sign the file themselves. |
 | DEC-067 | Are colours blended as stored, or converted to linear light first? | As stored, in sRGB | Transparency looks as it does in most image editors, and colours in files appear unchanged. Linear light mixes coloured lights more realistically, but makes ordinary transparency look different from the artist's image. It applies from M0, because changing it later would alter every transparent sprite. |
