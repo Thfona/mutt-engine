@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -58,6 +59,8 @@ private:
     std::string folder_;
     std::int32_t version_;
     Clock clock_;
+    // The files that this service wrote. They are not damaged as long as they look the same.
+    mutable std::map<std::string, newfoundland::FileStamp> written_;
 };
 
 void registerSaveTypes(collie::TypeRegistry& registry);

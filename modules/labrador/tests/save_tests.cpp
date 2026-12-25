@@ -118,6 +118,16 @@ TEST_CASE("a damaged save is replaced by the one before it") {
     CHECK(saves.level("slot") == 1);
 }
 
+TEST_CASE("a save that is damaged after it was written does not replace the backup") {
+    Saves saves;
+    saves.write("slot", 1);
+    saves.write("slot", 2);
+    saves.damage("slot.save");
+    saves.write("slot", 3);
+    saves.damage("slot.save");
+    CHECK(saves.level("slot") == 1);
+}
+
 TEST_CASE("a save without a usable backup is reported and not returned") {
     Saves saves;
     saves.write("slot", 1);

@@ -41,6 +41,24 @@ private:
     std::uint64_t sceneChanges_ = 0;
 };
 
+// The first picture of a scene that replaced another in this frame already shows what its cameras follow.
+class NewSceneCameraSystem final : public corgi::System {
+public:
+    Phase phase() const override { return Phase::Structure; }
+    void run(corgi::World& world, const corgi::FrameTime& time) override {
+        if (std::exchange(sceneChanges_, world.sceneChanges()) == world.sceneChanges()) {
+            return;
+        }
+        world.each<Camera>([&](Camera& camera) {
+            camera.snap();
+            camera.updateFollow(time.alpha, 0.0f);
+        });
+    }
+
+private:
+    std::uint64_t sceneChanges_ = 0;
+};
+
 class ParticleSystem final : public corgi::System {
 public:
     Phase phase() const override { return Phase::Animation; }
@@ -383,6 +401,7 @@ void DalmatianModule::addSystems(corgi::World& world) {
     world.addService<ScreenService>(world, rendering);
     world.addSystem<ParticleSystem>();
     world.addSystem<CameraSystem>();
+    world.addSystem<NewSceneCameraSystem>();
     world.addSystem<RenderSystem>(packer_);
     world.addSystem<FinishSystem>();
 }

@@ -76,6 +76,35 @@ Key toKey(SDL_Scancode code) {
         case SDL_SCANCODE_MINUS: return Key::Minus;
         case SDL_SCANCODE_EQUALS: return Key::Equals;
         case SDL_SCANCODE_GRAVE: return Key::Grave;
+        case SDL_SCANCODE_INSERT: return Key::Insert;
+        case SDL_SCANCODE_PAGEUP: return Key::PageUp;
+        case SDL_SCANCODE_PAGEDOWN: return Key::PageDown;
+        case SDL_SCANCODE_CAPSLOCK: return Key::CapsLock;
+        case SDL_SCANCODE_NUMLOCKCLEAR: return Key::NumLock;
+        case SDL_SCANCODE_SCROLLLOCK: return Key::ScrollLock;
+        case SDL_SCANCODE_PRINTSCREEN: return Key::PrintScreen;
+        case SDL_SCANCODE_PAUSE: return Key::Pause;
+        case SDL_SCANCODE_APPLICATION: return Key::Menu;
+        case SDL_SCANCODE_NONUSBACKSLASH: return Key::IntlBackslash;
+        case SDL_SCANCODE_INTERNATIONAL1: return Key::IntlRo;
+        case SDL_SCANCODE_KP_0: return Key::Numpad0;
+        case SDL_SCANCODE_KP_1: return Key::Numpad1;
+        case SDL_SCANCODE_KP_2: return Key::Numpad2;
+        case SDL_SCANCODE_KP_3: return Key::Numpad3;
+        case SDL_SCANCODE_KP_4: return Key::Numpad4;
+        case SDL_SCANCODE_KP_5: return Key::Numpad5;
+        case SDL_SCANCODE_KP_6: return Key::Numpad6;
+        case SDL_SCANCODE_KP_7: return Key::Numpad7;
+        case SDL_SCANCODE_KP_8: return Key::Numpad8;
+        case SDL_SCANCODE_KP_9: return Key::Numpad9;
+        case SDL_SCANCODE_KP_PERIOD: return Key::NumpadPeriod;
+        case SDL_SCANCODE_KP_COMMA: return Key::NumpadComma;
+        case SDL_SCANCODE_KP_DIVIDE: return Key::NumpadDivide;
+        case SDL_SCANCODE_KP_MULTIPLY: return Key::NumpadMultiply;
+        case SDL_SCANCODE_KP_MINUS: return Key::NumpadMinus;
+        case SDL_SCANCODE_KP_PLUS: return Key::NumpadPlus;
+        case SDL_SCANCODE_KP_EQUALS: return Key::NumpadEquals;
+        case SDL_SCANCODE_KP_ENTER: return Key::NumpadEnter;
         default: return Key::Unknown;
     }
 }
@@ -309,6 +338,10 @@ public:
         }
     }
 
+    bool isMinimized(WindowId window) const override {
+        SDL_Window* found = find(window);
+        return found && (SDL_GetWindowFlags(found) & SDL_WINDOW_MINIMIZED) != 0;
+    }
     bool ownsWindow() const override { return true; }
 
     Result<void> setFullscreen(WindowId window, bool fullscreen) override {
@@ -475,7 +508,7 @@ public:
     }
 
     std::string buttonLabel(GamepadButton button) const override {
-        SDL_Gamepad* gamepad = newestGamepad_ != 0 ? SDL_GetGamepadFromID(newestGamepad_) : nullptr;
+        SDL_Gamepad* gamepad = usedGamepad_ != 0 ? SDL_GetGamepadFromID(usedGamepad_) : nullptr;
         if (!gamepad) {
             return {};
         }
@@ -564,7 +597,7 @@ private:
         }
         if (SDL_Gamepad* gamepad = SDL_OpenGamepad(id)) {
             gamepads_.emplace(id, gamepad);
-            newestGamepad_ = id;
+            usedGamepad_ = id;
             events_.push_back(GamepadConnectedEvent{id, nameOf(gamepad)});
             MUTT_LOG_INFO("newfoundland", "using gamepad {}", nameOf(gamepad));
         } else {
@@ -622,6 +655,12 @@ private:
                     case SDL_BUTTON_RIGHT:
                         events_.push_back(MouseButtonEvent{MouseButton::Right, event.button.down});
                         break;
+                    case SDL_BUTTON_X1:
+                        events_.push_back(MouseButtonEvent{MouseButton::Back, event.button.down});
+                        break;
+                    case SDL_BUTTON_X2:
+                        events_.push_back(MouseButtonEvent{MouseButton::Forward, event.button.down});
+                        break;
                     default: break;
                 }
                 break;
@@ -651,12 +690,16 @@ private:
                     MUTT_LOG_INFO("newfoundland", "gamepad {} was disconnected", nameOf(it->second));
                     SDL_CloseGamepad(it->second);
                     gamepads_.erase(it);
+                    if (usedGamepad_ == event.gdevice.which) {
+                        usedGamepad_ = gamepads_.empty() ? 0 : gamepads_.begin()->first;
+                    }
                     events_.push_back(GamepadDisconnectedEvent{event.gdevice.which});
                 }
                 break;
             case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
             case SDL_EVENT_GAMEPAD_BUTTON_UP:
                 if (const auto button = toButton(event.gbutton.button)) {
+                    usedGamepad_ = event.gbutton.which;
                     events_.push_back(GamepadButtonEvent{event.gbutton.which, *button, event.gbutton.down});
                 }
                 break;
@@ -666,6 +709,9 @@ private:
                     // SDL has Y pointing down on sticks, and the engine has it pointing up.
                     if (*axis == GamepadAxis::LeftStickY || *axis == GamepadAxis::RightStickY) {
                         value = -value;
+                    }
+                    if (std::abs(value) > 0.5f) {  // sticks are never quite still
+                        usedGamepad_ = event.gaxis.which;
                     }
                     events_.push_back(GamepadAxisEvent{event.gaxis.which, *axis, value});
                 }
@@ -678,7 +724,7 @@ private:
     std::unordered_map<WindowId, SDL_Window*> windows_;
     std::unordered_set<WindowId> fullscreen_;
     std::unordered_map<SDL_JoystickID, SDL_Gamepad*> gamepads_;
-    SDL_JoystickID newestGamepad_ = 0;
+    SDL_JoystickID usedGamepad_ = 0;  // by the player, or connected last
     std::vector<PlatformEvent> events_;
     SDL_Window* typingIn_ = nullptr;
     std::optional<std::array<int, 5>> shownLine_{};

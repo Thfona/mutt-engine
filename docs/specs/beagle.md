@@ -24,7 +24,8 @@ MUTT_LOG_WARN("labrador", "missing texture {}", path);
 - Logging is safe from any thread. Messages from one thread keep their order.
 - Messages go to a set of sinks. M0 has the console, a file, and an in-memory sink for tests. The editor adds a panel in M1.
 - The log file is `user://logs/game.log`. The previous five files are kept.
-- Errors are flushed to disk at once, so they survive a crash.
+- The first line of the file has the date, because messages only have the time.
+- Warnings and errors are flushed to disk at once, so they survive a crash.
 - Beagle does not know about virtual paths. The program passes it a real file path at startup, and earlier messages are held in memory until then.
 
 **Repeated messages.** An error raised every frame would flood the log. Callers can pass a repeat key. The first message is written in full, and further ones are counted and summarized once per second: `(repeated 143 times)`. Husky uses this for script errors. `forgetRepeated` starts over, so that [Kelpie](kelpie.md) can report an error in full each time it answers.

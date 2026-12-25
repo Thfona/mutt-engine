@@ -301,3 +301,16 @@ TEST_CASE("the grid can be shown with the debug shapes") {
     REQUIRE(draw.labels().size() == 1);
     CHECK(draw.labels().front().text == "4");
 }
+
+TEST_CASE("a grid that would need too much memory is an error that names the tilemap") {
+    Land land;
+    land.map.gameObject().setName("Ground");
+    REQUIRE(land.map.setTile(1'000'000, 1'000'000, 0).ok());
+    CHECK_THAT(land.grid.problem(), ContainsSubstring("tilemap Ground") && ContainsSubstring("far away"));
+    const auto request = land.grid.findPath({0, 0}, {1, 1}, std::make_shared<Answers>(), {});
+    REQUIRE_FALSE(request.ok());
+    CHECK_THAT(request.error().text(), ContainsSubstring("tilemap Ground"));
+
+    REQUIRE(land.map.setTile(1'000'000, 1'000'000, -1).ok());
+    CHECK(land.find({0.5f, 0.5f}, {5.5f, 0.5f}));
+}
