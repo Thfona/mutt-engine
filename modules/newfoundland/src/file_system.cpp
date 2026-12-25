@@ -31,6 +31,24 @@ std::string withoutTrailingSlash(std::string path) {
     return path;
 }
 
+// Windows refuses to open or replace a file for the moment in which another program does so. Both have a short time to
+// finish. Other systems never refuse this.
+template <class Action>
+bool withPatience(Action&& action) {
+#ifdef _WIN32
+    constexpr int attempts = 40;
+#else
+    constexpr int attempts = 1;
+#endif
+    for (int i = 1; !action(); ++i) {
+        if (i == attempts) {
+            return false;
+        }
+        SDL_Delay(5);
+    }
+    return true;
+}
+
 }  // namespace
 
 std::string joinPath(std::string_view folder, std::string_view name) {
@@ -51,8 +69,8 @@ Result<std::vector<std::byte>> FileSystem::read(const std::string& path) const {
         return Error(ErrorCode::NotFound, "file not found");
     }
     std::size_t size = 0;
-    void* data = SDL_LoadFile(path.c_str(), &size);
-    if (!data) {
+    void* data = nullptr;
+    if (!withPatience([&] { return (data = SDL_LoadFile(path.c_str(), &size)) != nullptr; })) {
         return sdlError(ErrorCode::Io, "could not read the file");
     }
     const auto* bytes = static_cast<const std::byte*>(data);
@@ -163,7 +181,7 @@ Result<void> FileSystem::writeAtomic(const std::string& path, std::span<const st
     }
     if (written && closed) {
         makeNewer(temporary, path);
-        if (SDL_RenamePath(temporary.c_str(), path.c_str())) {
+        if (withPatience([&] { return SDL_RenamePath(temporary.c_str(), path.c_str()); })) {
             return {};
         }
         reason = SDL_GetError();

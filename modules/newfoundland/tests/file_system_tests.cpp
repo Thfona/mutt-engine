@@ -4,10 +4,13 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <filesystem>
+#include <string>
+#include <thread>
 
 #include "mutt/basenji/id.h"
 #include "mutt/newfoundland/file_system.h"
 #include "mutt/newfoundland/process.h"
+#include "mutt/newfoundland/thread.h"
 
 using namespace mutt;
 using namespace mutt::newfoundland;
@@ -119,6 +122,27 @@ TEST_CASE_METHOD(FolderFixture, "a new version of a file has a later time, whate
         REQUIRE(after);
         CHECK(after->modifiedNs > before->modifiedNs);
     }
+}
+
+TEST_CASE_METHOD(FolderFixture, "a file can be read and replaced by others at the same time") {
+    REQUIRE(files.writeAtomic(path("shared"), std::string(200'000, 'a')).ok());
+    constexpr int rounds = 200;
+    int failed = 0;
+    std::thread other([&] {
+        const ThreadCleanup cleanup;
+        for (int i = 0; i < rounds; ++i) {
+            failed += files.writeAtomic(path("shared"), std::string(300'000, 'b')).ok() ? 0 : 1;
+        }
+    });
+    int broken = 0;
+    for (int i = 0; i < rounds; ++i) {
+        const auto text = files.readText(path("shared"));
+        broken += text && isWhole(*text) ? 0 : 1;
+        broken += files.writeAtomic(path("shared"), std::string(200'000, 'a')).ok() ? 0 : 1;
+    }
+    other.join();
+    CHECK(failed == 0);
+    CHECK(broken == 0);
 }
 
 TEST_CASE_METHOD(FolderFixture, "only one holder can lock a file at a time") {
