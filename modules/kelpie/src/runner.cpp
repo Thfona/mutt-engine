@@ -20,7 +20,7 @@ namespace mutt::kelpie {
 namespace {
 
 constexpr const char* usage =
-    "usage: mutt_mcp --project <folder> [--read-only] [--gpu d3d12|vulkan] [--log-level debug|info|warning|error]";
+    "usage: mutt_mcp --project <folder> [--read-only] [--gpu d3d12|vulkan|none] [--log-level debug|info|warning|error]";
 
 constexpr const char* instructions =
     "These tools work on one project of Mutt, a 2D game engine with scenes, objects, components, and Lua scripts. Start "
@@ -92,8 +92,8 @@ Result<ProgramArguments> parseArguments(const std::vector<std::string>& argument
         if (option == "--project") {
             result.project = value;
         } else if (option == "--gpu") {
-            if (value != "d3d12" && value != "vulkan") {
-                return invalid("--gpu must be d3d12 or vulkan");
+            if (value != "d3d12" && value != "vulkan" && value != "none") {
+                return invalid("--gpu must be d3d12, vulkan, or none");
             }
             result.gpu = value;
         } else {
@@ -138,7 +138,8 @@ int runServer(const std::vector<std::string>& arguments, Host host) {
 
     Workspace workspace({.folder = options->project,
                          .readOnly = options->readOnly,
-                         .gpu = options->gpu,
+                         .gpu = options->gpu == "none" ? "" : options->gpu,
+                         .withoutGpu = options->gpu == "none",
                          .modules = std::move(host.modules)});
     Server server({MUTT_VERSION, instructions}, makeTools(workspace));
     Inbox inbox;

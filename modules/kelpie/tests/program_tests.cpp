@@ -20,7 +20,8 @@ namespace {
 
 bool has(const std::string& text, std::string_view part) { return text.find(part) != std::string::npos; }
 
-// An AI program that has started the real server.
+// An AI program that has started the real server. It uses no graphics driver, because sanitizers would report the mistakes
+// of the driver. The image tests cover pictures.
 class Client {
 public:
     explicit Client(std::vector<std::string> options) {
@@ -34,7 +35,7 @@ public:
         SDL_SetPointerProperty(properties, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, arguments.data());
         SDL_SetNumberProperty(properties, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, SDL_PROCESS_STDIO_APP);
         SDL_SetNumberProperty(properties, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
-        SDL_SetNumberProperty(properties, SDL_PROP_PROCESS_CREATE_STDERR_NUMBER, SDL_PROCESS_STDIO_NULL);
+        SDL_SetNumberProperty(properties, SDL_PROP_PROCESS_CREATE_STDERR_NUMBER, SDL_PROCESS_STDIO_INHERITED);
         process_ = SDL_CreateProcessWithProperties(properties);
         SDL_DestroyProperties(properties);
         REQUIRE(process_);
@@ -110,7 +111,7 @@ private:
 
 TEST_CASE("the program answers both versions of the protocol until its input is closed") {
     const ProjectCopy project("platformer");
-    Client client({"--project", project.folder});
+    Client client({"--gpu", "none", "--project", project.folder});
     client.send(R"({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25"}})"
                 "\r\n\n"
                 R"({"jsonrpc": "2.0", "method": "notifications/initialized"})"
@@ -150,7 +151,7 @@ TEST_CASE("the program edits a scene and undoes it, but not if it may only read"
 
 TEST_CASE("a message that is too long is skipped") {
     const ProjectCopy project(Files{});
-    Client client({"--project", project.folder});
+    Client client({"--gpu", "none", "--project", project.folder});
     client.send(std::string((std::size_t{16} << 20) + 10, ' ') + "\n");
     CHECK(has(client.receive(), "at most"));
     CHECK(has(client.ask("project_info"), R"("isError": false)"));
@@ -172,6 +173,7 @@ TEST_CASE("arguments are read") {
     CHECK(all->gpu == "vulkan");
     CHECK(all->logLevel == beagle::Severity::Warning);
     CHECK_FALSE(parseArguments({"--project"}).ok());
+    CHECK(parseArguments({"--project", "a", "--gpu", "none"}).ok());
     CHECK_FALSE(parseArguments({"--project", "a", "--gpu", "metal"}).ok());
     CHECK_FALSE(parseArguments({"--read-only"}).ok());
 }
@@ -185,7 +187,8 @@ TEST_CASE("two programs can open and import the same project at once") {
                 REQUIRE(project.files.remove(project.folder + "/" + file.first).ok());
             }
         }
-        std::array<Client, 2> clients{Client({"--project", project.folder}), Client({"--project", project.folder})};
+        const std::vector<std::string> options{"--gpu", "none", "--project", project.folder};
+        std::array<Client, 2> clients{Client(options), Client(options)};
         const std::array scenes{"farm", "forest", "house", "menu", "ending"};
         for (Client& client : clients) {
             client.call("project_info");
