@@ -7,7 +7,8 @@ set(MUTT_SHADERCROSS "" CACHE FILEPATH "Existing shadercross program. If empty, 
 if(NOT MUTT_SHADERCROSS)
   # The tool is a separate project shared by every preset, so engine changes never rebuild it.
   string(SUBSTRING "${MUTT_SHADERCROSS_COMMIT}" 0 12 mutt_shadercross_short)
-  set(mutt_shadercross_dir "${PROJECT_SOURCE_DIR}/build/tools/shadercross-${mutt_shadercross_short}")
+  # The number at the end changes when cmake/shadercross builds it in another way.
+  set(mutt_shadercross_dir "${PROJECT_SOURCE_DIR}/build/tools/shadercross-${mutt_shadercross_short}-2")
   set(mutt_shadercross_program "${mutt_shadercross_dir}/bin/shadercross${CMAKE_EXECUTABLE_SUFFIX}")
   if(NOT EXISTS "${mutt_shadercross_program}")
     message(STATUS "Building the shader compiler. This happens once and takes a few minutes")

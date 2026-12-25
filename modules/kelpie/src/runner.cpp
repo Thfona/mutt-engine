@@ -12,6 +12,7 @@
 #endif
 
 #include "mutt/basenji/assert.h"
+#include "mutt/engine/version.h"
 #include "mutt/kelpie/server.h"
 #include "mutt/kelpie/tools.h"
 #include "mutt/kelpie/workspace.h"
@@ -141,7 +142,7 @@ int runServer(const std::vector<std::string>& arguments, Host host) {
                          .gpu = options->gpu == "none" ? "" : options->gpu,
                          .withoutGpu = options->gpu == "none",
                          .modules = std::move(host.modules)});
-    Server server({MUTT_VERSION, instructions}, makeTools(workspace));
+    Server server({std::string(engineVersion()), instructions}, makeTools(workspace));
     Inbox inbox;
     std::thread reader([&inbox] { readMessages(inbox); });
     bool canSend = true;

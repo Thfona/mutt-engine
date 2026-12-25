@@ -72,6 +72,11 @@ set(SDLSHADERCROSS_CLI_STATIC ON CACHE BOOL "" FORCE)
 set(SDLSHADERCROSS_INSTALL OFF CACHE BOOL "" FORCE)
 add_subdirectory("${shadercross_SOURCE_DIR}" shadercross-build)
 
+if(MSVC)
+  # The editor has no console, so Windows would open one each time that it compiles a shader.
+  target_link_options(shadercross PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
+endif()
+
 if(WIN32)
   file(GLOB dxc_dlls "${dxc_root}/windows/bin/x64/*.dll")
   file(COPY ${dxc_dlls} DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")

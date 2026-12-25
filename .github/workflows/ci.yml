@@ -14,13 +14,6 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  # SDL needs these to build with window support. Mesa provides Lavapipe, the software Vulkan renderer.
-  LINUX_PACKAGES: >-
-    ninja-build pkg-config libasound2-dev libpulse-dev libpipewire-0.3-dev libx11-dev libxext-dev libxrandr-dev
-    libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libdecor-0-dev
-    wayland-protocols libegl1-mesa-dev libdbus-1-dev libudev-dev mesa-vulkan-drivers
-
 jobs:
   headers:
     runs-on: ubuntu-24.04
@@ -37,20 +30,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - name: Install Linux packages
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $LINUX_PACKAGES
-      - name: Set up MSVC
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
-          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" > nul && set" | Where-Object { $_ -match '^[^=]+=' } |
-            Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" > nul && echo %PATH%" | ForEach-Object { $_ -split ';' } |
-            Where-Object { $_ } | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
-          # The runner also has Clang and MinGW, which CMake would otherwise prefer.
-          "CC=cl", "CXX=cl" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - uses: ./.github/actions/set-up
       - name: Restore the shader compiler
         uses: actions/cache@v6
         with:
@@ -167,7 +147,9 @@ jobs:
       TSAN_OPTIONS: halt_on_error=1:suppressions=${{ github.workspace }}/cmake/tsan_suppressions.txt
     steps:
       - uses: actions/checkout@v7
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang $LINUX_PACKAGES
+      - uses: ./.github/actions/set-up
+        with:
+          packages: clang
       - name: Restore the shader compiler
         uses: actions/cache@v6
         with:

@@ -1,5 +1,7 @@
 # `cmake --install` makes a copy of the engine for the CMake projects of games. See docs/specs/mutt.md §7.4.
 #
+# The component "tools" is the part that people need who make games without C++. See §7.5.
+#
 # The three build types can share one copy. Development is what most people use, so it has the short paths.
 
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
@@ -44,11 +46,31 @@ foreach(target IN LISTS mutt_package_targets)
   endif()
 endforeach()
 install(EXPORT MuttTargets NAMESPACE mutt:: DESTINATION "${mutt_package_cmake}")
-install(TARGETS ${mutt_package_programs} RUNTIME DESTINATION "bin${mutt_variant}")
+if(MUTT_BUILD_EDITOR AND NOT MUTT_DEVELOPMENT)
+  # Of the release build, only the player is needed, for exporting.
+  install(TARGETS whippet RUNTIME DESTINATION "bin${mutt_variant}" COMPONENT tools)
+  list(REMOVE_ITEM mutt_package_programs whippet)
+  install(TARGETS ${mutt_package_programs} RUNTIME DESTINATION "bin${mutt_variant}")
+else()
+  install(TARGETS ${mutt_package_programs} RUNTIME DESTINATION "bin${mutt_variant}" COMPONENT tools)
+endif()
 if(MUTT_BUILD_EDITOR)
   # The compiler for the shaders of games, which the build types share.
-  install(PROGRAMS ${MUTT_SHADERCROSS_FILES} DESTINATION bin)
+  install(PROGRAMS ${MUTT_SHADERCROSS_FILES} DESTINATION bin COMPONENT tools)
 endif()
+if(MSVC)
+  # The programs in "bin" need the C++ runtime, which is not a part of Windows. Microsoft allows passing these files on.
+  set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
+  include(InstallRequiredSystemLibraries)
+  install(PROGRAMS ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS} DESTINATION bin COMPONENT tools)
+endif()
+
+configure_file(cmake/package/README.txt.in "${PROJECT_BINARY_DIR}/package/README.txt" @ONLY)
+install(FILES "${PROJECT_BINARY_DIR}/package/README.txt" DESTINATION . COMPONENT tools)
+install(DIRECTORY samples DESTINATION . COMPONENT tools
+  PATTERN ".mutt-cache" EXCLUDE
+  PATTERN "__pycache__" EXCLUDE
+  PATTERN "samples/CMakeLists.txt" EXCLUDE)
 
 include(CMakePackageConfigHelpers)
 configure_file(cmake/package/MuttConfig.cmake.in "${PROJECT_BINARY_DIR}/package/MuttConfig.cmake" @ONLY)
@@ -73,5 +95,5 @@ if(MUTT_BUILD_EDITOR)
     DESTINATION include/imgui)
   target_include_directories(mutt_imgui INTERFACE "$<INSTALL_INTERFACE:include/imgui>")
 endif()
-install(FILES LICENSE DESTINATION licenses RENAME mutt.txt)
-install(DIRECTORY third_party/licenses/ DESTINATION licenses)
+install(FILES LICENSE DESTINATION licenses COMPONENT tools RENAME mutt.txt)
+install(DIRECTORY third_party/licenses/ DESTINATION licenses COMPONENT tools)

@@ -1,0 +1,7 @@
+Mutt @PROJECT_VERSION@
+
+Start the editor:      bin/shepherd
+Look at an example:    open the folder samples/good_boy in the editor
+Learn how to use it:   https://thfona.github.io/mutt-engine/
+
+The licences of the engine and of the libraries in it are in the folder "licenses".

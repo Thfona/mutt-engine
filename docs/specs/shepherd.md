@@ -39,7 +39,9 @@ The open scene is held in a `World` created in edit mode (DEC-042):
 
 ### 2.1 Start screen
 
-Shepherd opens to a list of recent projects, with buttons to create or open one. A right click removes a project from the list, but does not delete it. `shepherd --project <folder>` skips it.
+Shepherd opens to a list of recent projects, with buttons to create or open one. A right click removes a project from the list, but does not delete it. `shepherd --project <folder>` skips it. It also shows the [version](mutt.md#75-versions-and-releases) of the engine.
+
+On Windows, the editor does not open a console window. It still writes to the console it was started from, and to `logs/editor.log` in its [folder](newfoundland.md).
 
 **New project** asks for a name and folder, and refuses a folder that is not empty. It creates:
 

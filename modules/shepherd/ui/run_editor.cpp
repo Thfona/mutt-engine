@@ -8,6 +8,8 @@
 #include "editor.h"
 #include "mutt/basenji/assert.h"
 #include "mutt/beagle/log.h"
+#include "mutt/engine/version.h"
+#include "mutt/newfoundland/process.h"
 #include "sdl_gui.h"
 #include "window_icon.h"
 
@@ -61,6 +63,7 @@ Result<void> run(const Arguments& arguments, EditorHost host, newfoundland::Plat
     MUTT_TRY_ASSIGN(const std::string userFolder, platform.files().userDataFolder("Mutt Editor"));
     MUTT_TRY(platform.files().createFolder(newfoundland::joinPath(userFolder, "logs")));
     MUTT_TRY(beagle::logger().openFile(newfoundland::joinPath(userFolder, "logs/editor.log")));
+    MUTT_LOG_INFO("shepherd", "Mutt {}", engineVersion());
     MUTT_TRY_ASSIGN(const auto window, platform.createWindow({.title = "Mutt",
                                                                 .width = 1600,
                                                                 .height = 900,
@@ -108,6 +111,7 @@ Result<void> run(const Arguments& arguments, EditorHost host, newfoundland::Plat
 
 int runEditor(const std::vector<std::string>& arguments, EditorHost host) {
     basenji::setMainThread();
+    newfoundland::useConsoleOfParent();
     const auto console = std::make_shared<beagle::ConsoleSink>();
     beagle::logger().addSink(console);
     int code = 0;
