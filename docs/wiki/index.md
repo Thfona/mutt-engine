@@ -19,7 +19,7 @@ Mutt is a free 2D game engine for Windows and Linux. You build levels in a visua
 | **Export** | One folder for Windows or Linux, with everything that players need |
 | **More, if you want it** | Components in C++, and access for AI assistants |
 
-Mutt makes 2D games of any kind. It does not make 3D games, does not draw images or compose music, and has no networking for multiplayer games.
+Mutt makes 2D games of any kind. It does not make 3D games, and has no networking for multiplayer games. It has no tools for drawing art or composing music: you make those in other programs, and add the files to your project.
 
 ## Where to go
 
