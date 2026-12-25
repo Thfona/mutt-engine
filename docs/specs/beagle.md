@@ -27,7 +27,7 @@ MUTT_LOG_WARN("labrador", "missing texture {}", path);
 - Errors are flushed to disk at once, so they survive a crash.
 - Beagle does not know about virtual paths. The program passes it a real file path at startup, and earlier messages are held in memory until then.
 
-**Repeated messages.** An error raised every frame would flood the log. Callers can pass a repeat key. The first message is written in full, and further ones are counted and summarized once per second: `(repeated 143 times)`. Husky uses this for script errors.
+**Repeated messages.** An error raised every frame would flood the log. Callers can pass a repeat key. The first message is written in full, and further ones are counted and summarized once per second: `(repeated 143 times)`. Husky uses this for script errors. `forgetRepeated` starts over, so that [Kelpie](kelpie.md) can report an error in full each time it answers.
 
 ## 2. Debug drawing
 

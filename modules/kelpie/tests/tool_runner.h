@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "mutt/basenji/assert.h"
@@ -19,9 +20,13 @@ struct Tools {
     Workspace workspace;
     std::vector<Tool> tools = makeTools(workspace);
 
-    explicit Tools(const std::string& folder, bool readOnly = false)
-        : workspace({.folder = folder, .readOnly = readOnly, .withoutGpu = true}) {
+    explicit Tools(const std::string& folder, WorkspaceOptions options = {}) : workspace(in(folder, std::move(options))) {
         basenji::setMainThread();
+    }
+    static WorkspaceOptions in(const std::string& folder, WorkspaceOptions options) {
+        options.folder = folder;
+        options.withoutGpu = true;
+        return options;
     }
 
     Result<Reply> run(const std::string& name, const std::string& arguments = "{}") {

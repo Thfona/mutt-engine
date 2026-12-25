@@ -10,9 +10,9 @@
 #include "mutt/collie/value.h"
 #include "mutt/corgi/resource_report.h"
 #include "mutt/dalmatian/gpu_device.h"
+#include "mutt/engine/check.h"
 #include "mutt/engine/engine.h"
 #include "mutt/engine/window_settings.h"
-#include "mutt/husky/script.h"
 #include "mutt/labrador/archive.h"
 #include "mutt/newfoundland/process.h"
 
@@ -139,30 +139,12 @@ private:
     }
 
     int checkAssets() {
-        labrador::AssetManager& assets = engine_->assets();
-        std::size_t checked = 0;
-        std::size_t failed = 0;
-        for (const auto& [path, entry] : assets.index().entries()) {
-            const auto slot = assets.loadUntyped({entry.id, path}, assets.typeOf(path), "the check");
-            // Scripts load as text, so mistakes in them would only show up in the game.
-            if (assets.typeOf(path) == husky::ScriptAsset::assetTypeName && slot->isLoaded()) {
-                const labrador::AssetRef<husky::ScriptAsset> script(slot);
-                if (const auto read = husky::checkSyntax(script->source, path); !read) {
-                    MUTT_LOG_ERROR("whippet", "{}", read.error().text());
-                    ++failed;
-                }
-            }
-            // Failures are remembered.
-            if (++checked % 64 == 0) {
-                assets.collect();
-            }
-        }
-        failed += assets.failures().size();
-        if (failed > 0) {
-            MUTT_LOG_ERROR("whippet", "{} of {} asset(s) did not load", failed, checked);
+        const AssetCheck check = mutt::checkAssets(*engine_);
+        if (check.failed > 0) {
+            MUTT_LOG_ERROR("whippet", "{} of {} asset(s) did not load", check.failed, check.checked);
             return BadAssets;
         }
-        MUTT_LOG_INFO("whippet", "all {} asset(s) of \"{}\" load", checked, title_);
+        MUTT_LOG_INFO("whippet", "all {} asset(s) of \"{}\" load", check.checked, title_);
         return Success;
     }
 

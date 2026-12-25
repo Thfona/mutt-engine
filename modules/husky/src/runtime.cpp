@@ -66,13 +66,17 @@ Runtime::Runtime(corgi::World& world) : world_(world), tasks_(std::make_unique<T
     });
     MUTT_ASSERT_MSG(!error, "Lua could not be set up");
     // Coroutines inherit it.
-    setCheckInterval(state_->L, checkInterval);
+    if (MUTT_DEV) {
+        setCheckInterval(state_->L, checkInterval);
+    }
 }
 
-void Runtime::setCheckInterval([[maybe_unused]] lua_State* L, [[maybe_unused]] int instructions) {
-#if MUTT_DEV
-    lua_sethook(L, checkTime, LUA_MASKCOUNT, instructions);
-#endif
+void Runtime::setCheckInterval(lua_State* L, int instructions) { lua_sethook(L, checkTime, LUA_MASKCOUNT, instructions); }
+
+void Runtime::setTimeLimit(std::chrono::milliseconds limit) {
+    timeLimit_ = limit;
+    // Release builds only check if someone asks for it.
+    setCheckInterval(state_->L, checkInterval);
 }
 
 void Runtime::checkTime(lua_State* L, lua_Debug*) {

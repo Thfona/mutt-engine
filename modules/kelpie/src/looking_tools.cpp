@@ -14,6 +14,8 @@
 #include "mutt/shepherd/canvas_tools.h"
 #include "mutt/shepherd/inspection.h"
 #include "mutt/shepherd/scene_queries.h"
+#include "picture.h"
+#include "running_game.h"
 #include "tool_lists.h"
 
 namespace mutt::kelpie {
@@ -85,25 +87,48 @@ private:
     bool isCut_ = false;
 };
 
+// What a tool looks at: a file, or the game that runs.
+struct Shown {
+    std::unique_ptr<shepherd::SceneObjects> file;
+    const RunningGame* game = nullptr;
+
+    const shepherd::SceneObjects& objects() const { return game ? game->objects() : *file; }
+};
+
+Result<Shown> shownBy(Workspace& workspace, const Arguments& arguments) {
+    if (arguments.has("path") == arguments.has("game")) {
+        return Error(ErrorCode::InvalidArgument, "give either \"path\" or \"game\"");
+    }
+    Shown shown;
+    if (arguments.has("game")) {
+        MUTT_TRY_ASSIGN(shown.game, workspace.game(arguments.text("game")));
+    } else {
+        MUTT_TRY_ASSIGN(shown.file, workspace.open(arguments.text("path")));
+    }
+    return shown;
+}
+
 Result<Reply> readScene(Workspace& workspace, const Arguments& arguments) {
-    MUTT_TRY_ASSIGN(const auto scene, workspace.open(arguments.text("path")));
+    MUTT_TRY_ASSIGN(const Shown shown, shownBy(workspace, arguments));
     TreeWriter writer(arguments.integer("depth", 100));
     Array objects;
     int hidden = 0;
     if (arguments.has("object")) {
-        MUTT_TRY_ASSIGN(const GameObject* const root, findObject(*scene, arguments.text("object")));
+        MUTT_TRY_ASSIGN(const GameObject* const root, findObject(shown.objects(), arguments.text("object")));
         objects.emplace_back(writer.write(*root));
     } else {
-        for (const auto& root : scene->scene().roots()) {
-            if (writer.isFull()) {
-                hidden += 1 + countBelow(*root);
-            } else {
-                objects.emplace_back(writer.write(*root));
+        for (const auto& scene : shown.objects().world().scenes()) {
+            for (const auto& root : scene->roots()) {
+                if (writer.isFull()) {
+                    hidden += 1 + countBelow(*root);
+                } else {
+                    objects.emplace_back(writer.write(*root));
+                }
             }
         }
     }
     Object result;
-    result.set("path", arguments.text("path"));
+    result.set("path", shown.objects().scene().path());
     result.set("objects", std::move(objects));
     if (hidden > 0) {
         result.set("notShown", hidden);
@@ -116,8 +141,8 @@ Result<Reply> readScene(Workspace& workspace, const Arguments& arguments) {
 }
 
 Result<Reply> readObject(Workspace& workspace, const Arguments& arguments) {
-    MUTT_TRY_ASSIGN(const auto scene, workspace.open(arguments.text("path")));
-    MUTT_TRY_ASSIGN(const GameObject* const object, findObject(*scene, arguments.text("object")));
+    MUTT_TRY_ASSIGN(const Shown shown, shownBy(workspace, arguments));
+    MUTT_TRY_ASSIGN(const GameObject* const object, findObject(shown.objects(), arguments.text("object")));
     Object result;
     result.set("path", pathOf(*object));
     result.set("id", object->fileId().toString());
@@ -130,7 +155,7 @@ Result<Reply> readObject(Workspace& workspace, const Arguments& arguments) {
     }
     const Vec2 position = object->transform().worldPosition();
     result.set("worldPosition", Array{position.x, position.y});
-    result.set("components", describeComponents(*object, false));
+    result.set("components", describeComponents(*object, shown.game != nullptr));
     if (const std::string problem = shepherd::problemOf(*object); !problem.empty()) {
         result.set("problem", problem);
     }
@@ -141,22 +166,16 @@ Result<Reply> readObject(Workspace& workspace, const Arguments& arguments) {
 template <class Draw>
 Result<std::vector<std::byte>> drawPicture(dalmatian::GpuDevice& gpu, newfoundland::PixelSize size, Draw&& draw) {
     MUTT_TRY_ASSIGN(const dalmatian::TextureId texture, gpu.createTexture({.size = size, .target = true}));
-    const auto pixels = [&]() -> Result<std::vector<std::byte>> {
+    auto picture = [&]() -> Result<std::vector<std::byte>> {
         MUTT_TRY(gpu.beginFrame());
         const Result<void> drawn = draw(dalmatian::RenderTarget{texture, size, dalmatian::TextureFormat::Rgba8});
         const Result<void> ended = gpu.endFrame();
         MUTT_TRY(drawn);
         MUTT_TRY(ended);
-        return gpu.readTexture(texture);
+        return readPicture(gpu, texture, size);
     }();
     gpu.destroyTexture(texture);
-    MUTT_TRY(pixels);
-    dalmatian::Image image{size, *pixels};
-    // A window has no transparent parts either.
-    for (std::size_t i = 3; i < image.pixels.size(); i += 4) {
-        image.pixels[i] = std::byte{255};
-    }
-    return dalmatian::encodePng(image);
+    return picture;
 }
 
 bool hasTranslations(const GameObject& root) {
@@ -283,19 +302,24 @@ Result<Reply> readFile(Workspace& workspace, const Arguments& arguments) {
 std::vector<Tool> lookingTools(Workspace& workspace) {
     using Type = Argument::Type;
     const Argument path{"path", Type::Text, "A scene or prefab, such as res://scenes/main.scene", true};
+    Argument source = path;
+    source.required = false;
+    const Argument game{"game", Type::Text, "In place of path: the game that start_game returned, as it is now"};
     const char* names = "The ID of an object, or its path in the tree, such as Level/Player";
     return {
         {.name = "read_scene",
          .title = "Read a scene",
-         .description = "The tree of objects in a scene or prefab, with their IDs, components, and prefabs.",
-         .arguments = {path,
+         .description = "The tree of objects in a scene, prefab, or running game, with their IDs, components, and prefabs.",
+         .arguments = {source,
+                       game,
                        {"object", Type::Text, "Only this object and what is below it, by its ID or path in the tree"},
                        {"depth", Type::Integer, "How many levels of the tree to show", false, 1, 100}},
          .run = [&workspace](const Arguments& arguments) { return readScene(workspace, arguments); }},
         {.name = "read_object",
          .title = "Read an object",
-         .description = "Every component of an object in a scene or prefab, with the values of all properties.",
-         .arguments = {path, {"object", Type::Text, names, true}},
+         .description = "Every component of an object in a scene, prefab, or running game, with the values of all "
+                        "properties. In a game also those that are not saved, such as a velocity.",
+         .arguments = {source, game, {"object", Type::Text, names, true}},
          .run = [&workspace](const Arguments& arguments) { return readObject(workspace, arguments); }},
         {.name = "draw_scene",
          .title = "Draw a scene",

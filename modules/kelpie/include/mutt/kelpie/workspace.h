@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <functional>
 #include <map>
 #include <memory>
@@ -19,16 +20,24 @@
 
 namespace mutt::kelpie {
 
+class RunningGame;
+
 struct WorkspaceOptions {
-    std::string folder;
+    std::string folder{};
     bool readOnly = false;
     // "d3d12", "vulkan", or empty.
     std::string gpu{};
     // Pictures are not possible then, as on a computer without a graphics card.
     bool withoutGpu = false;
-    // The modules of a game with C++ code. Called whenever the project is opened.
+    // How long a script may run without a pause, and how long one call of play_game may take.
+    std::chrono::milliseconds scriptTimeLimit{5'000};
+    std::chrono::milliseconds patience{60'000};
+    // The modules of a game with C++ code. Called whenever the project is opened, and for each game that is started.
     std::function<std::vector<std::unique_ptr<corgi::Module>>()> modules{};
 };
+
+// Where games save. The saves of a player stay as they are.
+std::string userFolderOf(const WorkspaceOptions& options);
 
 class Workspace {
 public:
@@ -59,6 +68,12 @@ public:
     // The content of a scene or prefab, as it is in the file.
     Result<std::unique_ptr<shepherd::SceneObjects>> open(const std::string& path);
 
+    // The game that runs, if it has this name. One runs at a time.
+    Result<RunningGame*> game(const std::string& name) const;
+    void setGame(std::unique_ptr<RunningGame> game);
+    void endGame();
+    std::string nextGameName() { return "game" + std::to_string(++gameCount_); }
+
     // The text of every file that the assistant has read or written, by its path, as it was then.
     std::map<std::string, std::string>& knownTexts() { return known_; }
     // The text of a file that is about to be changed. Refused if it is not the one that the assistant knows, so that no
@@ -76,6 +91,8 @@ private:
     std::optional<newfoundland::FileStamp> projectStamp_;
     std::vector<std::string> problems_;
     std::map<std::string, std::string> known_;
+    std::unique_ptr<RunningGame> game_;  // uses the device
+    int gameCount_ = 0;
 };
 
 // Finds an object by its ID, or by its path in the tree, such as "Level/Player". The beginning of the path can be left
@@ -84,18 +101,21 @@ Result<corgi::GameObject*> findObject(const shepherd::SceneObjects& scene, const
 // "Level/Player"
 std::string pathOf(const corgi::GameObject& object);
 
-// Collects the warnings and errors that are logged while it exists.
+// Collects what is logged while it exists.
 class LogWatch {
 public:
-    LogWatch();
+    // Either the warnings and errors, or what scripts print.
+    enum class Kind { Problems, Scripts };
+    explicit LogWatch(Kind kind = Kind::Problems);
     ~LogWatch();
     LogWatch(const LogWatch&) = delete;
     LogWatch& operator=(const LogWatch&) = delete;
 
-    // One line for each, without repetitions. Only the first ones if there are many.
+    // One line for each, and for problems without repetitions. Only the first ones if there are many.
     std::vector<std::string> lines() const;
 
 private:
+    Kind kind_;
     std::shared_ptr<beagle::MemorySink> sink_;
 };
 

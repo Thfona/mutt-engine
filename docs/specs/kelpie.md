@@ -63,7 +63,7 @@ The documentation is built into the program, so it always belongs to the same ve
 
 | Tool | Arguments | Result |
 |---|---|---|
-| `read_scene` | `path`, `object`, `depth` | The tree with names, IDs, components, and prefabs, or the part below an object. At most 300 objects at once |
+| `read_scene` | `path` or `game`, `object`, `depth` | The tree with names, IDs, components, and prefabs, or the part below an object. At most 300 objects at once |
 | `read_object` | `path` or `game`, `object` | All components with their properties. In a game also those that are not saved, such as a velocity |
 | `draw_scene` | `path`, `object`, `center`, `height`, `width_pixels` | A picture, and which part of the world it shows. Without a place, all of the scene or of the object. For an object with a Canvas, that menu alone. Translated texts are missing, because only a running game fills them in |
 | `read_file` | `path`, `first_line`, `lines` | A text file with line numbers |
@@ -95,16 +95,18 @@ Values have the form in which `read_object` shows them, so everything that was r
 | Tool | Arguments | Result |
 |---|---|---|
 | `check_project` | | Everything that `whippet --check` finds |
-| `start_game` | `scene`, `width`, `height` | The name of the run, and what was logged |
-| `play_game` | `game`, `steps` | What was logged, the time, and whether the game ended |
+| `start_game` | `scene`, `width`, `height`, `keep_saves` | The name of the run, and what was logged. The first frame has run |
+| `play_game` | `game`, `steps` | What was logged and printed, the time, the scenes, the control in focus, and whether the game ended |
 | `game_picture` | `game` | What the player would see |
 | `stop_game` | `game` | |
 
-A step of `play_game` presses or releases inputs such as `key:Space`, moves the pointer, types text, and then runs a number of frames.
+A step of `play_game` presses or releases inputs such as `key:Space`, moves the pointer, types text, and then runs a number of frames. `pad:-LeftStickX` pushes a stick the other way. All steps are checked before the first one runs.
 
-- Each frame takes 1/60 of a second, whatever the machine (DEC-088). Two runs with the same steps give the same result, unless the game uses random numbers without a seed. One call runs at most 3,600 frames.
+- Each frame takes 1/60 of a second, whatever the machine (DEC-088). Two runs with the same steps give the same result, unless the game uses random numbers without a seed. One call runs at most 3,600 frames, and ends early after a minute of real time. The game can then go on.
 - The game has no window and makes no sound. It cannot fill the screen or change the clipboard.
-- `user://` points to `.mutt-cache/assistant`.
+- `user://` points to `.mutt-cache/assistant`. It is emptied when a game starts, unless `keep_saves` is given, or an old save would change the result.
+- The game has an engine of its own, without worker threads, so that it cannot disturb the tools that edit. Files and scripts that have changed are loaded again before each `play_game`, as in the editor. Changes of a scene or of `project.mutt` need a new start.
+- Every frame is drawn, because what the player saw last decides where the pointer is. The picture is that of the last frame.
 - One game runs at a time. Starting another one ends the first.
 - A script that does not end is stopped, as in [husky.md §6.3](husky.md#63-m1-endless-loop-protection).
 

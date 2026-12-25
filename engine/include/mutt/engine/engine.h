@@ -1,6 +1,8 @@
 #pragma once
 
+#include <chrono>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -28,6 +30,9 @@ struct EngineOptions {
     labrador::IndexSource indexSource = MUTT_DEV ? labrador::IndexSource::Scan : labrador::IndexSource::Saved;
     // Threads for background work. Without any, it runs on the main thread, in the same order every time.
     int workers = JobSystem::defaultWorkers();
+    // How long a script may run without a pause before it is stopped, or zero for no limit. By default, only development
+    // builds have one.
+    std::optional<std::chrono::milliseconds> scriptTimeLimit{};
     // The modules of a game with C++ code. They start after the engine's own.
     std::vector<std::unique_ptr<corgi::Module>> modules;
 };

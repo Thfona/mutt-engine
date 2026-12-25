@@ -189,7 +189,7 @@ TEST_CASE("a read-only project stays as it is") {
     const ProjectCopy project("night_watch");
     REQUIRE(project.files.remove(project.folder + "/scripts/dog.lua.meta").ok());
     const auto before = project.content();
-    Tools tools(project.folder, true);
+    Tools tools(project.folder, {.readOnly = true});
     CHECK(std::ranges::none_of(tools.tools, &Tool::changes));
     CHECK(has(tools.text("list_assets", R"({"name": "dog.lua"})"), "res://scripts/dog.lua"));
     CHECK(tools.run("read_scene", R"({"path": "res://scenes/farm.scene"})").ok());

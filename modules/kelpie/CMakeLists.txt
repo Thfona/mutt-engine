@@ -26,6 +26,8 @@ mutt_add_module(kelpie
     src/learning_tools.cpp
     src/looking_tools.cpp
     src/runner.cpp
+    src/running_game.cpp
+    src/running_tools.cpp
     src/server.cpp
     src/steps.cpp
     src/tool.cpp
@@ -48,6 +50,7 @@ mutt_add_tests(kelpie
     tests/changing_tests.cpp
     tests/documentation_tests.cpp
     tests/program_tests.cpp
+    tests/running_tests.cpp
     tests/server_tests.cpp
     tests/tool_tests.cpp
   LIBRARIES SDL3::SDL3)
