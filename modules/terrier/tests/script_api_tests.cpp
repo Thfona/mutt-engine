@@ -43,7 +43,7 @@ struct Game {
             {"project.mutt", R"({"format": "mutt.project", "version": 1, "name": "Test", "saveVersion": 3, "sections": {
                 "physics": {"gravity": [0, 0]},
                 "input": {"actions": {
-                  "fire": {"type": "button", "bindings": ["key:F", "mouse:Left"]},
+                  "fire": {"type": "button", "bindings": ["key:F", "mouse:Left", "pad:RightTrigger"]},
                   "move": {"type": "axis", "bindings": [{"negative": "key:A", "positive": "key:D"}]},
                   "aim": {"type": "vector", "bindings": ["pad:LeftStick"]},
                   "pause": {"type": "button", "bindings": ["key:Escape", "pad:Start"]}},

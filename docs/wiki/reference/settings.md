@@ -106,7 +106,7 @@ These are the names of inputs. Scripts use the same ones, for example in [`Input
 |---|---|
 | `key:` | `A` to `Z`, `0` to `9`, `F1` to `F12`, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, `Left`, `Right`, `Up`, `Down`, `Home`, `End`, `LeftShift`, `RightShift`, `LeftCtrl`, `RightCtrl`, `LeftAlt`, `RightAlt`, `Insert`, `PageUp`, `PageDown`, `CapsLock`, `NumLock`, `ScrollLock`, `PrintScreen`, `Pause`, `Menu`, and others by their name on a US keyboard, such as `Comma` |
 | `key:`, number pad | `Numpad0` to `Numpad9`, `NumpadEnter`, `NumpadPlus`, `NumpadMinus`, `NumpadMultiply`, `NumpadDivide`, `NumpadPeriod`, `NumpadComma`, `NumpadEquals` |
-| `mouse:` | `Left`, `Middle`, `Right`, and `Back` and `Forward` on the side of many mice |
+| `mouse:` | `Left`, `Middle`, `Right`, and `Back` and `Forward` on the side of many mice. `WheelUp` and `WheelDown` press once for each step of the wheel |
 | `pad:`, buttons | `South`, `East`, `West`, `North`, `Start`, `Back`, `LeftShoulder`, `RightShoulder`, `LeftStickPress`, `RightStickPress`, `DPadUp`, `DPadDown`, `DPadLeft`, `DPadRight` |
 | `pad:`, directions of a stick | `LeftStickUp`, `LeftStickDown`, `LeftStickLeft`, `LeftStickRight`, and the same for `RightStick` |
 | `pad:`, analog | `LeftTrigger`, `RightTrigger`, `LeftStickX`, `LeftStickY`, `RightStickX`, `RightStickY`, and the vectors `LeftStick` and `RightStick` |
