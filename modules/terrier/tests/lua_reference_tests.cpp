@@ -50,18 +50,18 @@ bool isCalled(const std::string& tests, const std::string& before, const std::st
 TEST_CASE("the scripting reference in the repository matches the engine") {
     HeadlessEngine engine;
     const std::string expected = writeLuaReference(engine.engine().registry());
-    const std::string path = std::string(sourceFolder) + "/docs/reference/lua.md";
+    const std::string path = std::string(sourceFolder) + "/docs/wiki/reference/lua.md";
     newfoundland::FileSystem& files = engine.platform().files();
 #ifdef _MSC_VER
 #pragma warning(suppress : 4996)  // reading the environment is safe here
 #endif
     if (std::getenv("MUTT_UPDATE_REFERENCE")) {
-        REQUIRE(files.createFolder(std::string(sourceFolder) + "/docs/reference").ok());
+        REQUIRE(files.createFolder(std::string(sourceFolder) + "/docs/wiki/reference").ok());
         REQUIRE(files.writeAtomic(path, expected).ok());
     }
     const auto actual = files.readText(path);
     REQUIRE(actual.ok());
-    INFO("Build the target mutt_update_reference to update docs/reference/lua.md");
+    INFO("Build the target mutt_update_reference to update docs/wiki/reference/lua.md");
     CHECK(*actual == expected);
 }
 

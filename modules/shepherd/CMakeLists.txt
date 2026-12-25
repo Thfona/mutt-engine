@@ -174,6 +174,6 @@ if(MUTT_BUILD_TESTS)
   target_compile_definitions(mutt_shepherd_picture_tests PRIVATE
     MUTT_WHIPPET="$<TARGET_FILE:whippet>"
     MUTT_ENGINE_FONT="${PROJECT_SOURCE_DIR}/modules/dalmatian/resources/Anta-Regular.ttf"
-    MUTT_TUTORIAL_FOLDER="${PROJECT_SOURCE_DIR}/docs/tutorial"
+    MUTT_TUTORIAL_FOLDER="${PROJECT_SOURCE_DIR}/docs/wiki/tutorial"
     MUTT_OUTPUT_FOLDER="${CMAKE_BINARY_DIR}/test-output")
 endif()

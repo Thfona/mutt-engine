@@ -8,7 +8,7 @@ import struct
 import zlib
 
 ART = pathlib.Path(__file__).resolve().parent.parent / "art"
-TUTORIAL = pathlib.Path(__file__).resolve().parents[3] / "docs/tutorial/images"
+TUTORIAL = pathlib.Path(__file__).resolve().parents[3] / "docs/wiki/tutorial/images"
 
 PALETTE = {
     ".": (0, 0, 0, 0),

@@ -10,7 +10,7 @@
 #include "mutt/shepherd/object_commands.h"
 #include "ui_driver.h"
 
-// Does what docs/tutorial/first-game.md tells a new user to do, with the same clicks. If this test has to change, the
+// Does what docs/wiki/tutorial/first-game.md tells a new user to do, with the same clicks. If this test has to change, the
 // tutorial has to change as well.
 
 using namespace mutt;

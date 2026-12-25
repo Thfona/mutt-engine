@@ -1,6 +1,6 @@
 # Lua reference
 
-Everything that scripts can use in this version of the engine. [The Lua API](../specs/lua-api.md) explains how it fits together.
+Everything that scripts can use in this version of the engine. [The Lua API](https://github.com/Thfona/mutt-engine/blob/main/docs/specs/lua-api.md) explains how it fits together.
 
 This file is generated. To update it, build the target `mutt_update_reference`.
 

@@ -76,7 +76,8 @@ modules/<breed>/
   tests/                    this module's tests
 engine/                     the mutt_engine library: project files and module startup
 samples/                    sample games
-docs/specs/
+docs/specs/                 how each module works
+docs/wiki/                  the website for people who make games, see §8.6
 ```
 
 ### 1.3 Hiding third-party libraries
@@ -463,18 +464,33 @@ Undo is built first on purpose. Adding it after the panels exist would mean rewr
 | 3 | Running games, input, pictures | It can see whether its change works |
 | 4 | Games with C++ modules, a page in the manual | The M4 exit test |
 
-### 8.6 User manual
+### 8.6 Documentation
 
-NFR-009 asks for documentation of the engine, editor, scripting, and architecture:
+NFR-009 asks for documentation of the engine, editor, scripting, and architecture. Each fact has one home, and other places link to it:
 
-| Part | Location | Source |
-|---|---|---|
-| Tutorials | `docs/tutorial/` | Written by hand. The first arrives in M1 |
-| Manual | `docs/manual/` | Written by hand, with one page per topic, such as sprites, physics, UI, audio, and exporting |
-| Scripting reference | `docs/reference/` | Generated from Collie's registry |
-| Architecture | `docs/specs/` | These specs |
+| Part | Location | For | Source |
+|---|---|---|---|
+| Wiki | `docs/wiki/` | People who make games | See below |
+| README | `README.md` | People who build or change the engine | Written by hand |
+| READMEs of modules and samples | `modules/<breed>/README.md`, `samples/<name>/README.md` | Somebody who opens this folder | Written by hand. Short, with links to the spec and the wiki |
+| Specs and SRS | `docs/specs/`, `docs/2D_Game_Engine_SRS.md` | People who change the engine | Written by hand. They are the last word on what the engine should do |
 
-It is plain Markdown in the repository, with no website in M2 (DEC-064). A test runs every Lua example in the manual, so none can become outdated. Each example is a complete script that runs inside the first level of `samples/good_boy`, whose assets it uses.
+**The wiki** is a website (DEC-090), <https://thfona.github.io/mutt-engine/>, that [Zensical](https://zensical.org) makes from Markdown. The same files can be read on GitHub.
+
+| Folder of `docs/wiki/` | Content |
+|---|---|
+| The folder itself | The first page, how to install the engine, the samples, and questions that come up |
+| `tutorial/` | Your first game |
+| `manual/` | One page per topic, such as sprites, physics, and exporting |
+| `reference/` | Tables to look things up: Lua, project settings, file types, and programs. `lua.md` is generated from Collie's registry |
+| `internals/` | How the engine works, for the curious and for authors of C++ modules. It explains the ideas, and links to the specs for the details |
+
+- `zensical.toml` has the settings and the order of the pages. `docs/wiki/requirements.txt` pins the version.
+- CI builds the site for every change. A link to a page or heading that does not exist is an error. The workflow `wiki.yml` publishes it when `main` changes. The site therefore describes `main`, which can be ahead of the last release.
+- The site needs no server of other companies to show a page: fonts come from the reader's system.
+- Files outside of `docs/wiki/` are linked with their address on GitHub, because they are not on the site.
+- A test runs every Lua example in the manual, so none can become outdated. Each example is a complete script that runs inside the first level of `samples/good_boy`, whose assets it uses.
+- `manual/` and `reference/` are also built into [`mutt_mcp`](kelpie.md#31-learning), for assistants. Their pages need names that differ from each other, and that are words without hyphens.
 
 ## 9. Requirements owned
 
