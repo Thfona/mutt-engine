@@ -204,6 +204,18 @@ bool FileSystem::isFolder(const std::string& path) const {
     return SDL_GetPathInfo(path.c_str(), &info) && info.type == SDL_PATHTYPE_DIRECTORY;
 }
 
+bool FileSystem::isInside(const std::string& path, const std::string& folder) const {
+    namespace fs = std::filesystem;
+    const auto real = [](const std::string& text) {
+        std::error_code error;
+        fs::path result = fs::weakly_canonical(fs::path(std::u8string(text.begin(), text.end())), error);
+        return error ? fs::path() : result;
+    };
+    const fs::path root = real(folder);
+    const fs::path target = real(path);
+    return !root.empty() && std::ranges::mismatch(root, target).in1 == root.end();
+}
+
 std::optional<FileStamp> FileSystem::stamp(const std::string& path) const {
     SDL_PathInfo info;
     if (!SDL_GetPathInfo(path.c_str(), &info) || info.type != SDL_PATHTYPE_FILE) {
