@@ -210,6 +210,13 @@ TEST_CASE("layers are offered from the project") {
     CHECK(namedChoices(engine, "other").empty());
 }
 
+TEST_CASE("layers are offered from a project with a font of its own") {
+    HeadlessEditor editor({.files = {{"project.mutt", R"({"format": "mutt.project", "version": 1, "name": "Game",
+        "sections": {"rendering": {"layers": ["back", "default"], "defaultFont": {"path": "res://a.ttf"},
+                                   "fallbackFonts": [{"path": "res://b.ttf"}]}}})"}}});
+    CHECK(namedChoices(editor.engine.engine(), "renderLayers") == std::vector<std::string>{"back", "default"});
+}
+
 TEST_CASE("references are offered and accept only what fits") {
     HeadlessEditor editor;
     create(editor, "Hero", {"BoxCollider"});
