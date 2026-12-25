@@ -81,7 +81,7 @@ TEST_CASE("the project is described with its settings and assets") {
 
 TEST_CASE("every scene and prefab of the sample games can be read") {
     for (const char* sample : {"good_boy", "night_watch"}) {
-        const ProjectCopy project{std::string(sample)};
+        const ProjectCopy project(sample);
         Tools tools(project.folder);
         for (const char* type : {"Scene", "Prefab"}) {
             const auto list = tools.run("list_assets", std::string(R"({"type": ")") + type + R"("})");
@@ -105,7 +105,7 @@ TEST_CASE("every scene and prefab of the sample games can be read") {
 }
 
 TEST_CASE("components and types are described") {
-    const ProjectCopy project(std::map<std::string, std::string>{});
+    const ProjectCopy project(Files{});
     Tools tools(project.folder);
     CHECK(has(tools.text("describe_component"), R"("name": "SpriteRenderer")"));
     const std::string body = tools.text("describe_component", R"({"name": "CharacterController"})");
@@ -116,7 +116,7 @@ TEST_CASE("components and types are described") {
 }
 
 TEST_CASE("objects are found by ID, path, and unique name") {
-    const ProjectCopy project({{"a.scene", scene}});
+    const ProjectCopy project(Files{{"a.scene", scene}});
     Tools tools(project.folder);
     const auto read = [&](const std::string& object) {
         return tools.run("read_object", R"({"path": "res://a.scene", "object": ")" + object + R"("})");
@@ -144,7 +144,7 @@ TEST_CASE("a large scene is cut, and its parts can be read") {
                                i > 200 ? R"("parent": "00000000000000c8", )" : "");
     }
     const ProjectCopy project(
-        {{"a.scene", R"({"format": "mutt.scene", "version": 1, "objects": [)" + objects + "]}"}});
+        Files{{"a.scene", R"({"format": "mutt.scene", "version": 1, "objects": [)" + objects + "]}"}});
     Tools tools(project.folder);
     const std::string all = tools.text("read_scene", R"({"path": "res://a.scene"})");
     CHECK(has(all, R"("notShown": 100)"));
@@ -157,7 +157,7 @@ TEST_CASE("a large scene is cut, and its parts can be read") {
 }
 
 TEST_CASE("files are read with line numbers") {
-    const ProjectCopy project({{"a.lua", "one\r\ntwo\nthree"}, {"b.bin", std::string("\0\1", 2)}, {"c.txt", ""}});
+    const ProjectCopy project(Files{{"a.lua", "one\r\ntwo\nthree"}, {"b.bin", std::string("\0\1", 2)}, {"c.txt", ""}});
     Tools tools(project.folder);
     CHECK(tools.text("read_file", R"({"path": "res://a.lua"})") == "1\tone\n2\ttwo\n3\tthree\n");
     CHECK(tools.text("read_file", R"({"path": "res://a.lua", "first_line": 2, "lines": 1})") ==
@@ -169,8 +169,8 @@ TEST_CASE("files are read with line numbers") {
 }
 
 TEST_CASE("nothing outside the project can be read") {
-    const ProjectCopy project({{"a.lua", "return 1"}, {".git/config", "secret"}});
-    const ProjectCopy other({{"secret.lua", "return 2"}});
+    const ProjectCopy project(Files{{"a.lua", "return 1"}, {".git/config", "secret"}});
+    const ProjectCopy other(Files{{"secret.lua", "return 2"}});
     Tools tools(project.folder);
     for (const char* path : {"res://../project.mutt", "C:/secret.lua", "/etc/passwd", "user://save", "engine://font",
                              "res://.git/config", "res://.mutt-cache/assets.index", "res://a\\\\..\\\\b"}) {
@@ -188,7 +188,7 @@ TEST_CASE("nothing outside the project can be read") {
 }
 
 TEST_CASE("changes of other programs are seen") {
-    const ProjectCopy project({{"a.scene", scene}});
+    const ProjectCopy project(Files{{"a.scene", scene}});
     Tools tools(project.folder);
     CHECK(has(tools.text("project_info"), R"("name": "Test")"));
     project.write("project.mutt", R"({"format": "mutt.project", "version": 1, "name": "Renamed"})");
@@ -200,7 +200,7 @@ TEST_CASE("changes of other programs are seen") {
 }
 
 TEST_CASE("a project that cannot be opened is a reason in every answer, until it is repaired") {
-    const ProjectCopy project(std::map<std::string, std::string>{});
+    const ProjectCopy project(Files{});
     project.write("project.mutt", "{");
     Tools tools(project.folder);
     CHECK(has(tools.error("project_info"), "could not be opened"));
@@ -213,7 +213,7 @@ TEST_CASE("a project that cannot be opened is a reason in every answer, until it
 }
 
 TEST_CASE("what is logged by a tool is in its answer") {
-    const ProjectCopy project({{"a.scene", R"({"format": "mutt.scene", "version": 1, "objects": [{"id": "0000000000000001",
+    const ProjectCopy project(Files{{"a.scene", R"({"format": "mutt.scene", "version": 1, "objects": [{"id": "0000000000000001",
         "name": "Hero", "components": [{"id": "0000000000000002", "type": "SpriteRenderer",
         "properties": {"sprite": {"path": "res://gone.png"}}}]}]})"}});
     Tools tools(project.folder);
@@ -232,7 +232,7 @@ TEST_CASE("a read-only project stays as it is") {
 }
 
 TEST_CASE("without a graphics card, a message says why there are no pictures") {
-    const ProjectCopy project({{"a.scene", scene}});
+    const ProjectCopy project(Files{{"a.scene", scene}});
     Tools tools(project.folder);
     CHECK(has(tools.error("draw_scene", R"({"path": "res://a.scene"})"), "pictures are not possible here"));
     CHECK(has(tools.text("project_info"), R"("picturesPossible": false)"));

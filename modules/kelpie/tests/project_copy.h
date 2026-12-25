@@ -11,6 +11,9 @@
 
 namespace mutt::kelpie::test {
 
+// Texts by their names in the project.
+using Files = std::map<std::string, std::string>;
+
 // A project in a temporary folder.
 struct ProjectCopy {
     newfoundland::FileSystem files;
@@ -22,7 +25,7 @@ struct ProjectCopy {
         REQUIRE(files.copy(std::string(MUTT_SAMPLES_FOLDER) + "/" + sample, folder).ok());
         REQUIRE(files.removeAll(folder + "/.mutt-cache").ok());
     }
-    explicit ProjectCopy(const std::map<std::string, std::string>& content) {
+    explicit ProjectCopy(const Files& content) {
         write("project.mutt", R"({"format": "mutt.project", "version": 1, "name": "Test"})");
         for (const auto& [name, text] : content) {
             write(name, text);
@@ -41,8 +44,8 @@ struct ProjectCopy {
         REQUIRE(files.writeAtomic(path, text).ok());
     }
     // Every file with its content, except for the cache.
-    std::map<std::string, std::string> content() const {
-        std::map<std::string, std::string> all;
+    Files content() const {
+        Files all;
         for (const auto& entry : std::filesystem::recursive_directory_iterator(folder)) {
             const std::string path = entry.path().generic_string();
             if (entry.is_regular_file() && path.find("/.mutt-cache/") == std::string::npos) {

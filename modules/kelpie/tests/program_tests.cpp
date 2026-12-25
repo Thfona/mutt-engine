@@ -127,7 +127,7 @@ TEST_CASE("the program answers both versions of the protocol until its input is 
 }
 
 TEST_CASE("a message that is too long is skipped") {
-    const ProjectCopy project(std::map<std::string, std::string>{});
+    const ProjectCopy project(Files{});
     Client client({"--project", project.folder});
     client.send(std::string((std::size_t{16} << 20) + 10, ' ') + "\n");
     CHECK(has(client.receive(), "at most"));
