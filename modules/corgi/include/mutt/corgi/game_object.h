@@ -160,4 +160,11 @@ void forEachInTree(Object& object, Function&& function) {
     }
 }
 
+// How deep objects can be inside each other. Functions that visit a tree call themselves for each level, so without a
+// limit, a very long chain of objects would overflow the stack.
+constexpr int maximumLevels = 1000;
+
+// Whether something with this many levels fits into the parent, or nullptr for the top level.
+Result<void> checkDepth(const GameObject* parent, int levels = 1);
+
 }  // namespace mutt::corgi

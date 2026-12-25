@@ -1,3 +1,4 @@
+#include "mutt/corgi/scene_service.h"
 #include "world_fixture.h"
 
 using namespace mutt;
@@ -142,4 +143,23 @@ TEST_CASE("a required component may come later in a scene file") {
                 .ok());
     CHECK(f.scene().find("a")->allComponents().size() == 3);
     CHECK(f.log->warningCount() == 0);
+}
+
+TEST_CASE("objects cannot be inside each other without a limit") {
+    Fixture f;
+    const auto& scenes = *f.world->service<SceneService>();
+    Handle<GameObject> last;
+    for (int i = 0; i < maximumLevels; ++i) {
+        const auto created = scenes.createObject("link", last, nullptr);
+        REQUIRE(created.ok());
+        last = *created;
+    }
+    GameObject* pair = f.scene().createObject("pair");
+    f.scene().createObject("inner", pair);
+    GameObject* end = f.world->find(last);
+
+    CHECK_FALSE(scenes.createObject("one more", last, nullptr).ok());
+    CHECK_FALSE(pair->setParent(end).ok());
+    CHECK_FALSE(pair->setParent(end->parent()).ok());
+    CHECK(pair->setParent(end->parent()->parent()).ok());
 }

@@ -1,3 +1,5 @@
+#include <limits>
+
 #include "world_fixture.h"
 
 using namespace mutt;
@@ -69,4 +71,34 @@ TEST_CASE("a fixed-step mover and its children are drawn between the last two st
 
     mover->transform().teleport({50, 0});
     checkNear(mover->transform().renderMatrix(0.0f).translation, {50, 0});
+}
+
+TEST_CASE("a transform refuses numbers that are infinite or undefined") {
+    Fixture f;
+    GameObject* object = f.scene().createObject("object");
+    Transform& transform = object->transform();
+    transform.setPosition({1, 2});
+    transform.setRotation(30);
+    for (const float bad : {std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()}) {
+        transform.setPosition({bad, 0});
+        transform.setRotation(bad);
+        transform.setScale({1, bad});
+        transform.setWorldPose({{0, bad}, 0});
+        transform.teleport({bad, bad});
+    }
+    CHECK(transform.position() == Vec2{1, 2});
+    CHECK(transform.rotation() == 30.0f);
+    CHECK(transform.scale() == Vec2{1, 1});
+}
+
+TEST_CASE("an object whose parents are too large still has a matrix to draw with") {
+    Fixture f;
+    GameObject* parent = f.scene().createObject("parent");
+    GameObject* child = f.scene().createObject("child", parent);
+    parent->transform().setScale({1e30f, 1e30f});
+    child->transform().setPosition({1e30f, 0});
+    child->transform().setFixedStepMover(true);
+    child->transform().setPosition({2e30f, 0});
+    child->transform().recordFixedPose();
+    static_cast<void>(child->transform().renderMatrix(0.5f));
 }

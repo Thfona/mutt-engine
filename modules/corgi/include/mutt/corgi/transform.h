@@ -21,6 +21,7 @@ public:
     Vec2 position() const { return position_; }
     float rotation() const { return rotation_; }
     Vec2 scale() const { return scale_; }
+    // Infinite and undefined numbers are refused with an error in the log, here and in the functions below.
     void setPosition(Vec2 position);
     void setRotation(float degrees);
     void setScale(Vec2 scale);
@@ -63,6 +64,7 @@ protected:
 private:
     friend class GameObject;
     void markDirty();
+    bool accepts(bool finite) const;
     const Transform* parentTransform() const;
 
     Vec2 position_;

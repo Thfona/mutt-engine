@@ -337,3 +337,54 @@ TEST_CASE("everything that is built in has a description") {
         CHECK(std::string(member.signature).find(member.name) != std::string::npos);
     }
 }
+
+TEST_CASE("a script cannot give the engine a number that is infinite or undefined") {
+    Scene scene;
+    GameObject& object = scene.object("A");
+    object.transform().setPosition({1, 2});
+    const auto errorOf = [&](const std::string& code) {
+        return scene.errorOf("local object = Scene.find('A')\n" + code);
+    };
+
+    for (const char* value : {"Vec2(0, 0) / 0", "Vec2(1, 0) / 0", "Vec2(1e300, 0)"}) {
+        CAPTURE(value);
+        CHECK_THAT(errorOf(std::string("object.transform.position = ") + value),
+                   ContainsSubstring("test:2: Transform.position: the number is infinite or undefined"));
+        CHECK_THAT(errorOf(std::string("object.transform:teleport(") + value + ")"),
+                   ContainsSubstring("infinite or undefined"));
+    }
+    CHECK_THAT(errorOf("object.transform.rotation = 0 / 0"), ContainsSubstring("rotation: "));
+    CHECK_THAT(errorOf("object.transform.rotation = 1e300"), ContainsSubstring("rotation: "));
+    CHECK_THAT(errorOf("object:addComponent('Sample').speed = 0 / 0"), ContainsSubstring("speed: "));
+
+    CHECK(object.transform().position() == Vec2{1, 2});
+}
+
+TEST_CASE("a script may keep any number in its own properties") {
+    Scene scene(Files{{"timer.lua", R"lua(
+        local Timer = { properties = { { "left", 1 }, { "part", 0.5, min = 0, max = 1 } } }
+        function Timer:OnCreate()
+            self.left = math.huge
+            assert(self.left == math.huge)
+            self.part = math.huge
+            assert(self.part == 1)
+            assert(not pcall(function() self.part = 0 / 0 end))
+            print("done")
+        end
+        return Timer)lua"}});
+    scene.script(scene.object("A"), "res://timer.lua");
+
+    scene.frame();
+
+    const Lines lines = scene.printed();
+    CHECK(std::ranges::find(lines, "done") != lines.end());
+}
+
+TEST_CASE("a table with too many levels is refused, and does not overflow the stack") {
+    Scene scene;
+    const std::string nested = "local list = {}\nfor _ = 1, 200000 do list = { before = list } end\n";
+    CHECK_THAT(scene.errorOf(nested + "Meter.keep({ history = list })"),
+               ContainsSubstring("\"history\" has more than 100 tables inside each other"));
+    CHECK_THAT(scene.errorOf("local list = {}\nfor _ = 1, 200000 do list = { list } end\nMeter.keep(list)"),
+               ContainsSubstring("the table has more than 100 tables inside each other"));
+}

@@ -81,7 +81,8 @@ An endless loop in a script freezes the game, and NFR-006 does not cover that ca
 | `load`, for text only | Precompiled bytecode, which can crash Lua |
 
 - `require("scripts.player")` loads `res://scripts/player.lua` once and returns its result.
-- Creating or changing a global variable is an error that names the variable (DEC-035). Shared libraries such as `string` are read-only.
+- Creating or changing a global variable is an error that names the variable (DEC-035). Shared libraries such as `string` are read-only, also for a script that goes through them with `pairs`.
+- A table that a script passes to the engine as plain data, such as a save, can have 100 tables inside each other.
 
 The sandbox stops scripts from reaching the operating system. It does not limit memory or processing time.
 
@@ -140,6 +141,8 @@ A script that did not load when the game started can be corrected while it runs.
 ### 6.3 M1: Endless loop protection
 
 Development builds check the time every 100,000 Lua instructions. A call that has run for 5 seconds is stopped with a script error showing where it was. The error cannot be held back with `pcall`. The limit is a preference, and 0 turns it off for debugging. Games in release builds have no check. The editor and [Kelpie](kelpie.md#34-trying) set a limit in every build.
+
+The check cannot run inside a single call of a C function, such as `string.find` with a pattern that takes very long on a long text. Such a call is only stopped after it returns.
 
 ### 6.4 M2: Coroutines and timers
 

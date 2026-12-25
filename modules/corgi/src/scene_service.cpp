@@ -30,6 +30,7 @@ Result<Handle<GameObject>> SceneService::createObject(const std::string& name, H
     if (target && !target->isLoaded()) {
         return Error(ErrorCode::InvalidArgument, std::format("the scene {} is not loaded", target->path()));
     }
+    MUTT_TRY(checkDepth(parentObject));
     Scene& scene = parentObject ? parentObject->scene() : target ? *target->scene() : world_.scene();
     return scene.createObject(name, parentObject)->handle();
 }
