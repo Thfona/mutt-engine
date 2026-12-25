@@ -498,9 +498,10 @@ void InputService::type(const PlatformEvent& event) {
         case Key::Delete: send(TextKey::Kind::Delete); return;
         // These may still be held from before the player began to type.
         case Key::Enter:
+        case Key::NumpadEnter:
         case Key::Escape:
             if (!key->repeat) {
-                send(key->key == Key::Enter ? TextKey::Kind::Enter : TextKey::Kind::Escape);
+                send(key->key == Key::Escape ? TextKey::Kind::Escape : TextKey::Kind::Enter);
             }
             return;
         default: break;

@@ -250,11 +250,19 @@ Result<SaveService::Outcome> SaveService::write(const std::string& name, const c
     const auto store = [&]() -> Result<void> {
         MUTT_TRY(files_.createFolder(folder_));
         // A damaged file must not replace a good backup.
-        if (files_.isFile(path) && readFile(path).ok()) {
+        const auto now = files_.stamp(path);
+        const auto known = written_.find(path);
+        const bool isKnown = now && known != written_.end() && known->second == *now;
+        if (isKnown || (now && readFile(path).ok())) {
             MUTT_TRY_ASSIGN(const std::string before, files_.readText(path));
             MUTT_TRY(files_.writeAtomic(pathOf(name) + std::string(backupExtension), std::string_view(before)));
         }
-        return files_.writeAtomic(path, std::string_view(text));
+        written_.erase(path);
+        MUTT_TRY(files_.writeAtomic(path, std::string_view(text)));
+        if (const auto stamp = files_.stamp(path)) {
+            written_.insert_or_assign(path, *stamp);
+        }
+        return {};
     };
     const auto result = store();
     if (!result) {

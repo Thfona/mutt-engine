@@ -59,6 +59,7 @@ public:
     // The window belongs to the editor, which hides the cursor only over the game.
     Result<void> setFullscreen(newfoundland::WindowId, bool fullscreen) override;
     bool isFullscreen(newfoundland::WindowId) const override { return false; }
+    bool isMinimized(newfoundland::WindowId window) const override { return platform_.isMinimized(window); }
     bool ownsWindow() const override { return false; }
     void setCursorVisible(bool visible) override { cursorVisible_ = visible; }
     bool isCursorVisible() const { return cursorVisible_; }

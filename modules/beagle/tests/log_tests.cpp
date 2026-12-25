@@ -55,10 +55,19 @@ TEST_CASE_METHOD(LoggerFixture, "a message has a severity, category, and timesta
     CHECK(messages[1].category == "script");
     CHECK(messages[1].time == time);
 
-    // Errors are flushed at once, so the file can be read while it is still open.
+    // Warnings and errors are flushed at once, so the file can be read while it is still open.
     const std::string text = readFile(folder.file("game.log"));
+    // The day depends on the time zone.
+    CHECK(text.find("INFO    [beagle] the log starts on 1970-01-0") < text.find('\n'));
     CHECK(text.find("WARNING [labrador] logged before the file was opened\n") != std::string::npos);
     CHECK(text.find(".125 ERROR   [script] something failed\n") != std::string::npos);
+}
+
+TEST_CASE_METHOD(LoggerFixture, "a warning is in the file at once") {
+    TemporaryFolder folder;
+    REQUIRE(logger.openFile(folder.file("game.log")));
+    logger.write(Severity::Warning, "test", "careful");
+    CHECK(readFile(folder.file("game.log")).find("careful") != std::string::npos);
 }
 
 TEST_CASE("the previous five log files are kept") {
@@ -141,6 +150,7 @@ TEST_CASE("messages from several threads are complete and keep their order per t
     std::ifstream stream(folder.file("game.log"));
     std::vector<int> next(threadCount, 0);
     std::string line;
+    REQUIRE(std::getline(stream, line));  // when the log starts
     while (std::getline(stream, line)) {
         const auto open = line.find("[t");
         REQUIRE(open != std::string::npos);

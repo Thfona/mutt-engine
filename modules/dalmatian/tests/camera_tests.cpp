@@ -296,3 +296,18 @@ TEST_CASE("a camera stands still while the game is paused") {
     scene.world->runPhase(Phase::Camera, paused);
     CHECK(near(camera.transform().worldPosition(), {0, 0}));
 }
+
+TEST_CASE("the first picture of a new scene already shows what the camera follows") {
+    Scene scene;
+    scene.frame();
+    REQUIRE(scene.world->loadSceneText(R"({"format": "mutt.scene", "version": 2, "objects": [
+        {"id": "0000000000000001", "name": "Target", "transform": {"position": [40, 3]}},
+        {"id": "0000000000000002", "name": "Eye", "components": [{"type": "Camera", "id": "0000000000000003",
+         "properties": {"follow": {"$object": "0000000000000001"}}}]}]})", "").ok());
+
+    // The rest of the frame in which the scene was changed.
+    scene.world->runPhase(Phase::Structure, {});
+    scene.world->runPhase(Phase::Render, {});
+
+    CHECK(near(scene.service().lastView().position, {40, 3}));
+}

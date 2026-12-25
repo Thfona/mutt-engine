@@ -24,7 +24,8 @@ void GreyhoundModule::registerTypes(collie::TypeRegistry& registry) {
 
     registry.service<TimeService>("Time")
         .description("The time of the game. Units are seconds.")
-        .property("delta", &TimeService::delta, Attr::tooltip("Time since the last frame, after time scaling"))
+        .property("delta", &TimeService::delta,
+                  Attr::tooltip("Time since the last frame, after time scaling. In OnFixedUpdate, use fixedDelta instead"))
         .property("unscaledDelta", &TimeService::unscaledDelta,
                   Attr::tooltip("Time since the last frame, without scaling or pausing"))
         .property("fixedDelta", &TimeService::fixedDelta, Attr::tooltip("Length of a fixed step"))
