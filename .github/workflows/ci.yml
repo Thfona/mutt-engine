@@ -56,6 +56,12 @@ jobs:
         with:
           path: build/tools/*/bin
           key: shadercross-${{ matrix.os }}-${{ hashFiles('cmake/shadercross/CMakeLists.txt', 'cmake/MuttPins.cmake') }}
+      # Servers of libraries and fonts are sometimes not available. CMake checks what is kept here like a new download.
+      - name: Restore downloads
+        uses: actions/cache@v6
+        with:
+          path: build/*/_deps/*-subbuild/*-populate-prefix/src/*.*
+          key: downloads-${{ matrix.os }}-${{ matrix.preset }}-${{ hashFiles('cmake/MuttPins.cmake') }}
       - run: cmake --preset ${{ matrix.preset }} -DMUTT_WARNINGS_AS_ERRORS=ON
       - run: cmake --build --preset ${{ matrix.preset }} -- -k 0
       - name: Report the GPU adapter
@@ -75,6 +81,31 @@ jobs:
           # Archives of their own, because downloads from GitHub lose the permission to run the program.
           tar -C "$RUNNER_TEMP" -czf good-boy-linux.tar.gz good-boy
           tar -C "$RUNNER_TEMP" -czf night-watch-linux.tar.gz night-watch
+      # See docs/specs/terrier.md §4.
+      - name: Pack the benchmarks for the low-end machine on Linux
+        if: runner.os == 'Linux' && matrix.preset == 'release'
+        run: |
+          mkdir "$RUNNER_TEMP/speed-test"
+          cp build/release/modules/terrier/mutt_bench modules/terrier/bench/speed-test.sh "$RUNNER_TEMP/speed-test"
+          cp -r modules/terrier/bench/project "$RUNNER_TEMP/speed-test/project"
+          chmod +x "$RUNNER_TEMP/speed-test/speed-test.sh"
+          tar -C "$RUNNER_TEMP" -czf speed-test-linux.tar.gz speed-test
+      - name: Pack the benchmarks for the low-end machine on Windows
+        if: runner.os == 'Windows' && matrix.preset == 'release'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory speed-test-windows | Out-Null
+          Copy-Item build/release/modules/terrier/mutt_bench.exe, modules/terrier/bench/speed-test.bat speed-test-windows
+          Copy-Item -Recurse modules/terrier/bench/project speed-test-windows/project
+      - name: Keep the packed benchmarks
+        if: matrix.preset == 'release'
+        uses: actions/upload-artifact@v7
+        with:
+          name: speed-test-${{ runner.os }}
+          path: |
+            speed-test-linux.tar.gz
+            speed-test-windows
+          include-hidden-files: true
       - name: Export the sample games and test them without build tools
         if: runner.os == 'Windows' && matrix.preset == 'release'
         shell: pwsh
@@ -142,6 +173,12 @@ jobs:
         with:
           path: build/tools/*/bin
           key: shadercross-clang-${{ hashFiles('cmake/shadercross/CMakeLists.txt', 'cmake/MuttPins.cmake') }}
+      # Servers of libraries and fonts are sometimes not available. CMake checks what is kept here like a new download.
+      - name: Restore downloads
+        uses: actions/cache@v6
+        with:
+          path: build/*/_deps/*-subbuild/*-populate-prefix/src/*.*
+          key: downloads-sanitizers-${{ hashFiles('cmake/MuttPins.cmake') }}
       - run: cmake --preset dev -DMUTT_WARNINGS_AS_ERRORS=ON "-DMUTT_SANITIZE=${{ matrix.sanitizer }}"
       - run: cmake --build --preset dev -- -k 0
       - run: ctest --preset dev -LE gpu

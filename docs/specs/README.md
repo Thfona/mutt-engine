@@ -49,7 +49,7 @@ The SRS approves M0 to M4. The specs are detailed for all of them:
 
 ## Needed before M2 can finish
 
-The low-end test machine is a Linux laptop (DEC-015). Its processor, graphics, and Linux version must be recorded in the SRS. It needs a Vulkan driver and glibc 2.39 or later (DEC-059).
+The [benchmarks](terrier.md#4-benchmarks) must run on the low-end test machine, a Linux laptop (DEC-015).
 
 ## Decisions behind these specs
 
