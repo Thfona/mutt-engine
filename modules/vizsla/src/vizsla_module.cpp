@@ -39,10 +39,15 @@ void VizslaModule::registerTypes(collie::TypeRegistry& registry) {
     using collie::Attr;
     registry.event<GamepadConnected>("GamepadConnected")
         .description("Sent on the world channel when a gamepad was connected.")
-        .property("name", &GamepadConnected::name, Attr::tooltip("The name of the gamepad"));
+        .property("name", &GamepadConnected::name, Attr::tooltip("The name of the gamepad"))
+        .property("device", &GamepadConnected::device, Attr::tooltip("What Input calls it, such as \"gamepad1\""))
+        .property("player", &GamepadConnected::player,
+                  Attr::tooltip("The player who gets it because they lost one, or nil"));
     registry.event<GamepadDisconnected>("GamepadDisconnected")
         .description("Sent on the world channel when a gamepad was removed.")
-        .property("name", &GamepadDisconnected::name, Attr::tooltip("The name of the gamepad"));
+        .property("name", &GamepadDisconnected::name, Attr::tooltip("The name of the gamepad"))
+        .property("device", &GamepadDisconnected::device, Attr::tooltip("What Input called it, such as \"gamepad1\""))
+        .property("player", &GamepadDisconnected::player, Attr::tooltip("The player who has lost it, or nil"));
     registry.enum_<ActionType>("ActionType")
         .description("What an action gives.")
         .value("button", ActionType::Button)
@@ -63,16 +68,17 @@ void VizslaModule::registerTypes(collie::TypeRegistry& registry) {
         .property("cancel", &ListenOptions::cancel, Attr::tooltip("An input that stops waiting"));
 
     registry.service<InputService>("Input")
-        .description("The actions of the project file, and the mouse.")
-        .method("isDown", &InputService::isDown, {"action"}, "Whether a button action is held now.")
-        .method("wasPressed", &InputService::wasPressed, {"action"},
+        .description("The actions of the project file, the mouse, and which device belongs to which player. A player is a "
+                     "number from 1 to 8. Without one, all devices count together.")
+        .method("isDown", &InputService::isDown, {"action", "player"}, "Whether a button action is held now.")
+        .method("wasPressed", &InputService::wasPressed, {"action", "player"},
                 "Whether a button action was pressed since the previous frame, or the previous fixed step in "
                 "OnFixedUpdate.")
-        .method("wasReleased", &InputService::wasReleased, {"action"},
+        .method("wasReleased", &InputService::wasReleased, {"action", "player"},
                 "Whether a button action was released since the previous frame, or the previous fixed step in "
                 "OnFixedUpdate.")
-        .method("axis", &InputService::axis, {"action"}, "The value of an axis action, from -1 to 1.")
-        .method("vector", &InputService::vector, {"action"},
+        .method("axis", &InputService::axis, {"action", "player"}, "The value of an axis action, from -1 to 1.")
+        .method("vector", &InputService::vector, {"action", "player"},
                 "The value of a vector action, with a length of at most 1.")
         .method("mousePosition", &InputService::mousePosition, {},
                 "The position of the pointer in pixels from the top left of the window.")
@@ -80,8 +86,16 @@ void VizslaModule::registerTypes(collie::TypeRegistry& registry) {
                 "The movement of the pointer in pixels, over the same time as wasPressed.")
         .method("mouseWheel", &InputService::mouseWheel, {},
                 "The movement of the wheel, over the same time as wasPressed. Positive is away from the player.")
-        .method("lastDevice", &InputService::lastDevice, {},
-                "The device that was used last: \"keyboard\", \"mouse\", or \"gamepad\".")
+        .method("lastDevice", &InputService::lastDevice, {"player"},
+                "What was used last: \"keyboard\", \"mouse\", or \"gamepad\".")
+        .method("pressedBy", &InputService::pressedBy, {"action"},
+                "The devices that pressed a button action, over the same time as wasPressed. A device is \"keyboard\", "
+                "which includes the mouse, or a gamepad, such as \"gamepad1\".")
+        .method("assignDevice", &InputService::assignDevice, {"device", "player"},
+                "Gives a device to a player, or to nobody without one. A player can have several.")
+        .method("playerOf", &InputService::playerOf, {"device"}, "The player that a device belongs to, or nil.")
+        .method("devicesOf", &InputService::devicesOf, {"player"},
+                "The connected devices of a player. Empty if they have lost their gamepad.")
         .method("pushContext", &InputService::pushContext, {"self", "context"},
                 "Activates an input context above the others from the next frame, until popContext or until the script "
                 "is destroyed.")

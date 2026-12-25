@@ -297,7 +297,10 @@ void PapillonModule::registerTypes(collie::TypeRegistry& registry) {
         .method("focus", &UiService::focus, {"object"}, "Puts the UIButton or UITextField of an object in focus.")
         .method("focused", &UiService::focused, {}, "The object that is in focus, or nil.")
         .method("clearFocus", &UiService::clearFocus, {},
-                "Takes the focus away, so that all keys work in the game again.");
+                "Takes the focus away, so that all keys work in the game again.")
+        .method("setPlayer", &UiService::setPlayer, {"player"},
+                "Lets only one player use menus, or everyone without a number. While that player has no device, everyone "
+                "can use them.");
 }
 
 void PapillonModule::registerLoaders(labrador::AssetManager& assets) {

@@ -50,6 +50,10 @@ public:
     // Empty if nothing is in focus.
     Handle<corgi::GameObject> focused() const { return focused_.object; }
     void clearFocus();
+    // Lets only one player use the UI, or everyone without one. As long as that player has no device, everyone can use it.
+    Result<void> setPlayer(vizsla::InputService::Player player);
+    // Empty if everyone can use the UI now.
+    vizsla::InputService::Player player() const;
 
     // Where an element was in the last frame, in pixels of the picture from its top left, with Y down. This is the box
     // around it if it is turned. Empty if it is not shown.
@@ -146,6 +150,7 @@ private:
     dalmatian::TextureId white_ = dalmatian::TextureId::None;
     dalmatian::RenderList list_;
 
+    vizsla::InputService::Player player_;
     Focus focused_;
     bool requested_ = false;       // by a script, since the last frame
     bool focusFromPointer_ = false;  // while nothing else had it

@@ -89,11 +89,16 @@ TEST_CASE("a game goes on by the frames and input that it gets") {
     const std::string clicked = tools.text("play_game", play(R"({"pointer": [30, 40], "press": ["mouse:Left"]})"));
     CHECK(has(clicked, "click at 30"));
 
+    // A second gamepad, and the wheel, which cannot be held.
+    CHECK(has(tools.text("play_game", play(R"({"press": ["pad2:South", "mouse:WheelUp"]}, {"release": ["pad2:South"]})")),
+              R"("held": ["key:A", "mouse:Left"])"));
+    CHECK(has(tools.error("play_game", play(R"({"press": ["pad9:South"]})")), "no input \"pad9:South\""));
+
     // Nothing runs if one of the steps is wrong.
     CHECK(has(tools.error("play_game", play(R"({"frames": 5}, {"press": ["key:Cat"]})")), "no input \"key:Cat\""));
     CHECK(has(tools.error("play_game", play(R"({"frames": 3000}, {"frames": 601})")), "at most 3600 frames"));
     CHECK(has(tools.error("play_game", play(R"({"frames": 0})")), "from 1 to 3600"));
-    CHECK(has(tools.text("play_game", play("")), R"("frame": 18)"));
+    CHECK(has(tools.text("play_game", play("")), R"("frame": 20)"));
     CHECK(has(tools.text("play_game", play(R"({"text": "Rex"})")), "went nowhere"));
 
     const std::string end = tools.text("play_game", play(R"({"frames": 100})"));

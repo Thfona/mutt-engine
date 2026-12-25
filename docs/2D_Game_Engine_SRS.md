@@ -5,7 +5,7 @@
 |---|---|
 | Document | Software Requirements Specification |
 | Project | 2D Game Engine |
-| Version | 1.18 |
+| Version | 1.19 |
 | Status | Approved for M0 to M4 |
 | Last updated | December 25, 2026 |
 | Target platforms | Windows, Linux |
@@ -75,7 +75,7 @@ Each requirement is assigned to the milestone in which it must first be verified
 | M1 | Editor core | The same level is built entirely in the editor, with undo, play mode, and saving. | 25 | 14 | 0 |
 | M2 | Shippable | A small complete game with UI, audio, saves, and prefabs is exported and runs on clean Windows and Linux machines. | 33 | 29 | 0 |
 | M3 | Breadth | An RPG or strategy sample adds Tiled import, pathfinding, and lighting. | 1 | 16 | 0 |
-| M4 | Assistants | The M0 level is built and finished using only the tools for AI assistants. An assistant then changes a sample game and shows that it works. | 8 | 6 | 0 |
+| M4 | Assistants | The M0 level is built and finished using only the tools for AI assistants. An assistant then changes a sample game and shows that it works. | 8 | 7 | 0 |
 
 ## 1.7 Platform Coverage by Milestone
 
@@ -1853,6 +1853,16 @@ The input system should support prioritization or consumption of input events by
 
 *Verification:* Input consumed by a higher-priority context does not reach lower ones.
 
+**INP-010 — Several Players**
+
+- Priority: Should
+- Status: Confirmed
+- Milestone: M4
+
+Several players should be able to play on one computer. A game should be able to assign each gamepad, and the keyboard with the mouse, to a player, to read the actions of one player, and to limit menus to one player. A player who loses a gamepad should keep their place.
+
+*Verification:* Two gamepads control two characters separately. A player whose gamepad is removed and connected again continues with the same character.
+
 ---
 
 # 12. Audio Requirements (AUD)
@@ -3089,6 +3099,7 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-090 | Wiki | The tutorial, the manual, and the references are one website for people who make games. Zensical builds it from Markdown in `docs/wiki`, and GitHub Pages hosts it. The specifications and this document stay outside of it | Confirmed | M4 |
 | DEC-091 | Versions | Semantic Versioning, beginning with 0.1.0. Before 1.0.0, a minor version may break games | Confirmed | M4 |
 | DEC-092 | Releases | A workflow builds and publishes them, started by hand or by a tag. There is one download for making games, and a larger one for games with C++ code. There is no installer, and the programs are not signed | Confirmed | M4 |
+| DEC-093 | Several players | Up to 8 on a shared screen, without split screen. The game assigns devices, and until then all of them count together as before. Everyone can use menus unless a game limits them to one player. The next gamepad goes to a player who has lost theirs | Confirmed | M4 |
 
 ---
 
@@ -3183,6 +3194,10 @@ All requirements are confirmed, and so are their decisions. Changes to them foll
 ---
 
 # 28. Revision History
+
+## Version 1.19
+
+- Added INP-010 (several players) to M4, and DEC-093, both confirmed.
 
 ## Version 1.18
 

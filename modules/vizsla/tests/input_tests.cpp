@@ -733,16 +733,16 @@ TEST_CASE("losing the focus releases everything, and what is still held must be 
 
 TEST_CASE("the last used device is known, and a stick at rest does not count") {
     Scene scene;
-    CHECK(scene.input().lastDevice() == "keyboard");
+    CHECK(*scene.input().lastDevice() == "keyboard");
     scene.platform.push(GamepadAxisEvent{1, GamepadAxis::LeftStickX, 0.1f});
     scene.frame();
-    CHECK(scene.input().lastDevice() == "keyboard");
+    CHECK(*scene.input().lastDevice() == "keyboard");
     scene.platform.push(GamepadAxisEvent{1, GamepadAxis::LeftStickX, 0.5f});
     scene.frame();
-    CHECK(scene.input().lastDevice() == "gamepad");
+    CHECK(*scene.input().lastDevice() == "gamepad");
     scene.platform.push(MouseMoveEvent{{1, 1}, {1, 1}});
     scene.frame();
-    CHECK(scene.input().lastDevice() == "mouse");
+    CHECK(*scene.input().lastDevice() == "mouse");
 }
 
 TEST_CASE("scripts are told when a gamepad is connected or removed") {
@@ -759,4 +759,210 @@ TEST_CASE("scripts are told when a gamepad is connected or removed") {
     scene.platform.push(GamepadDisconnectedEvent{4});
     scene.frame();
     CHECK(seen == std::vector<std::string>{"+Pad", "-Pad"});
+}
+
+// --- Players -------------------------------------------------------------------------------------------------------
+
+namespace {
+
+using Names = std::vector<std::string>;
+
+// Two gamepads, which are connected but belong to nobody.
+struct Couch : Scene {
+    Couch() {
+        connect(11, "Red");
+        connect(12, "Blue");
+    }
+    void connect(GamepadId id, const char* name) {
+        platform.push(GamepadConnectedEvent{id, name});
+        frame();
+    }
+    void disconnect(GamepadId id) {
+        platform.push(GamepadDisconnectedEvent{id});
+        frame();
+    }
+    void button(GamepadId id, bool down, GamepadButton which = GamepadButton::South) {
+        platform.push(GamepadButtonEvent{id, which, down});
+        frame();
+    }
+    void assign(const char* device, InputService::Player player) { REQUIRE(input().assignDevice(device, player).ok()); }
+};
+
+}  // namespace
+
+TEST_CASE("each player controls only their own actions, and all devices still count together") {
+    Couch scene;
+    scene.assign("gamepad1", 1);
+    scene.assign("gamepad2", 2);
+
+    scene.stick(GamepadAxis::LeftStickX, 1.0f, GamepadAxis::LeftStickY, 0.0f, 12);
+    scene.button(11, true);
+
+    CHECK(*scene.input().wasPressed("jump", 1));
+    CHECK_FALSE(*scene.input().wasPressed("jump", 2));
+    CHECK(*scene.input().wasPressed("jump"));
+    CHECK(*scene.input().axis("move", 1) == 0.0f);
+    CHECK(*scene.input().axis("move", 2) == 1.0f);
+    CHECK(scene.input().vector("aim", 2)->x == 1.0f);
+    CHECK(*scene.input().axis("move") == 1.0f);
+    // While one holds the button, the press of the other is one of its own.
+    scene.button(12, true);
+    CHECK(*scene.input().wasPressed("jump", 2));
+    CHECK_FALSE(*scene.input().wasPressed("jump"));
+    scene.button(11, false);
+    CHECK(*scene.input().wasReleased("jump", 1));
+    CHECK(*scene.input().isDown("jump", 2));
+}
+
+TEST_CASE("a player can use the keyboard with the mouse, and several devices") {
+    Couch scene;
+    scene.assign("keyboard", 1);
+    scene.assign("gamepad1", 1);
+    scene.assign("gamepad2", 2);
+
+    scene.key(Key::D, true);
+    CHECK(*scene.input().axis("move", 1) == 1.0f);
+    CHECK(*scene.input().axis("move", 2) == 0.0f);
+    CHECK(*scene.input().lastDevice(1) == "keyboard");
+    scene.platform.push(MouseButtonEvent{MouseButton::Left, true});
+    scene.button(12, true, GamepadButton::North);
+    CHECK(*scene.input().isDown("jump", 1));
+    CHECK_FALSE(*scene.input().isDown("jump", 2));
+    CHECK(*scene.input().lastDevice(1) == "mouse");
+    CHECK(*scene.input().lastDevice(2) == "gamepad");
+    CHECK(*scene.input().devicesOf(1) == Names{"keyboard", "gamepad1"});
+}
+
+TEST_CASE("players join with the device that they press a button on") {
+    Couch scene;
+    CHECK(scene.input().pressedBy("jump")->empty());
+    scene.button(12, true);
+    CHECK(*scene.input().pressedBy("jump") == Names{"gamepad2"});
+    CHECK_FALSE(*scene.input().playerOf("gamepad2"));
+    scene.assign("gamepad2", 1);
+    CHECK(*scene.input().playerOf("gamepad2") == 1);
+
+    // The button that they joined with does nothing else until it is pressed again.
+    scene.frame();
+    CHECK(scene.input().pressedBy("jump")->empty());
+    CHECK_FALSE(*scene.input().isDown("jump", 1));
+    scene.button(12, false);
+    scene.button(12, true);
+    CHECK(*scene.input().wasPressed("jump", 1));
+
+    // The next one can press while the first still holds the button.
+    scene.platform.push(GamepadButtonEvent{11, GamepadButton::South, true});
+    scene.platform.push(KeyEvent{Key::Space, true});
+    scene.platform.push(KeyEvent{Key::Space, true, true});
+    scene.frame();
+    CHECK(*scene.input().pressedBy("jump") == Names{"gamepad1", "keyboard"});
+}
+
+TEST_CASE("a device that is taken from a player releases what is held on it") {
+    Couch scene;
+    scene.assign("gamepad1", 1);
+    scene.button(11, true);
+    scene.assign("gamepad1", std::nullopt);
+    scene.frame();
+    CHECK(*scene.input().wasReleased("jump", 1));
+    CHECK_FALSE(*scene.input().isDown("jump", 1));
+    CHECK(*scene.input().isDown("jump"));
+    CHECK(scene.input().devicesOf(1)->empty());
+}
+
+TEST_CASE("a player who loses a gamepad keeps their place and gets the next one") {
+    Couch scene;
+    scene.assign("gamepad1", 1);
+    scene.assign("gamepad2", 2);
+    std::vector<std::string> seen;
+    corgi::Component& listener = *scene.world->find(scene.owner());
+    const auto note = [&](const char* sign, const auto& event) {
+        seen.push_back(sign + event.device + " " + std::to_string(event.player.value_or(0)));
+    };
+    scene.world->events().subscribe<GamepadConnected>(listener, [&](const GamepadConnected& e) { note("+", e); });
+    scene.world->events().subscribe<GamepadDisconnected>(listener, [&](const GamepadDisconnected& e) { note("-", e); });
+    scene.button(12, true);
+
+    scene.disconnect(12);
+    CHECK(*scene.input().wasReleased("jump", 2));
+    CHECK(scene.input().devicesOf(2)->empty());
+    CHECK(*scene.input().playerOf("gamepad2") == 2);
+
+    scene.connect(13, "Green");
+    scene.button(13, true);
+    CHECK(*scene.input().wasPressed("jump", 2));
+    // Everyone has a gamepad, so this one is new.
+    scene.connect(14, "Yellow");
+    CHECK(seen == Names{"-gamepad2 2", "+gamepad2 2", "+gamepad3 0"});
+}
+
+TEST_CASE("two players who lose their gamepads get back their own") {
+    Couch scene;
+    scene.assign("gamepad1", 1);
+    scene.assign("gamepad2", 2);
+    scene.disconnect(11);
+    scene.disconnect(12);
+    scene.connect(21, "Blue");
+    scene.connect(22, "Red");
+    scene.button(21, true);
+    CHECK(*scene.input().isDown("jump", 2));
+    CHECK_FALSE(*scene.input().isDown("jump", 1));
+}
+
+TEST_CASE("one press of a player is seen exactly once in fixed updates") {
+    Couch scene;
+    scene.assign("gamepad2", 2);
+    int seen = 0;
+    scene.world->addSystem<Probe>(Phase::FixedUpdate, [&] { seen += *scene.input().wasPressed("jump", 2) ? 1 : 0; });
+    scene.platform.push(GamepadButtonEvent{12, GamepadButton::South, true});
+    scene.frame(1.0 / 144.0);
+    for (int i = 0; i < 10; ++i) {
+        scene.frame(1.0 / 30.0);
+    }
+    CHECK(seen == 1);
+}
+
+TEST_CASE("players and devices that do not exist are errors") {
+    Couch scene;
+    CHECK_FALSE(scene.input().isDown("jump", 0).ok());
+    CHECK_FALSE(scene.input().isDown("jump", 9).ok());
+    CHECK_FALSE(scene.input().devicesOf(9).ok());
+    CHECK_FALSE(scene.input().assignDevice("gamepad1", 9).ok());
+    CHECK_FALSE(scene.input().assignDevice("gamepad3", 1).ok());
+    CHECK_FALSE(scene.input().assignDevice("mouse", 1).ok());
+    CHECK_FALSE(scene.input().playerOf("").ok());
+}
+
+// --- The wheel -----------------------------------------------------------------------------------------------------
+
+TEST_CASE("each step of the wheel presses an action once") {
+    Scene scene(R"({"actions": {
+        "next": {"type": "button", "bindings": ["mouse:WheelDown"]},
+        "previous": {"type": "button", "bindings": ["mouse:WheelUp"]}}})");
+    const auto turn = [&](float amount) {
+        scene.platform.push(MouseWheelEvent{{0.0f, amount}});
+        scene.frame();
+    };
+    turn(1.0f);
+    CHECK(*scene.input().wasPressed("previous"));
+    CHECK(*scene.input().wasReleased("previous"));
+    CHECK_FALSE(*scene.input().isDown("previous"));
+    CHECK_FALSE(*scene.input().wasPressed("next"));
+    CHECK(*scene.input().pressedBy("previous") == Names{"keyboard"});
+    scene.frame();
+    CHECK_FALSE(*scene.input().wasPressed("previous"));
+    // Some wheels report parts of a step.
+    turn(-0.5f);
+    CHECK_FALSE(*scene.input().wasPressed("next"));
+    turn(-0.5f);
+    CHECK(*scene.input().wasPressed("next"));
+}
+
+TEST_CASE("the wheel can be chosen as a binding") {
+    Scene scene;
+    CHECK(*scene.input().displayName("mouse:WheelUp") == "Mouse wheel up");
+    REQUIRE(scene.input().rebind("jump", 1, "mouse:WheelUp", std::nullopt).ok());
+    scene.platform.push(MouseWheelEvent{{0.0f, 1.0f}});
+    scene.frame();
+    CHECK(*scene.input().wasPressed("jump"));
 }

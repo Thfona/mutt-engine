@@ -172,6 +172,8 @@ A built-in [input context](vizsla.md#43-m2-contexts) named `ui` has these action
 
 Lua can use `UI.focus(object)`, `UI.focused()`, and `UI.clearFocus()`. The object must have a `UIButton` and be inside a canvas.
 
+**One player (M4).** Everyone can use menus. `UI.setPlayer(2)` limits them to one of [several players](vizsla.md#45-m4-several-players), for example to the one who paused, and `UI.setPlayer()` ends this. The mouse then only works if it belongs to this player. In a canvas that is not modal, the others keep all their inputs. While the player has no device, everyone can use the UI, or a game could get stuck in a menu. Any keyboard can fill in a text field.
+
 ### 5.3 Keeping input separate
 
 | Canvas | Effect on gameplay |

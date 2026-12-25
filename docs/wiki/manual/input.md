@@ -10,6 +10,8 @@ A game asks for actions, such as `jump`, and not for keys. Which inputs belong t
 
 `wasPressed` is true once for each press, also in `OnFixedUpdate`, where no press is lost or counted twice.
 
+The wheel of the mouse can press buttons too, for example to change the weapon. `mouse:WheelUp` and `mouse:WheelDown` press once for each step.
+
 ## The mouse
 
 ```lua
@@ -66,6 +68,44 @@ return Performance
 `Window.setMaxFps(0)` removes the limit. If both are on, the lower rate wins. Some systems cannot turn vertical sync off, so let a menu show `Window.vsync()` and not the choice of the player. The project settings have both on the page **Window**, for the start of the game.
 
 The speed of the game stays the same at every frame rate if scripts multiply movement by the `dt` of `OnUpdate`. In the editor, a game cannot change either of them.
+
+## Several players
+
+Up to eight people can play on one screen. Without any work, all gamepads and the keyboard control the same character. To tell players apart, give each device to a player, and then ask for the actions of this player with a number:
+
+```lua
+local Lobby = {}
+
+function Lobby:OnCreate()
+    self.players = 0
+end
+
+function Lobby:OnUpdate()
+    -- "Press A to join"
+    for _, device in ipairs(Input.pressedBy("jump")) do
+        if not Input.playerOf(device) and self.players < 8 then
+            self.players = self.players + 1
+            Input.assignDevice(device, self.players)
+            print(device .. " belongs to player " .. self.players)
+        end
+    end
+    for player = 1, self.players do
+        if Input.wasPressed("jump", player) then
+            print("Player " .. player .. " jumps")
+        end
+    end
+end
+
+return Lobby
+```
+
+- A device is `"keyboard"`, which includes the mouse, or a gamepad such as `"gamepad1"`.
+- `isDown`, `wasPressed`, `wasReleased`, `axis`, and `vector` take the player last. Give each character a property with its number, and all can use the same script.
+- A player who loses a gamepad keeps their place, and gets the next one that is plugged in. The event `GamepadDisconnected` has the `player`, so that the game can pause and say who is missing.
+- Everyone can use menus. If only the player who paused should, call `UI.setPlayer(player)` when the menu opens, and `UI.setPlayer()` when it closes.
+- Devices stay with their players when the scene changes.
+
+For two people at one keyboard, make actions of their own, such as `jump` and `jump2`.
 
 ## Contexts
 

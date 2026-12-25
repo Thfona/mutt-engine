@@ -590,6 +590,57 @@ TEST_CASE("scripts change the text that is drawn") {
     CHECK(text->align() == dalmatian::TextAlign::Right);
 }
 
+TEST_CASE("scripts give each player a device, and a menu to one of them") {
+    Game game(R"lua(
+        local Test = {}
+        function Test:OnCreate()
+            self.players = 0
+            World.subscribe(self, "GamepadDisconnected", function(_, e)
+                assert(e.player == 2 and e.device == "gamepad1" and #Input.devicesOf(2) == 0)
+                print("player 2 left")
+            end)
+        end
+        function Test:OnUpdate()
+            for _, device in ipairs(Input.pressedBy("fire")) do
+                if not Input.playerOf(device) then
+                    self.players = self.players + 1
+                    Input.assignDevice(device, self.players)
+                    print(device .. " is player " .. Input.playerOf(device))
+                    UI.setPlayer(self.players)
+                end
+            end
+            for player = 1, 2 do
+                if Input.wasPressed("fire", player) then
+                    print(player .. " fires with " .. Input.lastDevice(player))
+                end
+            end
+            assert(not pcall(Input.isDown, "fire", 9) and not pcall(UI.setPlayer, 0))
+        end
+        return Test)lua");
+    auto& platform = game.engine.platform();
+    const auto pad = [&](bool down) {
+        platform.push(newfoundland::GamepadAxisEvent{5, newfoundland::GamepadAxis::RightTrigger, down ? 1.0f : 0.0f});
+        game.engine.run(1);
+    };
+    game.engine.run(1);
+    game.engine.press("key:F");
+    game.engine.run(1);
+    game.engine.release("key:F");
+    game.engine.run(1);
+    platform.push(newfoundland::GamepadConnectedEvent{5, "Pad"});
+    pad(true);
+    pad(false);
+    pad(true);
+    platform.push(newfoundland::GamepadDisconnectedEvent{5});
+    game.engine.run(2);
+    CHECK(game.engine.log().contains("keyboard is player 1"));
+    CHECK(game.engine.log().contains("gamepad1 is player 2"));
+    CHECK_FALSE(game.engine.log().contains("1 fires"));
+    CHECK(game.engine.log().contains("2 fires with gamepad"));
+    CHECK(game.engine.log().contains("player 2 left"));
+    CHECK(game.engine.log().errorCount() == 0);
+}
+
 TEST_CASE("scripts change what the player presses") {
     Game game(R"lua(
         local Test = {}
