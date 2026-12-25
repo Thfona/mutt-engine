@@ -133,7 +133,7 @@ TEST_CASE("the program edits a scene and undoes it, but not if it may only read"
         "changes": [{"do": "add_object", "name": "Sign", "components": ["SpriteRenderer"]}]})";
     std::string line = change;
     std::erase(line, '\n');
-    Client client({"--project", project.folder});
+    Client client({"--gpu", "none", "--project", project.folder});
     REQUIRE(has(client.ask("project_info"), R"("isError": false)"));
     const Files before = project.content();
 
@@ -143,7 +143,7 @@ TEST_CASE("the program edits a scene and undoes it, but not if it may only read"
     CHECK(project.content() == before);
     CHECK(client.finish() == 0);
 
-    Client reader({"--project", project.folder, "--read-only"});
+    Client reader({"--gpu", "none", "--project", project.folder, "--read-only"});
     CHECK(has(reader.ask("edit_scene", line), "error"));
     CHECK(project.content() == before);
     CHECK(reader.finish() == 0);
