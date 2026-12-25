@@ -365,6 +365,7 @@ Every change runs the following:
 | Compare reference images | Yes | Yes |
 | Thread and address sanitizers | No | Yes |
 | Public header check | No | Yes |
+| Build the [wiki](#86-documentation) | No | Yes |
 | Export the sample game and test it without build tools (M2) | Yes | Yes |
 
 CI machines have no GPU, so image tests use a software renderer:
@@ -485,9 +486,10 @@ NFR-009 asks for documentation of the engine, editor, scripting, and architectur
 | `reference/` | Tables to look things up: Lua, project settings, file types, and programs. `lua.md` is generated from Collie's registry |
 | `internals/` | How the engine works, for the curious and for authors of C++ modules. It explains the ideas, and links to the specs for the details |
 
-- `zensical.toml` has the settings and the order of the pages. `docs/wiki/requirements.txt` pins the version.
-- CI builds the site for every change. A link to a page or heading that does not exist is an error. The workflow `wiki.yml` publishes it when `main` changes. The site therefore describes `main`, which can be ahead of the last release.
-- The site needs no server of other companies to show a page: fonts come from the reader's system.
+- `zensical.toml` has the settings and the order of the pages. `docs/requirements.txt` pins the version.
+- The site is built for every change. A link to a page or heading that does not exist is an error. The workflow `wiki.yml` does this, and publishes the site when `main` changes. The site therefore describes `main`, which can be ahead of the last release.
+- Fonts come from the system of the reader. Two things come from other servers: the number of stars from GitHub, and on pages with a diagram the program that draws it.
+- A change that people who make games will notice also updates the wiki.
 - Files outside of `docs/wiki/` are linked with their address on GitHub, because they are not on the site.
 - A test runs every Lua example in the manual, so none can become outdated. Each example is a complete script that runs inside the first level of `samples/good_boy`, whose assets it uses.
 - `manual/` and `reference/` are also built into [`mutt_mcp`](kelpie.md#31-learning), for assistants. Their pages need names that differ from each other, and that are words without hyphens.
