@@ -9,5 +9,7 @@ namespace mutt::kelpie {
 
 std::vector<Tool> learningTools(Workspace& workspace);
 std::vector<Tool> lookingTools(Workspace& workspace);
+// They share the history of their steps.
+std::vector<Tool> changingTools(Workspace& workspace);
 
 }  // namespace mutt::kelpie

@@ -1,5 +1,7 @@
 #include <array>
+#include <filesystem>
 #include <format>
+#include <system_error>
 #include <thread>
 
 #include "mutt/newfoundland/thread.h"
@@ -70,6 +72,28 @@ TEST_CASE("a project can be viewed without writing to its folder") {
     const Id128 other = project.open()->index().find("res://a.txt")->id;
     assets->refresh();
     CHECK(assets->index().find("res://a.txt")->id == other);
+}
+
+TEST_CASE("no .meta files are created behind links that lead out of the project, if that is not wanted") {
+    Project project;
+    project.write("a.txt", "a");
+    REQUIRE(project.files.createFolder(project.folder("other")).ok());
+    REQUIRE(project.files.writeAtomic(project.folder("other") + "/b.txt", std::string_view("b")).ok());
+    std::error_code failed;
+    std::filesystem::create_directory_symlink(project.folder("other"), project.file("link"), failed);
+    if (failed) {
+        SKIP("this user may not create links");
+    }
+
+    const auto assets = project.open(IndexSource::Inside);
+
+    const Id128 id = assets->index().find("res://link/b.txt")->id;
+    CHECK(id);
+    CHECK(project.files.isFile(project.file("a.txt.meta")));
+    CHECK_FALSE(project.files.isFile(project.file("link/b.txt.meta")));
+    CHECK(assets->load<Text>("res://link/b.txt")->text == "b");
+    CHECK(assets->refresh().empty());
+    CHECK(assets->index().find("res://link/b.txt")->id == id);
 }
 
 TEST_CASE("the saved index is the same for the same project, and lists assets by path") {

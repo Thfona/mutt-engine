@@ -147,9 +147,10 @@ struct LoadLimits {
 };
 
 enum class IndexSource {
-    Scan,   // development builds: read the folder, and save the index
-    View,   // read the folder, and write nothing to it except what is imported
-    Saved,  // release builds: read the saved index only
+    Scan,    // development builds: read the folder, and save the index
+    Inside,  // the same, but write nothing behind links that lead out of the project
+    View,    // read the folder, and write nothing to it except what is imported
+    Saved,   // release builds: read the saved index only
 };
 
 class AssetManager {
@@ -406,7 +407,7 @@ private:
     std::vector<std::shared_ptr<AssetLoad>> loads_;  // that are not ready
 
     bool scanned_ = false;
-    bool mayWrite_ = true;  // .meta files and the index
+    MetaFiles metaFiles_ = MetaFiles::All;  // with None, the index is not saved either
     ProjectListing listing_;  // that the index was made from
     ProjectListing seen_;     // in the last check
     std::future<Result<ProjectListing>> reading_;

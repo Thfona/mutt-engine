@@ -19,7 +19,7 @@ std::string joined(const std::vector<std::string>& lines) {
 
 std::vector<Tool> makeTools(Workspace& workspace) {
     std::vector<Tool> tools;
-    for (auto& list : {learningTools(workspace), lookingTools(workspace)}) {
+    for (auto& list : {learningTools(workspace), lookingTools(workspace), changingTools(workspace)}) {
         for (const Tool& tool : list) {
             if (!tool.changes || !workspace.options().readOnly) {
                 tools.push_back(tool);

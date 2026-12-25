@@ -46,6 +46,13 @@ struct ProjectListing {
 // The content of a .meta file.
 std::string metaText(const AssetEntry& entry);
 
+// Which missing .meta files are created.
+enum class MetaFiles {
+    All,
+    Inside,  // not behind a link that leads out of the project
+    None,
+};
+
 class AssetIndex {
 public:
     // Chooses the importer for a file extension. An empty result means that the file is not an asset.
@@ -54,11 +61,11 @@ public:
     static constexpr std::string_view relativePath = ".mutt-cache/assets.index";
 
     // Reads every asset's .meta file and creates the missing ones, which are added to the listing. Problems with single
-    // files are logged. With an earlier index, only what changed since then is read and logged. If nothing may be written,
-    // assets without a .meta file have an ID that lasts as long as the index and those made from it.
+    // files are logged. With an earlier index, only what changed since then is read and logged. Assets
+    // whose .meta file is not created have an ID that lasts as long as the index and those made from it.
     static AssetIndex build(const newfoundland::FileSystem& files, const std::string& projectFolder,
                             ProjectListing& listing, const ImporterForExtension& importerFor,
-                            const AssetIndex* previous = nullptr, bool mayWrite = true);
+                            const AssetIndex* previous = nullptr, MetaFiles create = MetaFiles::All);
     static Result<AssetIndex> load(const newfoundland::FileSystem& files, const std::string& projectFolder);
     Result<void> save(const newfoundland::FileSystem& files, const std::string& projectFolder) const;
 
