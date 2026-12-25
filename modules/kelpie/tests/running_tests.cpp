@@ -189,6 +189,15 @@ TEST_CASE("mistakes in a project are found without running it") {
     CHECK(has(found, "res://c.tileset"));
 }
 
+TEST_CASE("mistakes in what a script declares are found") {
+    const ProjectCopy project(gameWith("return {}"));
+    Tools tools(project.folder);
+    const char* const door = R"({"path": "res://door.lua",
+        "text": "return { properties = { speed = 2 }, OnUpdate = function() end }"})";
+    CHECK(has(tools.text("write_file", door), "res://door.lua: properties must be a list"));
+    CHECK(has(tools.text("check_project"), R"("broken": 1)"));
+}
+
 TEST_CASE("games run in a project that may only be read") {
     const ProjectCopy project("night_watch");
     const Files before = project.content();

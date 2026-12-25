@@ -2,7 +2,10 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
+#include <cstdint>
 #include <cstdio>
+#include <format>
 #include <memory>
 
 #ifdef _WIN32
@@ -16,7 +19,7 @@ Error processError(const std::string& what) { return Error(ErrorCode::Io, what +
 
 }  // namespace
 
-Result<ProgramResult> runProgram(const std::vector<std::string>& arguments) {
+Result<ProgramResult> runProgram(const std::vector<std::string>& arguments, std::chrono::milliseconds limit) {
     if (arguments.empty()) {
         return Error(ErrorCode::InvalidArgument, "no program was given");
     }
@@ -37,14 +40,36 @@ Result<ProgramResult> runProgram(const std::vector<std::string>& arguments) {
         return processError("could not start " + arguments.front());
     }
     ProgramResult result;
-    std::size_t size = 0;
-    void* data = SDL_ReadProcess(process.get(), &size, &result.exitCode);
-    if (!data) {
+    SDL_IOStream* const output = SDL_GetProcessOutput(process.get());
+    if (!output) {
         return processError("could not read the output of " + arguments.front());
     }
-    result.output.assign(static_cast<const char*>(data), size);
-    SDL_free(data);
-    return result;
+    // What the program writes has to be read all the time, because otherwise it waits once the pipe is full.
+    const std::uint64_t start = SDL_GetTicks();
+    bool isOpen = true;
+    while (true) {
+        std::array<char, 4096> part;
+        while (isOpen) {
+            const std::size_t size = SDL_ReadIO(output, part.data(), part.size());
+            result.output.append(part.data(), size);
+            if (size == 0) {
+                isOpen = SDL_GetIOStatus(output) == SDL_IO_STATUS_NOT_READY;
+                break;
+            }
+        }
+        if (!isOpen && SDL_WaitProcess(process.get(), false, &result.exitCode)) {
+            return result;
+        }
+        if (SDL_GetTicks() - start >= static_cast<std::uint64_t>(limit.count())) {
+            SDL_KillProcess(process.get(), true);
+            SDL_WaitProcess(process.get(), true, nullptr);
+            return Error(ErrorCode::Io, std::format("{} did not end within {} seconds, and was stopped. It wrote:\n{}",
+                                                    arguments.front(),
+                                                    std::chrono::duration_cast<std::chrono::seconds>(limit).count(),
+                                                    result.output));
+        }
+        SDL_Delay(1);
+    }
 }
 
 void useConsoleOfParent() {

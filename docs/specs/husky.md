@@ -69,6 +69,13 @@ Lua is compiled as C++ (DEC-034). Its errors are then C++ exceptions, which run 
 
 An endless loop in a script freezes the game, and NFR-006 does not cover that case. Protection against this arrives in M1 (§6.3).
 
+### 3.1 Checking a script
+
+`whippet --check` and the [tools of an assistant](kelpie.md#33-changing) find mistakes before the game reaches a script. They check its syntax, run its file in a world without a game, and read what it declares, such as `properties` and `requires`. None of its functions is called.
+
+- A file that declares no callbacks, and that no object in a scene or prefab has, may only be meant for `require`, so its table can contain anything.
+- A file that fails while it runs is a warning, and not a mistake, because it may need objects that only exist in the game. Its syntax was still checked.
+
 ## 4. Sandbox
 
 | Available | Not available |

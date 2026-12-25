@@ -41,9 +41,10 @@ void findPaths(std::string_view script, const std::function<void(std::string_vie
             continue;
         }
         const char quote = script[at - 1];
-        const std::string_view end = quote == '"' ? "\"" : quote == '\'' ? "'" : quote == '[' ? "]" : "";
-        const std::size_t stop = end.empty() ? std::string_view::npos : script.find_first_of("\"'[]\n", at);
-        if (stop != std::string_view::npos && script[stop] == end.front()) {
+        // Other quotes and brackets can be a part of the name.
+        const std::string_view end = quote == '"' ? "\"" : quote == '\'' ? "'" : quote == '[' ? "]]" : "";
+        const std::size_t stop = end.empty() ? std::string_view::npos : script.find(end, at);
+        if (stop != std::string_view::npos && stop < script.find('\n', at)) {
             found(script.substr(at, stop - at));
         }
     }

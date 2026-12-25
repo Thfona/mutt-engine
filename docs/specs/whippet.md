@@ -23,7 +23,7 @@ whippet --project <folder> [options]
 | `--build-index` | Create the [asset index](labrador.md#21-asset-index) and exit, without a window |
 | `--gpu <name>` | `d3d12` or `vulkan` |
 | `--log-level <level>` | Lowest severity to log |
-| `--check` | From M2. Load every asset without a window, check the syntax of every script, then exit |
+| `--check` | From M2. Load every asset without a window, [check every script](husky.md#31-checking-a-script), then exit |
 | `--profile <frames> <file>` | From M2, in development builds. Write a [capture](beagle.md#32-m2-profiling) |
 | `--resource-report <file>` | From M2. Write a [resource report](beagle.md#33-m2-resource-report) when the game ends |
 
