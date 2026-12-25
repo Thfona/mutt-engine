@@ -7,7 +7,7 @@
 | Depends on | all runtime modules, Bernard |
 | Third-party | Dear ImGui with docking (private) |
 
-Shepherd is the visual editor. This spec covers M1 and M2 in detail and serves as the Editor Workflow Specification that the SRS asks for. Bernard is only needed from M2.
+Shepherd is the visual editor. This spec covers M1 to M3 in detail and serves as the Editor Workflow Specification that the SRS asks for. Bernard is only needed from M2.
 
 ## 1. Structure
 

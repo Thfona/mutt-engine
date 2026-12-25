@@ -19,8 +19,8 @@ void registerTypes(collie::TypeRegistry& r) {
         .property("bodyType", &Rigidbody::bodyType, &Rigidbody::setBodyType)
         .method("applyImpulse", &Rigidbody::applyImpulse, {"impulse", "point"}, "Changes the velocity at once");
 
-    r.service<PhysicsQueries>("Physics")
-        .method("raycast", &PhysicsQueries::raycast, {"from", "to", "options"}, "Finds the nearest hit");
+    r.service<PhysicsService>("Physics")
+        .method("raycast", &PhysicsService::raycast, {"from", "to", "options"}, "Finds the nearest hit");
 }
 ```
 

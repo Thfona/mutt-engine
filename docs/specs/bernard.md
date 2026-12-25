@@ -27,6 +27,7 @@ The `export` section of the project file:
 |---|---|---|
 | `version` | `"0.1.0"` | Shown in the file's properties |
 | `icon` | Mutt's own | Square PNG, at least 512 × 512 |
+| `copyright` | None | Shown in the file's properties |
 | `include` | `"used"` | `used` or `all` |
 | `alwaysInclude` | None | Files and folders to add to those found automatically |
 | `archive` | `true` | One archive, or loose files |
@@ -35,7 +36,7 @@ The game's `name` and `identifier` come from [the project itself](mutt.md#63-m2-
 
 ## 2. Running an export
 
-In Shepherd, **Project > Export** shows the settings, progress, and any problems. From the command line, which suits CI:
+In Shepherd, **Project > Export...** shows the settings, progress, and any problems. From the command line, which suits CI:
 
 ```text
 bernard --project <folder> --out <folder> [--loose] [--program <file>]

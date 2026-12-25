@@ -22,6 +22,13 @@ shepherd [--project <folder>] [options]
 | `--gpu <name>` | `d3d12` or `vulkan` |
 | `--log-level <level>` | `debug`, `info`, `warning`, or `error` |
 
+| It ends with | Meaning |
+|---|---|
+| 0 | It was closed |
+| 1 | It could not open its window, or had to stop. The log says why |
+| 2 | Wrong options |
+| 3 | The system does not let it show windows |
+
 ## `whippet`
 
 ```text
@@ -78,5 +85,7 @@ mutt_mcp --project <folder> [--read-only] [options]
 | `--read-only` | The assistant can look, but change nothing |
 | `--gpu <name>` | `d3d12`, `vulkan`, or `none`, which gives up pictures |
 | `--log-level <level>` | `debug`, `info`, `warning`, or `error` |
+
+It ends with 0 once the assistant leaves, or with 1 if the options are wrong or the project cannot be opened.
 
 You never start it yourself. An [AI program](../manual/assistants.md#connecting) does.

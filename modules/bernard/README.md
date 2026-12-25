@@ -2,7 +2,7 @@
 
 Bernard turns a project into a game that runs on its own: a folder with a program, the assets that the game needs, and the licences.
 
-It is a library that the editor uses for **File > Export game...**, and a program for the command line.
+It is a library that the editor uses for **Project > Export...**, and a program for the command line.
 
 ## What is in it
 

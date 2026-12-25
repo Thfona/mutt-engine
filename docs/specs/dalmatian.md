@@ -111,14 +111,7 @@ Every build produces both formats and embeds them in the library. SDL_shadercros
 
 The target is 10,000 visible sprites at a 99th-percentile frame time under 8.3 ms on the reference machine.
 
-| Budget on the reference machine | Time |
-|---|---|
-| Build and sort the render list | 2 ms |
-| Batch and upload | 1 ms |
-| GPU | 2 ms |
-| Left for the rest of the frame | 3.3 ms |
-
-These figures are starting estimates. Replace them with measurements once the benchmark exists.
+[`sprites_10k`](terrier.md#4-benchmarks) measures whole frames, without vertical sync. On December 25, 2026, one took 1.0 ms on the reference machine, and 1.3 ms at the 99th percentile. The sprites need a single draw call.
 
 ## 7. Later milestones
 

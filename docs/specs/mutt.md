@@ -32,9 +32,9 @@ A module may include headers only from the modules in its row. Every module may 
 | Whippet | all runtime modules | none |
 | Shepherd | all runtime modules, Bernard | Dear ImGui |
 | Kelpie | all runtime modules, Shepherd | none |
-| Terrier | all runtime modules | Catch2 |
+| Terrier (the library) | all runtime modules | Catch2 |
 
-"Runtime modules" means everything from Basenji to Bloodhound in this table. The graph has no cycles, and CMake enforces it: a module that is not linked cannot be included.
+"Runtime modules" means everything from Basenji to Bloodhound in this table, and `mutt_engine`, which starts them. The program `bernard` also uses `mutt_engine`, and the programs and tests of Terrier also use Whippet, Bernard, and Kelpie. The graph has no cycles, and CMake enforces it: a module that is not linked cannot be included.
 
 ```mermaid
 graph BT
@@ -76,15 +76,17 @@ modules/<breed>/
   tests/                    this module's tests
 engine/                     the mutt_engine library: project files and module startup
 samples/                    sample games
+third_party/                 licences of all libraries
+docs/2D_Game_Engine_SRS.md  what the engine must do
 docs/specs/                 how each module works
 docs/wiki/                  the website for people who make games, see §8.6
 ```
 
 ### 1.3 Hiding third-party libraries
 
-Public headers never include third-party headers. A CI script, `cmake/check_public_headers.py`, scans `modules/*/include` and fails if one does. It also checks every module's includes against the table in §1.1.
+Public headers never include third-party headers. A CI script, `cmake/check_public_headers.py`, scans `modules/*/include` and fails if one does. It also checks the includes of every module's libraries and programs against the table in §1.1.
 
-Dalmatian, Basset, and Shepherd need raw SDL objects, such as the window. Newfoundland provides these through `src/interop/sdl_interop.h`, which is not a public header. CMake exposes that folder to those three modules only. It also passes SDL's own events to a hook, because Dear ImGui reads them itself.
+Dalmatian and Shepherd need raw SDL objects, such as the window. Newfoundland provides these through `src/interop/sdl_interop.h`, which is not a public header. CMake exposes that folder to those two modules only. It also passes SDL's own events to a hook, because Dear ImGui reads them itself.
 
 Dalmatian does the same for the GPU with `src/interop/gpu_interop.h`, which only Shepherd may use.
 
@@ -142,7 +144,7 @@ public:
 };
 
 void BoxerModule::addSystems(World& world) {
-    auto& physics = world.addService<PhysicsQueries>();     // registered with Collie
+    auto& physics = world.addService<PhysicsService>();     // registered with Collie
     world.addSystem<PhysicsStep>(physics);
 }
 ```
@@ -348,7 +350,7 @@ The HLSL compiler (DXC) is the prebuilt v1.9.2602, fetched by SDL_shadercross's 
 | Logging | All severities | Info and above |
 | Scanning the asset folder at startup | On | Off: reads the saved index, see [labrador.md §2.1](labrador.md#21-asset-index) |
 
-An unoptimized `Debug` type is also available for stepping through code. `MUTT_BUILD_EDITOR=OFF` leaves out Shepherd, Bernard, and Dear ImGui.
+An unoptimized `Debug` type is also available for stepping through code. `MUTT_BUILD_EDITOR=OFF` leaves out Shepherd, Kelpie, Bernard, and Dear ImGui.
 
 From M1, `cmake --install` produces a [copy of the engine](#74-installed-copy) for the CMake projects of games.
 
@@ -366,7 +368,7 @@ Every change runs the following:
 | Thread and address sanitizers | No | Yes |
 | Public header check | No | Yes |
 | Build the [wiki](#86-documentation) | No | Yes |
-| Export the sample game and test it without build tools (M2) | Yes | Yes |
+| Export two sample games and test them without build tools (M2) | Yes | Yes |
 
 CI machines have no GPU, so image tests use a software renderer:
 
@@ -517,9 +519,9 @@ NFR-009 asks for documentation of the engine, editor, scripting, and architectur
 
 | Folder of `docs/wiki/` | Content |
 |---|---|
-| The folder itself | The first page, how to install the engine, the samples, and questions that come up |
+| The folder itself | The first page, how to install the engine, and the samples |
 | `tutorial/` | Your first game |
-| `manual/` | One page per topic, such as sprites, physics, and exporting |
+| `manual/` | One page per topic, such as sprites, physics, and exporting, and one for questions that come up |
 | `reference/` | Tables to look things up: Lua, project settings, file types, and programs. `lua.md` is generated from Collie's registry |
 | `internals/` | How the engine works, for the curious and for authors of C++ modules. It explains the ideas, and links to the specs for the details |
 

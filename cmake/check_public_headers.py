@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Fails if a public engine header includes a third-party header or names a third-party type (ARC-004, PHY-002).
 
-Also checks that a module includes only the modules allowed by docs/specs/mutt.md section 1.1, in public and private code.
+Also checks that a module includes only the modules allowed by docs/specs/mutt.md section 1.1, in the public and
+private code of its libraries and programs. Tests and benchmarks may use more.
 """
 
 import re
@@ -11,12 +12,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 THIRD_PARTY_INCLUDE = re.compile(
-    r'#\s*include\s*[<"](SDL3|SDL3_[a-z]+|SDL\.h|box2d|lua|lauxlib|lualib|nlohmann|imgui|catch2)', re.IGNORECASE)
-THIRD_PARTY_NAME = re.compile(r'\b(SDL_[A-Za-z]\w*|b2[A-Z]\w*|lua_State|nlohmann|ImGui\w*|ImVec\w*)\b')
+    r'#\s*include\s*[<"](SDL3|SDL3_[a-z]+|SDL\.h|box2d|lua|lauxlib|lualib|nlohmann|imgui|catch2|ft2build|freetype|harfbuzz|hb)', re.IGNORECASE)
+THIRD_PARTY_NAME = re.compile(r'\b(SDL_[A-Za-z]\w*|TTF_\w+|MIX_\w+|FT_\w+|hb_\w+|b2[A-Z]\w*|lua_State|nlohmann|ImGui\w*|ImVec\w*)\b')
 MUTT_INCLUDE = re.compile(r'#\s*include\s*[<"]mutt/([a-z]+)/')
 
 BASE = {"basenji", "beagle"}
 CORE = BASE | {"collie", "labrador", "corgi"}
+RUNTIME = CORE | {"newfoundland", "vizsla", "dalmatian", "boxer", "husky", "dachshund", "poodle", "greyhound", "basset",
+                  "papillon", "bloodhound", "engine"}
 ALLOWED = {
     "basenji": set(),
     "beagle": {"basenji"},
@@ -35,6 +38,12 @@ ALLOWED = {
     "papillon": CORE | {"vizsla", "dalmatian"},
     "bloodhound": BASE | {"collie", "corgi", "dachshund"},
     "bernard": BASE | {"newfoundland", "collie", "labrador"},
+    # Its program knows the engine, which says what kinds of assets there are. Its library does not.
+    "bernard/app": BASE | {"newfoundland", "collie", "labrador", "engine"},
+    "whippet": RUNTIME,
+    "shepherd": RUNTIME | {"bernard"},
+    "kelpie": RUNTIME | {"shepherd"},
+    "terrier": RUNTIME,
 }
 
 
@@ -53,8 +62,9 @@ def main() -> int:
                 if match:
                     problems.append(f"{path.relative_to(ROOT)}:{number}: third-party name {match.group()}")
 
-    for breed, allowed in ALLOWED.items():
-        for folder in ("include", "src"):
+    for breed in sorted({name.split("/")[0] for name in ALLOWED}):
+        for folder in ("include", "src", "ui", "app", "launcher"):
+            allowed = ALLOWED.get(f"{breed}/{folder}", ALLOWED[breed])
             for path in sorted((ROOT / "modules" / breed / folder).rglob("*")):
                 if path.suffix not in (".h", ".cpp"):
                     continue

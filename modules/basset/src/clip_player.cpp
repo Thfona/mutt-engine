@@ -67,7 +67,7 @@ Result<void> ClipPlayer::play(labrador::AssetRef<AudioClip> clip, double from) {
     }
     MUTT_TRY(impl_->open());
     stop();
-    if (!MIX_SetTrackAudio(impl_->track, clip->audio()) || !MIX_PlayTrack(impl_->track, 0)) {
+    if (!MIX_SetTrackAudio(impl_->track, static_cast<MIX_Audio*>(clip->audio())) || !MIX_PlayTrack(impl_->track, 0)) {
         return mixerError(ErrorCode::InvalidData, "the sound cannot be played");
     }
     if (from > 0.0) {

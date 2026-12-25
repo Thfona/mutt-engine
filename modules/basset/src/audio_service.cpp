@@ -295,7 +295,7 @@ struct AudioService::Impl {
         if (voice.busy) {
             stopNow(voice);
         }
-        if (!MIX_SetTrackAudio(voice.track, clip->audio())) {
+        if (!MIX_SetTrackAudio(voice.track, static_cast<MIX_Audio*>(clip->audio()))) {
             return mixerError(ErrorCode::InvalidData, "the sound cannot be played");
         }
         SDL_SetNumberProperty(options, MIX_PROP_PLAY_LOOPS_NUMBER, sound.loop ? -1 : 0);

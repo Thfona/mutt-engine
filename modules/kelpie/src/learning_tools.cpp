@@ -123,6 +123,13 @@ Result<Reply> describeComponent(const Workspace& workspace, const Arguments& arg
         result.set("components", std::move(components));
         return Reply{.data = std::move(result)};
     }
+    for (const char* table : {"World", "Log"}) {
+        if (name == table) {
+            // Scripts get these from Husky itself, so the registry does not know them.
+            MUTT_TRY_ASSIGN(std::string text, documentation().read("lua", name));
+            return Reply{.text = std::move(text)};
+        }
+    }
     std::string similar;
     for (const auto& type : registry.types()) {
         if (type->name == name) {
