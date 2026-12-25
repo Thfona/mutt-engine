@@ -29,13 +29,20 @@
 // Measures frames in a real window. Run it by hand in a release build. See docs/specs/terrier.md §4.
 //
 // usage: mutt_bench [sprites_10k | gameplay_1k | tilemap_1m | particles_10k | lights_100 | paths_100 | background_load]
-//                   [--seconds <n>]
+//                   [--seconds <n>] [--low-end] [--project <folder>]
+//
+// With --low-end, it runs the scenes that also have a limit on the low-end machine, and uses that limit. The project is
+// only needed if the program was moved to another computer.
 
 using namespace mutt;
 
 namespace {
 
-constexpr double limitMs = 8.3;
+constexpr double referenceLimitMs = 8.3;
+constexpr double lowEndLimitMs = 16.6;
+// What the program was started with.
+double limitMs = referenceLimitMs;
+std::string projectFolder = MUTT_BENCH_PROJECT;
 // A few frames may allocate memory, because buffers grow and new parts of a map come into view. Work that allocates in
 // each fixed step would do so in 60 frames per second.
 constexpr double allocatingFramesPerSecond = 6.0;
@@ -240,7 +247,7 @@ public:
         const auto write = [&](const std::string& name, std::string_view text) {
             orStop(files.writeAtomic((folder_ / name).generic_string(), text));
         };
-        std::filesystem::copy(MUTT_BENCH_PROJECT, folder_, std::filesystem::copy_options::overwrite_existing);
+        std::filesystem::copy(projectFolder, folder_, std::filesystem::copy_options::overwrite_existing);
         std::string objects;
         for (int i = 0; i < imageCount; ++i) {
             const std::string name = std::to_string(i);
@@ -291,9 +298,10 @@ private:
 struct Scene {
     const char* name;
     void (*create)(corgi::World&, labrador::AssetManager&);
+    bool hasLowEndLimit = false;
 };
-constexpr Scene scenes[] = {{"sprites_10k", createSprites}, {"gameplay_1k", createGameplay}, {"tilemap_1m", createTilemap},
-                            {"particles_10k", createParticles}, {"lights_100", createLights}};
+constexpr Scene scenes[] = {{"sprites_10k", createSprites, true}, {"gameplay_1k", createGameplay, true},
+                            {"tilemap_1m", createTilemap, true}, {"particles_10k", createParticles}, {"lights_100", createLights}};
 
 // Returns whether the scene stayed within its limit.
 bool measure(newfoundland::Platform& platform, dalmatian::GpuDevice& gpu, const Project& project, const Scene& scene,
@@ -509,16 +517,22 @@ int main(int count, char** arguments) {
     beagle::logger().addSink(log);
     std::string only;
     double seconds = 30.0;
+    bool isLowEnd = false;
     for (int i = 1; i < count; ++i) {
         if (std::string(arguments[i]) == "--seconds" && i + 1 < count) {
             seconds = std::max(1.0, std::atof(arguments[++i]));
+        } else if (std::string(arguments[i]) == "--project" && i + 1 < count) {
+            projectFolder = arguments[++i];
+        } else if (std::string(arguments[i]) == "--low-end") {
+            isLowEnd = true;
+            limitMs = lowEndLimitMs;
         } else {
             only = arguments[i];
         }
     }
 
     const auto platform = orStop(newfoundland::createSdlPlatform());
-    const Project project = orStop(loadProject(platform->files(), MUTT_BENCH_PROJECT));
+    const Project project = orStop(loadProject(platform->files(), projectFolder));
     const WindowSettings settings = orStop(readWindowSettings(project));
     const auto window = orStop(platform->createWindow(
         {.title = settings.title, .width = settings.width, .height = settings.height, .resizable = settings.resizable}));
@@ -532,16 +546,17 @@ int main(int count, char** arguments) {
     bool passed = true;
     bool found = false;
     for (const Scene& scene : scenes) {
-        if (only.empty() || only == scene.name) {
+        if (only.empty() ? !isLowEnd || scene.hasLowEndLimit : only == scene.name) {
             found = true;
             passed = measure(*platform, *gpu, project, scene, seconds) && passed;
         }
     }
-    if (only.empty() || only == "paths_100") {
+    const bool all = only.empty() && !isLowEnd;
+    if (all || only == "paths_100") {
         found = true;
         passed = measurePaths(*platform, *gpu, project, seconds) && passed;
     }
-    if (only.empty() || only == "background_load") {
+    if (all || only == "background_load") {
         found = true;
         passed = measureLoading(*platform, *gpu) && passed;
     }

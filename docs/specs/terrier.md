@@ -52,9 +52,9 @@ A scene is drawn to a texture and compared with a stored PNG, using the toleranc
 | `sprites_10k` | 10,000 visible sprites | 8.3 ms |
 | `gameplay_1k` | 1,000 active bodies and 500 Lua `OnUpdate` callbacks | 8.3 ms |
 
-Each runs in a release build with vertical sync off, after CMake has built the [asset index](labrador.md#21-asset-index). If vertical sync cannot be turned off, the benchmark fails instead of reporting a capped result. A run has 5 seconds of warm-up, then 30 seconds measured. The report gives the median, 99th percentile, and maximum frame time, with the machine and commit. From M2 the same scenes run on the low-end machine with a limit of 16.6 ms.
+Each runs in a release build with vertical sync off, after CMake has built the [asset index](labrador.md#21-asset-index). If vertical sync cannot be turned off, the benchmark fails instead of reporting a capped result. A run has 5 seconds of warm-up, then 30 seconds measured. The report gives the median, 99th percentile, and maximum frame time, with the machine and commit. From M2 the same scenes and `tilemap_1m` run on the low-end machine with a limit of 16.6 ms.
 
-`mutt_bench` in the release build runs both, or the one that is named: `build/release/modules/terrier/mutt_bench gameplay_1k`. It opens a window, and fails if a scene is over its limit. Builds with a sanitizer leave it out, because a sanitizer has its own memory allocator, which the benchmark would have to replace to count allocations.
+`mutt_bench` in the release build runs both, or the one that is named: `build/release/modules/terrier/mutt_bench gameplay_1k`. It opens a window, and fails if a scene is over its limit. With `--low-end`, it runs the three scenes that have a limit on the low-end machine, and uses that limit. CI packs the Linux program with its project as `speed-test-Linux`, so that machine needs no compiler. Builds with a sanitizer leave it out, because a sanitizer has its own memory allocator, which the benchmark would have to replace to count allocations.
 
 From M1, Shepherd's own tests build a `HeadlessEditor` on top of this. It opens a project, runs commands, and compares serialized scenes without a window. It lives in `modules/shepherd/tests`, so Terrier does not depend on the editor.
 

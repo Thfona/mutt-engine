@@ -75,6 +75,21 @@ jobs:
           # Archives of their own, because downloads from GitHub lose the permission to run the program.
           tar -C "$RUNNER_TEMP" -czf good-boy-linux.tar.gz good-boy
           tar -C "$RUNNER_TEMP" -czf night-watch-linux.tar.gz night-watch
+      # See docs/specs/terrier.md §4.
+      - name: Pack the benchmarks for the low-end machine
+        if: runner.os == 'Linux' && matrix.preset == 'release'
+        run: |
+          mkdir "$RUNNER_TEMP/speed-test"
+          cp build/release/modules/terrier/mutt_bench modules/terrier/bench/speed-test.sh "$RUNNER_TEMP/speed-test"
+          cp -r modules/terrier/bench/project "$RUNNER_TEMP/speed-test/project"
+          chmod +x "$RUNNER_TEMP/speed-test/speed-test.sh"
+          tar -C "$RUNNER_TEMP" -czf speed-test-linux.tar.gz speed-test
+      - name: Keep the packed benchmarks
+        if: runner.os == 'Linux' && matrix.preset == 'release'
+        uses: actions/upload-artifact@v7
+        with:
+          name: speed-test-Linux
+          path: speed-test-linux.tar.gz
       - name: Export the sample games and test them without build tools
         if: runner.os == 'Windows' && matrix.preset == 'release'
         shell: pwsh

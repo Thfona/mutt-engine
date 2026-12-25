@@ -5,7 +5,7 @@
 |---|---|
 | Document | Software Requirements Specification |
 | Project | 2D Game Engine |
-| Version | 1.14 |
+| Version | 1.15 |
 | Status | Approved for M0 to M4 |
 | Last updated | December 24, 2026 |
 | Target platforms | Windows, Linux |
@@ -2971,7 +2971,7 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-012 | Test framework | Catch2 | Confirmed | M0 |
 | DEC-013 | C++ standard | C++20 | Confirmed | M0 |
 | DEC-014 | Runtime/editor isolation | Play mode runs on a copy of the scene, discarded on stop | Confirmed | M1 |
-| DEC-015 | Performance targets | Targets in NFR-003 and NFR-004. Reference machine: the Windows development PC with an AMD Ryzen 7 5700X3D and an AMD RX 9070. Low-end test machine: the developer's Linux laptop, with its model and graphics to be recorded before M2 | Confirmed | M0 |
+| DEC-015 | Performance targets | Targets in NFR-003 and NFR-004. Reference machine: the Windows development PC with an AMD Ryzen 7 5700X3D and an AMD RX 9070. Low-end test machine: the developer's laptop with an AMD Ryzen 7 PRO 3700U, its Radeon Vega Mobile graphics, 16 GB of memory, and Linux Mint 22.3 Cinnamon (64-bit) | Confirmed | M0 |
 | DEC-016 | Audio library | SDL_mixer (SDL3 version) | Confirmed | M2 |
 | DEC-017 | Box2D version | Pinned to 3.2.0 | Confirmed | M0 |
 | DEC-018 | Lua implementation | Standard Lua 5.4 | Confirmed | M0 |
@@ -3139,6 +3139,10 @@ All requirements are confirmed, and so are their decisions. Changes to them foll
 ---
 
 # 28. Revision History
+
+## Version 1.15
+
+- Recorded the low-end test machine in DEC-015.
 
 ## Version 1.14
 
