@@ -116,6 +116,15 @@ TEST_CASE("every script is included, with the assets that it names as complete s
     CHECK(project.chosen() == Files{"a.png", "b.png", "c.png", "start.scene", "unused.lua"});
 }
 
+TEST_CASE("a script can name an asset with brackets and quotes in its name") {
+    Project project;
+    project.write("a.lua", R"(load("res://it's [old].png") load([[res://b [1].png]]) load('res://c.png'))");
+    for (const char* name : {"it's [old].png", "b [1].png", "c.png"}) {
+        project.write(name, "x");
+    }
+    CHECK(project.chosen() == Files{"a.lua", "b [1].png", "c.png", "it's [old].png", "start.scene"});
+}
+
 TEST_CASE("files and folders can always be included") {
     Project project;
     project.write("levels/1.png", "x");

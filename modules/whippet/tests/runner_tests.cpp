@@ -81,6 +81,40 @@ TEST_CASE("each reason for not starting has its exit code") {
     CHECK(folder.run({"--headless", "--frames", "1", "--project", game}) == NoScene);
 }
 
+TEST_CASE("a mistake in the window settings is found in every mode") {
+    Folder folder({{"project.mutt", R"({"format": "mutt.project", "version": 1, "name": "Test",
+                       "startScene": "res://a.scene", "sections": {"window": {"width": "wide"}}})"},
+                   {"a.scene", emptyScene}});
+    // Without one of these, a window would show the error and wait.
+    const std::string mode = GENERATE("--check", "--headless", "--build-index");
+    CHECK(folder.run({"--project", folder.root + "/game", mode}) == InvalidStart);
+    CHECK(folder.log->contains("width"));
+}
+
+TEST_CASE("a check finds assets and scripts with mistakes") {
+    Folder folder({{"project.mutt", project}, {"a.scene", emptyScene}, {"good.lua", "return { OnStart = function() end }"},
+                   {"list.lua", "return { properties = { speed = 2 } }"}});  // only a list of values for other scripts
+    folder.index();
+    const std::vector<std::string> check{"--project", folder.root + "/game", "--check"};
+    CHECK(folder.run(check) == Success);
+
+    const std::string mistake = GENERATE("return {", "return { OnStart = 1 }",
+                                         "return { properties = { speed = 2 }, OnStart = function() end }",
+                                         "return { requires = { 'Wings' }, OnStart = function() end }");
+    REQUIRE(folder.files.writeAtomic(folder.root + "/game/good.lua", mistake).ok());
+    CHECK(folder.run(check) == BadAssets);
+    CHECK(folder.log->contains("res://good.lua"));
+}
+
+TEST_CASE("a check finds mistakes in a script without functions that an object has") {
+    Folder folder({{"project.mutt", project}, {"data.lua", "return { properties = { speed = 2 } }"},
+                   {"a.scene", R"({"format": "mutt.scene", "version": 2, "objects": [{"id": "0000000000000001",
+                       "name": "A", "components": [{"type": "Script", "id": "0000000000000002",
+                       "properties": {"script": {"path": "res://data.lua"}}}]}]})"}});
+    folder.index();
+    CHECK(folder.run({"--project", folder.root + "/game", "--check"}) == BadAssets);
+}
+
 #if !MUTT_DEV
 TEST_CASE("a release build needs the asset index") {
     Folder folder({{"project.mutt", project}, {"a.scene", emptyScene}});
@@ -192,7 +226,7 @@ TEST_CASE("the check loads every asset, and fails if one does not load") {
     folder.index();
     const std::string game = folder.root + "/game";
     CHECK(folder.run({"--project", game, "--check"}) == BadAssets);
-    CHECK(folder.log->contains("1 of 2 asset(s) did not load"));
+    CHECK(folder.log->contains("1 of 2 asset(s) have mistakes"));
 
     REQUIRE(folder.files.writeAtomic(game + "/b.lua", std::string_view("return 1")).ok());
     CHECK(folder.run({"--project", game, "--check"}) == Success);

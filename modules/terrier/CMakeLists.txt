@@ -20,7 +20,7 @@ mutt_add_tests(terrier
     tests/view_from_above_tests.cpp)
 target_compile_definitions(mutt_terrier_tests PRIVATE
   MUTT_SOURCE_FOLDER="${PROJECT_SOURCE_DIR}"
-  MUTT_MANUAL_FOLDER="${PROJECT_SOURCE_DIR}/docs/wiki/manual"
+  MUTT_MANUAL_FOLDER="${PROJECT_SOURCE_DIR}/docs/wiki/manual" MUTT_MODULES_FOLDER="${PROJECT_SOURCE_DIR}/modules"
   MUTT_SAMPLES_FOLDER="${PROJECT_SOURCE_DIR}/samples")
 if(TARGET mutt_bernard)
   target_sources(mutt_terrier_tests PRIVATE tests/export_tests.cpp)

@@ -14,7 +14,7 @@ Husky runs the scripts of a game. It gives them everything that was described to
 
 ```lua
 local Door = {
-    properties = { speed = 2 },
+    properties = { { "speed", 2 } },
 }
 
 function Door:OnUpdate(dt)

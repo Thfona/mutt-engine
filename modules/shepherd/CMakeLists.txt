@@ -105,6 +105,19 @@ endif()
 target_link_libraries(shepherd PRIVATE mutt_shepherd_ui mutt_compiler)
 mutt_hide_console(shepherd)
 
+# "Mutt" at the top of the build folder, and of a copy of the engine, opens the editor.
+if(WIN32)
+  add_executable(mutt_launcher WIN32 launcher/main.cpp ../whippet/src/whippet.manifest resources/shepherd.rc)
+  target_link_libraries(mutt_launcher PRIVATE mutt_compiler)
+  # The files of the C++ runtime are in "bin", where this program would not find them.
+  set_target_properties(mutt_launcher PROPERTIES OUTPUT_NAME Mutt FOLDER modules
+    MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
+    RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+else()
+  add_custom_command(TARGET shepherd POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E create_symlink modules/shepherd/shepherd "${PROJECT_BINARY_DIR}/Mutt" VERBATIM)
+endif()
+
 if(MUTT_BUILD_TESTS)
   mutt_add_tests(shepherd
     SOURCES

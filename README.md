@@ -7,7 +7,7 @@ A general-purpose 2D game engine for Windows and Linux, with a visual editor and
 **To make a game**, you do not need this repository:
 
 1. [Download the engine](https://thfona.github.io/mutt-engine/install/) from the [latest release](https://github.com/Thfona/mutt-engine/releases/latest). There is nothing to install.
-2. Start the editor, `bin/shepherd`.
+2. Start the editor with `Mutt`, at the top of the folder.
 3. Follow [Your first game](https://thfona.github.io/mutt-engine/tutorial/first-game/), which takes about 30 minutes.
 
 The [wiki](https://thfona.github.io/mutt-engine/) has everything else about using the engine: a [manual](https://thfona.github.io/mutt-engine/manual/), the [Lua reference](https://thfona.github.io/mutt-engine/reference/lua/), and [how the engine works inside](https://thfona.github.io/mutt-engine/internals/).
@@ -41,7 +41,7 @@ In Visual Studio Code, open this folder and install the recommended extensions. 
 
 | Program | What it does | Start it with |
 |---|---|---|
-| Editor | Makes games | `build/dev/modules/shepherd/shepherd` |
+| Editor | Makes games | `build/dev/Mutt` |
 | Player | Runs a game | `build/dev/modules/whippet/whippet --project samples/good_boy` |
 | Export | Makes a game that runs on its own | `build/dev/modules/bernard/bernard --project samples/good_boy --out <folder>` |
 | Access for AI assistants | Is started by the assistant | `build/dev/modules/kelpie/mutt_mcp --project <folder>` |

@@ -1,6 +1,6 @@
 Mutt @PROJECT_VERSION@
 
-Start the editor:      bin/shepherd
+Start the editor:      Mutt, in this folder
 Look at an example:    open the folder samples/good_boy in the editor
 Learn how to use it:   https://thfona.github.io/mutt-engine/
 
