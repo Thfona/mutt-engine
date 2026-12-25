@@ -80,7 +80,7 @@ Almost everything can be undone, including changes to files. There is one histor
 | F2 | Rename |
 | Delete | Delete |
 | Ctrl+N, Ctrl+O, Ctrl+S | New scene, open a scene, save |
-| Ctrl+Z, Ctrl+Y | Undo, redo |
+| Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z | Undo, redo |
 | Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D | Copy, cut, paste, duplicate |
 | Ctrl+A | Select all |
 | Ctrl+P | Find an asset by its name |

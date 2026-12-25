@@ -6,7 +6,7 @@ These specs describe how the engine will meet the requirements in the [SRS](../2
 |---|---|
 | [mutt.md](mutt.md) | Architecture: dependencies, frame order, threading, conventions, build |
 | The module specs below | What each module does and how it behaves |
-| [lua-api.md](lua-api.md) | Every function and property available to scripts in M0, and what M1 and M2 add |
+| [lua-api.md](lua-api.md) | What scripts can use in M0, and what M1 and M2 add. The [Lua reference](../wiki/reference/lua.md) has everything |
 | [traceability.md](traceability.md) | Which module owns each requirement |
 
 ## The pack
@@ -91,7 +91,7 @@ These points were open when the specs for each milestone were first written. All
 | DEC-059 | Which systems are supported? | Windows 10 22H2, and Linux with glibc 2.39 (Ubuntu 24.04) | Current, testable systems. |
 | DEC-060 | How are libraries shipped? | Linked into one program file | Nothing to install, and nothing can be missing. |
 | DEC-061 | How are large tilemaps stored? | As text that groups repeated tiles. The scene format becomes version 2 | Smaller files that are still easy to compare. It also gives migrations a real case to handle. |
-| DEC-062 | How do characters use one-way platforms? | A second collision bit and a separate query | Box2D's movement cast cannot skip single shapes. **Needs a prototype.** |
+| DEC-062 | How do characters use one-way platforms? | A second collision bit and a separate query | Box2D's movement cast cannot skip single shapes. A prototype confirmed it. |
 | DEC-063 | Is there a diagram editor for animation states? | No, lists of states and transitions | Much less work, and enough for small state machines. |
 | DEC-064 | Where is the user manual published? | As Markdown in the repository. Since DEC-090, also as a website | No website to build or host yet. |
 | DEC-065 | What is the M2 sample game? | A new three-level platformer about a dog collecting bones, with original art and sound | The exit test needs a complete game. No outside licences apart from fonts. |
@@ -118,6 +118,10 @@ These points were open when the specs for each milestone were first written. All
 | DEC-086 | When are edits of an assistant saved? | At once, one undo step each | An unsaved edit could be forgotten, and nobody would see it. |
 | DEC-087 | What may an assistant change? | Files of the project only | A mistake then stays inside something that can be restored. |
 | DEC-088 | How does a game run for an assistant? | Without window and sound, with supplied time and its own saves | It does not disturb the user, and results can be repeated. |
+| DEC-089 | How do vertical sync and the frame rate limit work together? | Both can be on, and the lower rate wins | Neither has to know about the other. Without a limit, a game without vertical sync uses all of the computer. |
+| DEC-090 | Where is the documentation for people who make games? | On a website built from Markdown in `docs/wiki` | It can be searched and has a menu, and the same files can still be read on GitHub. |
+| DEC-091 | How are versions numbered? | By Semantic Versioning, beginning with 0.1.0 | The number says whether an update can break a game. |
+| DEC-092 | How are releases made? | A workflow builds them. One download for making games, and one with the engine for C++ | The second is much larger, and few people need it. |
 
 A later choice that the SRS does not cover should be raised here first, then added to the register once it is accepted.
 

@@ -8,7 +8,7 @@ Poodle plays animations made of single pictures, and changes between them when t
 |---|---|
 | `animator.h` | `Animator`, the component that plays clips, and its events |
 | `clip.h` | `Clip`, the frames of one animation, from a `.anim` file |
-| `states.h` | `AnimationStates`, which says when one clip follows another, from an `.animator` file |
+| `states.h` | `AnimationStates`, which says when one clip follows another, from a `.states` file |
 
 ## How to use it
 

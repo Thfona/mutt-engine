@@ -6,7 +6,7 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 
 | Module | M0 | M1 | M2 | M3 | M4 | Total |
 |---|---|---|---|---|---|---|
-| [Mutt (architecture)](mutt.md) | 14 | 0 | 1 | 1 | 0 | 16 |
+| [Mutt (architecture)](mutt.md) | 14 | 0 | 1 | 1 | 2 | 18 |
 | [Basenji](basenji.md) | 1 | 0 | 2 | 0 | 0 | 3 |
 | [Beagle](beagle.md) | 2 | 1 | 2 | 0 | 0 | 5 |
 | [Newfoundland](newfoundland.md) | 1 | 0 | 0 | 0 | 0 | 1 |
@@ -19,7 +19,7 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 | [Husky](husky.md) | 13 | 3 | 1 | 0 | 0 | 17 |
 | [Dachshund](dachshund.md) | 4 | 1 | 2 | 1 | 0 | 8 |
 | [Poodle](poodle.md) | 3 | 0 | 2 | 0 | 0 | 5 |
-| [Greyhound](greyhound.md) | 7 | 0 | 2 | 2 | 0 | 11 |
+| [Greyhound](greyhound.md) | 7 | 0 | 2 | 2 | 2 | 13 |
 | [Basset](basset.md) | 0 | 0 | 9 | 1 | 0 | 10 |
 | [Papillon](papillon.md) | 0 | 0 | 8 | 2 | 0 | 10 |
 | [Bloodhound](bloodhound.md) | 0 | 0 | 0 | 2 | 0 | 2 |
@@ -28,7 +28,7 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 | [Shepherd](shepherd.md) | 0 | 23 | 3 | 1 | 0 | 27 |
 | [Terrier](terrier.md) | 6 | 0 | 0 | 0 | 0 | 6 |
 | [Kelpie](kelpie.md) | 0 | 0 | 0 | 0 | 10 | 10 |
-| **Total** | 128 | 39 | 62 | 17 | 10 | 256 |
+| **Total** | 128 | 39 | 62 | 17 | 14 | 260 |
 
 ## M0
 

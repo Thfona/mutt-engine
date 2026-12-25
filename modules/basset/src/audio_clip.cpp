@@ -74,18 +74,18 @@ Result<AudioClip::Decoded> AudioClipLoader::decode(std::span<const std::byte> by
     hideLoopComments(copy);
 
     AudioClip::Decoded clip;
-    MUTT_TRY_ASSIGN(clip.audio, read(copy, settings.mode == LoadMode::Decoded));
+    MUTT_TRY_ASSIGN(std::shared_ptr<MIX_Audio> audio, read(copy, settings.mode == LoadMode::Decoded));
     SDL_AudioSpec format{};
-    clip.frames = MIX_GetAudioDuration(clip.audio.get());
-    if (clip.frames <= 0 || !MIX_GetAudioFormat(clip.audio.get(), &format) || format.freq <= 0) {
+    clip.frames = MIX_GetAudioDuration(audio.get());
+    if (clip.frames <= 0 || !MIX_GetAudioFormat(audio.get(), &format) || format.freq <= 0) {
         return Error(ErrorCode::InvalidData, "the file contains no sound");
     }
     clip.frequency = format.freq;
     const double duration = static_cast<double>(clip.frames) / clip.frequency;
     clip.streamed = settings.mode == LoadMode::Streamed || (settings.mode == LoadMode::Auto && duration > streamedAbove);
     if (settings.mode == LoadMode::Auto && !clip.streamed) {
-        MUTT_TRY_ASSIGN(clip.audio, read(copy, true));
-        clip.frames = MIX_GetAudioDuration(clip.audio.get());
+        MUTT_TRY_ASSIGN(audio, read(copy, true));
+        clip.frames = MIX_GetAudioDuration(audio.get());
     }
     clip.memory = clip.streamed ? bytes.size()
                                 : static_cast<std::size_t>(clip.frames) * static_cast<std::size_t>(SDL_AUDIO_FRAMESIZE(format));
@@ -95,6 +95,7 @@ Result<AudioClip::Decoded> AudioClipLoader::decode(std::span<const std::byte> by
         return Error(ErrorCode::InvalidData, "loopStart must be a time within the sound");
     }
     clip.loopStart = std::min<std::int64_t>(std::llround(loopStart * clip.frequency), clip.frames - 1);
+    clip.audio = std::move(audio);
     return clip;
 }
 

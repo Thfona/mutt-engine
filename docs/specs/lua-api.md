@@ -1,8 +1,8 @@
 # Lua API
 
-This lists everything a script can use in M0. Section 6 lists what M1 adds, and section 7 what M2 adds. [Husky](husky.md) explains how scripts run, handle errors, and are sandboxed. Later milestones add to this API and should not break it.
+This lists what a script can use in M0. Section 6 lists what M1 adds, and section 7 what M2 adds. What M3 and M4 add is in the specs of the modules, and the [Lua reference](../wiki/reference/lua.md) has everything. [Husky](husky.md) explains how scripts run, handle errors, and are sandboxed. Later milestones add to this API and should not break it.
 
-The build also generates a reference from the engine's registry. If the two disagree, a test fails until one is corrected.
+The reference is generated from the engine's registry, and a test fails if it is not up to date. No test reads this file, so the reference is right if the two disagree.
 
 ## 1. Script files
 

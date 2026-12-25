@@ -1,0 +1,10 @@
+# The workflows name the exact commit of each action, so that nobody can change what runs here. This suggests updates.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

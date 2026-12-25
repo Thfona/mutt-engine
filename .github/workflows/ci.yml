@@ -18,7 +18,7 @@ jobs:
   headers:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: python3 cmake/check_public_headers.py
 
   build:
@@ -29,16 +29,16 @@ jobs:
         preset: [dev, release]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/set-up
       - name: Restore the shader compiler
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/tools/*/bin
           key: shadercross-${{ matrix.os }}-${{ hashFiles('cmake/shadercross/CMakeLists.txt', 'cmake/MuttPins.cmake') }}
       # Servers of libraries and fonts are sometimes not available. CMake checks what is kept here like a new download.
       - name: Restore downloads
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/*/_deps/*-subbuild/*-populate-prefix/src/*.*
           key: downloads-${{ matrix.os }}-${{ matrix.preset }}-${{ hashFiles('cmake/MuttPins.cmake') }}
@@ -79,7 +79,7 @@ jobs:
           Copy-Item -Recurse modules/terrier/bench/project speed-test-windows/project
       - name: Keep the packed benchmarks
         if: matrix.preset == 'release'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: speed-test-${{ runner.os }}
           path: |
@@ -101,7 +101,7 @@ jobs:
           }
       - name: Keep the exported game
         if: matrix.preset == 'release'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: good-boy-${{ runner.os }}
           path: |
@@ -110,7 +110,7 @@ jobs:
           include-hidden-files: true
       - name: Keep the second exported game
         if: matrix.preset == 'release'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: night-watch-${{ runner.os }}
           path: |
@@ -124,7 +124,7 @@ jobs:
           cmake --build --preset release
       - name: Keep test output
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-output-${{ matrix.os }}-${{ matrix.preset }}
           path: |
@@ -146,18 +146,18 @@ jobs:
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
       TSAN_OPTIONS: halt_on_error=1:suppressions=${{ github.workspace }}/cmake/tsan_suppressions.txt
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/set-up
         with:
           packages: clang
       - name: Restore the shader compiler
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/tools/*/bin
           key: shadercross-clang-${{ hashFiles('cmake/shadercross/CMakeLists.txt', 'cmake/MuttPins.cmake') }}
       # Servers of libraries and fonts are sometimes not available. CMake checks what is kept here like a new download.
       - name: Restore downloads
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/*/_deps/*-subbuild/*-populate-prefix/src/*.*
           key: downloads-sanitizers-${{ hashFiles('cmake/MuttPins.cmake') }}

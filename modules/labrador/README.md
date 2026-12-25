@@ -10,7 +10,7 @@ Labrador fetches files by name, shares them between those who use them, and free
 | `asset.h` | `AssetRef<T>`, which keeps an asset loaded as long as it exists |
 | `asset_index.h` | The list of all assets with their IDs, read from the `.meta` files |
 | `virtual_path.h` | Paths that begin with `res://` for the project, and `user://` for the player's files |
-| `archive.h` | `game.pak`, the single file with all assets of an exported game |
+| `archive.h` | `game.pack`, the single file with all assets of an exported game |
 | `save_service.h` | `Save` in Lua |
 
 ## How to use it

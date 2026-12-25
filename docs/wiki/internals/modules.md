@@ -53,6 +53,6 @@ graph BT
 
 An arrow means "uses", together with everything that the other one uses. Basenji and Beagle are missing in the picture, because everyone uses them.
 
-- A module can only use those that its arrows lead to. The build fails otherwise, so the parts cannot grow together over time.
+- A module can only use those that its arrows lead to. The checks of each pull request fail otherwise, so the parts cannot grow together over time.
 - **Husky does not know the other modules.** It gives scripts whatever is described to Collie. A new module can therefore be used from Lua without changing Husky.
 - **Your own module** is the same as one of these. It derives from the same class, describes its components the same way, and can have settings in the project file. The [manual](../manual/cpp.md) shows how to begin.

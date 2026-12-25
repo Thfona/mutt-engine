@@ -78,6 +78,8 @@ TEST_CASE("components and types are described") {
     CHECK(has(body, R"("name": "CollisionBegin")"));
     CHECK(has(tools.text("describe_component", R"({"name": "Rigidbody"})"), R"("choices": [)"));
     CHECK(has(tools.error("describe_component", R"({"name": "Sprite"})"), "SpriteRenderer"));
+    CHECK(has(tools.text("describe_component", R"({"name": "World"})"), "World.defineEvent"));
+    CHECK(has(tools.text("describe_component", R"({"name": "Log"})"), "Log.warn"));
 }
 
 TEST_CASE("objects are found by ID, path, and unique name") {

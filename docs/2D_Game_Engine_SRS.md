@@ -3123,7 +3123,7 @@ When requirements are modified:
 
 ## 26.4 Future Documentation
 
-The following documents should be developed alongside this SRS:
+The following documents accompany this SRS. The [specifications](specs/README.md) contain all of them:
 
 1. Software Architecture Document (SAD).
 2. Technology Stack and Dependency Specification.

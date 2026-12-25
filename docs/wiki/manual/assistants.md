@@ -38,7 +38,7 @@ Then ask for something small first, such as "Which mutt tools do you have?" or "
 ## What an assistant can do
 
 - Read scenes, objects, scripts, settings, this manual, and the Lua reference.
-- Look at a scene or image.
+- Look at a scene, or at the running game.
 - Edit scenes and prefabs, paint tilemaps, write scripts, and move or delete files.
 - Run the game without a window, press keys, and see whether the change works.
 

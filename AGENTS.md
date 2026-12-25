@@ -11,6 +11,7 @@ Mutt is a general-purpose 2D game engine for Windows and Linux, written in C++20
 | [SRS](docs/2D_Game_Engine_SRS.md) | What the engine must do, and every confirmed decision |
 | [Specs](docs/specs/README.md) | How each module does it |
 | [Architecture](docs/specs/mutt.md) | Dependencies, frame order, conventions, and build order |
+| [Wiki](docs/wiki/index.md) | What people who make games are told. A change that they notice also updates it |
 
 Before changing a module, read its spec. If a spec and the SRS disagree, the SRS wins.
 
@@ -59,8 +60,6 @@ Before changing a module, read its spec. If a spec and the SRS disagree, the SRS
 - Put unit tests in the module's own `tests` folder, and tests that span modules in Terrier. See [terrier.md](docs/specs/terrier.md).
 
 ## Build and test
-
-These commands work once the build exists, which is the first stage of M0:
 
 ```text
 cmake --preset dev

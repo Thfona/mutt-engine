@@ -27,4 +27,4 @@ The first argument of a message is its category, which is the name of the module
 ## More
 
 - [Specification](../../docs/specs/beagle.md): all details, and the reasons behind them
-- [Problems, the log, and the profiler](https://thfona.github.io/mutt-engine/manual/problems/), in the wiki
+- [When something does not work](https://thfona.github.io/mutt-engine/manual/problems/), in the wiki

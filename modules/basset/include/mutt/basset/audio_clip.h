@@ -4,8 +4,6 @@
 
 #include "mutt/labrador/asset_manager.h"
 
-struct MIX_Audio;
-
 namespace mutt::basset {
 
 class MixerLibrary;
@@ -22,7 +20,7 @@ class AudioClip {
 public:
     static constexpr const char* assetTypeName = "AudioClip";
     struct Decoded {
-        std::shared_ptr<MIX_Audio> audio;
+        std::shared_ptr<void> audio;  // the MIX_Audio of SDL_mixer, which stays out of public headers
         std::int64_t frames = 0;
         std::int64_t loopStart = 0;  // the frame
         int frequency = 0;
@@ -33,7 +31,7 @@ public:
     AudioClip(Decoded data, std::shared_ptr<MixerLibrary> library)
         : library_(std::move(library)), data_(std::move(data)) {}
 
-    MIX_Audio* audio() const { return data_.audio.get(); }
+    void* audio() const { return data_.audio.get(); }
     // Frames per second. A frame has one sample for each channel.
     int frequency() const { return data_.frequency; }
     std::int64_t frames() const { return data_.frames; }
