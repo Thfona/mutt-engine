@@ -79,9 +79,10 @@ Result<void> AssetManager::openIndex(IndexSource source) {
     }
     MUTT_TRY_ASSIGN(ProjectListing listing, ProjectListing::read(files_, folders_.project));
     scanned_ = true;
+    mayWrite_ = source != IndexSource::View;
     seen_ = listing;
     apply(std::move(listing));
-    return index_.save(files_, folders_.project);
+    return mayWrite_ ? index_.save(files_, folders_.project) : Result<void>();
 }
 
 std::string AssetManager::typeOf(std::string_view path) const {
@@ -431,6 +432,9 @@ Result<FileChanges> AssetManager::writeSettings(const std::string& path, collie:
     if (!entry || !entry->id) {
         return Error(ErrorCode::NotFound, "there is no asset " + path + " that can have settings");
     }
+    if (!mayWrite_) {
+        return Error(ErrorCode::Unsupported, "the project was opened without writing to it");
+    }
     MUTT_TRY_ASSIGN(const VirtualPath parsed, parseVirtualPath(path));
     AssetEntry changed = *entry;
     changed.settings = std::move(settings);
@@ -443,7 +447,7 @@ FileChanges AssetManager::apply(ProjectListing listing) {
     const ProjectListing found = listing;
     AssetIndex next = AssetIndex::build(
         files_, folders_.project, listing, [this](std::string_view extension) { return importerFor(extension); },
-        &index_);
+        &index_, mayWrite_);
     // The .meta files that were just made are no news to the next check.
     for (const auto& file : listing.files) {
         if (!found.files.contains(file.first)) {
@@ -537,7 +541,7 @@ FileChanges AssetManager::apply(ProjectListing listing) {
 
 FileChanges AssetManager::takeOver(ProjectListing listing) {
     FileChanges changes = apply(std::move(listing));
-    if (const auto saved = index_.save(files_, folders_.project); !saved) {
+    if (const auto saved = mayWrite_ ? index_.save(files_, folders_.project) : Result<void>(); !saved) {
         MUTT_LOG_ERROR("labrador", "{}", saved.error().text());
     }
     return changes;

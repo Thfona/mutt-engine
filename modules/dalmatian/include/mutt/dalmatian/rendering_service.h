@@ -37,6 +37,7 @@ struct RenderingSettings {
     // Old names of layers.
     collie::Aliases aliases{};
 };
+// Without assets, the fonts are left out.
 Result<RenderingSettings> readRenderingSettings(const collie::TypeRegistry& registry, const collie::Value& section,
                                                 labrador::AssetManager* assets = nullptr);
 

@@ -209,6 +209,9 @@ Result<RenderingSettings> readRenderingSettings(const collie::TypeRegistry& regi
     std::optional<labrador::SettingsReader> references;
     if (assets) {
         references.emplace(*assets, "the project settings");
+    } else {
+        data.erase("defaultFont");
+        data.erase("fallbackFonts");
     }
     MUTT_TRY_ASSIGN(RenderingSettings settings,
                     collie::readStruct<RenderingSettings>(registry, object ? collie::Value(std::move(data)) : section,

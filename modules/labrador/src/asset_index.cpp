@@ -1,8 +1,11 @@
 #include "mutt/labrador/asset_index.h"
 
 #include <algorithm>
+#include <chrono>
 #include <format>
+#include <memory>
 #include <optional>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -114,8 +117,8 @@ Result<ProjectListing> ProjectListing::read(const FileSystem& files, const std::
 
 class IndexBuilder {
 public:
-    IndexBuilder(const FileSystem& files, const std::string& folder, const AssetIndex* previous)
-        : files_(files), folder_(folder), previous_(previous) {}
+    IndexBuilder(const FileSystem& files, const std::string& folder, const AssetIndex* previous, bool mayWrite)
+        : files_(files), folder_(folder), previous_(previous), mayWrite_(mayWrite) {}
 
     AssetIndex build(ProjectListing& listing, const AssetIndex::ImporterForExtension& importerFor) {
         std::vector<std::pair<std::string, FileStamp>> created;
@@ -149,7 +152,7 @@ public:
             } else {
                 report(beagle::Severity::Error, std::format("res://{} is left out: {}", relative, meta.problem));
             }
-            if (existing == listing.files.end() && meta.entry) {
+            if (mayWrite_ && existing == listing.files.end() && meta.entry) {
                 created.emplace_back(metaPath, meta.stamp);
             }
             index_.metas_.emplace(std::move(metaPath), std::move(meta));
@@ -203,24 +206,62 @@ private:
         return {stamp, std::move(entry).value()};
     }
 
-    AssetIndex::Meta create(const std::string& relative, const std::string& importer) const {
-        const std::string file = joinPath(folder_, relative);
+    AssetIndex::Meta create(const std::string& relative, const std::string& importer) {
         AssetEntry entry{Id128::random(), {}, importer, {}};
+        if (!mayWrite_) {
+            if (previous_) {
+                const auto known = previous_->metas_.find(relative);
+                if (known != previous_->metas_.end() && known->second.entry) {
+                    entry = *known->second.entry;
+                }
+            }
+            return {{}, std::move(entry)};
+        }
+        // Another program may do the same right now, and an asset must not get two IDs.
+        const std::string file = joinPath(folder_, relative);
+        if (!lock_) {
+            lock_ = waitForLock();
+        }
+        if (const auto stamp = files_.stamp(file)) {
+            return read(relative, *stamp, {});
+        }
         if (const auto written = files_.writeAtomic(file, metaText(entry)); !written) {
             return {{}, std::nullopt, written.error().text()};
         }
         return {files_.stamp(file).value_or(FileStamp{}), std::move(entry)};
     }
 
+    // Nothing if this is not possible, such as in a folder that cannot be written to. That is reported elsewhere.
+    std::unique_ptr<FileLock> waitForLock() const {
+        const std::string file = joinPath(folder_, ".mutt-cache/scan.lock");
+        if (!files_.createFolder(file.substr(0, file.rfind('/')))) {
+            return nullptr;
+        }
+        for (int i = 0; i < 1000; ++i) {
+            auto lock = files_.lock(file);
+            if (lock) {
+                return std::move(lock).value();
+            }
+            if (lock.error().code() != ErrorCode::Unavailable) {
+                return nullptr;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return nullptr;
+    }
+
     const FileSystem& files_;
     const std::string& folder_;
     const AssetIndex* previous_;
+    bool mayWrite_;
+    std::unique_ptr<FileLock> lock_;  // while .meta files are made
     AssetIndex index_;
 };
 
 AssetIndex AssetIndex::build(const FileSystem& files, const std::string& projectFolder, ProjectListing& listing,
-                             const ImporterForExtension& importerFor, const AssetIndex* previous) {
-    return IndexBuilder(files, projectFolder, previous).build(listing, importerFor);
+                             const ImporterForExtension& importerFor, const AssetIndex* previous,
+                             bool mayWrite) {
+    return IndexBuilder(files, projectFolder, previous, mayWrite).build(listing, importerFor);
 }
 
 Result<AssetIndex> AssetIndex::load(const FileSystem& files, const std::string& projectFolder) {

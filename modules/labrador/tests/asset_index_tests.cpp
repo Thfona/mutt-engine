@@ -1,3 +1,8 @@
+#include <array>
+#include <format>
+#include <thread>
+
+#include "mutt/newfoundland/thread.h"
 #include "project_fixture.h"
 
 using namespace mutt;
@@ -18,6 +23,53 @@ TEST_CASE("a scan creates missing .meta files and keeps existing ones") {
     CHECK(assets->index().find("res://a.txt")->id == id);
     CHECK(assets->index().find(id)->path == "res://a.txt");
     CHECK_FALSE(project.files.isFile(project.file("notes.md.meta")));
+}
+
+TEST_CASE("programs that open a project at the same time agree on the IDs") {
+    Project project;
+    for (int i = 0; i < 40; ++i) {
+        project.write(std::format("{}.txt", i), "text");
+    }
+    std::array<AssetIndex, 3> indices;
+    {
+        std::vector<std::thread> programs;
+        for (AssetIndex& index : indices) {
+            programs.emplace_back([&] {
+                const newfoundland::ThreadCleanup cleanup;
+                auto listing = ProjectListing::read(project.files, project.file(""));
+                if (listing) {
+                    index = AssetIndex::build(project.files, project.file(""), *listing,
+                                              [](std::string_view extension) { return extension == ".txt" ? "text" : ""; });
+                }
+            });
+        }
+        for (std::thread& program : programs) {
+            program.join();
+        }
+    }
+    CHECK(indices[0].entries().size() == 40);
+    CHECK(indices[0].entries() == indices[1].entries());
+    CHECK(indices[0].entries() == indices[2].entries());
+}
+
+TEST_CASE("a project can be viewed without writing to its folder") {
+    Project project;
+    project.write("a.txt", "a");
+
+    const auto assets = project.open(IndexSource::View);
+    const Id128 id = assets->index().find("res://a.txt")->id;
+    CHECK(id);
+    CHECK(assets->load<Text>("res://a.txt")->text == "a");
+    project.write("b.txt", "b");
+    CHECK(assets->refresh().added == std::vector<std::string>{"res://b.txt"});
+    CHECK(assets->index().find("res://a.txt")->id == id);
+    CHECK_FALSE(project.files.isFile(project.file("a.txt.meta")));
+    CHECK_FALSE(project.files.isFile(project.file(".mutt-cache/assets.index")));
+
+    // A .meta file that another program makes counts from then on.
+    const Id128 other = project.open()->index().find("res://a.txt")->id;
+    assets->refresh();
+    CHECK(assets->index().find("res://a.txt")->id == other);
 }
 
 TEST_CASE("the saved index is the same for the same project, and lists assets by path") {
