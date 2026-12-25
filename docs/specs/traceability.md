@@ -28,7 +28,7 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 | [Shepherd](shepherd.md) | 0 | 23 | 3 | 1 | 0 | 27 |
 | [Terrier](terrier.md) | 6 | 0 | 0 | 0 | 0 | 6 |
 | [Kelpie](kelpie.md) | 0 | 0 | 0 | 0 | 10 | 10 |
-| **Total** | 128 | 39 | 62 | 17 | 14 | 260 |
+| **Total** | 128 | 39 | 62 | 17 | 15 | 261 |
 
 ## M0
 
