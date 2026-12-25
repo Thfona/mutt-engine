@@ -76,7 +76,7 @@ jobs:
           tar -C "$RUNNER_TEMP" -czf good-boy-linux.tar.gz good-boy
           tar -C "$RUNNER_TEMP" -czf night-watch-linux.tar.gz night-watch
       # See docs/specs/terrier.md §4.
-      - name: Pack the benchmarks for the low-end machine
+      - name: Pack the benchmarks for the low-end machine on Linux
         if: runner.os == 'Linux' && matrix.preset == 'release'
         run: |
           mkdir "$RUNNER_TEMP/speed-test"
@@ -84,12 +84,22 @@ jobs:
           cp -r modules/terrier/bench/project "$RUNNER_TEMP/speed-test/project"
           chmod +x "$RUNNER_TEMP/speed-test/speed-test.sh"
           tar -C "$RUNNER_TEMP" -czf speed-test-linux.tar.gz speed-test
+      - name: Pack the benchmarks for the low-end machine on Windows
+        if: runner.os == 'Windows' && matrix.preset == 'release'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory speed-test-windows | Out-Null
+          Copy-Item build/release/modules/terrier/mutt_bench.exe, modules/terrier/bench/speed-test.bat speed-test-windows
+          Copy-Item -Recurse modules/terrier/bench/project speed-test-windows/project
       - name: Keep the packed benchmarks
-        if: runner.os == 'Linux' && matrix.preset == 'release'
+        if: matrix.preset == 'release'
         uses: actions/upload-artifact@v7
         with:
-          name: speed-test-Linux
-          path: speed-test-linux.tar.gz
+          name: speed-test-${{ runner.os }}
+          path: |
+            speed-test-linux.tar.gz
+            speed-test-windows
+          include-hidden-files: true
       - name: Export the sample games and test them without build tools
         if: runner.os == 'Windows' && matrix.preset == 'release'
         shell: pwsh
