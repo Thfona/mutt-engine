@@ -3,7 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include <array>
-#include <cstdint>
+#include <chrono>
 #include <cstdio>
 #include <format>
 #include <memory>
@@ -45,7 +45,8 @@ Result<ProgramResult> runProgram(const std::vector<std::string>& arguments, std:
         return processError("could not read the output of " + arguments.front());
     }
     // What the program writes has to be read all the time, because otherwise it waits once the pipe is full.
-    const std::uint64_t start = SDL_GetTicks();
+    // Not the clock of SDL, which is not safe to use from several threads before SDL is set up.
+    const auto start = std::chrono::steady_clock::now();
     bool isOpen = true;
     while (true) {
         std::array<char, 4096> part;
@@ -60,7 +61,7 @@ Result<ProgramResult> runProgram(const std::vector<std::string>& arguments, std:
         if (!isOpen && SDL_WaitProcess(process.get(), false, &result.exitCode)) {
             return result;
         }
-        if (SDL_GetTicks() - start >= static_cast<std::uint64_t>(limit.count())) {
+        if (std::chrono::steady_clock::now() - start >= limit) {
             SDL_KillProcess(process.get(), true);
             SDL_WaitProcess(process.get(), true, nullptr);
             return Error(ErrorCode::Io, std::format("{} did not end within {} seconds, and was stopped. It wrote:\n{}",
