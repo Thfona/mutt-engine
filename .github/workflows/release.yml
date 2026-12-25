@@ -128,7 +128,7 @@ jobs:
             & "$mutt/bin/bernard.exe" --project "$mutt/samples/$sample" --out "exported/$sample"
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
-          $editor = Start-Process -FilePath "$mutt/bin/shepherd.exe" -ArgumentList "--help" -Wait -PassThru
+          $editor = Start-Process -FilePath "$mutt/Mutt.exe" -ArgumentList "--help" -Wait -PassThru
           # It explains its options, and ends with 2 because this is not one of them.
           if ($editor.ExitCode -ne 2) { throw "the editor does not start" }
           & "$mutt/bin/mutt_mcp.exe" --help
@@ -146,7 +146,7 @@ jobs:
             bin/whippet --project samples/$sample --headless --frames 600
             bin/bernard --project samples/$sample --out /exported/$sample
           done
-          code=0; bin/shepherd --help || code=$?
+          code=0; ./Mutt --help || code=$?
           test $code = 2
           code=0; bin/mutt_mcp --help || code=$?
           test $code = 1

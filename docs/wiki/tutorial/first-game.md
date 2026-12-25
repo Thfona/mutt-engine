@@ -2,7 +2,7 @@
 
 In this tutorial you make a small level with a dog that runs and jumps. It takes about 30 minutes, and you do not need to know Mutt or Lua.
 
-You need the editor. If you do not have it yet, [install Mutt](../install.md), and start `shepherd`.
+You need the editor. If you do not have it yet, [install Mutt](../install.md), and start `Mutt`.
 
 You also need these two pictures. Click each of them with the right mouse button, and save it as a file with the name below it:
 

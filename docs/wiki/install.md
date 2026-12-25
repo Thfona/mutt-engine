@@ -24,25 +24,26 @@ The second download also has what the first one has. It is much larger, and you 
 
 There is nothing to install. Unpack the file into a folder of your choice, and start the editor:
 
-**Windows.** Click the file with the right mouse button, and choose **Extract all...**. Then open the folder `bin`, and double-click `shepherd.exe`. Windows may show a warning, because the program is not signed. Choose **More info**, and then **Run anyway**.
+**Windows.** Click the file with the right mouse button, and choose **Extract all...**. Then double-click `Mutt` in the new folder. Windows may show a warning, because the program is not signed. Choose **More info**, and then **Run anyway**.
 
 **Linux.** In a terminal:
 
 ```text
 tar -xzf mutt-linux-x64.tar.gz
 cd mutt-v*
-bin/shepherd
+./Mutt
 ```
 
 The editor shows your projects, and lets you create a new one. You are ready for [your first game](tutorial/first-game.md).
 
-| Folder | Contents |
+| File or folder | Contents |
 |---|---|
-| `bin` | The editor and the other [programs](reference/programs.md) |
+| `Mutt` | Opens the editor |
+| `bin` | The editor itself, `shepherd`, and the other [programs](reference/programs.md) |
 | `samples` | [Finished games](samples.md) to open in the editor |
 | `licenses` | The licences of the engine, and of the libraries in it |
 
-You can move the folder at any time. Keep the programs in `bin` together, because they need each other.
+You can move the folder at any time. Keep everything in it together, because the programs need each other.
 
 ## Update
 
