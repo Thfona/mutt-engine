@@ -19,6 +19,8 @@ ctest --preset dev
 
 The first configure also builds the shader compiler, which takes a few minutes. The `release` preset builds without development features, and `debug` builds without optimization.
 
+In Visual Studio Code, open this folder and install the recommended extensions. Choose the `dev` preset, then press F5 to debug the editor, a sample, or a test program.
+
 ## Making a game
 
 [Your first game](docs/tutorial/first-game.md) is a tutorial that takes about 30 minutes. It begins with an empty project in the editor and ends with a character that runs and jumps. The [manual](docs/manual/README.md) has a page for each topic, and the [Lua reference](docs/reference/lua.md) lists everything that scripts can use.

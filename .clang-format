@@ -1,0 +1,13 @@
+# Close to how the code is written. Format what you change, not whole files.
+BasedOnStyle: Google
+IndentWidth: 4
+AccessModifierOffset: -4
+# Long lines are broken by hand, at about 120 characters.
+ColumnLimit: 0
+DerivePointerAlignment: false
+SortIncludes: Never
+IncludeBlocks: Preserve
+ReflowComments: Never
+AllowShortFunctionsOnASingleLine: All
+AllowShortCaseLabelsOnASingleLine: true
+PackConstructorInitializers: CurrentLine
