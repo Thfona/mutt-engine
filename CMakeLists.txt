@@ -57,6 +57,7 @@ add_subdirectory(modules/whippet)
 if(MUTT_BUILD_EDITOR)
   add_subdirectory(modules/bernard)
   add_subdirectory(modules/shepherd)
+  add_subdirectory(modules/kelpie)
 endif()
 # mutt_add_game takes its files from here. A copy of the engine has them in one folder.
 set(MUTT_GAME_FILES "${PROJECT_BINARY_DIR}/game-files")

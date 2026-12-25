@@ -45,7 +45,7 @@ Messages are JSON-RPC 2.0, one on each line, over standard input and output (DEC
 
 ## 3. Tools
 
-Paths are virtual, such as `res://scenes/main.scene`. Objects are named by their file ID, or by their path in the tree such as `Level/Player` if only one object has it. Long results are cut off, say so, and say how to get the rest.
+Paths are virtual, such as `res://scenes/main.scene`. Objects are named by their file ID, or by their path in the tree, such as `Level/Player`. The beginning of the path can be left out if only one object fits, so `Player` is enough in most scenes. Long results are cut off, say so, and say how to get the rest. Warnings and errors that the engine logs while a tool runs are added to its answer.
 
 ### 3.1 Learning
 
@@ -53,7 +53,7 @@ Paths are virtual, such as `res://scenes/main.scene`. Objects are named by their
 |---|---|---|
 | `project_info` | | Name, first scene, layers, input actions, languages, version of the engine, and problems when opening |
 | `list_assets` | `folder`, `type`, `name` | Paths, types, and sizes |
-| `describe_component` | `name` | Properties with type, default, and range, then methods and events. Without a name, all components with one line each |
+| `describe_component` | `name` | Properties with type, default, and range, then methods and events. Without a name, all components with one line each. Works for services and other types as well |
 | `search_docs` | `text` | Parts of the manual and the Lua reference that contain all words, the best first |
 | `read_docs` | `page`, `heading` | A page or a part of one |
 
@@ -63,10 +63,12 @@ The documentation is built into the program, so it always belongs to the same ve
 
 | Tool | Arguments | Result |
 |---|---|---|
-| `read_scene` | `path`, `depth` | The tree with names, IDs, components, and prefabs |
+| `read_scene` | `path`, `object`, `depth` | The tree with names, IDs, components, and prefabs, or the part below an object. At most 300 objects at once |
 | `read_object` | `path` or `game`, `object` | All components with their properties. In a game also those that are not saved, such as a velocity |
-| `draw_scene` | `path`, `center`, `height`, `width_pixels` | A picture. Without a place, all of the scene |
+| `draw_scene` | `path`, `object`, `center`, `height`, `width_pixels` | A picture, and which part of the world it shows. Without a place, all of the scene or of the object. For an object with a Canvas, that menu alone. Translated texts are missing, because only a running game fills them in |
 | `read_file` | `path`, `first_line`, `lines` | A text file with line numbers |
+
+Scenes and prefabs are read from their files each time, so the answers never depend on what was looked at before.
 
 ### 3.3 Changing
 
@@ -105,11 +107,11 @@ A step of `play_game` presses or releases inputs such as `key:Space`, moves the 
 
 ## 4. Limits
 
-- Every path goes through Labrador, which refuses `..`. Kelpie also refuses a path that leaves the project through a link in the file system.
+- Every path goes through Labrador, which refuses `..`. Kelpie also refuses a path that leaves the project through a link in the file system, and hidden files and folders such as `.git`, which can contain passwords.
 - Only text files that belong to a project can be written, and nothing in `.mutt-cache`.
 - Deleting moves something to the project's trash (DEC-044).
 - No tool starts a program, uses the network, or runs Lua code that is not in the project.
-- `--read-only` leaves the changing tools out of the list, and refuses them as well. Games can still run. They only write to `.mutt-cache`.
+- `--read-only` leaves the changing tools out of the list, and refuses them as well. Games can still run. They only write to `.mutt-cache`. Not even missing `.meta` files are created, which every other program does when it opens a project ([labrador.md §2.1](labrador.md#21-asset-index)).
 
 These limits hold for this program only. An assistant may have other tools with other limits.
 
@@ -117,7 +119,9 @@ These limits hold for this program only. An assistant may have other tools with 
 
 The editor and `mutt_mcp` can have the same project open. If the assistant changes the open scene, the editor asks whether to reload it ([shepherd.md §3.1](shepherd.md#31-scene-document)). Kelpie does not take the lock of the editor, or the editor would warn each time.
 
-Both write to `.mutt-cache`. Whether this is always safe is tested in the first stage, before anything can edit.
+Both write to `.mutt-cache`, and create missing `.meta` files. A test lets two programs do this at the same time. It found two problems on Windows, which are solved in [newfoundland.md §3](newfoundland.md#3-files) and [labrador.md §2.1](labrador.md#21-asset-index).
+
+Before each tool, Kelpie looks for files that other programs have changed. If the project file has changed, it opens the project again.
 
 ## 6. Games with C++ modules
 

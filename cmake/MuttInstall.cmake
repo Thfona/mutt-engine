@@ -21,8 +21,8 @@ set(mutt_package_targets
   mutt_lua box2d SDL3-static SDL3_Headers mutt_sdl3_ttf mutt_harfbuzz freetype mutt_sdl3_mixer)
 set(mutt_package_programs whippet)
 if(MUTT_BUILD_EDITOR)
-  list(APPEND mutt_package_targets mutt_bernard mutt_shepherd mutt_shepherd_ui mutt_imgui)
-  list(APPEND mutt_package_programs bernard shepherd)
+  list(APPEND mutt_package_targets mutt_bernard mutt_shepherd mutt_shepherd_ui mutt_imgui mutt_kelpie)
+  list(APPEND mutt_package_programs bernard shepherd mutt_mcp)
 endif()
 
 # mutt_whippet becomes mutt::whippet, as in this project.

@@ -47,6 +47,10 @@ target_compile_definitions(mutt_image_tests PRIVATE
   MUTT_REFERENCE_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/images/references"
   MUTT_OUTPUT_FOLDER="${CMAKE_BINARY_DIR}/test-output"
   ${MUTT_TEST_FONT_DEFINITIONS})
+if(TARGET mutt_kelpie)
+  target_sources(mutt_image_tests PRIVATE images/assistant_tests.cpp)
+  target_link_libraries(mutt_image_tests PRIVATE mutt_kelpie)
+endif()
 add_custom_target(mutt_update_images
   COMMAND "${CMAKE_COMMAND}" -E env MUTT_UPDATE_IMAGES=1 $<TARGET_FILE:mutt_image_tests>
   USES_TERMINAL)

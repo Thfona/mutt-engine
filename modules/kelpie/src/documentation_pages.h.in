@@ -1,0 +1,16 @@
+// Generated from modules/kelpie/src/documentation_pages.h.in. Do not edit.
+#pragma once
+
+#include "mutt/kelpie/documentation.h"
+@includes@
+namespace mutt::resources {
+
+template <std::size_t size>
+std::string_view textOf(const unsigned char (&bytes)[size]) {
+    return {reinterpret_cast<const char*>(bytes), size};
+}
+
+inline const kelpie::DocumentationPage documentationPages[] = {
+@pages@};
+
+}  // namespace mutt::resources
