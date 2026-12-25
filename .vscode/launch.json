@@ -1,0 +1,114 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Editor (Windows)",
+      "type": "cppvsdbg",
+      "request": "launch",
+      "program": "${command:cmake.buildDirectory}/modules/shepherd/shepherd.exe",
+      "args": ["--project", "${workspaceFolder}/samples/${input:sample}"],
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Build"
+    },
+    {
+      "name": "Game (Windows)",
+      "type": "cppvsdbg",
+      "request": "launch",
+      "program": "${command:cmake.buildDirectory}/modules/whippet/whippet.exe",
+      "args": ["--project", "${workspaceFolder}/samples/${input:sample}"],
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Build"
+    },
+    {
+      "name": "Tests (Windows)",
+      "type": "cppvsdbg",
+      "request": "launch",
+      "program": "${command:cmake.buildDirectory}/modules/${input:tests}.exe",
+      "args": ["${input:filter}"],
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Build"
+    },
+    {
+      "name": "Editor (Linux)",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${command:cmake.buildDirectory}/modules/shepherd/shepherd",
+      "args": ["--project", "${workspaceFolder}/samples/${input:sample}"],
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Build",
+      "MIMode": "gdb"
+    },
+    {
+      "name": "Game (Linux)",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${command:cmake.buildDirectory}/modules/whippet/whippet",
+      "args": ["--project", "${workspaceFolder}/samples/${input:sample}"],
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Build",
+      "MIMode": "gdb"
+    },
+    {
+      "name": "Tests (Linux)",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${command:cmake.buildDirectory}/modules/${input:tests}",
+      "args": ["${input:filter}"],
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Build",
+      "MIMode": "gdb"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "sample",
+      "type": "pickString",
+      "description": "Sample to open",
+      "options": [
+        "good_boy",
+        "night_watch",
+        "platformer",
+        "platformer_editor"
+      ],
+      "default": "good_boy"
+    },
+    {
+      "id": "tests",
+      "type": "pickString",
+      "description": "Test program",
+      "options": [
+        "basenji/mutt_basenji_tests",
+        "basset/mutt_basset_tests",
+        "beagle/mutt_beagle_tests",
+        "bernard/mutt_bernard_tests",
+        "bloodhound/mutt_bloodhound_tests",
+        "boxer/mutt_boxer_tests",
+        "collie/mutt_collie_tests",
+        "corgi/mutt_corgi_tests",
+        "dachshund/mutt_dachshund_tests",
+        "dalmatian/mutt_dalmatian_tests",
+        "dalmatian/mutt_dalmatian_gpu_tests",
+        "greyhound/mutt_greyhound_tests",
+        "husky/mutt_husky_tests",
+        "kelpie/mutt_kelpie_tests",
+        "labrador/mutt_labrador_tests",
+        "newfoundland/mutt_newfoundland_tests",
+        "papillon/mutt_papillon_tests",
+        "poodle/mutt_poodle_tests",
+        "shepherd/mutt_shepherd_tests",
+        "shepherd/mutt_shepherd_ui_tests",
+        "shepherd/mutt_shepherd_picture_tests",
+        "terrier/mutt_terrier_tests",
+        "terrier/mutt_image_tests",
+        "vizsla/mutt_vizsla_tests",
+        "whippet/mutt_whippet_tests"
+      ]
+    },
+    {
+      "id": "filter",
+      "type": "promptString",
+      "description": "Name of a test, with * for any text",
+      "default": "*"
+    }
+  ]
+}
