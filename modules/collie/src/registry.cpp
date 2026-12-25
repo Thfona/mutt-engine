@@ -122,6 +122,41 @@ bool clampNumber(T& value, const std::optional<double>& min, const std::optional
     return value != before;
 }
 
+template <class... T>
+bool allFinite(T... numbers) {
+    return (std::isfinite(numbers) && ...);
+}
+
+// With isFloat, the number becomes a float later, which holds less.
+bool isFinite(const Var& value, bool isFloat) {
+    if (const auto* number = value.get<double>()) {
+        return isFloat ? allFinite(static_cast<float>(*number)) : allFinite(*number);
+    }
+    if (const auto* vector = value.get<Vec2>()) {
+        return allFinite(vector->x, vector->y);
+    }
+    if (const auto* rect = value.get<Rect>()) {
+        return allFinite(rect->x, rect->y, rect->width, rect->height);
+    }
+    if (const auto* color = value.get<Color>()) {
+        return allFinite(color->r, color->g, color->b, color->a);
+    }
+    if (const auto* list = value.get<VarList>()) {
+        return std::ranges::all_of(*list, [&](const Var& item) { return isFinite(item, isFloat); });
+    }
+    if (const auto* fields = value.get<VarStruct>()) {
+        return std::ranges::all_of(fields->fields, [&](const auto& field) { return isFinite(field.second, isFloat); });
+    }
+    return true;
+}
+
+// No comparison with such a number is true, so a range does not stop it.
+bool isUndefined(const Var& value) {
+    const auto* number = value.get<double>();
+    const auto* vector = value.get<Vec2>();
+    return (number && std::isnan(*number)) || (vector && (std::isnan(vector->x) || std::isnan(vector->y)));
+}
+
 bool isMissing(const PropertyType& type) {
     if (type.kind == Kind::Array) {
         return type.element && isMissing(*type.element);
@@ -132,7 +167,14 @@ bool isMissing(const PropertyType& type) {
 }  // namespace
 
 Result<void> Property::set(void* object, Var value) const {
+    const auto notFinite = [] {
+        return Error(ErrorCode::InvalidArgument,
+                     "the number is infinite or undefined, for example because something was divided by zero");
+    };
     if (min || max) {
+        if (isUndefined(value)) {
+            return notFinite();
+        }
         bool clamped = false;
         if (auto* integer = std::get_if<std::int64_t>(&value.data)) {
             clamped = clampNumber(*integer, min, max);
@@ -146,6 +188,10 @@ Result<void> Property::set(void* object, Var value) const {
             MUTT_LOG_WARN("collie", "{} is outside its allowed range{}{}, and was changed to fit", name,
                           min ? std::format(", from {}", *min) : "", max ? std::format(", up to {}", *max) : "");
         }
+    }
+    const Kind kind = type.kind == Kind::Array && type.element ? type.element->kind : type.kind;
+    if (!anyNumber && !isFinite(value, kind == Kind::Float)) {
+        return notFinite();
     }
     return rawSet(object, value);
 }

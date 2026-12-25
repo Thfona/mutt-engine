@@ -1,3 +1,4 @@
+#include <cmath>
 #include <format>
 #include <memory>
 #include <optional>
@@ -74,6 +75,15 @@ struct ReparentOptions {
     bool keepLocal = false;
     std::optional<std::int32_t> index{};
 };
+
+template <class... T>
+Result<void> checkFinite(T... numbers) {
+    if ((std::isfinite(numbers) && ...)) {
+        return {};
+    }
+    return Error(ErrorCode::InvalidArgument,
+                 "the position or rotation is infinite or undefined, for example because something was divided by zero");
+}
 
 Handle<GameObject> handleOf(const GameObject* object) {
     return object ? object->handle() : Handle<GameObject>{};
@@ -200,8 +210,15 @@ void CorgiModule::registerTypes(collie::TypeRegistry& registry) {
         .property("worldPosition", &Transform::worldPosition)
         .property("worldRotation", &Transform::worldRotation)
         .property("worldScale", &Transform::worldScale)
-        .method("teleport", &Transform::teleport, {"worldPosition"},
-                "Moves the object without blending, so that it does not streak across the screen.")
+        .method(
+            "teleport",
+            [](Transform& transform, Vec2 worldPosition) -> Result<void> {
+                MUTT_TRY(checkFinite(worldPosition.x, worldPosition.y));
+                transform.teleport(worldPosition);
+                return {};
+            },
+            {"worldPosition"},
+            "Moves the object without blending, so that it does not streak across the screen.")
         .method("toWorld", &Transform::toWorld, {"point"}, "Converts a point from local to world space.")
         .method("toLocal", &Transform::toLocal, {"point"}, "Converts a point from world to local space.");
 
@@ -221,6 +238,8 @@ void CorgiModule::registerTypes(collie::TypeRegistry& registry) {
             [](SceneService& service, const std::string& path,
                std::optional<InstantiateOptions> options) -> Result<Handle<GameObject>> {
                 const InstantiateOptions chosen = options.value_or(InstantiateOptions{});
+                const Vec2 position = chosen.position.value_or(Vec2());
+                MUTT_TRY(checkFinite(position.x, position.y, chosen.rotation.value_or(0.0f)));
                 GameObject* parent = service.world().find(chosen.parent);
                 if (chosen.parent && !parent) {
                     return Error(ErrorCode::InvalidArgument, "the parent no longer exists");
@@ -230,7 +249,7 @@ void CorgiModule::registerTypes(collie::TypeRegistry& registry) {
                     return Error(ErrorCode::InvalidArgument, std::format("the scene {} is not loaded", scene->path()));
                 }
                 MUTT_TRY_ASSIGN(const GameObject* object,
-                                service.world().instantiate(path, {.position = chosen.position.value_or(Vec2()),
+                                service.world().instantiate(path, {.position = position,
                                                                    .rotation = chosen.rotation.value_or(0.0f),
                                                                    .parent = parent,
                                                                    .scene = scene ? scene->scene() : nullptr,

@@ -98,11 +98,14 @@ struct Property {
     bool multiline = false;
     std::string choices;
     std::string control;
+    // Scripts may keep any number in their own properties. All others refuse infinite and undefined ones.
+    bool anyNumber = false;
     Var defaultValue;  // empty for a read-only property
 
     // The object is a pointer as returned by TypeInfo::pointer.
     std::function<Var(const void*)> get;
-    // Clamps to the allowed range with a warning, then calls the registered setter.
+    // Clamps to the allowed range with a warning, then calls the registered setter. A number that is not finite is an
+    // error, unless there is a limit that replaces it.
     Result<void> set(void* object, Var value) const;
 
     std::function<Result<void>(void*, const Var&)> rawSet;

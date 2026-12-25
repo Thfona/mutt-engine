@@ -51,6 +51,7 @@ All colliders have `offset`, `layer`, and `isTrigger`. In M1, they also have [`f
 - Other modules derive from the C++ class `Collider`, which describes its shapes as plain data: circles, capsules, polygons, and closed outlines. When some of them change, the others keep their contacts.
 - Colliders use the object's world scale. Circles and capsules use the larger axis.
 - A dynamic body does not pass through thin static walls, because Box2D's continuous collision is on.
+- A body whose object is too far away for physics, or at an undefined place, stays where it was, and an error is logged.
 
 ### 2.1 Who owns the transform
 

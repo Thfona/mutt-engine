@@ -397,3 +397,27 @@ TEST_CASE("outlines are drawn in edit mode, where nothing is simulated") {
     CHECK((lines > 20) == static_cast<bool>(MUTT_DEV));
     CHECK(positionOf(crate) == Vec2{0, 5});
 }
+
+TEST_CASE("a body stays behind when its object is too far away for physics") {
+    Physics p;
+    GameObject& parent = p.object("parent");
+    GameObject& child = p.box("child", {1, 0}, {1, 1}, &parent);
+    child.addComponent<Rigidbody>()->setBodyType(BodyType::Kinematic);
+    GameObject& wall = p.box("wall", {3, 0}, {1, 1}, &parent);
+    p.step();
+
+    // Each number is fine, but not the place in the world.
+    parent.transform().setScale({1e30f, 1e30f});
+    child.transform().setPosition({1e30f, 0});
+    wall.transform().setPosition({1e30f, 0});
+    p.step(3);
+
+    CHECK(std::ranges::any_of(p.log->messages(), [](const beagle::LogMessage& message) {
+        return message.text.find("too far away for physics") != std::string::npos;
+    }));
+    parent.transform().setScale({1, 1});
+    child.transform().setPosition({2, 0});
+    wall.transform().setPosition({3, 0});
+    p.step();
+    CHECK(p.service().overlapPoint({2, 0})->size() == 1);
+}

@@ -271,12 +271,25 @@ Var Runtime::read(lua_State* L, int index, const PropertyType& type) {
     throw ScriptError{std::format("scripts cannot set a value of type {}", type.name())};
 }
 
+namespace {
+
+// The same as in a save. Much deeper ones would overflow the stack.
+constexpr std::size_t maximumDepth = 100;
+
+}  // namespace
+
 Var Runtime::readData(lua_State* L, int index, const std::string& place, std::vector<const void*>& tables) {
     luaL_checkstack(L, 6, "too many nested tables");
     index = lua_absindex(L, index);
     const auto refuse = [&](const std::string& what) {
         throw ScriptError{place.empty() ? std::format("the table {}", what) : std::format("\"{}\" {}", place, what)};
     };
+    if (tables.size() > maximumDepth) {
+        // The whole place would be a very long text.
+        const std::string start = place.substr(0, place.find_first_of(".["));
+        throw ScriptError{std::format("{} has more than {} tables inside each other",
+                                      start.empty() ? "the table" : "\"" + start + "\"", maximumDepth)};
+    }
     if (lua_type(L, index) != LUA_TTABLE) {
         switch (lua_type(L, index)) {
             case LUA_TBOOLEAN:
