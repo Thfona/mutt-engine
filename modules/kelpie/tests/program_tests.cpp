@@ -151,7 +151,7 @@ TEST_CASE("the program edits a scene and undoes it, but not if it may only read"
 
 TEST_CASE("the program of a game with C++ code knows the components of its modules") {
     const ProjectCopy project("cpp_module/game");
-    Client client({"--project", project.folder}, CPP_MODULE_MCP);
+    Client client({"--gpu", "none", "--project", project.folder}, CPP_MODULE_MCP);
     CHECK(has(client.ask("project_info"), R"("problems": [])"));
     CHECK(has(client.ask("describe_component", R"({"name": "Spinner"})"), "Turns its object at a constant speed"));
 
@@ -165,7 +165,7 @@ TEST_CASE("the program of a game with C++ code knows the components of its modul
     CHECK(client.finish() == 0);
 
     // The ordinary program says what is missing.
-    Client ordinary({"--project", project.folder});
+    Client ordinary({"--gpu", "none", "--project", project.folder});
     CHECK(has(ordinary.ask("project_info"), "spinner"));
 }
 
