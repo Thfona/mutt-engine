@@ -54,7 +54,7 @@ If something is not saved, the editor asks first. "Save" exports the game with t
 3. **Copy the program.** The release build of Whippet for this platform, renamed after the game, with its icon and version set.
 4. **Write the assets** and the [asset index](labrador.md#21-asset-index), as one archive or loose files. `.meta` files and editor data are left out.
 5. **Add licences.** See §5.
-6. **Test.** Run the exported game with `--check`, which loads every asset without a window, checks the syntax of every script, and exits. If it fails, the export fails with what the game wrote.
+6. **Test.** Run the exported game with `--check`, which loads every asset without a window, checks every script, and exits. After 10 minutes, it is stopped. If it fails, the export fails with what the game wrote.
 7. **Replace** the previous export.
 
 Everything is written to a temporary folder next to the target. The previous export is replaced only after every step succeeds. Bernard refuses to replace a folder that it did not create, which it recognizes by a marker file, `.mutt-export`. The marker lists the files of the export. If the folder contains any other file, such as notes, it is not replaced either, and the message names the file. On Windows, a folder cannot be moved while a program has a file in it open, so Bernard tries again for two seconds before it gives up. A folder inside the project, or one that contains the project, is refused as well.
