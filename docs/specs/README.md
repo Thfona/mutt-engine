@@ -47,10 +47,6 @@ The SRS approves M0 to M4. The specs are detailed for all of them:
 - **M3 behaviour** is specified in the same detail. Its requirements were checked against the M0 specs, and [mutt.md §8.1](mutt.md#81-m0) lists the rules that came from this.
 - **M4 behaviour** is specified in [kelpie.md](kelpie.md). The names and arguments of tools may still change while they are tried with real assistants.
 
-## Needed before M2 can finish
-
-The [benchmarks](terrier.md#4-benchmarks) must run on the low-end test machine, a Linux laptop (DEC-015).
-
 ## Decisions behind these specs
 
 These points were open when the specs for each milestone were first written. All are now confirmed in the SRS Decisions Register, which holds the official wording. This table explains the reasons.

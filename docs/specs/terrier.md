@@ -58,6 +58,14 @@ Each runs in a release build with vertical sync off, after CMake has built the [
 
 From M1, Shepherd's own tests build a `HeadlessEditor` on top of this. It opens a project, runs commands, and compares serialized scenes without a window. It lives in `modules/shepherd/tests`, so Terrier does not depend on the editor.
 
+On December 25, 2026, the low-end machine stayed within its limit of 16.6 ms, which completes the exit test of M2:
+
+| Scene | Median | 99th percentile | Maximum |
+|---|---|---|---|
+| `sprites_10k` | 4.0 ms | 5.1 ms | 5.5 ms |
+| `gameplay_1k` | 2.1 ms | 5.7 ms | 6.3 ms |
+| `tilemap_1m` | 0.7 ms | 3.1 ms | 45.7 ms |
+
 ### 4.1 M2: Additions
 
 | Benchmark | Content | Limit on the reference machine |
