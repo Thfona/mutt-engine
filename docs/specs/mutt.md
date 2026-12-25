@@ -370,6 +370,10 @@ Every change runs the following:
 | Build the [wiki](#86-documentation) | No | Yes |
 | Export two sample games and test them without build tools (M2) | Yes | Yes |
 
+Building and testing is skipped if a change only touches files that neither the build nor a test reads, such as these specs. `cmake/needs_build.py` lists them, and everything that it does not list is built. The rules of `main` require the checks by name, so a small job then reports them as passed. Most of the wiki does not count as unused, because tests run its examples.
+
+`ccache` keeps compiled files between runs, so only what a change affects is compiled again. All tests still run. For this, CI builds without precompiled headers, and on Windows with the debug information inside the object files. Releases do not use it and are compiled from scratch.
+
 CI machines have no GPU, so image tests use a software renderer:
 
 | Platform | Renderer | Backend |
