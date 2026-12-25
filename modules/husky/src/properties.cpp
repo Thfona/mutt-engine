@@ -175,6 +175,7 @@ void Runtime::readProperties(lua_State* L, int table, ScriptClass& type) {
                                           where)};
         }
         property.type = *found;
+        property.anyNumber = true;
         const bool hasValue = !luaL_testudata(L, initial, declaredType);
 
         for (lua_pushnil(L); lua_next(L, entry); lua_pop(L, 1)) {

@@ -108,3 +108,20 @@ TEST_CASE("print and Log write to the log with the file and line") {
     CHECK(messages[3].severity == beagle::Severity::Error);
     CHECK(messages[3].category == "script");
 }
+
+TEST_CASE("pairs shows what a shared library has, without a way to change it") {
+    Scene scene;
+    scene.run(R"lua(
+        local names = {}
+        local iterate, shared, first = pairs(math)
+        for name, value in iterate, shared, first do
+            names[name] = value
+        end
+        assert(names.floor == math.floor and names.pi == math.pi)
+        for name in pairs(_G) do
+            names[name] = true
+        end
+        assert(names.print and names.Vec2)
+        assert(not pcall(function() shared.floor = nil end))
+        assert(math.floor(1.5) == 1))lua");
+}

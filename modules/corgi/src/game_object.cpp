@@ -9,6 +9,18 @@
 
 namespace mutt::corgi {
 
+namespace {
+
+int levelsOf(const GameObject& object) {
+    int below = 0;
+    for (const auto& child : object.children()) {
+        below = std::max(below, levelsOf(*child));
+    }
+    return below + 1;
+}
+
+}  // namespace
+
 GameObject::GameObject(World& world, Scene& scene, Handle<GameObject> handle, std::string name)
     : world_(&world), scene_(&scene), handle_(handle), fileId_(Id64::random()), name_(std::move(name)),
       events_(world, handle) {
@@ -76,6 +88,17 @@ bool GameObject::isDescendantOf(const GameObject& other) const {
     return false;
 }
 
+Result<void> checkDepth(const GameObject* parent, int levels) {
+    for (; parent; parent = parent->parent()) {
+        ++levels;
+    }
+    if (levels > maximumLevels) {
+        return Error(ErrorCode::InvalidArgument,
+                     std::format("objects cannot be inside each other more than {} levels deep", maximumLevels));
+    }
+    return {};
+}
+
 Result<void> GameObject::setParent(GameObject* parent, Keep keep, int index) {
     MUTT_ASSERT_MAIN_THREAD();
     if (parent == this || (parent && parent->isDescendantOf(*this))) {
@@ -84,6 +107,9 @@ Result<void> GameObject::setParent(GameObject* parent, Keep keep, int index) {
     }
     if (parent && parent->destroyed_ && !destroyed_) {
         return Error(ErrorCode::InvalidArgument, std::format("\"{}\" is being destroyed", parent->name_));
+    }
+    if (parent && parent != parent_) {
+        MUTT_TRY(checkDepth(parent, levelsOf(*this)));
     }
     const Affine2 world = transform_.worldMatrix();
 

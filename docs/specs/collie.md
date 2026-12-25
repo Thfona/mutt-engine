@@ -56,6 +56,8 @@ Parameters may be optional if they come last. A registered struct can be passed 
 
 Loading and editing both use the registered setter, so validation is written once.
 
+A property refuses a number that is infinite or undefined, such as the result of dividing zero by zero, because one such number would spread to everything that is calculated from it. Properties that a script declares itself may be infinite, but not undefined if they have limits.
+
 ## 2. Values and formats
 
 `Value` is an engine-owned tree of null, booleans, integers, floats, strings, arrays, and objects. Object keys keep their order. Serialization code works with `Value` and never sees JSON.

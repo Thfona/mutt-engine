@@ -1,5 +1,9 @@
 #include "mutt/corgi/transform.h"
 
+#include <cmath>
+#include <string>
+
+#include "mutt/beagle/log.h"
 #include "mutt/corgi/game_object.h"
 
 namespace mutt::corgi {
@@ -12,19 +16,41 @@ Affine2 poseMatrix(const Transform::Pose& pose) {
     return Affine2::fromTransform(pose.position, toRadians(pose.rotation), {1, 1});
 }
 
+bool isFinite(float number) { return std::isfinite(number); }
+bool isFinite(Vec2 v) { return isFinite(v.x) && isFinite(v.y); }
+
 }  // namespace
 
+bool Transform::accepts(bool finite) const {
+    if (!finite) {
+        beagle::logger().writeRepeating("corgi.transform." + gameObject().name(), beagle::Severity::Error, "corgi",
+                                        "\"" + gameObject().name() +
+                                            "\" was not moved, because the new position, rotation, or scale is "
+                                            "infinite or undefined");
+    }
+    return finite;
+}
+
 void Transform::setPosition(Vec2 position) {
+    if (!accepts(isFinite(position))) {
+        return;
+    }
     position_ = position;
     markDirty();
 }
 
 void Transform::setRotation(float degrees) {
+    if (!accepts(isFinite(degrees))) {
+        return;
+    }
     rotation_ = degrees;
     markDirty();
 }
 
 void Transform::setScale(Vec2 scale) {
+    if (!accepts(isFinite(scale))) {
+        return;
+    }
     scale_ = scale;
     markDirty();
 }
@@ -68,6 +94,9 @@ Vec2 Transform::worldScale() const {
 }
 
 void Transform::setWorldPose(const Pose& pose) {
+    if (!accepts(isFinite(pose.position) && isFinite(pose.rotation))) {
+        return;
+    }
     const Transform* parent = parentTransform();
     if (!parent) {
         position_ = pose.position;
@@ -94,6 +123,9 @@ bool Transform::setWorldMatrix(const Affine2& matrix) {
         local = *inverse * matrix;
     }
     const Decomposed parts = decompose(local);
+    if (!accepts(isFinite(parts.position) && isFinite(parts.radians) && isFinite(parts.scale))) {
+        return false;
+    }
     position_ = parts.position;
     rotation_ = toDegrees(parts.radians);
     scale_ = parts.scale;
@@ -148,8 +180,10 @@ Affine2 Transform::renderMatrix(float alpha) const {
     if (blended == pose) {
         return worldMatrix();
     }
-    // Moves the mover, and everything below it, from its real pose to the blended one.
-    return poseMatrix(blended) * *poseMatrix(pose).inverse() * worldMatrix();
+    // Moves the mover, and everything below it, from its real pose to the blended one. There is no way back from a pose
+    // that is too far away for its parents.
+    const auto inverse = poseMatrix(pose).inverse();
+    return inverse ? poseMatrix(blended) * *inverse * worldMatrix() : worldMatrix();
 }
 
 }  // namespace mutt::corgi
