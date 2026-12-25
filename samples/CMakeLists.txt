@@ -48,8 +48,13 @@ endif()
 if(MUTT_BUILD_TESTS AND PROJECT_IS_TOP_LEVEL AND NOT MUTT_SANITIZE)
   set(package "${PROJECT_BINARY_DIR}/package-test")
   set(source "${CMAKE_CURRENT_SOURCE_DIR}/cpp_module")
+  set(opens_editor OFF)
+  if(MUTT_BUILD_EDITOR AND MUTT_DEVELOPMENT AND NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(opens_editor ON)
+  endif()
   add_test(NAME "package: the engine is installed" COMMAND "${CMAKE_COMMAND}"
     -DBUILD=${PROJECT_BINARY_DIR} -DSOURCE=${PROJECT_SOURCE_DIR} -DPACKAGE=${package}
+    -DOPENS_EDITOR=${opens_editor}
     -P "${PROJECT_SOURCE_DIR}/cmake/package/install_test.cmake")
   add_test(NAME "package: a game of its own finds the engine" COMMAND "${CMAKE_COMMAND}"
     -S "${source}" -B "${package}/game" -G "${CMAKE_GENERATOR}"
