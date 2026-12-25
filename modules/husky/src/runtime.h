@@ -192,6 +192,8 @@ public:
 
     // What a script file declares, once it has run. nullptr if it does not load.
     const ScriptClass* classFor(const std::string& path);
+    // See ScriptService::check.
+    Result<void> check(const std::string& path, bool isUsed);
     // Loads the file of a script and makes an instance. nullptr if it does not load.
     std::unique_ptr<Script::Instance> instantiate(const Script& script);
     void call(const Script& script, const Script::Instance& instance, Callback callback, std::optional<float> argument = {});

@@ -16,6 +16,7 @@ Shepherd is the visual editor. This spec covers M1 to M3 in detail and serves as
 | `mutt_shepherd` | Documents, commands, selection, clipboard, handles, snapping, tile tools, project handling, the running game | No |
 | `mutt_shepherd_ui` | Panels, menus, shortcuts, and the main loop, which `runEditor` starts | Yes |
 | `shepherd` | A `main` that calls `runEditor` | No |
+| `Mutt` | Opens the editor from the top of the engine's folder | No |
 
 All editing logic is in the first library, so tests can perform real edits without a window. Panels only show state and send commands.
 
@@ -24,6 +25,8 @@ Shepherd uses the public API of the runtime modules and the same serializer. It 
 Dear ImGui draws through its official SDL3 and SDL_GPU backends. Panels dock inside the main window and cannot be dragged out into separate windows in M1 (DEC-047).
 
 The interface uses the Anta font (SIL Open Font License 1.1). Characters that it lacks come from Dear ImGui's own font, and then from a font of the system. The font is shared with [Dalmatian](dalmatian.md#73-m2-text), and is built into the program from `modules/dalmatian/resources`. The icon comes from `modules/shepherd/resources`. Small sizes of the icon have thicker lines, so that the logo can still be recognized.
+
+On Windows, `Mutt` is a tiny program that starts `bin/shepherd.exe`. A shortcut would hold the whole path, and break when the folder is moved. It uses the system directly instead of Newfoundland, so that it needs no other file. With options, it waits for the editor and returns its exit code. On Linux, `Mutt` is a relative link. The build folder has both as well.
 
 ### 1.1 Edit worlds
 

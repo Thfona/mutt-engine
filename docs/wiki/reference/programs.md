@@ -4,7 +4,7 @@ Mutt comes with these programs. On Windows, their names end in `.exe`.
 
 | Program | What it does |
 |---|---|
-| `shepherd` | The editor |
+| `shepherd` | The editor. `Mutt`, at the top of the folder, opens it and takes the same options |
 | `whippet` | Runs a game without the editor |
 | `bernard` | Exports a game from the command line |
 | `mutt_mcp` | Gives [AI assistants](../manual/assistants.md) access to a project |

@@ -44,7 +44,8 @@ Bloodhound finds paths across tilemaps.
 - `findPath` returns a request with `cancel()`. In a [task](husky.md#64-m2-coroutines-and-timers), `navGrid:waitForPath(from, to, options)` returns the path directly. Collie marks such a method as one that waits, and Husky passes it a function that continues the task. If the grid is destroyed meanwhile, the result is `nil`, so that no task waits forever.
 - Among paths of the same cost, the same one is always chosen, whatever the number of workers.
 - `navGrid:costAt(position)` returns the cost of a cell, or `nil` if it is blocked. `F3` shows the grid with the debug shapes in development builds, on the channel `navigation`.
-- A grid without a tilemap, or with tilemaps that do not fit together, makes these functions fail with an error that says why. The Inspector shows the same text.
+- A grid covers the smallest rectangle around all tiles, with at most 4096 × 4096 cells or as many in another shape. That needs about 80 MB.
+- A grid without a tilemap, with tilemaps that do not fit together, or with too many cells, makes these functions fail with an error that says why. The Inspector shows the same text.
 
 ### 1.1 Larger units
 

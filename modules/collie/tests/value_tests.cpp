@@ -83,3 +83,32 @@ TEST_CASE("an object replaces existing keys in place") {
     CHECK(object.erase("a"));
     CHECK_FALSE(object.contains("a"));
 }
+
+TEST_CASE("an object with many keys behaves like a small one") {
+    Object object;
+    for (int i = 0; i < 1000; ++i) {
+        object.set("key" + std::to_string(i), i);
+    }
+    object.set("key500", "changed");
+    CHECK(object.size() == 1000);
+    CHECK(*object.find("key500") == Value("changed"));
+    CHECK_FALSE(object.contains("key1000"));
+
+    Object copy = object;
+    CHECK(copy == object);
+    copy.set("new", true);
+    CHECK_FALSE(object.contains("new"));
+
+    CHECK(object.erase("key0"));
+    object.set("last", 1);
+    CHECK_FALSE(object.contains("key0"));
+    CHECK(*object.find("key999") == Value(999));
+    CHECK(object.begin()->first == "key1");
+    CHECK((object.end() - 1)->first == "last");
+
+    // The keys can also be changed from outside.
+    object.begin()->first = "renamed";
+    CHECK(object.contains("renamed"));
+    object.set("key1", 5);
+    CHECK(object.size() == 1001);
+}

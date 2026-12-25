@@ -94,7 +94,7 @@ Scripts use the `Screen` service for the camera in use:
 
 `toWorld` and `fromWorld` use the camera's position from the last drawn frame, which is what the player sees.
 
-Following happens in step 5 and uses the target's blended pose, the same one that will be drawn in step 7 (DEC-031). In M0 the camera follows exactly. [M2](#74-m2-camera-controls) adds zoom, smoothing, and bounds.
+Following happens in step 5 and uses the target's blended pose, the same one that will be drawn in step 7 (DEC-031). When a scene is replaced in step 6, the cameras of the new one jump to their targets once more before step 7, so that its first picture is right. In M0 the camera follows exactly. [M2](#74-m2-camera-controls) adds zoom, smoothing, and bounds.
 
 ## 5. Shaders
 

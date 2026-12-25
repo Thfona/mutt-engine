@@ -136,6 +136,7 @@ public:
     virtual Result<void> setFullscreen(WindowId window, bool fullscreen) = 0;
     // Also true as soon as it was requested, unless the system refuses.
     virtual bool isFullscreen(WindowId window) const = 0;
+    virtual bool isMinimized(WindowId window) const = 0;
     // Whether the program can change how its window is shown. A game cannot while it runs in the editor.
     virtual bool ownsWindow() const = 0;
     // Of the mouse, over all windows of the program.
@@ -153,7 +154,7 @@ public:
     virtual FileSystem& files() = 0;
     // What is printed on a key in the user's keyboard layout, or empty.
     virtual std::string keyLabel(Key key) const = 0;
-    // What is printed on a button of the gamepad that was connected last, such as "A" or "Cross". Empty if unknown.
+    // What is printed on a button of the gamepad that was used or connected last, such as "A" or "Cross". Empty if unknown.
     virtual std::string buttonLabel(GamepadButton button) const = 0;
     // The languages of the user, such as "de-DE" or "en", with the best one first. Empty if they are not known.
     virtual std::vector<std::string> preferredLanguages() const = 0;
@@ -194,6 +195,7 @@ public:
     PixelSize windowSize(WindowId window) const override;
     Result<void> setFullscreen(WindowId window, bool fullscreen) override;
     bool isFullscreen(WindowId window) const override;
+    bool isMinimized(WindowId) const override { return false; }
     bool ownsWindow() const override { return true; }
     void setCursorVisible(bool visible) override { cursorVisible_ = visible; }
     bool isCursorVisible() const { return cursorVisible_; }

@@ -403,7 +403,7 @@ A game's own CMake project then finds the engine with `find_package(Mutt)`, if `
 - Before version 1.0, a game accepts only the same minor version.
 - The copy can be moved.
 - On Windows, `bin` also has the files of the C++ runtime that its programs need.
-- The component `tools`, with `cmake --install build/dev --component tools`, is only what people need who make games without C++: the programs, the samples, and the licences.
+- The component `tools`, with `cmake --install build/dev --component tools`, is only what people need who make games without C++: `Mutt`, which [opens the editor](shepherd.md#1-structure), the programs, the samples, and the licences.
 - A test in every build installs the engine, builds `samples/cpp_module` as a project of its own against the copy, and runs it. Builds with sanitizers leave it out.
 
 ### 7.5 Versions and releases

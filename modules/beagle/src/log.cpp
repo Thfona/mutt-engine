@@ -62,16 +62,30 @@ std::optional<Severity> parseSeverity(std::string_view name) {
     return std::nullopt;
 }
 
-std::string formatMessage(const LogMessage& message) {
-    using namespace std::chrono;
-    const std::time_t seconds = system_clock::to_time_t(message.time);
-    const auto milliseconds = duration_cast<std::chrono::milliseconds>(message.time.time_since_epoch()).count() % 1000;
+namespace {
+
+std::tm localTime(std::chrono::system_clock::time_point time) {
+    const std::time_t seconds = std::chrono::system_clock::to_time_t(time);
     std::tm local{};
 #ifdef _WIN32
     localtime_s(&local, &seconds);
 #else
     localtime_r(&seconds, &local);
 #endif
+    return local;
+}
+
+std::string formatDate(std::chrono::system_clock::time_point time) {
+    const std::tm local = localTime(time);
+    return std::format("{:04}-{:02}-{:02}", local.tm_year + 1900, local.tm_mon + 1, local.tm_mday);
+}
+
+}  // namespace
+
+std::string formatMessage(const LogMessage& message) {
+    using namespace std::chrono;
+    const auto milliseconds = duration_cast<std::chrono::milliseconds>(message.time.time_since_epoch()).count() % 1000;
+    const std::tm local = localTime(message.time);
     std::string severity(severityName(message.severity));
     std::ranges::transform(severity, severity.begin(), [](char c) { return static_cast<char>(c - 'a' + 'A'); });
     return std::format("{:02}:{:02}:{:02}.{:03} {:<7} [{}] {}", local.tm_hour, local.tm_min, local.tm_sec,
@@ -123,8 +137,8 @@ struct Logger::FileSink {
     void write(const LogMessage& message) {
         const std::string line = formatMessage(message) + '\n';
         std::fwrite(line.data(), 1, line.size(), file);
-        // Errors must survive a crash.
-        if (message.severity == Severity::Error) {
+        // These must survive a crash.
+        if (message.severity >= Severity::Warning) {
             std::fflush(file);
         }
     }
@@ -153,6 +167,8 @@ Result<void> Logger::openFile(const std::string& path) {
         return Error(ErrorCode::Io, "could not open the log file " + path);
     }
     file_ = std::make_unique<FileSink>(stream);
+    // Messages only have the time.
+    file_->write({now(), Severity::Info, "beagle", "the log starts on " + formatDate(now())});
     for (const LogMessage& message : pending_) {
         file_->write(message);
     }

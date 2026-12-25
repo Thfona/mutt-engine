@@ -44,6 +44,8 @@ Result<void> ScriptService::run(std::string_view code, std::string_view name) {
     return error ? Result<void>(Error(ErrorCode::InvalidArgument, *error)) : Result<void>();
 }
 
+Result<void> ScriptService::check(const std::string& path, bool isUsed) { return runtime_->check(path, isUsed); }
+
 Runtime::~Runtime() = default;
 
 Runtime::Runtime(corgi::World& world) : world_(world), tasks_(std::make_unique<Tasks>(*this)) {
@@ -182,6 +184,24 @@ const ScriptClass* Runtime::classFor(const std::string& path) {
         }
     }
     return it->second.get();
+}
+
+Result<void> Runtime::check(const std::string& path, bool isUsed) {
+    bool isScript = isUsed;
+    if (const auto error = attempt([&](lua_State* L) {
+            pushFile(L, path);
+            isScript = isScript || (lua_istable(L, -1) && std::ranges::any_of(callbackNames, [&](const char* name) {
+                const bool has = lua_getfield(L, -1, name) != LUA_TNIL;
+                lua_pop(L, 1);
+                return has;
+            }));
+        })) {
+        return Error(ErrorCode::Unavailable, *error);
+    }
+    ScriptClass type;
+    type.path = path;
+    const auto error = isScript ? attempt([&](lua_State* L) { loadClass(L, type); }) : std::nullopt;
+    return error ? Result<void>(Error(ErrorCode::Script, *error)) : Result<void>();
 }
 
 void Runtime::readRequirements(lua_State* L, int table, ScriptClass& type) const {

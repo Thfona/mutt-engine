@@ -18,10 +18,15 @@ enum class Key : std::uint8_t {
     Left, Right, Up, Down, Home, End,
     LeftShift, RightShift, LeftCtrl, RightCtrl, LeftAlt, RightAlt,
     Comma, Period, Slash, Semicolon, Apostrophe, LeftBracket, RightBracket, Backslash, Minus, Equals, Grave,
+    // IntlBackslash is beside the left Shift key of many keyboards outside of the US, and IntlRo beside the right one.
+    Insert, PageUp, PageDown, CapsLock, NumLock, ScrollLock, PrintScreen, Pause, Menu, IntlBackslash, IntlRo,
+    Numpad0, Numpad1, Numpad2, Numpad3, Numpad4, Numpad5, Numpad6, Numpad7, Numpad8, Numpad9,
+    NumpadPeriod, NumpadComma, NumpadDivide, NumpadMultiply, NumpadMinus, NumpadPlus, NumpadEquals, NumpadEnter,
     Count,
 };
 
-enum class MouseButton : std::uint8_t { Left, Middle, Right, Count };
+// Back and Forward are on the side of many mice.
+enum class MouseButton : std::uint8_t { Left, Middle, Right, Back, Forward, Count };
 
 // Buttons by position. South is A on Xbox controllers and Cross on PlayStation controllers.
 enum class GamepadButton : std::uint8_t {

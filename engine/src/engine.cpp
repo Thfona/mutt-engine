@@ -87,6 +87,7 @@ Result<void> Engine::start(EngineOptions options) {
 }
 
 Result<void> Engine::configure(const Project& project) {
+    MUTT_TRY(readWindowSettings(project));
     for (const auto& module : modules_) {
         const std::string_view name = module->projectSection();
         auto result = module->configure(name.empty() ? collie::Value(collie::Object()) : project.section(name));
@@ -147,7 +148,7 @@ std::unique_ptr<corgi::World> Engine::createWorld(corgi::WorldMode mode) {
                                                   world.service<dalmatian::RenderingService>()->lastLayout());
         return basset::Ear{view.position, view.rotation};
     });
-    // Mistakes in the settings were reported when the window was opened.
+    // Mistakes in the settings are reported when the engine starts.
     const auto settings = readWindowSettings(project_);
     greyhound::WindowOptions options;
     if (settings) {

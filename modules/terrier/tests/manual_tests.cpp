@@ -11,7 +11,7 @@
 #include "mutt/husky/script.h"
 #include "mutt/terrier/headless_engine.h"
 
-// Runs every Lua example of docs/wiki/manual inside the first level of samples/good_boy.
+// Runs every Lua example of docs/wiki/manual, and every complete script in the README of a module, inside the first level of samples/good_boy.
 
 using namespace mutt;
 using namespace mutt::terrier;
@@ -31,6 +31,11 @@ std::vector<Example> readExamples() {
         pages.push_back(entry.path());
     }
     std::ranges::sort(pages);
+    for (const char* module : {"corgi", "greyhound", "dalmatian", "boxer", "vizsla", "husky", "dachshund", "bloodhound",
+                               "poodle", "papillon", "basset", "labrador"}) {
+        pages.push_back(std::filesystem::path(MUTT_MODULES_FOLDER) / module / "README.md");
+        REQUIRE(std::filesystem::exists(pages.back()));
+    }
     std::vector<Example> examples;
     for (const auto& page : pages) {
         std::ifstream file(page);
@@ -45,9 +50,13 @@ std::vector<Example> readExamples() {
                 examples.back().code += text + "\n";
             } else if (inside) {
                 inside = false;
+                // Many READMEs only show a few lines from a script.
+                if (page.filename() == "README.md" && examples.back().code.find("\nreturn ") == std::string::npos) {
+                    examples.pop_back();
+                }
             } else if (text == "```lua" || text == "```hlsl" || text == "```json") {
                 inside = true;
-                examples.push_back({page.filename().string(), line, {}, {}});
+                examples.push_back({(page.parent_path().filename() / page.filename()).generic_string(), line, {}, {}});
                 // Such as "This is `scripts/score.lua`:"
                 std::smatch found;
                 if (std::regex_search(before, found, std::regex("This is `([a-z]+/[a-z_]+\\.[a-z]+)`"))) {
@@ -123,7 +132,7 @@ TEST_CASE("every Lua example of the manual runs without a problem") {
         write(folder + "/scripts/host.lua",
               "local Host = {}\nfunction Host:OnCreate() self.gameObject:addScript(\"res://scripts/example.lua\") end\n"
               "return Host\n");
-        if (example.page == "languages.md") {
+        if (example.page == "manual/languages.md") {
             useTexts(folder);
         }
         HeadlessEngine engine({.projectFolder = folder});
