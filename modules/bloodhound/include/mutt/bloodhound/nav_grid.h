@@ -97,7 +97,9 @@ private:
     };
 
     Result<void> findLayers(Found& found) const;
-    void rebuild(const Found& found);
+    // The cells that the tiles cover. Empty if there are no tiles, and an error if there are too many cells.
+    static Result<std::optional<CellArea>> areaOf(const Found& found);
+    void rebuild(const Found& found, const std::optional<CellArea>& area);
     // Calculates the cells of an area again, and returns the area that differs.
     std::optional<CellArea> refill(NavMap& map, const Found& found, const CellArea& area) const;
     void noteChange(const CellArea& cells);

@@ -1,6 +1,7 @@
 #include "mutt/dalmatian/shader.h"
 
 #include <array>
+#include <chrono>
 #include <format>
 #include <future>
 #include <utility>
@@ -173,7 +174,8 @@ Result<std::vector<std::byte>> ShaderLoader::import(std::span<const std::byte> b
         const std::string output = joinPath(folder, "shader." + target);
         MUTT_TRY_ASSIGN(const newfoundland::ProgramResult result,
                         newfoundland::runProgram({compiler, input, "-s", "HLSL", "-d", target, "-t", "fragment", "-e",
-                                                  "main", "-o", output}));
+                                                  "main", "-o", output},
+                                                 std::chrono::minutes(2)));
         if (result.exitCode != 0) {
             const std::string mistakes = mistakesIn(result.output);
             return Error(ErrorCode::InvalidData, mistakes.empty() ? "the shader compiler failed: " + result.output

@@ -244,3 +244,11 @@ TEST_CASE("a program that was started returns its output and exit code") {
     CHECK(runProgram({MUTT_CMAKE, "-E", "false"}).value().exitCode != 0);
     CHECK_FALSE(runProgram({"no-such-program"}).ok());
 }
+
+TEST_CASE("a program that does not end is stopped") {
+    using namespace std::chrono_literals;
+    // It would take a minute.
+    const auto stopped = runProgram({MUTT_CMAKE, "-E", "sleep", "60"}, 100ms);
+    REQUIRE_FALSE(stopped.ok());
+    CHECK(stopped.error().text().find("did not end") != std::string::npos);
+}

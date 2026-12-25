@@ -40,8 +40,8 @@ return Spinner
 
 | Function | Runs |
 |---|---|
-| `OnCreate` | Once, as soon as the object exists. Get components here |
-| `OnStart` | Once, before the first update. All objects of the scene exist by then |
+| `OnCreate` | Once, as soon as the object exists. Get components here, and set up everything that can be seen, such as a position |
+| `OnStart` | Once, before the first update. All objects of the scene exist by then. The object may have been drawn once already |
 | `OnUpdate(dt)` | Every frame. Good for everything that is only seen |
 | `OnFixedUpdate(dt)` | 60 times per second, however fast the computer is. Move characters and bodies here |
 | `OnEnable`, `OnDisable` | Whenever the object or the script is turned on or off |

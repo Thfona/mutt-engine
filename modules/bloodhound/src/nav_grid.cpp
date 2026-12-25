@@ -124,8 +124,11 @@ Result<void> NavGrid::findLayers(Found& found) const {
 
 std::string NavGrid::problem() const {
     Found found;
-    const auto result = findLayers(found);
-    return result ? std::string() : result.error().text();
+    if (const auto result = findLayers(found); !result) {
+        return result.error().text();
+    }
+    const auto area = areaOf(found);
+    return area ? std::string() : area.error().text();
 }
 
 void NavGrid::noteChange(const CellArea& cells) {
@@ -144,13 +147,16 @@ std::optional<Rect> NavGrid::takeChange() { return std::exchange(change_, std::n
 
 Result<void> NavGrid::update() {
     Found& found = found_;
-    if (auto result = findLayers(found); !result) {
+    const auto forget = [&] {
         if (isKnown_ && map_->area()) {
             noteChange(*map_->area());
         }
         map_ = std::make_shared<NavMap>();
         isKnown_ = isShared_ = false;
         layers_.clear();
+    };
+    if (auto result = findLayers(found); !result) {
+        forget();
         return result;
     }
 
@@ -170,7 +176,12 @@ Result<void> NavGrid::update() {
         }
     }
     if (isWhole) {
-        rebuild(found);
+        auto area = areaOf(found);
+        if (!area) {
+            forget();
+            return std::move(area).error();
+        }
+        rebuild(found, *area);
         return {};
     }
     frame_ = found.frame;
@@ -195,14 +206,28 @@ Result<void> NavGrid::update() {
     return {};
 }
 
-void NavGrid::rebuild(const Found& found) {
+Result<std::optional<CellArea>> NavGrid::areaOf(const Found& found) {
+    // About 80 MB of memory. A single tile that was painted far away by mistake can make the area this large.
+    constexpr std::int64_t mostCells = std::int64_t{4096} * 4096;
     std::optional<CellArea> area;
     for (std::size_t i = 0; i < found.layers.size(); ++i) {
         for (const Cell chunk : found.tilemaps[i]->chunks()) {
             const CellArea cells = areaOfChunk(chunk, found.layers[i].offset);
             area = area ? area->including(cells) : cells;
         }
+        const std::int64_t width = area ? std::int64_t{area->high.x} - area->low.x + 1 : 0;
+        const std::int64_t height = area ? std::int64_t{area->high.y} - area->low.y + 1 : 0;
+        if (width > mostCells || height > mostCells || width * height > mostCells) {
+            return Error(ErrorCode::Unsupported,
+                         std::format("with the tilemap {}, the NavGrid covers {} by {} cells, which is more than the {} "
+                                     "that are possible. A tile may be far away from the others",
+                                     found.tilemaps[i]->gameObject().name(), width, height, mostCells));
+        }
     }
+    return area;
+}
+
+void NavGrid::rebuild(const Found& found, const std::optional<CellArea>& area) {
     auto next = area ? std::make_shared<NavMap>(*area) : std::make_shared<NavMap>();
     if (area) {
         refill(*next, found, *area);

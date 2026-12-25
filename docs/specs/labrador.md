@@ -192,7 +192,7 @@ local data, info = Save.read("slot1")       -- nil if it does not exist
 - A whole number is read as an integer, also if it was written as `3.0`.
 - `write` and `delete` return `false` and a reason if the disk refuses. A name or a table that cannot be saved is a mistake in the script, so it raises an error.
 - `info.time` counts seconds since 1970, like `os.time()`.
-- Writing is atomic, and the previous save is kept as a backup. If a save cannot be read, the backup is used and `info.recovered` is `true`. If neither can be read, the result is `nil`, and the log says why. A damaged save never replaces the backup.
+- Writing is atomic, and the previous save is kept as a backup. If a save cannot be read, the backup is used and `info.recovered` is `true`. If neither can be read, the result is `nil`, and the log says why. A damaged save never replaces the backup, so a save is read before it becomes the backup, unless this game wrote it and it still looks the same.
 - A file holds the engine's format version and the game's own `saveVersion` from the project file. The engine converts its own format. The game converts its data by looking at `info.version`.
 - Saves are not encrypted or protected against editing.
 
