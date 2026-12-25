@@ -1,0 +1,27 @@
+{
+  "cmake.useCMakePresets": "always",
+  "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
+  "Lua.runtime.version": "Lua 5.4",
+  "files.associations": {
+    "*.anim": "json",
+    "*.material": "json",
+    "*.meta": "json",
+    "*.mutt": "json",
+    "*.prefab": "json",
+    "*.scene": "json",
+    "*.strings": "json",
+    "*.tileset": "json",
+    "*.tmj": "json",
+    "*.tsj": "json"
+  },
+  "files.watcherExclude": {
+    "**/build/**": true
+  },
+  "search.exclude": {
+    "**/build": true
+  },
+  // Format only what you change. Some files differ from .clang-format.
+  "[cpp]": {
+    "editor.formatOnSave": false
+  }
+}
