@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "describe.h"
+#include "mutt/engine/version.h"
 #include "mutt/husky/reference.h"
 #include "mutt/kelpie/documentation.h"
 #include "mutt/shepherd/inspection.h"
@@ -36,7 +37,7 @@ Result<Reply> projectInfo(const Workspace& workspace) {
     Object info;
     info.set("name", project.name);
     info.set("startScene", project.startScene);
-    info.set("engineVersion", MUTT_VERSION);
+    info.set("engineVersion", std::string(engineVersion()));
     info.set("readOnly", workspace.options().readOnly);
     info.set("picturesPossible", workspace.gpu().ok());
     info.set("renderLayers", listOf(shepherd::namedChoices(engine, "renderLayers")));

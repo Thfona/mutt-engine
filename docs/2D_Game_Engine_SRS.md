@@ -75,7 +75,7 @@ Each requirement is assigned to the milestone in which it must first be verified
 | M1 | Editor core | The same level is built entirely in the editor, with undo, play mode, and saving. | 25 | 14 | 0 |
 | M2 | Shippable | A small complete game with UI, audio, saves, and prefabs is exported and runs on clean Windows and Linux machines. | 33 | 29 | 0 |
 | M3 | Breadth | An RPG or strategy sample adds Tiled import, pathfinding, and lighting. | 1 | 16 | 0 |
-| M4 | Assistants | The M0 level is built and finished using only the tools for AI assistants. An assistant then changes a sample game and shows that it works. | 8 | 4 | 0 |
+| M4 | Assistants | The M0 level is built and finished using only the tools for AI assistants. An assistant then changes a sample game and shows that it works. | 8 | 6 | 0 |
 
 ## 1.7 Platform Coverage by Milestone
 
@@ -2643,6 +2643,26 @@ The project should support automated builds for its target platforms through CI/
 
 Withdrawn. macOS is no longer a target platform (DEC-069).
 
+**BLD-008 — Downloads**
+
+- Priority: Should
+- Status: Confirmed
+- Milestone: M4
+
+Each release of the engine should offer programs that are ready to use on all current platforms, so that making a game does not require building the engine.
+
+*Verification:* A download of the latest release is unpacked on a machine without build tools. The editor starts, and a sample is played and exported.
+
+**BLD-009 — Semantic Versions**
+
+- Priority: Should
+- Status: Confirmed
+- Milestone: M4
+
+The engine should follow Semantic Versioning, so that the version tells whether an update can break a game. The programs should show their version.
+
+*Verification:* A release whose tag does not fit the version of the engine is refused.
+
 ---
 
 # 21. Testing Requirements (TST)
@@ -3067,6 +3087,8 @@ Confirmed decisions are settled. Proposed decisions are the working assumption u
 | DEC-088 | Games run by assistants | No window and no sound. Time is supplied, so results do not depend on the speed of the machine. Saves go to `.mutt-cache/assistant` | Confirmed | M4 |
 | DEC-089 | Vertical sync and frame rate limit | Both can be on, and the lower rate wins. There is no limit by default. If the system cannot turn vertical sync off, it stays on and scripts can tell. In the editor, changing them only writes a message | Confirmed | M4 |
 | DEC-090 | Wiki | The tutorial, the manual, and the references are one website for people who make games. Zensical builds it from Markdown in `docs/wiki`, and GitHub Pages hosts it. The specifications and this document stay outside of it | Proposed | M4 |
+| DEC-091 | Versions | Semantic Versioning, beginning with 0.1.0. Before 1.0.0, a minor version may break games | Confirmed | M4 |
+| DEC-092 | Releases | A workflow builds and publishes them, started by hand or by a tag. There is one download for making games, and a larger one for games with C++ code. There is no installer, and the programs are not signed | Proposed | M4 |
 
 ---
 
@@ -3156,7 +3178,7 @@ The following decisions have been explicitly confirmed:
 
 **Important:** The confirmed decisions above establish the project's direction. They do not mean every associated feature has already been fully specified or implemented.
 
-All requirements are confirmed, and so are their decisions, except for DEC-090, which is proposed. Changes to them follow Section 26.3. New requirements should be reviewed and confirmed before the milestone they belong to starts.
+All requirements are confirmed, and so are their decisions, except for DEC-090 and DEC-092, which are proposed. Changes to them follow Section 26.3. New requirements should be reviewed and confirmed before the milestone they belong to starts.
 
 ---
 
@@ -3165,6 +3187,7 @@ All requirements are confirmed, and so are their decisions, except for DEC-090, 
 ## Version 1.17
 
 - Added DEC-090 (wiki), which is proposed, and retired DEC-064, which it replaces.
+- Added BLD-008 (downloads), BLD-009 (semantic versions), and DEC-091 to M4, all confirmed, and DEC-092 (releases), which is proposed.
 
 ## Version 1.16
 

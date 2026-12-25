@@ -15,7 +15,7 @@ ctest --preset dev
 ```
 
 - **Windows:** run these from the *x64 Native Tools Command Prompt for VS 2022*, which provides CMake, Ninja, and the compiler.
-- **Linux:** install the packages listed under `LINUX_PACKAGES` in [ci.yml](.github/workflows/ci.yml).
+- **Linux:** install the packages listed under `LINUX_PACKAGES` in [action.yml](.github/actions/set-up/action.yml).
 
 The first configure also builds the shader compiler, which takes a few minutes. The `release` preset builds without development features, and `debug` builds without optimization.
 

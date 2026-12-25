@@ -1,0 +1,34 @@
+# Prepares a machine for building the engine. The workflows for tests and for releases use it.
+name: Set up
+description: Installs what building the engine needs
+
+inputs:
+  packages:
+    description: More packages for Linux
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Install Linux packages
+      if: runner.os == 'Linux'
+      shell: bash
+      env:
+        # SDL needs these to build with window support. Mesa provides Lavapipe, the software Vulkan renderer.
+        LINUX_PACKAGES: >-
+          ninja-build pkg-config libasound2-dev libpulse-dev libpipewire-0.3-dev libx11-dev libxext-dev libxrandr-dev
+          libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libdecor-0-dev
+          wayland-protocols libegl1-mesa-dev libdbus-1-dev libudev-dev mesa-vulkan-drivers
+        MORE_PACKAGES: ${{ inputs.packages }}
+      run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $LINUX_PACKAGES $MORE_PACKAGES
+    - name: Set up MSVC
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+        cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" > nul && set" | Where-Object { $_ -match '^[^=]+=' } |
+          Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+        cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" > nul && echo %PATH%" | ForEach-Object { $_ -split ';' } |
+          Where-Object { $_ } | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+        # The runner also has Clang and MinGW, which CMake would otherwise prefer.
+        "CC=cl", "CXX=cl" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV

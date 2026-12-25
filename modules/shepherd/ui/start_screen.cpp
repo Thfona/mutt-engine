@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "mutt/engine/version.h"
 #include "mutt/shepherd/project_files.h"
 
 namespace mutt::shepherd::ui {
@@ -44,6 +45,7 @@ std::optional<std::string> StartScreen::draw(RecentProjects& recent) {
     ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 2.0f);
     ImGui::TextUnformatted("Mutt");
     ImGui::PopFont();
+    ImGui::TextDisabled("Version %s", std::string(engineVersion()).c_str());
     ImGui::Dummy({0, unit * 0.5f});
     if (ImGui::Button("New project...", {unit * 10, unit * 2.2f})) {
         askToCreate();

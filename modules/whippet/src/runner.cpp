@@ -12,6 +12,7 @@
 #include "mutt/dalmatian/gpu_device.h"
 #include "mutt/engine/check.h"
 #include "mutt/engine/engine.h"
+#include "mutt/engine/version.h"
 #include "mutt/engine/window_settings.h"
 #include "mutt/greyhound/frame_limiter.h"
 #include "mutt/greyhound/window_service.h"
@@ -157,7 +158,9 @@ private:
         }
         const std::string folder = newfoundland::joinPath(userFolder, "logs");
         MUTT_TRY(files.createFolder(folder));
-        return beagle::logger().openFile(newfoundland::joinPath(folder, "game.log"));
+        MUTT_TRY(beagle::logger().openFile(newfoundland::joinPath(folder, "game.log")));
+        MUTT_LOG_INFO("whippet", "Mutt {}", engineVersion());
+        return {};
     }
 
     Result<void> openWindow(const Project& project) {

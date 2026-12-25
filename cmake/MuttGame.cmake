@@ -11,6 +11,13 @@ function(mutt_finish_game_program target)
   endif()
 endfunction()
 
+# Lets the editor start without a window for text on Windows. It writes to the console it was started from.
+function(mutt_hide_console target)
+  if(MSVC)
+    target_link_options(${target} PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
+  endif()
+endfunction()
+
 # mutt_add_game(<name> [MODULES <library>...] [EDITOR_MODULES <library>...])
 #
 # Defines the program <name>, which runs games like Whippet, and <name>_editor, which is the editor. Both have the C++
@@ -113,6 +120,7 @@ function(mutt_add_game name)
     target_link_libraries(${target} PRIVATE ${ARG_MODULES} ${library})
     if(kind STREQUAL "editor")
       target_link_libraries(${target} PRIVATE ${ARG_EDITOR_MODULES})
+      mutt_hide_console(${target})
     endif()
     if(kind STREQUAL "game")
       mutt_finish_game_program(${target})

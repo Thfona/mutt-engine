@@ -103,6 +103,7 @@ if(WIN32)
     OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/resources/shepherd.ico")
 endif()
 target_link_libraries(shepherd PRIVATE mutt_shepherd_ui mutt_compiler)
+mutt_hide_console(shepherd)
 
 if(MUTT_BUILD_TESTS)
   mutt_add_tests(shepherd

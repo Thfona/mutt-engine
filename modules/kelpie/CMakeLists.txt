@@ -38,7 +38,6 @@ mutt_add_module(kelpie
     ${headers}
   DEPENDS shepherd)
 target_include_directories(mutt_kelpie PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/resources")
-target_compile_definitions(mutt_kelpie PRIVATE MUTT_VERSION="${PROJECT_VERSION}")
 
 add_executable(mutt_mcp app/main.cpp)
 if(WIN32)

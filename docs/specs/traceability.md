@@ -300,6 +300,8 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 
 | Requirement | Title | Module |
 |---|---|---|
+| BLD-008* | Downloads | [Mutt (architecture)](mutt.md) |
+| BLD-009* | Semantic Versions | [Mutt (architecture)](mutt.md) |
 | RUN-010* | Vertical Sync | [Greyhound](greyhound.md) |
 | RUN-011* | Frame Rate Limit | [Greyhound](greyhound.md) |
 | AST-001 | Assistant Access | [Kelpie](kelpie.md) |

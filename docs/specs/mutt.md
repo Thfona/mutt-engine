@@ -400,7 +400,44 @@ A game's own CMake project then finds the engine with `find_package(Mutt)`, if `
 - A game must have the same build type as the engine, because assertions and debug tools change the headers. If the copy lacks the build type or was made with another compiler, configuring the game stops and says so. A game should always name its build type, because CMake chooses `Debug` on Windows if it does not.
 - Before version 1.0, a game accepts only the same minor version.
 - The copy can be moved.
+- On Windows, `bin` also has the files of the C++ runtime that its programs need.
+- The component `tools`, with `cmake --install build/dev --component tools`, is only what people need who make games without C++: the programs, the samples, and the licences.
 - A test in every build installs the engine, builds `samples/cpp_module` as a project of its own against the copy, and runs it. Builds with sanitizers leave it out.
+
+### 7.5 Versions and releases
+
+The engine follows [Semantic Versioning](https://semver.org) (BLD-009, DEC-091). The version is in one place, the `project` command in `CMakeLists.txt`. The start screen of the editor, both logs, and `mutt_mcp` show it.
+
+| Part | Raised when |
+|---|---|
+| Major | An existing game has to be changed: Lua, C++, options of programs, or a file that is no longer read |
+| Minor | Something is added, and existing games go on working |
+| Patch | Only mistakes are corrected |
+
+- Before 1.0.0, a minor version may do what a major one does later. The notes of the release then say what to change.
+- Files of older versions are [converted when they are loaded](collie.md#53-m2-migrations). That alone is no reason for a major version. Files of newer versions are refused.
+- `v0.2.0-beta.1` is a version to try out. `CMakeLists.txt` then says `0.2.0`.
+
+**Downloads (BLD-008, DEC-092).** The workflow `release.yml` builds them on both systems, tries them without the build folder, and publishes them on GitHub:
+
+| File | Content |
+|---|---|
+| `mutt-windows-x64.zip`, `mutt-linux-x64.tar.gz` | The component `tools` of the development build, and the player of the release build for exporting |
+| `mutt-cpp-windows-x64.zip`, `mutt-cpp-linux-x64.tar.gz` | The whole copy of both builds, for games with C++ code |
+| `SHA256SUMS.txt` | Checksums |
+
+The names have no version, so `https://github.com/Thfona/mutt-engine/releases/latest/download/<file>` always leads to the newest one.
+
+To make a release:
+
+1. Raise the version in `CMakeLists.txt` in a pull request, if it was released already, and merge it.
+2. On GitHub, choose **Actions > Release > Run workflow**, mark **Publish**, and start it.
+
+The workflow makes the tag and the release at the end, so the latest release always has its files. Pushing a tag such as `v0.1.0`, or creating a release on the website, works as well. In the second case the files arrive later. A tag that does not fit the version in `CMakeLists.txt`, and a commit that is not on `main`, are refused.
+
+Without **Publish**, the workflow only makes the downloads, and keeps them with the run. It also does this for pull requests that change how downloads are made.
+
+Programs for Windows are not signed, so Windows warns about them. This is the same decision as for games (DEC-066).
 
 ## 8. Build order
 
@@ -510,6 +547,8 @@ NFR-009 asks for documentation of the engine, editor, scripting, and architectur
 | BLD-001 | §7.2 |
 | BLD-002 | §7.2 |
 | BLD-006 | §7.3 |
+| BLD-008 | §7.5 |
+| BLD-009 | §7.5 |
 | TST-003 | §7.3 |
 | NFR-001 | §1.2: each module has its own test target |
 | NFR-002 | §2 |
