@@ -117,6 +117,7 @@ struct TestModule final : corgi::Module {
         registry.service<Meter>("Meter")
             .property("level", &Meter::level)
             .method("names", &Meter::names, {}, "")
+            .method("keep", [](Meter&, const collie::PlainData&) {}, {"data"}, "")
             .method("find", &Meter::find, {"name"}, "");
         registry.event<Bang>("Bang").property("source", &Bang::source).property("power", &Bang::power);
     }

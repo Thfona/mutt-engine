@@ -375,6 +375,7 @@ Result<void> SceneReader::createObject(const Entry& entry, GameObject* parent) {
         data, {"id", "name", "active", "runWhilePaused", "persistent", "parent", "transform", "components", linkKey,
                prefabIdKey, prefabParentKey, pathKey, nestedKey},
         std::format("object \"{}\"", entry.name));
+    MUTT_TRY(checkDepth(parent));
     GameObject* object = scene.createObject(entry.name, parent);
     object->fileId_ = entry.id;
     objects.emplace(entry.id, object);

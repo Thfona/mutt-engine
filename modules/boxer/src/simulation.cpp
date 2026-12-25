@@ -50,6 +50,25 @@ bool similar(const Affine2& a, const Affine2& b) {
     return similar(a.xAxis, b.xAxis) && similar(a.yAxis, b.yAxis) && similar(a.translation, b.translation);
 }
 
+// Whether Box2D can handle a pose. Far outside of this, even finite numbers become infinite while it calculates.
+bool isUsable(const Transform::Pose& pose) {
+    constexpr float furthest = 1e15f;
+    return std::abs(pose.position.x) <= furthest && std::abs(pose.position.y) <= furthest &&
+           std::isfinite(pose.rotation);
+}
+
+// The pose of an object in the world, or the last one that physics can use.
+Transform::Pose usablePose(const Transform& transform, const Transform::Pose& last) {
+    const Transform::Pose pose = transform.worldPose();
+    if (isUsable(pose)) {
+        return pose;
+    }
+    const std::string& name = transform.gameObject().name();
+    beagle::logger().writeRepeating("boxer.pose." + name, beagle::Severity::Error, "boxer",
+                                    std::format("\"{}\" is too far away for physics, so its body stays behind", name));
+    return last;
+}
+
 int depthOf(const GameObject& object) {
     int depth = 0;
     for (const GameObject* parent = object.parent(); parent; parent = parent->parent()) {
@@ -265,7 +284,7 @@ void Simulation::refreshBody(Body& body, float seconds) {
     const bool created = B2_IS_NULL(body.id);
     if (created) {
         b2BodyDef definition = b2DefaultBodyDef();
-        body.pose = transform.worldPose();
+        body.pose = usablePose(transform, body.pose);
         const b2WorldTransform pose = toBox(body.pose);
         definition.position = pose.p;
         definition.rotation = pose.q;
@@ -301,7 +320,7 @@ void Simulation::refreshBody(Body& body, float seconds) {
     const Affine2 local = transform.localMatrix();
     const Handle<GameObject> parent = parentOf(*body.gameObject);
     const bool touched = teleported || local != body.local || parent != body.parent;
-    Transform::Pose pose = transform.worldPose();
+    Transform::Pose pose = usablePose(transform, body.pose);
     if (body.type == BodyType::Dynamic && !touched && pose != body.pose) {
         // Only an ancestor moved. Physics owns the world pose, so the object stays where it is.
         transform.setWorldPose(body.pose);
@@ -398,8 +417,10 @@ void Simulation::createParts(Shapes& shapes, std::vector<Shapes::Part>& parts, s
     const Affine2& matrix = shapes.matrix;
     const float largest = std::max(length(matrix.xAxis), length(matrix.yAxis));
     const auto complain = [&] {
-        MUTT_LOG_ERROR("boxer", "a collider of \"{}\" is too small or not convex, so it was left out",
-                       shapes.component->gameObject().name());
+        const std::string& name = shapes.component->gameObject().name();
+        beagle::logger().writeRepeating(
+            "boxer.shape." + name, beagle::Severity::Error, "boxer",
+            std::format("a collider of \"{}\" is too small, too large, or not convex, so it was left out", name));
     };
     for (ColliderShape& shape : wanted) {
         const bool oneWay = shape.oneWay && !shapes.trigger;
@@ -679,7 +700,7 @@ void Simulation::writePoses() {
         }
         if (physicsMoves) {
             // Read back, because converting to local values and back rounds.
-            body->pose = transform.worldPose();
+            body->pose = usablePose(transform, body->pose);
             body->local = transform.localMatrix();
         }
         transform.recordFixedPose();
@@ -1192,8 +1213,9 @@ MoveResult Simulation::move(CharacterController& controller, Vec2 velocity, floa
     MoveResult result;
     result.velocity = velocity;
     Mover mover(*this, controller);
-    if (!mover.isValid() || !std::isfinite(velocity.x) || !std::isfinite(velocity.y)) {
-        MUTT_LOG_ERROR("boxer", "\"{}\" cannot move, because its size or velocity is not valid",
+    if (!mover.isValid() || !isUsable(controller.transform().worldPose()) || !std::isfinite(velocity.x) ||
+        !std::isfinite(velocity.y)) {
+        MUTT_LOG_ERROR("boxer", "\"{}\" cannot move, because its place, size, or velocity is not valid",
                        controller.gameObject().name());
         return result;
     }

@@ -21,9 +21,16 @@ int refuseChange(Runtime&, lua_State* L) {
                                   lua_tostring(L, lua_upvalueindex(1)))};
 }
 
+// Upvalue: the content.
+int readOnlyNext(lua_State* L) {
+    lua_settop(L, 2);
+    return lua_next(L, lua_upvalueindex(1)) != 0 ? 2 : (lua_pushnil(L), 1);
+}
+
+// Scripts must not get the content itself, because they could change it. Upvalue: the function above.
 int readOnlyPairs(lua_State* L) {
     lua_pushvalue(L, lua_upvalueindex(1));
-    lua_pushvalue(L, lua_upvalueindex(2));
+    lua_pushvalue(L, 1);
     lua_pushnil(L);
     return 3;
 }
@@ -111,9 +118,9 @@ void makeReadOnly(lua_State* L, const char* name) {
     }
     lua_pushcclosure(L, Runtime::guarded<refuseChange>, 1);
     lua_setfield(L, -2, "__newindex");
-    lua_getglobal(L, "next");
     lua_pushvalue(L, content);
-    lua_pushcclosure(L, readOnlyPairs, 2);
+    lua_pushcclosure(L, readOnlyNext, 1);
+    lua_pushcclosure(L, readOnlyPairs, 1);
     lua_setfield(L, -2, "__pairs");
     lua_pushboolean(L, false);
     lua_setfield(L, -2, "__metatable");

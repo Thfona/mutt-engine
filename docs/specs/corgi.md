@@ -54,7 +54,9 @@ An object also has a `runWhilePaused` setting, off by default. It applies to the
 
 `setParent` refuses an object's own descendant and returns an error. Destroying an object destroys its children. Children keep their order, which is saved.
 
-`Transform` stores local position, rotation, and scale. The world transform is the parent's world matrix times the local matrix. It is calculated when first read after a change, so gameplay code always sees current values. Step 7 of the frame resolves the rest.
+Objects can be inside each other up to 1,000 levels deep. Going further is an error, because the engine walks through children by recursion.
+
+`Transform` stores local position, rotation, and scale. The world transform is the parent's world matrix times the local matrix. It is calculated when first read after a change, so gameplay code always sees current values. Step 7 of the frame resolves the rest. Setters refuse values that are infinite or undefined, log an error, and keep the old value.
 
 A rotated child under a parent with unequal X and Y scale can become skewed. The world matrix is still correct and draws correctly, but `worldRotation` and `worldScale` are approximations in that case.
 
