@@ -65,6 +65,10 @@ function game.settings()
         if settings.fullscreen == nil then -- also in saves of older versions
             settings.fullscreen = Window.isFullscreen()
         end
+        if settings.vsync == nil then
+            settings.vsync = Window.vsync()
+            settings.maxFps = Window.maxFps()
+        end
         game.applySettings()
     end
     return settings
@@ -75,6 +79,8 @@ function game.applySettings()
     Audio.setVolume("effects", settings.effects)
     Audio.setVolume("ui", settings.effects)
     Window.setFullscreen(settings.fullscreen)
+    Window.setVsync(settings.vsync)
+    Window.setMaxFps(settings.maxFps)
 end
 
 function game.saveSettings()

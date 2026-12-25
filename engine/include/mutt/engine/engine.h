@@ -66,6 +66,7 @@ private:
     greyhound::GameLoop loop_;
     Project project_;
     newfoundland::WindowId window_ = newfoundland::WindowId::None;
+    dalmatian::GpuDevice* gpu_ = nullptr;
     collie::TypeRegistry registry_;
     std::unique_ptr<dalmatian::GpuDevice> nullGpu_;
     // Assets are freed before the modules that made them.

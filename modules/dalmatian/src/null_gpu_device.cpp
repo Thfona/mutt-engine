@@ -109,4 +109,13 @@ Result<void> NullGpuDevice::endFrame() {
     return {};
 }
 
+Result<void> NullGpuDevice::setVerticalSync(bool on) {
+    MUTT_ASSERT(!inFrame_);
+    if (fixedVerticalSync_ && on != verticalSync_) {
+        return Error(ErrorCode::Unavailable, "vertical sync cannot be turned off on this system");
+    }
+    verticalSync_ = on;
+    return {};
+}
+
 }  // namespace mutt::dalmatian

@@ -94,10 +94,10 @@ class Builder(Scene):
         self.label("Label", found, text, {"horizontal": "stretch", "vertical": "stretch"}, size=26)
         return found
 
-    def panel(self, parent, size):
+    def panel(self, parent, size, spacing=14):
         """A box in the middle of the screen that puts its contents in a column."""
         image = {"sprite": asset("art/rounded.png"), "border": [10, 10, 10, 10], "tint": "#7EC8E3FF"}
-        stack = {"spacing": 14, "padding": [28, 24, 28, 24], "fit": True}
+        stack = {"spacing": spacing, "padding": [28, 24, 28, 24], "fit": True}
         return self.element("Panel", parent, {"size": list(size)}, [("UIImage", image), ("UIStack", stack)])
 
     def instance(self, prefab, position, name=None, values=None):
@@ -195,28 +195,29 @@ def options():
     scene = Builder()
     shade = ("UIImage", {"tint": "#00000080"})
     root = scene.add("Options", [0, 0], [("UIRect", {}), canvas(20), shade, script("options")], active=False, runWhilePaused=True)
-    panel = scene.panel(root, [620, 660])
-    scene.label("Title", panel, "Options", {"size": [560, 48]}, size=40)
+    panel = scene.panel(root, [620, 660], spacing=9)
+    scene.label("Title", panel, "Options", {"size": [560, 44]}, size=40)
     first = None
 
     def row(name, text):
-        found = scene.element(name, panel, {"size": [560, 48]}, [("UIStack", {"direction": "row", "spacing": 10})])
-        scene.label("Name", found, text, {"size": [250, 48]}, size=26, align="left")
+        found = scene.element(name, panel, {"size": [560, 44]}, [("UIStack", {"direction": "row", "spacing": 10})])
+        scene.label("Name", found, text, {"size": [250, 44]}, size=26, align="left")
         return found
 
     for name, text in (("Music", "Music"), ("Effects", "Sounds")):
         found = row(name, text)
-        less = scene.button("Less", found, "-", (48, 48))
+        less = scene.button("Less", found, "-", (44, 44))
         first = first or less
-        back = scene.element("Volume", found, {"size": [184, 28]}, [("UIImage", {"tint": INK})])
+        back = scene.element("Volume", found, {"size": [192, 28]}, [("UIImage", {"tint": INK})])
         inside = {"horizontal": "stretch", "vertical": "stretch", "margins": [4, 4, 4, 4]}
         scene.element("Bar", back, inside, [("UIImage", {"tint": "#70C45CFF"})])
-        scene.button("More", found, "+", (48, 48))
-    scene.button("Switch", row("Fullscreen", "Full screen"), "", (300, 48))
+        scene.button("More", found, "+", (44, 44))
+    for name, text in (("Fullscreen", "Full screen"), ("Vertical sync", "Vertical sync"), ("Frame limit", "Frame limit")):
+        scene.button("Switch", row(name, text), "", (300, 44))
     for name, text in (("Left", "Run left"), ("Right", "Run right"), ("Jump", "Jump"), ("Pad jump", "Jump (gamepad)")):
-        scene.button("Key", row(name, text), "", (300, 48))
-    scene.button("Reset", panel, "Use the usual keys", (560, 48))
-    scene.button("Back", panel, "Back", (560, 48))
+        scene.button("Key", row(name, text), "", (300, 44))
+    scene.button("Reset", panel, "Use the usual keys", (560, 44))
+    scene.button("Back", panel, "Back", (560, 44))
     scene.objects[0]["components"][1]["properties"]["firstFocus"] = {"$object": first}
     return scene.objects
 

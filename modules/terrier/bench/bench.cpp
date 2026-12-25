@@ -24,12 +24,14 @@
 #include "mutt/dalmatian/rendering_service.h"
 #include "mutt/engine/engine.h"
 #include "mutt/engine/window_settings.h"
+#include "mutt/greyhound/frame_limiter.h"
+#include "mutt/greyhound/window_service.h"
 #include "mutt/husky/script.h"
 
 // Measures frames in a real window. Run it by hand in a release build. See docs/specs/terrier.md §4.
 //
-// usage: mutt_bench [sprites_10k | gameplay_1k | tilemap_1m | particles_10k | lights_100 | paths_100 | background_load]
-//                   [--seconds <n>] [--low-end] [--project <folder>]
+// usage: mutt_bench [sprites_10k | gameplay_1k | tilemap_1m | particles_10k | lights_100 | paths_100 | background_load |
+//                    frame_rate] [--seconds <n>] [--low-end] [--project <folder>]
 //
 // With --low-end, it runs the scenes that also have a limit on the low-end machine, and uses that limit. The project is
 // only needed if the program was moved to another computer.
@@ -505,6 +507,81 @@ bool measurePaths(newfoundland::Platform& platform, dalmatian::GpuDevice& gpu, c
     return passed;
 }
 
+// Switches vertical sync and the limit while a game runs, and counts its frames. The object must travel as far as the
+// time says at every frame rate.
+bool measureFrameRate(newfoundland::Platform& platform, dalmatian::GpuDevice& gpu, const Project& project, double seconds) {
+    class Traveller final {
+    public:
+        explicit Traveller(corgi::GameObject& object) : object_(object) {}
+        void move(float delta) {
+            const Vec2 position = object_.transform().position();
+            object_.transform().setPosition({position.x + delta, position.y});
+        }
+        double distance() const { return object_.transform().position().x; }
+
+    private:
+        corgi::GameObject& object_;
+    };
+    EngineOptions options;
+    options.project = project;
+    options.userFolder = project.folder;
+    options.gpu = &gpu;
+    options.modules.push_back(std::make_unique<BenchModule>());
+    const auto engine = orStop(Engine::create(platform, std::move(options)));
+    auto world = engine->createWorld();
+    orStop(world->loadScene(project.startScene));
+    createSprites(*world, engine->assets());
+    auto& window = *world->service<greyhound::WindowService>();
+
+    struct Setting {
+        bool vsync;
+        int maxFps;
+    };
+    constexpr Setting settings[] = {{false, 30}, {false, 60}, {false, 120}, {false, 144}, {false, 240}, {true, 0}, {true, 30}, {false, 0}};
+    bool passed = true;
+    for (const Setting& setting : settings) {
+        window.setVsync(setting.vsync);
+        orStop(window.setMaxFps(setting.maxFps));
+        Traveller traveller(create(*world, {0, 0}));
+        greyhound::FrameLimiter limiter;
+        std::vector<double> frames;
+        std::uint64_t last = platform.ticksNs();
+        const auto run = [&](double duration) {
+            const std::uint64_t start = last;
+            while (static_cast<double>(last - start) * 1e-9 < duration) {
+                limiter.wait(platform, window.maxFps());
+                const std::uint64_t now = platform.ticksNs();
+                const double elapsed = static_cast<double>(now - last) * 1e-9;
+                last = now;
+                frames.push_back(elapsed * 1000.0);
+                if (engine->loop().runFrame(*world, elapsed).quit) {
+                    std::fprintf(stderr, "stopped\n");
+                    std::exit(1);
+                }
+                traveller.move(world->frameTime().delta);
+            }
+            return static_cast<double>(last - start) * 1e-9;
+        };
+        run(1.0);
+        frames.clear();
+        const double before = traveller.distance();
+        const double took = run(seconds);
+        const double travelled = traveller.distance() - before;
+        const double fps = static_cast<double>(frames.size()) / took;
+        std::ranges::sort(frames);
+        const auto at = [&](double part) { return frames[static_cast<std::size_t>(part * static_cast<double>(frames.size() - 1))]; };
+        const bool keepsLimit = setting.maxFps == 0 || (fps <= setting.maxFps * 1.01 && fps >= setting.maxFps * 0.99);
+        const bool good = window.vsync() == setting.vsync && keepsLimit && std::abs(travelled / took - 1.0) < 0.01;
+        std::printf("frame_rate      vsync %-3s   limit %3d   %7.1f FPS   frames of %6.3f to %6.3f ms (98%%)   moved %.3f units per second   %s\n",
+                    window.vsync() ? "on" : "off", window.maxFps(), fps, at(0.01), at(0.99), travelled / took,
+                    good ? "passed" : "FAILED");
+        std::fflush(stdout);
+        passed = passed && good;
+    }
+    world.reset();
+    return passed;
+}
+
 }  // namespace
 
 int main(int count, char** arguments) {
@@ -559,6 +636,10 @@ int main(int count, char** arguments) {
     if (all || only == "background_load") {
         found = true;
         passed = measureLoading(*platform, *gpu) && passed;
+    }
+    if (only == "frame_rate") {
+        found = true;
+        passed = measureFrameRate(*platform, *gpu, project, std::min(seconds, 6.0)) && passed;
     }
     gpu.reset();
     for (const auto& message : log->messages()) {

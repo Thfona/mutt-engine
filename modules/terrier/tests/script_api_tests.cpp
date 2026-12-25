@@ -904,6 +904,13 @@ TEST_CASE("scripts change the window and the cursor") {
             Window.setFullscreen(false)
             assert(not Window.isFullscreen())
             Window.setCursor("hidden")
+            assert(Window.vsync() and Window.maxFps() == 0)
+            Window.setVsync(false)
+            Window.setMaxFps(120)
+            assert(not Window.vsync() and Window.maxFps() == 120)
+            assert(not pcall(Window.setMaxFps, -1))
+            Window.setMaxFps(0)
+            assert(Window.maxFps() == 0)
             print("done")
         end
         return Test)lua");

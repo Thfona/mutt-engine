@@ -1,5 +1,7 @@
 #include "mutt/greyhound/window_service.h"
 
+#include <format>
+#include <utility>
 #include <variant>
 
 #include "mutt/beagle/log.h"
@@ -33,8 +35,13 @@ void registerCursorMode(collie::TypeRegistry& registry) {
 }
 
 WindowService::WindowService(const corgi::World& world, newfoundland::Platform& platform, newfoundland::WindowId window,
-                             CursorMode cursor)
-    : platform_(platform), window_(window), cursor_(cursor), plays_(!world.isEditMode()) {}
+                             WindowOptions options)
+    : platform_(platform),
+      window_(window),
+      cursor_(options.cursor),
+      maxFps_(options.maxFps),
+      verticalSync_(std::move(options.verticalSync)),
+      plays_(!world.isEditMode()) {}
 
 WindowService::~WindowService() {
     if (plays_) {
@@ -54,6 +61,38 @@ void WindowService::setFullscreen(bool fullscreen) {
 void WindowService::setCursor(CursorMode mode) {
     cursor_ = mode;
     idle_ = 0.0f;
+}
+
+void WindowService::setVsync(bool on) {
+    if (!plays_ || on == vsync()) {
+        return;
+    }
+    if (!platform_.ownsWindow()) {
+        MUTT_LOG_WARN("greyhound", "a game cannot change vertical sync while it runs in the editor");
+        return;
+    }
+    if (!verticalSync_.set) {
+        return;
+    }
+    if (const auto result = verticalSync_.set(on); !result) {
+        MUTT_LOG_WARN("greyhound", "vertical sync was not changed: {}", result.error().text());
+    }
+}
+
+Result<void> WindowService::setMaxFps(int fps) {
+    if (fps < 0 || fps > highestMaxFps) {
+        return Error(ErrorCode::InvalidArgument,
+                     std::format("the frame rate limit must be from 0 to {}, not {}", highestMaxFps, fps));
+    }
+    if (!plays_ || fps == maxFps_) {
+        return {};
+    }
+    if (!platform_.ownsWindow()) {
+        MUTT_LOG_WARN("greyhound", "a game cannot limit the frame rate while it runs in the editor");
+        return {};
+    }
+    maxFps_ = fps;
+    return {};
 }
 
 void WindowService::update(float seconds) {
@@ -76,8 +115,8 @@ void WindowService::update(float seconds) {
 }
 
 void addWindow(corgi::World& world, newfoundland::Platform& platform, newfoundland::WindowId window,
-               CursorMode cursor) {
-    world.addSystem<UpdateWindow>(world.addService<WindowService>(world, platform, window, cursor));
+               WindowOptions options) {
+    world.addSystem<UpdateWindow>(world.addService<WindowService>(world, platform, window, std::move(options)));
 }
 
 }  // namespace mutt::greyhound

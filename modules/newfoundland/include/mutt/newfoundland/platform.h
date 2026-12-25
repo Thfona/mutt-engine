@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -135,6 +136,8 @@ public:
     virtual Result<void> setFullscreen(WindowId window, bool fullscreen) = 0;
     // Also true as soon as it was requested, unless the system refuses.
     virtual bool isFullscreen(WindowId window) const = 0;
+    // Whether the program can change how its window is shown. A game cannot while it runs in the editor.
+    virtual bool ownsWindow() const = 0;
     // Of the mouse, over all windows of the program.
     virtual void setCursorVisible(bool visible) = 0;
 
@@ -145,6 +148,8 @@ public:
 
     // Nanoseconds since an unspecified start. Never goes backwards.
     virtual std::uint64_t ticksNs() const = 0;
+    // Returns when ticksNs has reached this time, as exactly as the system allows. Uses the processor for the last part.
+    virtual void waitUntil(std::uint64_t ticks) = 0;
     virtual FileSystem& files() = 0;
     // What is printed on a key in the user's keyboard layout, or empty.
     virtual std::string keyLabel(Key key) const = 0;
@@ -189,11 +194,14 @@ public:
     PixelSize windowSize(WindowId window) const override;
     Result<void> setFullscreen(WindowId window, bool fullscreen) override;
     bool isFullscreen(WindowId window) const override;
+    bool ownsWindow() const override { return true; }
     void setCursorVisible(bool visible) override { cursorVisible_ = visible; }
     bool isCursorVisible() const { return cursorVisible_; }
     std::span<const PlatformEvent> pumpEvents() override;
     std::span<const PlatformEvent> events() const override { return current_; }
     std::uint64_t ticksNs() const override { return ticks_; }
+    // Does not wait, but advances the clock.
+    void waitUntil(std::uint64_t ticks) override { ticks_ = std::max(ticks_, ticks); }
     FileSystem& files() override { return files_; }
     std::string keyLabel(Key key) const override;
     std::string buttonLabel(GamepadButton button) const override;

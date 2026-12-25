@@ -29,7 +29,7 @@ Four rules apply from M0, because the effects planned for M3 depend on them:
 
 SDL_GPU runs on Direct3D 12 or Vulkan on Windows, and Vulkan on Linux. A command-line option can force a backend. If none works, the program reports it and exits.
 
-The program creates the `GpuDevice` and passes it to the engine, because it owns the window. Drawing is collected in passes of plain data, each with a target, a view, instances, and draw calls. Modules that draw something in the world add a `RenderSource`, which fills the render list each frame. Modules that draw on top of it, such as the UI, add a system in the Render phase after Dalmatian's, and before the frame is finished at order 1000.
+The program creates the `GpuDevice` and passes it to the engine, because it owns the window. It also switches vertical sync between two frames, which makes the window's images anew. Drawing is collected in passes of plain data, each with a target, a view, instances, and draw calls. Modules that draw something in the world add a `RenderSource`, which fills the render list each frame. Modules that draw on top of it, such as the UI, add a system in the Render phase after Dalmatian's, and before the frame is finished at order 1000.
 
 ## 2. Textures and sprites
 

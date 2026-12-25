@@ -40,6 +40,7 @@ Result<void> Engine::start(EngineOptions options) {
         nullGpu_ = std::make_unique<dalmatian::NullGpuDevice>();
         options.gpu = nullGpu_.get();
     }
+    gpu_ = options.gpu;
 
     // In dependency order.
     modules_.push_back(std::make_unique<corgi::CorgiModule>());
@@ -148,7 +149,13 @@ std::unique_ptr<corgi::World> Engine::createWorld(corgi::WorldMode mode) {
     });
     // Mistakes in the settings were reported when the window was opened.
     const auto settings = readWindowSettings(project_);
-    greyhound::addWindow(*world, platform_, window_, settings ? settings->cursor : greyhound::CursorMode::Visible);
+    greyhound::WindowOptions options;
+    if (settings) {
+        options.cursor = settings->cursor;
+        options.maxFps = settings->maxFps;
+    }
+    options.verticalSync = {[this] { return gpu_->verticalSync(); }, [this](bool on) { return gpu_->setVerticalSync(on); }};
+    greyhound::addWindow(*world, platform_, window_, std::move(options));
     return world;
 }
 

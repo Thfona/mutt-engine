@@ -13,6 +13,8 @@
 #include "mutt/engine/check.h"
 #include "mutt/engine/engine.h"
 #include "mutt/engine/window_settings.h"
+#include "mutt/greyhound/frame_limiter.h"
+#include "mutt/greyhound/window_service.h"
 #include "mutt/labrador/archive.h"
 #include "mutt/newfoundland/process.h"
 
@@ -165,7 +167,6 @@ private:
                                                           .height = settings.height,
                                                           .resizable = settings.resizable,
                                                           .fullscreen = settings.fullscreen}));
-        verticalSync_ = settings.vsync;
         MUTT_TRY_ASSIGN(gpu_, dalmatian::createGpuDevice(
                                   *platform_, window_, {.backend = arguments_.gpu, .verticalSync = settings.vsync}));
         return {};
@@ -220,6 +221,8 @@ private:
         if (arguments_.profile) {
             profiler_.start(arguments_.profile->frames);
         }
+        greyhound::FrameLimiter limiter;
+        const auto* window = world_->service<greyhound::WindowService>();
         std::uint64_t last = platform_->ticksNs();
         for (int frame = 0; !arguments_.frames || frame < *arguments_.frames; ++frame) {
             double elapsed = fixed;
@@ -238,9 +241,12 @@ private:
                 if (!arguments_.frames) {
                     std::this_thread::sleep_for(std::chrono::duration<double>(fixed));
                 }
-            } else if (verticalSync_ && platform_->ticksNs() - last < 1'000'000) {
-                // Nothing waited for the display, for example because the window is minimized.
-                std::this_thread::sleep_for(5ms);
+            } else {
+                limiter.wait(*platform_, window->maxFps());
+                if (gpu_->verticalSync() && platform_->ticksNs() - last < 1'000'000) {
+                    // Nothing waited for the display, for example because the window is minimized.
+                    std::this_thread::sleep_for(5ms);
+                }
             }
         }
     }
@@ -249,7 +255,6 @@ private:
     bool besideGame_;
     Host host_;
     std::string title_ = "Mutt";
-    bool verticalSync_ = true;
     beagle::Profiler profiler_;
     bool profileWritten_ = false;
     std::unique_ptr<newfoundland::Platform> platform_;

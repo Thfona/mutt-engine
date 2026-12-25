@@ -12,10 +12,30 @@ local KEYS = {
     { row = "Pad jump", action = "jump", index = 2, device = "gamepad" },
 }
 
+-- The choices for the most frames per second. 0 is no limit.
+local LIMITS = { 0, 30, 60, 120, 144, 240 }
+
+local function nextLimit(current)
+    for _, limit in ipairs(LIMITS) do
+        if limit > current then
+            return limit
+        end
+    end
+    return 0
+end
+
 function Options:OnCreate()
     self:addVolume("Music", "music")
     self:addVolume("Effects", "effects")
-    self:addFullscreen()
+    self:addSwitch("Fullscreen", function(settings)
+        settings.fullscreen = not settings.fullscreen
+    end)
+    self:addSwitch("Vertical sync", function(settings)
+        settings.vsync = not Window.vsync()
+    end)
+    self:addSwitch("Frame limit", function(settings)
+        settings.maxFps = nextLimit(settings.maxFps)
+    end)
     for _, key in ipairs(KEYS) do
         self:addKey(key)
     end
@@ -52,11 +72,11 @@ function Options:addVolume(row, name)
     change("More", 1)
 end
 
-function Options:addFullscreen()
-    local button = self.gameObject:findChild("Fullscreen"):findChild("Switch")
+-- A button that goes on to the next choice.
+function Options:addSwitch(row, change)
+    local button = self.gameObject:findChild(row):findChild("Switch")
     button:subscribe(self, "Clicked", function(options)
-        local settings = game.settings()
-        settings.fullscreen = not settings.fullscreen
+        change(game.settings())
         game.saveSettings()
         options:show()
         Audio.playOnce("res://sounds/click.wav", { group = "ui" })
@@ -86,8 +106,15 @@ function Options:show()
     for row, name in pairs({ Music = "music", Effects = "effects" }) do
         self.gameObject:findChild(row):findChild("Bar"):getComponent("UIImage").fill = settings[name]
     end
-    local switch = self.gameObject:findChild("Fullscreen"):findChild("Label"):getComponent("UIText")
-    switch.text = settings.fullscreen and "On" or "Off"
+    local choices = {
+        ["Fullscreen"] = settings.fullscreen and "On" or "Off",
+        -- Not every system can turn it off, so this shows what is really the case.
+        ["Vertical sync"] = Window.vsync() and "On" or "Off",
+        ["Frame limit"] = settings.maxFps > 0 and tostring(settings.maxFps) or "Off",
+    }
+    for row, text in pairs(choices) do
+        self.gameObject:findChild(row):findChild("Label"):getComponent("UIText").text = text
+    end
     for _, key in ipairs(KEYS) do
         local binding = Input.bindings(key.action)[key.index]
         self:labelOf(key).text = Input.displayName(binding[key.part or "binding"])

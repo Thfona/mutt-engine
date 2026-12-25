@@ -48,7 +48,16 @@ void GreyhoundModule::registerTypes(collie::TypeRegistry& registry) {
         .method("setCursor", &WindowService::setCursor, {"mode"},
                 "Shows or hides the mouse cursor from the next frame: \"visible\", \"hidden\", or \"autoHide\", which "
                 "hides it while the mouse is not used.")
-        .method("cursor", &WindowService::cursor, {}, "When the mouse cursor is shown, as in setCursor.");
+        .method("cursor", &WindowService::cursor, {}, "When the mouse cursor is shown, as in setCursor.")
+        .method("setVsync", &WindowService::setVsync, {"on"},
+                "Lets each frame wait for the display, which avoids tearing, or not. In the editor, it only writes a "
+                "message.")
+        .method("vsync", &WindowService::vsync, {},
+                "Whether frames wait for the display. Stays true on a system that cannot turn it off.")
+        .method("setMaxFps", &WindowService::setMaxFps, {"fps"},
+                "Limits the frames per second, or removes the limit with 0. The speed of the game stays the same. In "
+                "the editor, it only writes a message.")
+        .method("maxFps", &WindowService::maxFps, {}, "The limit for the frames per second, or 0 without one.");
 }
 
 Result<void> GreyhoundModule::configure(const collie::Value& section) {

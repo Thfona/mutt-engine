@@ -313,7 +313,7 @@ This panel arranges existing images. It does not draw them, in line with SCP-004
 - The Scene view shows the running game through the editor's camera. Objects can be selected there, but not moved.
 - `user://` points to `.mutt-cache/user`, so testing does not touch a player's real saves.
 - `Game.quit()` stops playing.
-- From M3, a game can hide the cursor over the Game view, but not fill the screen ([greyhound.md §5.3](greyhound.md#53-m3-window-and-cursor)).
+- From M3, a game can hide the cursor over the Game view, but not fill the screen ([greyhound.md §5.3](greyhound.md#53-m3-window-and-cursor)). From M4, it cannot change vertical sync or the frame rate limit there either.
 
 **Inspecting.** The Hierarchy and Inspector switch to the running game and update live. Values can be changed to try things out, but these changes are not commands and are lost on Stop. Objects and components cannot be created, moved in the tree, or removed. Properties that are not part of a scene, such as the velocity of a body, are shown as well. A coloured border and a label make this mode obvious.
 

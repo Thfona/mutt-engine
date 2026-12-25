@@ -138,6 +138,10 @@ public:
     virtual Result<void> submit(const Pass& pass) = 0;
     virtual Result<void> endFrame() = 0;
 
+    // Whether frames wait for the display. Fails if the system cannot do it, and then nothing changes. Not during a frame.
+    virtual Result<void> setVerticalSync(bool on) = 0;
+    virtual bool verticalSync() const = 0;
+
     // In pixels.
     virtual PixelSize windowSize() const = 0;
     // The adapter and backend, for the log.
@@ -169,10 +173,14 @@ public:
     Result<std::optional<RenderTarget>> beginFrame() override;
     Result<void> submit(const Pass& pass) override;
     Result<void> endFrame() override;
+    Result<void> setVerticalSync(bool on) override;
+    bool verticalSync() const override { return verticalSync_; }
     PixelSize windowSize() const override { return size_; }
     std::string description() const override { return "none"; }
 
     void setWindowSize(PixelSize size) { size_ = size; }
+    // As on a system that always waits for the display.
+    void refuseVerticalSyncChanges() { fixedVerticalSync_ = true; }
     // Since the last beginFrame.
     const std::vector<RecordedPass>& passes() const { return passes_; }
     std::size_t textureCount() const { return textures_.size(); }
@@ -192,6 +200,8 @@ private:
     std::uint32_t nextId_ = 1;
     std::size_t programs_ = 0;
     bool inFrame_ = false;
+    bool verticalSync_ = true;
+    bool fixedVerticalSync_ = false;
 };
 
 struct GpuOptions {

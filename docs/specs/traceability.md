@@ -300,6 +300,8 @@ Every active requirement in the [SRS](../2D_Game_Engine_SRS.md) is owned by one 
 
 | Requirement | Title | Module |
 |---|---|---|
+| RUN-010* | Vertical Sync | [Greyhound](greyhound.md) |
+| RUN-011* | Frame Rate Limit | [Greyhound](greyhound.md) |
 | AST-001 | Assistant Access | [Kelpie](kelpie.md) |
 | AST-002 | Reading a Project | [Kelpie](kelpie.md) |
 | AST-003 | Editing a Project | [Kelpie](kelpie.md) |
