@@ -49,6 +49,7 @@ mutt_add_tests(kelpie
   SOURCES
     tests/changing_tests.cpp
     tests/documentation_tests.cpp
+    tests/level_tests.cpp
     tests/program_tests.cpp
     tests/running_tests.cpp
     tests/server_tests.cpp

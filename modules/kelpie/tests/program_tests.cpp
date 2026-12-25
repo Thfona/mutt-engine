@@ -23,8 +23,8 @@ bool has(const std::string& text, std::string_view part) { return text.find(part
 // An AI program that has started the real server.
 class Client {
 public:
-    explicit Client(std::vector<std::string> options) {
-        options.insert(options.begin(), MUTT_MCP);
+    explicit Client(std::vector<std::string> options, const std::string& program = MUTT_MCP) {
+        options.insert(options.begin(), program);
         std::vector<const char*> arguments;
         for (const std::string& option : options) {
             arguments.push_back(option.c_str());
@@ -146,6 +146,26 @@ TEST_CASE("the program edits a scene and undoes it, but not if it may only read"
     CHECK(has(reader.ask("edit_scene", line), "error"));
     CHECK(project.content() == before);
     CHECK(reader.finish() == 0);
+}
+
+TEST_CASE("the program of a game with C++ code knows the components of its modules") {
+    const ProjectCopy project("cpp_module/game");
+    Client client({"--project", project.folder}, CPP_MODULE_MCP);
+    CHECK(has(client.ask("project_info"), R"("problems": [])"));
+    CHECK(has(client.ask("describe_component", R"({"name": "Spinner"})"), "Turns its object at a constant speed"));
+
+    CHECK(has(client.ask("edit_scene", R"({"path": "res://main.scene", "name": "Slower", "changes": )"
+                                       R"([{"do": "set", "object": "Wheel", "values": {"Spinner.speed": 360}}]})"),
+              R"("isError": false)"));
+    CHECK(has(project.content().at("main.scene"), ": 360"));
+    CHECK(has(client.ask("start_game"), R"("isError": false)"));
+    CHECK(has(client.ask("play_game", R"({"game": "game1", "steps": [{"frames": 130}]})"), R"("isError": false)"));
+    CHECK(has(client.ask("read_object", R"({"game": "game1", "object": "Wheel"})"), R"("turns": 2)"));
+    CHECK(client.finish() == 0);
+
+    // The ordinary program says what is missing.
+    Client ordinary({"--project", project.folder});
+    CHECK(has(ordinary.ask("project_info"), "spinner"));
 }
 
 TEST_CASE("a message that is too long is skipped") {
