@@ -52,13 +52,17 @@ An object also has a `runWhilePaused` setting, off by default. It applies to the
 
 ## 2. Hierarchy and transforms
 
-`setParent` refuses an object's own descendant and returns an error. Destroying an object destroys its children. Children keep their order, which is saved.
+`setParent` refuses an object's own descendant and returns an error. It also refuses an object that is being destroyed, because that one would never be removed. Destroying an object destroys its children. Children keep their order, which is saved.
 
 Objects can be inside each other up to 1,000 levels deep. Going further is an error, because the engine walks through children by recursion.
 
 `Transform` stores local position, rotation, and scale. The world transform is the parent's world matrix times the local matrix. It is calculated when first read after a change, so gameplay code always sees current values. Step 7 of the frame resolves the rest. Setters refuse values that are infinite or undefined, log an error, and keep the old value.
 
 A rotated child under a parent with unequal X and Y scale can become skewed. The world matrix is still correct and draws correctly, but `worldRotation` and `worldScale` are approximations in that case.
+
+A mirrored matrix can be described by a negative X or a negative Y scale. When an object keeps its place under a new parent, a negative X scale stays one, so a character that faces left does not turn upside down.
+
+`World::structureRevision` changes with every change of the hierarchy, and `GameObject::treeRevision` only with those in the same tree. Systems use them to skip work.
 
 ### 2.1 Poses for rendering
 

@@ -128,6 +128,9 @@ Simulation::Simulation(corgi::World& world, const PhysicsSettings& settings) : w
 Simulation::~Simulation() { b2DestroyWorld(box_); }
 
 void Simulation::setGravity(Vec2 gravity) {
+    if (const b2Vec2 now = b2World_GetGravity(box_), wanted = toBox(gravity); now.x == wanted.x && now.y == wanted.y) {
+        return;
+    }
     b2World_SetGravity(box_, toBox(gravity));
     // Sleeping bodies would not notice.
     for (const auto& [key, body] : bodies_) {

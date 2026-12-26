@@ -288,6 +288,7 @@ private:
     std::vector<InputContext> contexts_;
     std::vector<ContextState> states_;
     std::vector<Pushed> pushed_;  // the newest is last
+    std::vector<std::size_t> turnedOn_;  // their contexts when the frame began, so that all scripts see the same ones
     InputFilter* filter_ = nullptr;
     InputFilter::Decision decision_;
 

@@ -63,9 +63,7 @@ World::~World() {
         load->assets_->cancel();
         load->finish("the game ended");
     }
-    for (const auto& scene : scenes_) {
-        destroyAll(*scene);
-    }
+    destroyAllScenes();
     for (auto& systems : systems_) {
         while (!systems.empty()) {
             systems.pop_back();
@@ -147,7 +145,7 @@ void World::registerComponent(Component& component) {
     if (!scene.live_) {
         return;  // makeLive does the rest
     }
-    ++structureRevision_;
+    structureChanged(component.gameObject());
     byType_[component.type_].push_back(&component);
     if (!isEditMode()) {
         pendingCreate_.push_back(component.handle_);
@@ -239,7 +237,7 @@ void World::refreshRunning(Component& component) {
         return;
     }
     component.running_ = shouldRun;
-    ++structureRevision_;
+    structureChanged(component.gameObject());
     if (shouldRun) {
         if (!component.started_) {
             pendingStart_.push_back(component.handle_);
@@ -407,6 +405,23 @@ void World::destroyAll(Scene& scene) {
     release(std::exchange(scene.roots_, {}), {});
 }
 
+void World::destroyAllScenes() {
+    // An OnDestroy may create objects in a scene that has ended already. They never run, so there are none after that.
+    while (std::ranges::any_of(scenes_, [](const auto& scene) { return !scene->roots_.empty(); })) {
+        for (const auto& scene : scenes_) {
+            destroyAll(*scene);
+        }
+    }
+}
+
+void World::structureChanged(GameObject& object) {
+    GameObject* top = &object;
+    while (top->parent_) {
+        top = top->parent_;
+    }
+    top->treeRevision_ = ++structureRevision_;
+}
+
 // --- Scenes -----------------------------------------------------------------------------------------------------
 
 void World::addMissingRequirements(GameObject& root) {
@@ -431,6 +446,7 @@ void World::makeLive(Scene& scene, std::span<GameObject* const> roots) {
     ++structureRevision_;
     std::vector<Component*> components;
     for (GameObject* root : roots) {
+        structureChanged(*root);
         forEachInTree(*root, [&](GameObject& object) {
             for (const auto& component : object.components_) {
                 components.push_back(component.get());
@@ -480,10 +496,13 @@ Result<void> World::replaceScene(const collie::Object& file, const std::string& 
         for (const auto& old : std::views::reverse(scenes_)) {
             keepPersistent(*old, *scene);
         }
+        // An OnDestroy can give them new components and children, which have to be registered.
+        for (GameObject* root : fresh) {
+            addMissingRequirements(*root);
+        }
+        scene->live_ = true;
     }
-    for (const auto& old : scenes_) {
-        destroyAll(*old);
-    }
+    destroyAllScenes();
     scenes_.clear();
     scenes_.push_back(std::move(scene));
     pendingUnloads_.clear();
@@ -866,6 +885,7 @@ bool World::applyRound() {
             continue;
         }
         finishComponent(*component);
+        structureChanged(component->gameObject());
         auto& siblings = component->gameObject().components_;
         const auto it = std::ranges::find(siblings, component, &std::unique_ptr<Component>::get);
         components.push_back(std::move(*it));
@@ -878,6 +898,7 @@ bool World::applyRound() {
             continue;
         }
         finishTree(*object);
+        structureChanged(*object);
         auto& siblings = object->parent() ? object->parent()->children_ : object->scene().roots_;
         const auto it = std::ranges::find(siblings, object, &std::unique_ptr<GameObject>::get);
         objects.push_back(std::move(*it));

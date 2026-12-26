@@ -94,10 +94,10 @@ const std::vector<std::size_t>& InputService::order() const {
     if (decision_.uiActive) {
         result.push_back(1);
     }
-    for (std::size_t i = pushed_.size(); i-- > 0;) {
+    for (std::size_t i = turnedOn_.size(); i-- > 0;) {
         // Several scripts can use the same context.
-        if (std::ranges::find(result, pushed_[i].context) == result.end()) {
-            result.push_back(pushed_[i].context);
+        if (std::ranges::find(result, turnedOn_[i]) == result.end()) {
+            result.push_back(turnedOn_[i]);
         }
     }
     result.push_back(0);
@@ -567,6 +567,8 @@ void InputService::beginFrame(std::span<const PlatformEvent> events, bool paused
         fixedStep_.clear();
     }
     std::erase_if(pushed_, [](const Pushed& p) { return p.lifetime.expired(); });
+    turnedOn_.clear();
+    std::ranges::transform(pushed_, std::back_inserter(turnedOn_), &Pushed::context);
     if (listener_ && listener_->lifetime.expired()) {
         listener_.reset();
     }
