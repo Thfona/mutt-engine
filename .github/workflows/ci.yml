@@ -15,6 +15,43 @@ permissions:
   contents: read
 
 jobs:
+  # Whether a change can affect the programs or the tests at all.
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commit before is main without this change.
+          fetch-depth: 2
+      - id: changes
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only --no-renames HEAD^ HEAD > "$RUNNER_TEMP/files"
+            python3 cmake/needs_build.py < "$RUNNER_TEMP/files" >> "$GITHUB_OUTPUT"
+          fi
+
+  # The rules of main require these checks. Without anything to compile, this reports them as passed.
+  unaffected:
+    needs: changes
+    if: needs.changes.outputs.code == 'false'
+    strategy:
+      matrix:
+        check:
+          - build (windows-2022, dev)
+          - build (windows-2022, release)
+          - build (ubuntu-24.04, dev)
+          - build (ubuntu-24.04, release)
+          - sanitizers (thread)
+          - sanitizers (address,undefined)
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "Nothing that the programs or the tests use has changed."
+
   headers:
     runs-on: ubuntu-24.04
     steps:
@@ -22,6 +59,8 @@ jobs:
       - run: python3 cmake/check_public_headers.py
 
   build:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -31,6 +70,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/set-up
+      - id: cache
+        uses: ./.github/actions/compiler-cache
+        with:
+          key: ${{ matrix.os }}-${{ matrix.preset }}
       - name: Restore the shader compiler
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -42,8 +85,22 @@ jobs:
         with:
           path: build/*/_deps/*-subbuild/*-populate-prefix/src/*.*
           key: downloads-${{ matrix.os }}-${{ matrix.preset }}-${{ hashFiles('cmake/MuttPins.cmake') }}
-      - run: cmake --preset ${{ matrix.preset }} -DMUTT_WARNINGS_AS_ERRORS=ON
+      - run: cmake --preset ${{ matrix.preset }} -DMUTT_WARNINGS_AS_ERRORS=ON ${{ steps.cache.outputs.options }}
       - run: cmake --build --preset ${{ matrix.preset }} -- -k 0
+      # Also after a mistake, because the next attempt then only compiles what is new.
+      - name: Count what was compiled
+        id: compiled
+        if: ${{ !cancelled() && steps.cache.outcome == 'success' }}
+        shell: bash
+        run: |
+          ccache --show-stats --verbose
+          echo "files=$(ccache --print-stats | awk '$1 == "cache_miss" { print $2 }')" >> "$GITHUB_OUTPUT"
+      - name: Store compiled files
+        if: ${{ !cancelled() && steps.compiled.outputs.files > 0 }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-${{ matrix.os }}-${{ matrix.preset }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Report the GPU adapter
         run: ./build/${{ matrix.preset }}/modules/terrier/mutt_gpu_smoke
       - run: ctest --preset ${{ matrix.preset }}
@@ -133,12 +190,16 @@ jobs:
           if-no-files-found: ignore
 
   sanitizers:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
         sanitizer: [thread, "address,undefined"]
     runs-on: ubuntu-24.04
     env:
+      # Names of caches cannot contain commas.
+      CACHE_KEY: sanitizers-${{ matrix.sanitizer == 'thread' && 'thread' || 'address' }}
       CC: clang
       CXX: clang++
       # Leaks and races inside GPU drivers are not ours, so GPU tests are left out below.
@@ -150,6 +211,10 @@ jobs:
       - uses: ./.github/actions/set-up
         with:
           packages: clang
+      - id: cache
+        uses: ./.github/actions/compiler-cache
+        with:
+          key: ${{ env.CACHE_KEY }}
       - name: Restore the shader compiler
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -161,6 +226,20 @@ jobs:
         with:
           path: build/*/_deps/*-subbuild/*-populate-prefix/src/*.*
           key: downloads-sanitizers-${{ hashFiles('cmake/MuttPins.cmake') }}
-      - run: cmake --preset dev -DMUTT_WARNINGS_AS_ERRORS=ON "-DMUTT_SANITIZE=${{ matrix.sanitizer }}"
+      - run: cmake --preset dev -DMUTT_WARNINGS_AS_ERRORS=ON "-DMUTT_SANITIZE=${{ matrix.sanitizer }}" ${{ steps.cache.outputs.options }}
       - run: cmake --build --preset dev -- -k 0
+      # Also after a mistake, because the next attempt then only compiles what is new.
+      - name: Count what was compiled
+        id: compiled
+        if: ${{ !cancelled() && steps.cache.outcome == 'success' }}
+        shell: bash
+        run: |
+          ccache --show-stats --verbose
+          echo "files=$(ccache --print-stats | awk '$1 == "cache_miss" { print $2 }')" >> "$GITHUB_OUTPUT"
+      - name: Store compiled files
+        if: ${{ !cancelled() && steps.compiled.outputs.files > 0 }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
       - run: ctest --preset dev -LE gpu
