@@ -36,9 +36,13 @@ float clampOnGrid(float center, float size, float low, float length, float step)
 }  // namespace
 
 View Camera::view(float alpha, const ScreenLayout& layout) const {
-    View view{.position = transform().renderMatrix(alpha).translation,
+    const Affine2 drawn = transform().renderMatrix(alpha);
+    // How far the blended pose is turned from the real one, which has the exact angle.
+    const Vec2 axis = transform().worldMatrix().xAxis;
+    const float turned = std::atan2(cross(axis, drawn.xAxis), dot(axis, drawn.xAxis));
+    View view{.position = drawn.translation,
               .height = height_ * layout.heightScale / zoom_,
-              .rotation = transform().worldRotation()};
+              .rotation = transform().worldRotation() + toDegrees(turned)};
     const float pixel = layout.pixelUnits.value_or(0.0f);
     float zoom = std::max(1.0f, std::round(zoom_));  // of pixels
     const auto heightAt = [&](float pixelZoom) { return static_cast<float>(layout.picture.height) * pixel / pixelZoom; };

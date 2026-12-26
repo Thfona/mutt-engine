@@ -63,6 +63,20 @@ TEST_CASE("a game runs for a number of frames without a window") {
     CHECK(folder.files.isFile(folder.root + "/user/logs/game.log"));
 }
 
+TEST_CASE("a game runs without a log if the file cannot be written") {
+    Folder folder({{"project.mutt", project}, {"a.scene", emptyScene}});
+    folder.index();
+    // A file is where the folder should be.
+    REQUIRE(folder.files.createFolder(folder.root + "/user").ok());
+    std::error_code ignored;
+    std::filesystem::remove_all(folder.root + "/user/logs", ignored);
+    REQUIRE(folder.files.writeAtomic(folder.root + "/user/logs", "x").ok());
+
+    CHECK(folder.run({"--project", folder.root + "/game", "--headless", "--frames", "5"}) == Success);
+
+    CHECK(folder.log->contains("the game runs without a log file"));
+}
+
 TEST_CASE("another scene can be chosen") {
     Folder folder({{"project.mutt", project}, {"b.scene", emptyScene}});
     folder.index();

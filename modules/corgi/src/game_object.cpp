@@ -79,6 +79,14 @@ GameObject* GameObject::findChild(std::string_view name) const {
     return nullptr;
 }
 
+std::uint64_t GameObject::treeRevision() const {
+    const GameObject* top = this;
+    while (top->parent_) {
+        top = top->parent_;
+    }
+    return top->treeRevision_;
+}
+
 bool GameObject::isDescendantOf(const GameObject& other) const {
     for (const GameObject* object = parent_; object; object = object->parent_) {
         if (object == &other) {
@@ -105,13 +113,18 @@ Result<void> GameObject::setParent(GameObject* parent, Keep keep, int index) {
         return Error(ErrorCode::InvalidArgument,
                      std::format("\"{}\" cannot be placed inside itself or one of its descendants", name_));
     }
-    if (parent && parent->destroyed_ && !destroyed_) {
+    if (parent && parent->destroyed_) {
         return Error(ErrorCode::InvalidArgument, std::format("\"{}\" is being destroyed", parent->name_));
     }
     if (parent && parent != parent_) {
         MUTT_TRY(checkDepth(parent, levelsOf(*this)));
     }
+    if (destroyed_) {
+        // It would leave the tree that is about to be freed, and stay forever.
+        return Error(ErrorCode::InvalidArgument, std::format("\"{}\" is being destroyed", name_));
+    }
     const Affine2 world = transform_.worldMatrix();
+    world_->structureChanged(*this);  // the tree that it leaves
 
     auto& from = parent_ ? parent_->children_ : scene_->roots_;
     auto& to = parent ? parent->children_ : scene_->roots_;
@@ -132,11 +145,10 @@ Result<void> GameObject::setParent(GameObject* parent, Keep keep, int index) {
         MUTT_LOG_WARN("corgi", "\"{}\" is no longer persistent, because it was placed inside \"{}\"", name_,
                       parent->name_);
     }
+    world_->structureChanged(*this);
     if (!changed) {
-        ++world_->structureRevision_;  // the order among its siblings
-        return {};
+        return {};  // only the order among its siblings
     }
-    ++world_->structureRevision_;
     // The flag may already be set, which would leave children with an old matrix.
     transform_.dirty_ = false;
     transform_.markDirty();
@@ -162,6 +174,9 @@ Result<void> GameObject::moveToScene(Scene& scene) {
         return Error(ErrorCode::InvalidArgument,
                      std::format("\"{}\" is inside another object. Only objects at the top level can be moved", name_));
     }
+    if (destroyed_) {
+        return Error(ErrorCode::InvalidArgument, std::format("\"{}\" is being destroyed", name_));
+    }
     persistent_ = false;  // it belongs to a scene again
     if (&scene == scene_) {
         return {};
@@ -172,7 +187,7 @@ Result<void> GameObject::moveToScene(Scene& scene) {
     from.erase(it);
     forEachInTree(*this, [&](GameObject& object) { object.scene_ = &scene; });
     scene.roots_.push_back(std::move(self));
-    ++world_->structureRevision_;
+    world_->structureChanged(*this);
     return {};
 }
 

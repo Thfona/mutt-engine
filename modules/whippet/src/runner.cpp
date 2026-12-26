@@ -162,8 +162,14 @@ private:
             MUTT_TRY_ASSIGN(userFolder, files.userDataFolder(project.dataFolderName()));
         }
         const std::string folder = newfoundland::joinPath(userFolder, "logs");
-        MUTT_TRY(files.createFolder(folder));
-        MUTT_TRY(beagle::logger().openFile(newfoundland::joinPath(folder, "game.log")));
+        auto opened = files.createFolder(folder);
+        if (opened) {
+            opened = beagle::logger().openFile(newfoundland::joinPath(folder, "game.log"));
+        }
+        if (!opened) {
+            // Players can live without a log, but not without the game.
+            MUTT_LOG_WARN("whippet", "the game runs without a log file: {}", opened.error().text());
+        }
         MUTT_LOG_INFO("whippet", "Mutt {}", engineVersion());
         return {};
     }
@@ -256,9 +262,8 @@ private:
                     if (used < 10'000'000) {
                         std::this_thread::sleep_for(10ms);
                     }
-                } else if (gpu_->verticalSync() && used < 1'000'000) {
-                    // The display did not wait for some other reason.
-                    std::this_thread::sleep_for(5ms);
+                } else if (gpu_->verticalSync()) {
+                    limiter.waitWithoutDisplay(*platform_, used);
                 }
             }
         }

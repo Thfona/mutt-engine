@@ -247,3 +247,26 @@ TEST_CASE("objects are created in the scene that was asked for") {
     f.frame();
     CHECK_FALSE(scenes.createObject("Lamp", {}, house).ok());
 }
+
+TEST_CASE("an object that is created while scenes end does not outlive them") {
+    Scenes f;
+    f.add("house");
+    Handle<GameObject> coin;
+    Handle<Component> recorder;
+    f.world->findByName("House")->getComponent<Recorder>()->hook = [&](const std::string& callback) {
+        if (callback == "OnDestroy") {
+            // It goes into the first scene, which has ended already.
+            Recorder* created = f.Fixture::add("Coin");
+            coin = created->gameObject().handle();
+            recorder = created->handle();
+        }
+    };
+
+    REQUIRE(f.world->loadScene("res://forest.scene").ok());
+
+    REQUIRE(coin);
+    CHECK_FALSE(f.world->find(coin));
+    CHECK_FALSE(f.world->find(recorder));
+    f.frame();
+    CHECK(f.world->objectCount() == 1);
+}

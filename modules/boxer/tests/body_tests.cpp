@@ -1,5 +1,7 @@
 #include "physics_fixture.h"
 
+#include "mutt/beagle/statistics.h"
+
 using namespace mutt;
 using namespace mutt::boxer;
 using namespace mutt::boxer::test;
@@ -362,6 +364,26 @@ TEST_CASE("changing gravity wakes sleeping bodies") {
     physics.service().setGravity({0, 10});
     physics.step(30);
     CHECK(positionOf(crate).y > 1.0f);
+}
+
+TEST_CASE("setting the gravity that there is already lets bodies sleep") {
+    Physics physics;
+    physics.body("Crate", {0, 0.5f});
+    physics.box("Ground", {0, -0.5f}, {20, 1});
+    physics.step(300);
+    beagle::Statistics statistics;
+    const beagle::StatisticsScope scope(&statistics);
+
+    physics.service().setGravity(physics.service().gravity());
+    physics.step(1);
+    statistics.endFrame();
+    CHECK(statistics.last("boxer/activeBodies") == 0);
+
+    // The body did fall asleep, and another gravity wakes it.
+    physics.service().setGravity({0, -5});
+    physics.step(1);
+    statistics.endFrame();
+    CHECK(statistics.last("boxer/activeBodies") == MUTT_DEV);
 }
 
 TEST_CASE("physics poses are blended between fixed steps") {

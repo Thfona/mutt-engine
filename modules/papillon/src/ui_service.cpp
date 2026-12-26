@@ -635,7 +635,10 @@ void UiService::arrange() {
                 return layout && layout->object() == canvas.gameObject().handle() && layout->canvas(world_) == &canvas;
             });
             canvases_.push_back(known != previous.end() ? std::move(*known) : std::make_unique<CanvasLayout>(canvas));
-            canvases_.back()->rebuild(world_);
+            // Most changes are somewhere else, such as a bullet that was fired.
+            if (canvases_.back()->isOutdated(world_)) {
+                canvases_.back()->rebuild(world_);
+            }
         });
     }
     std::ranges::sort(canvases_, {}, [&](const auto& layout) {

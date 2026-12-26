@@ -144,8 +144,14 @@ void CanvasLayout::rebuild(corgi::World& world) {
     nodes_.clear();
     rebuilt_ = true;
     if (corgi::GameObject* object = world.find(object_)) {
+        treeRevision_ = object->treeRevision();
         add(*object, none);
     }
+}
+
+bool CanvasLayout::isOutdated(const corgi::World& world) const {
+    const corgi::GameObject* object = world.find(object_);
+    return !object || object->treeRevision() != treeRevision_;
 }
 
 void CanvasLayout::measure(const corgi::World& world, Node& node) {

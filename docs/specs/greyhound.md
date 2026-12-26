@@ -120,6 +120,7 @@ Two things still allocate now and then: buffers that grow, some of them inside B
 - With both, the lower rate wins (DEC-089).
 - A limit does not change the speed of the game, because each frame gets the time that really passed ([§2](#2-time)).
 - `FrameLimiter` waits at the end of a frame, so that the next one starts with fresh input. It plans the end of each frame from the planned end of the one before. Waking up late therefore does not lower the frame rate, and a display with a higher rate still shows the right number of frames. After a frame that took more than a whole one too long, it plans anew instead of hurrying.
+- With vertical sync, the display makes frames wait. If ten frames in a row took less than 1 ms, for example because the display is off, each further one waits 5 ms, so that a game does not use all of the computer. A single short frame is normal, because drawing can be ahead of the display.
 - Systems wake a program up late. The platform therefore sleeps for most of the time only, and uses the processor for the rest ([newfoundland.md §3.5](newfoundland.md#35-m4-frame-rate)).
 - [Whippet](whippet.md) keeps to the limit while a game has a window. Headless runs and games run by assistants ignore it.
 - In the editor, both functions write a warning and change nothing, because the editor and the game share a window.

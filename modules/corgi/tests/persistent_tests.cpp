@@ -115,3 +115,27 @@ TEST_CASE("a persistent object that is destroyed in the same frame as the scene 
     CHECK(f.scene().find("Boss"));
     CHECK(f.world->objectCount() == 1);
 }
+
+TEST_CASE("a persistent object can receive components and children while the scene changes") {
+    Fixture f;
+    load(f, first, "res://first.scene");
+    GameObject* music = f.scene().find("Music");
+    f.scene().find("Door")->getComponent<Recorder>()->hook = [&](const std::string& callback) {
+        if (callback == "OnDestroy") {
+            music->addComponent<EarlyRecorder>();
+            music->scene().createObject("Speaker", music)->addComponent<Recorder>();
+        }
+    };
+    f.take();
+
+    load(f, second, "res://second.scene");
+    f.take();
+    f.frame();
+
+    const Lines calls = f.take();
+    CHECK(std::ranges::count(calls, "Music OnUpdate") == 2);
+    CHECK(std::ranges::count(calls, "Speaker OnUpdate") == 1);
+    int found = 0;
+    f.world->each<EarlyRecorder>([&](EarlyRecorder&) { ++found; });
+    CHECK(found == 1);
+}
