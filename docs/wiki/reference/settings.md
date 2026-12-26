@@ -60,6 +60,7 @@ Scripts can [change the last four](../manual/input.md#the-full-screen) while the
 | `defaultFont` | The built-in font | For text without a font of its own |
 | `fallbackFonts` | None | Fonts to try, in this order, for characters that other fonts lack |
 | `resolution` | None | The size that the game is designed for. Without it, a wider window shows more of the world |
+| `aliases` | None | Old names of layers, such as `{ "back": "background" }`. The editor adds one when you rename a layer, so that scenes still find it |
 
 A layer with options is written as `{ "name": "world", "sort": "vertical", "lit": false }`:
 
@@ -81,6 +82,7 @@ The resolution is written as `{ "size": [1280, 720], "mode": "expand", "barColor
 | `gravity` | `[0, -10]` | World units per second squared. Games seen from above use `[0, 0]` |
 | `layers` | `["default"]` | Up to 32 collision layers |
 | `ignore` | None | Pairs of layers that do not touch, such as `[["pickup", "default"]]` |
+| `aliases` | None | Old names of layers, as in `rendering` |
 
 ## `input`
 

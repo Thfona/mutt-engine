@@ -25,7 +25,7 @@ The `export` section of the project file:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `version` | `"0.1.0"` | Shown in the file's properties |
+| `version` | `"0.1.0"` | Shown in the file's properties. Begins with a digit |
 | `icon` | Mutt's own | Square PNG, at least 512 × 512 |
 | `copyright` | None | Shown in the file's properties |
 | `include` | `"used"` | `used` or `all` |

@@ -87,9 +87,9 @@ void BassetModule::registerTypes(collie::TypeRegistry& registry) {
         .property("group", &AudioSource::group, &AudioSource::setGroup,
                   Attr::tooltip("The group that controls its volume, such as \"effects\", \"music\", or \"ui\""))
         .property("volume", &AudioSource::volume, &AudioSource::setVolume, Attr::min(0), Attr::max(1),
-                  Attr::tooltip("From 0 to 1"))
+                  Attr::tooltip("How loud it is"))
         .property("pitch", &AudioSource::pitch, &AudioSource::setPitch, Attr::min(0.25), Attr::max(4),
-                  Attr::tooltip("From 0.25 to 4. Also changes the speed"))
+                  Attr::tooltip("Higher or lower. Also changes the speed"))
         .property("loop", &AudioSource::loop, &AudioSource::setLoop, Attr::tooltip("Repeats until it is stopped"))
         .property("playOnStart", &AudioSource::playOnStart, &AudioSource::setPlayOnStart,
                   Attr::tooltip("Starts by itself"))

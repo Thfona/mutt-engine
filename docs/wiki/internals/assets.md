@@ -30,6 +30,7 @@ The editor looks for changed files once a second. A saved image, script, or shad
 good-boy/
 ├── good-boy        the player program, renamed
 ├── game.pack       all assets and the index
+├── good-boy.png    the icon, only on Linux
 └── licenses/
 ```
 

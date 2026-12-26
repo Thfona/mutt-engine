@@ -230,4 +230,4 @@ Every component has `gameObject` (read-only), `enabled`, `:destroy()`, and `:isV
 | `AnimationEvent` | The animator's object | `name`, `clip` |
 | `AnimationFinished` | The animator's object | `clip` |
 | `FocusChanged` | The world channel | `focused` |
-| `GamepadConnected`, `GamepadDisconnected` | The world channel | `name` |
+| `GamepadConnected`, `GamepadDisconnected` | The world channel | `name`, `device`, `player` |

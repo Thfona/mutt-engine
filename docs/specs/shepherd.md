@@ -471,7 +471,7 @@ Selecting an object under a `Canvas` switches the Scene view to that canvas, sho
 | Prefabs | Instances can be placed in a prefab. A value that an outer prefab changes has a weaker mark, and its tooltip names that prefab. "Apply to prefab" offers a list of the levels, from the innermost to the outermost |
 | Scene view | Selected emitters play while their object is selected, with buttons to restart and stop. Lights show their radius, which can be dragged, and positional sounds their two distances. A switch turns lighting off |
 | Inspector | Controls for ranges, a list of colours, and materials, whose values come from the inputs of their shader |
-| Log | Mistakes in shaders, with a double-click that opens the file at the line |
+| Log | Mistakes in shaders, with a click that opens the file at the line |
 | Assets | "Import Tiled map" and "Import again" ([dachshund.md §5.7](dachshund.md#57-m3-importing-maps-from-tiled)). New materials, shaders, and string tables are made from templates |
 | Tiles | Turning and mirroring the brush, with X, Y, and Z. The palette of a combined tileset shows one of its parts at a time |
 | Project settings | Sorting and lighting of each layer, and a page for languages |

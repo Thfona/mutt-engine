@@ -32,6 +32,8 @@ return Hurt
 
 For pixel art, choose **nearest** as the filter in the import settings of an image, so that it stays sharp.
 
+Mutt has no mipmaps, which are smaller copies of an image. A large image that is drawn much smaller can flicker while it moves, so make the image about as large as it is on the screen.
+
 ## A view from above
 
 In a game that is seen from above, whatever is lower on the screen is nearer. Turn on **Sort by height** for a layer in the project settings, on the page **Rendering**. In this layer, `order` still comes first, and then the height decides.

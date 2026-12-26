@@ -259,8 +259,8 @@ Plays one sound at a time.
 |---|---|---|
 | `clip` | AudioClip path | The sound |
 | `group` | string | The group that controls its volume, such as "effects", "music", or "ui" |
-| `volume` | number | From 0 to 1. From 0 to 1 |
-| `pitch` | number | From 0.25 to 4. Also changes the speed. From 0.25 to 4 |
+| `volume` | number | How loud it is. From 0 to 1 |
+| `pitch` | number | Higher or lower. Also changes the speed. From 0.25 to 4 |
 | `loop` | boolean | Repeats until it is stopped |
 | `playOnStart` | boolean | Starts by itself |
 | `priority` | integer | Higher values are kept when too many sounds play |

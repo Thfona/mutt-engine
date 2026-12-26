@@ -25,7 +25,7 @@ Move bodies and characters in `OnFixedUpdate`, and everything that is only seen 
 
 **Presses.** `Input.wasPressed` knows where it is asked. In `OnFixedUpdate`, a press counts for exactly one fixed step, so no jump is lost or done twice.
 
-**When the computer is too slow.** At most 8 fixed steps run in one frame, and a frame never counts for more than a quarter of a second. After that, the game becomes slower instead of falling further and further behind.
+**When the computer is too slow.** At most 8 fixed steps run in one frame, and a frame never counts for more than a quarter of a second. After that, the game becomes slower instead of falling further and further behind. Only the fixed steps lose this time: `Time.elapsed` counts the whole frame, so after such a frame it is ahead of physics.
 
 ## Creating and destroying
 

@@ -2,7 +2,7 @@
 
 An export is a folder with the finished game. Players need nothing else, neither Mutt nor any other program.
 
-1. Fill in the page **Export** of the project settings: the version, a copyright notice, and a square icon with at least 512 pixels.
+1. Fill in the page **Export** of the project settings: the version, which begins with a digit, a copyright notice, and a square icon with at least 512 pixels.
 2. Choose **Project > Export...**, and choose a folder outside of the project.
 3. Click **Export game**.
 
@@ -13,6 +13,7 @@ The editor checks all assets, writes the game, and starts it once without a wind
 | `Good Boy.exe` on Windows, `good-boy` on Linux | The program |
 | `game.pack` | All assets |
 | `licenses` | The licences of the libraries in the engine. Always include this folder |
+| `good-boy.png`, only on Linux | The icon |
 
 You export for the system that the editor runs on. For the other one, export there.
 

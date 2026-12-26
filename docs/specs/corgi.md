@@ -62,6 +62,8 @@ A rotated child under a parent with unequal X and Y scale can become skewed. The
 
 A mirrored matrix can be described by a negative X or a negative Y scale. When an object keeps its place under a new parent, a negative X scale stays one, so a character that faces left does not turn upside down.
 
+`worldRotation` is the direction of the object's X axis in the world, and a mirrored object has a negative Y in `worldScale`. An object with the scale `(-1, 1)` below a parent therefore has a `worldRotation` of 180° or −180° and a `worldScale` of `(1, -1)`, which is the same picture. An object without a parent returns its own `rotation` and `scale` unchanged.
+
 `World::structureRevision` changes with every change of the hierarchy, and `GameObject::treeRevision` only with those in the same tree. Systems use them to skip work.
 
 ### 2.1 Poses for rendering
@@ -119,8 +121,8 @@ doorObject->events().emit(DoorOpened{door});    // that object's channel
 
 1. Load the new scene file and its assets.
 2. If that fails, log the error and keep the current scene.
-3. Destroy the old scene's objects.
-4. Build the new scene and run OnCreate and OnEnable.
+3. Build the objects of the new scene. If that fails, keep the current scene as well.
+4. Destroy the old scene's objects, then run OnCreate and OnEnable for the new ones.
 5. Unload assets that nothing uses.
 
 If several changes are requested in a frame, the last one wins and a warning is logged. In M0 the load blocks the frame.
@@ -175,7 +177,6 @@ Both use the same structure. Overrides and nesting are part of version 1, althou
 - A `.prefab` file has the format `mutt.prefab` and exactly one root object.
 - A component whose type is not registered does nothing, and is written back unchanged when the scene is saved. Unknown properties are kept in the same way. Both produce a warning.
 - A `Transform` has no file ID, so a reference to one names only its object.
-- M0 validates `prefab` entries, then reports that prefabs are not supported yet.
 
 ## 7. Later milestones
 

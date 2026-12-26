@@ -36,10 +36,10 @@ A `.tileset` file cuts one image into tiles and describes them. Several tilemaps
 
 The `Tilemap` component has a `tileset`, `cellSize` in world units as a `Vec2`, a collision `layer`, a drawing `renderLayer` and `order`, and `cells`. Without a `cellSize`, a tile's size comes from `pixelsPerUnit`. Cell (0, 0) has its bottom left corner at the position of the object.
 
-Cells are stored in chunks of 32 × 32, and empty chunks are left out. Each chunk lists 1,024 tile numbers in rows from the bottom up, with `-1` for empty. Files stay readable, and editing one area changes only a small part of the file. A tilemap counts its changes, and says which chunks have changed since a given count, so that [pathfinding](bloodhound.md) reads only those.
+Cells are stored in chunks of 32 × 32, and empty chunks are left out. Each chunk has 1,024 tile numbers in rows from the bottom up, with `-1` for empty. They are text that groups repeated tiles, as §5.5 describes. Files stay readable, and editing one area changes only a small part of the file. A tilemap counts its changes, and says which chunks have changed since a given count, so that [pathfinding](bloodhound.md) reads only those.
 
 ```json
-"cells": { "0,0": [3, 3, 3, -1, "..."], "1,0": ["..."] }
+"cells": { "0,0": "31x3 -1 992x7", "1,0": "1024x3" }
 ```
 
 Lua can use `getTile(x, y)`, `setTile(x, y, tile)`, and `worldToCell(position)`. An empty cell is `-1`, and setting a tile that the tileset does not have is an error.

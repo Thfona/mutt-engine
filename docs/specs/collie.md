@@ -52,7 +52,7 @@ Parameters may be optional if they come last. A registered struct can be passed 
 | `tooltip` | Inspector help and scripting reference text |
 | `readOnly` | Visible but not editable, and not saved |
 | `transient` | Not saved |
-| `renamedFrom` | An old name still accepted when loading |
+| `renamedFrom` | An old name still accepted when loading. Only for properties of components, not for fields of structs |
 
 Loading and editing both use the registered setter, so validation is written once.
 
