@@ -1,4 +1,4 @@
-# The library that both programs use. It links the runtime modules together (docs/specs/mutt.md §1).
+# The library that the programs use. It links the runtime modules together (docs/specs/mutt.md §1).
 add_library(mutt_engine STATIC src/check.cpp src/engine.cpp src/project.cpp src/version.cpp src/window_settings.cpp)
 add_library(mutt::engine ALIAS mutt_engine)
 target_include_directories(mutt_engine PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")

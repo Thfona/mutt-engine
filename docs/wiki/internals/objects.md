@@ -26,7 +26,7 @@ X goes to the right and Y goes up. Angles are in degrees, counterclockwise. One 
 | Moment | Function |
 |---|---|
 | The object is made, or its scene is loaded | `OnCreate`, then `OnEnable` |
-| Before its first frame | `OnStart` |
+| Before its first update | `OnStart` |
 | Again and again | `OnFixedUpdate`, `OnUpdate` |
 | It is switched off or on | `OnDisable`, `OnEnable` |
 | It is destroyed, or its scene ends | `OnDisable`, then `OnDestroy` |

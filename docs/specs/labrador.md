@@ -188,7 +188,7 @@ local data, info = Save.read("slot1")       -- nil if it does not exist
 
 - Saves are stored in `user://saves/<name>.save` as readable JSON (DEC-057). A name can contain letters, digits, `-`, and `_`.
 - A table can hold text, numbers, `true` and `false`, `Vec2`, `Rect`, `Color`, and other tables. Keys are either text or 1 to n in order. Anything else, such as a GameObject or a table that contains itself, is an error that names the key.
-- Names that differ only in case name the same save on Windows, so a game should not use both.
+- Names that differ only in case name the same save on Windows and two saves on Linux, so a game should not use both.
 - A whole number is read as an integer, also if it was written as `3.0`.
 - `write` and `delete` return `false` and a reason if the disk refuses. A name or a table that cannot be saved is a mistake in the script, so it raises an error.
 - `info.time` counts seconds since 1970, like `os.time()`.

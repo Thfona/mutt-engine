@@ -4,7 +4,17 @@ This document covers everything that spans modules. Individual behaviour is in t
 
 ## 1. Structure
 
-Mutt is a set of static libraries, one per module, plus two programs: [Whippet](whippet.md) runs games and [Shepherd](shepherd.md) edits them. The library `mutt_engine` links the runtime modules together and is what both programs use.
+Mutt is a set of static libraries, one per module, plus these programs:
+
+| Program | Purpose |
+|---|---|
+| `whippet` | [Runs games](whippet.md) |
+| `shepherd` | [Edits them](shepherd.md) |
+| `bernard` | [Exports them](bernard.md) |
+| `mutt_mcp` | [Gives AI assistants access to a project](kelpie.md) |
+| `Mutt` | Opens the editor from the top of a download |
+
+The library `mutt_engine` links the runtime modules together and is what all of them use, except for the last.
 
 ### 1.1 Dependencies
 
@@ -25,7 +35,7 @@ A module may include headers only from the modules in its row. Every module may 
 | Dachshund | Collie, Labrador, Corgi, Dalmatian, Boxer | none |
 | Poodle | Collie, Labrador, Corgi, Dalmatian | none |
 | Greyhound | Newfoundland, Collie, Corgi | none |
-| Basset | Newfoundland, Collie, Labrador, Corgi | SDL_mixer |
+| Basset | Newfoundland, Collie, Labrador, Corgi | SDL_mixer, SDL3 |
 | Papillon | Collie, Labrador, Corgi, Vizsla, Dalmatian | none |
 | Bloodhound | Collie, Corgi, Dachshund | none |
 | Bernard | Newfoundland, Collie, Labrador | none |
@@ -34,7 +44,7 @@ A module may include headers only from the modules in its row. Every module may 
 | Kelpie | all runtime modules, Shepherd | none |
 | Terrier (the library) | all runtime modules | Catch2 |
 
-"Runtime modules" means everything from Basenji to Bloodhound in this table, and `mutt_engine`, which starts them. The program `bernard` also uses `mutt_engine`, and the programs and tests of Terrier also use Whippet, Bernard, and Kelpie. The graph has no cycles, and CMake enforces it: a module that is not linked cannot be included.
+"Runtime modules" means everything from Basenji to Bloodhound in this table, and `mutt_engine`, which starts them. The program `bernard` also uses `mutt_engine`, and the programs and tests of Terrier also use Whippet, Bernard, and Kelpie. The graph has no cycles, and `cmake/check_public_headers.py` enforces the table. CMake alone would not, because a module that is linked passes on those that it links itself.
 
 ```mermaid
 graph BT
@@ -84,7 +94,7 @@ docs/wiki/                  the website for people who make games, see §8.6
 
 ### 1.3 Hiding third-party libraries
 
-Public headers never include third-party headers. A CI script, `cmake/check_public_headers.py`, scans `modules/*/include` and fails if one does. It also checks the includes of every module's libraries and programs against the table in §1.1.
+Public headers never include third-party headers. A CI script, `cmake/check_public_headers.py`, scans `modules/*/include` and `engine/include`, and fails if one does. It also checks the includes of every module's libraries and programs against the table in §1.1.
 
 Dalmatian and Shepherd need raw SDL objects, such as the window. Newfoundland provides these through `src/interop/sdl_interop.h`, which is not a public header. CMake exposes that folder to those two modules only. It also passes SDL's own events to a hook, because Dear ImGui reads them itself.
 
@@ -291,6 +301,9 @@ Fitting the game to different window shapes is described in [dalmatian.md §7.5]
 | `.anim` | Animation clip | [poodle.md](poodle.md) |
 | `.states` | Animation states, from M2 | [poodle.md §3.1](poodle.md#31-m2-states) |
 | `.strings` | Texts of one language, from M3 | [papillon.md §7.1](papillon.md#71-m3-languages) |
+| `.material` | A shader and its values, from M3 | [dalmatian.md §7.9](dalmatian.md#79-m3-custom-shaders) |
+| `.hlsl`, `.hlsli` | Shaders, and code that they share, from M3 | [dalmatian.md §7.10](dalmatian.md#710-m3-shader-import) |
+| `.tmj`, `.tsj` | Maps and tilesets of Tiled, which are imported, from M3 | [dachshund.md §5.7](dachshund.md#57-m3-importing-maps-from-tiled) |
 | `.save` | Player's saved data, from M2 | [labrador.md §4.4](labrador.md#44-m2-save-data) |
 | `.pack` | Archive of an exported game, from M2 | [bernard.md §4.2](bernard.md#42-archive-format) |
 

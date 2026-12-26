@@ -1,6 +1,6 @@
 # Sprites, cameras, and text
 
-Positions are in world units, with X to the right and Y up. With the default of 32 pixels per unit, an image of 32 pixels is one unit wide. Change **Pixels Per Unit** in the project settings, or for one image in its import settings.
+Positions are in world units, with X to the right and Y up. With the default of 32 pixels per unit, an image of 32 pixels is one unit wide. Change **Pixels Per Unit** in the project settings.
 
 ## Sprites
 

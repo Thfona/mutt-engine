@@ -43,7 +43,7 @@ return Louder
 ```
 
 - A table can contain numbers, text, `true` and `false`, and other tables. Objects and functions cannot be saved, and are an error.
-- The name of a save consists of letters, digits, `-`, and `_`.
+- The name of a save consists of letters, digits, `-`, and `_`. Do not use names that differ only in capital letters, such as `Slot` and `slot`. They are the same save on Windows, and two saves on Linux.
 - If a save is damaged, for example because the power failed, the one before it is used.
 - `Save.list()` returns all saves, the newest first, for games with several slots. `Save.delete` removes one.
 
