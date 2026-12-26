@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include "mutt/corgi/scene_service.h"
 #include "world_fixture.h"
 
