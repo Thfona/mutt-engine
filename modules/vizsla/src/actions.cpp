@@ -4,6 +4,8 @@
 #include <format>
 #include <utility>
 
+#include "mutt/beagle/log.h"
+
 namespace mutt::vizsla {
 namespace {
 
@@ -82,7 +84,7 @@ Result<Action> readAction(const std::string& name, const collie::Value& value) {
     }
     for (const auto& [key, ignored] : *object) {
         if (key != "type" && key != "bindings") {
-            return invalid(std::format("unknown entry \"{}\"", key));
+            MUTT_LOG_WARN("vizsla", "input: action \"{}\": unknown entry \"{}\" is ignored", name, key);
         }
     }
     if (*type == collie::Value("button")) {
@@ -151,8 +153,10 @@ Result<void> readContext(const std::string& name, const collie::Value& value, In
             MUTT_TRY(readActions(entry, it->actions));
         } else if (key == "blocks" && name != uiContext) {
             MUTT_TRY_ASSIGN(it->blocks, readBlocks(entry));
+        } else if (key == "blocks") {
+            return invalid("\"blocks\" cannot be changed for the context of the UI");
         } else {
-            return invalid(std::format("unknown entry \"{}\"", key));
+            MUTT_LOG_WARN("vizsla", "input: context \"{}\": unknown entry \"{}\" is ignored", name, key);
         }
     }
     return {};
@@ -357,8 +361,10 @@ Result<InputSettings> readInputSettings(const collie::Value& section) {
                     return std::move(result).error().withContext(std::format("input: context \"{}\"", name));
                 }
             }
+        } else if (key == "contexts") {
+            return invalid("input: \"contexts\" must be an object");
         } else {
-            return invalid(std::format("input: unknown or invalid entry \"{}\"", key));
+            MUTT_LOG_WARN("vizsla", "input: unknown entry \"{}\" is ignored", key);
         }
     }
     return settings;

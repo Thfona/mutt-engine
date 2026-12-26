@@ -42,7 +42,7 @@ Assets and objects can be dropped on the property that needs them. You can also 
 
 ## Files
 
-The Assets panel shows the folder of the project. Rename and move files here and not in another program. The editor then updates the scenes that use them, and tells you which scripts contain the old path.
+The Assets panel shows the folder of the project. Rename and move files here and not in another program. The editor then updates the scenes that use them, and tells you which scripts and shaders contain the old path.
 
 - **Find uses** in the menu of an asset shows what needs it.
 - Deleted files go to a trash folder for 30 days, and **Ctrl+Z** brings them back.

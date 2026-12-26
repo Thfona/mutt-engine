@@ -78,34 +78,19 @@ std::string withoutComments(std::string_view text) {
     return result;
 }
 
-// "../noise.hlsli" in "res://shaders/flash.hlsl" is "res://noise.hlsli". Empty if it leaves the project.
-std::string includedPath(const std::string& from, std::string_view name) {
-    constexpr std::string_view root = "res://";
-    std::string whole(name);
-    if (!name.starts_with(root)) {
-        whole = from.substr(0, from.rfind('/') + 1) + whole;
-    }
-    std::vector<std::string_view> parts;
-    std::string_view rest = std::string_view(whole).substr(root.size());
-    while (!rest.empty()) {
-        const std::size_t end = rest.find('/');
-        const std::string_view part = rest.substr(0, end);
-        rest = end == std::string_view::npos ? std::string_view() : rest.substr(end + 1);
-        if (part == "..") {
-            if (parts.empty()) {
-                return {};
-            }
-            parts.pop_back();
-        } else if (!part.empty() && part != ".") {
-            parts.push_back(part);
+// What stands between the quotes if the line is an #include.
+std::optional<std::string_view> includedName(std::string_view line) {
+    std::string_view rest = trimmed(line);
+    for (const std::string_view part : {"#", "include"}) {
+        if (!rest.starts_with(part)) {
+            return std::nullopt;
         }
+        rest = trimmed(rest.substr(part.size()));
     }
-    std::string path(root);
-    for (std::size_t i = 0; i < parts.size(); ++i) {
-        path += i > 0 ? "/" : "";
-        path += parts[i];
+    if (rest.size() < 3 || rest.front() != '"' || rest.back() != '"') {
+        return std::nullopt;
     }
-    return path;
+    return rest.substr(1, rest.size() - 2);
 }
 
 class Preparer {
@@ -401,6 +386,50 @@ private:
 const ShaderValue* ShaderInputs::find(std::string_view name) const {
     const auto it = std::ranges::find(values, name, &ShaderValue::name);
     return it != values.end() ? &*it : nullptr;
+}
+
+// "../noise.hlsli" in "res://shaders/flash.hlsl" is "res://noise.hlsli". Empty if it leaves the project.
+std::string includedPath(const std::string& from, std::string_view name) {
+    constexpr std::string_view root = "res://";
+    std::string whole(name);
+    if (!name.starts_with(root)) {
+        whole = from.substr(0, from.rfind('/') + 1) + whole;
+    }
+    std::vector<std::string_view> parts;
+    std::string_view rest = std::string_view(whole).substr(root.size());
+    while (!rest.empty()) {
+        const std::size_t end = rest.find('/');
+        const std::string_view part = rest.substr(0, end);
+        rest = end == std::string_view::npos ? std::string_view() : rest.substr(end + 1);
+        if (part == "..") {
+            if (parts.empty()) {
+                return {};
+            }
+            parts.pop_back();
+        } else if (!part.empty() && part != ".") {
+            parts.push_back(part);
+        }
+    }
+    std::string path(root);
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        path += i > 0 ? "/" : "";
+        path += parts[i];
+    }
+    return path;
+}
+
+std::vector<std::string> shaderIncludes(std::string_view text) {
+    const std::string clean = withoutComments(text);
+    std::vector<std::string> names;
+    for (std::size_t start = 0; start < clean.size();) {
+        const std::size_t end = std::min(clean.find('\n', start), clean.size());
+        const auto name = includedName(std::string_view(clean).substr(start, end - start));
+        start = end + 1;
+        if (name && !name->starts_with("mutt/")) {
+            names.emplace_back(*name);
+        }
+    }
+    return names;
 }
 
 Result<ShaderSource> prepareShader(const std::string& path, std::string_view text, const ReadInclude& read) {

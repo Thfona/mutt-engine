@@ -88,6 +88,7 @@ Result<void> Engine::start(EngineOptions options) {
 
 Result<void> Engine::configure(const Project& project) {
     MUTT_TRY(readWindowSettings(project));
+    warnOfUnknownWindowSettings(project);
     for (const auto& module : modules_) {
         const std::string_view name = module->projectSection();
         auto result = module->configure(name.empty() ? collie::Value(collie::Object()) : project.section(name));

@@ -18,6 +18,11 @@ namespace mutt::dalmatian {
 // What a shader is for, which follows from the file of the engine that it includes.
 enum class ShaderKind : std::uint8_t { Sprite, Screen };
 
+// The names in the #include lines of a shader, without those of the engine.
+std::vector<std::string> shaderIncludes(std::string_view text);
+// The file that such a name means, such as "res://noise.hlsli". Empty if it is outside of the project.
+std::string includedPath(const std::string& from, std::string_view name);
+
 // The place of the first texture of a material, after the image and the light on sprites.
 constexpr std::uint32_t firstMaterialTexture(ShaderKind kind) { return kind == ShaderKind::Sprite ? 2 : 1; }
 

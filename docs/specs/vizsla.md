@@ -48,7 +48,7 @@ Actions are defined in the `input` section of the project file.
 - Bindings use physical key positions and gamepad button positions. `pad:South` is A on Xbox and Cross on PlayStation controllers.
 - An analog trigger bound to a button presses it above 0.5. So does a stick direction, after the dead zone. These let sticks control buttons, such as those of the `ui` context.
 - The stick dead zone is circular. Values outside it are rescaled to start from zero, so there is no jump at the edge.
-- An unknown binding name is an error that names the action.
+- An unknown binding name is an error that names the action. An unknown entry is ignored with a warning.
 - A binding must suit the type of its action. A button takes keys, buttons, triggers, and stick directions. An axis also takes stick axes, and pairs of `negative` and `positive`, which are inputs that a button takes. A vector takes whole sticks.
 
 ## 3. Reading actions

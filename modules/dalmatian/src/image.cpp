@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -15,7 +16,24 @@ struct SurfaceDeleter {
 using Surface = std::unique_ptr<SDL_Surface, SurfaceDeleter>;
 
 // The largest texture that every supported GPU accepts.
-constexpr int maximumSize = 16384;
+constexpr std::uint32_t maximumSize = 16384;
+
+// The size in the header, so that a small file cannot make the decoder fill the memory. A PNG file has it at a fixed
+// place, after its signature and the length and name of the first chunk.
+bool isTooLarge(std::span<const std::byte> bytes) {
+    constexpr std::size_t first = 16;
+    if (bytes.size() < first + 8) {
+        return false;
+    }
+    const auto number = [&](std::size_t at) {
+        std::uint32_t result = 0;
+        for (std::size_t i = 0; i < 4; ++i) {
+            result = result << 8 | std::to_integer<std::uint32_t>(bytes[at + i]);
+        }
+        return result;
+    };
+    return number(0) == 0x89504E47 && std::max(number(first), number(first + 4)) > maximumSize;
+}
 
 }  // namespace
 
@@ -23,13 +41,13 @@ Result<Image> decodePng(std::span<const std::byte> bytes) {
     if (bytes.empty()) {
         return Error(ErrorCode::InvalidData, "not a valid PNG file: it is empty");
     }
+    if (isTooLarge(bytes)) {
+        return Error(ErrorCode::InvalidData, "images can be at most 16384 pixels wide and high");
+    }
     SDL_IOStream* stream = SDL_IOFromConstMem(bytes.data(), bytes.size());
     const Surface file(stream ? SDL_LoadPNG_IO(stream, true) : nullptr);
     if (!file) {
         return Error(ErrorCode::InvalidData, std::string("not a valid PNG file: ") + SDL_GetError());
-    }
-    if (file->w > maximumSize || file->h > maximumSize) {
-        return Error(ErrorCode::InvalidData, "images can be at most 16384 pixels wide and high");
     }
     const Surface surface(SDL_ConvertSurface(file.get(), SDL_PIXELFORMAT_RGBA32));
     if (!surface) {

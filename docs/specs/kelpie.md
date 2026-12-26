@@ -113,7 +113,7 @@ A step of `play_game` presses or releases inputs such as `key:Space`, moves the 
 ## 4. Limits
 
 - Every path goes through Labrador, which refuses `..`. Kelpie also refuses a path that leaves the project through a link in the file system, and hidden files and folders such as `.git`, which can contain passwords.
-- `write_file` only writes `project.mutt` and files that end with `.lua`, `.hlsl`, `.hlsli`, `.material`, `.tileset`, `.anim`, `.states`, `.strings`, `.txt`, `.md`, `.json`, or `.csv`. None of them is a program that a system would start. Scenes and prefabs are changed with `edit_scene`, and `.meta` files with `manage_asset`.
+- `write_file` only writes `project.mutt` and files that end with `.lua`, `.hlsl`, `.hlsli`, `.material`, `.tileset`, `.anim`, `.states`, `.strings`, `.txt`, `.md`, `.json`, or `.csv`. None of them is a program that a system would start. `CMakeLists.txt`, `CMakePresets.json`, `CMakeUserPresets.json`, and `package.json` are refused, also as the new name of a file, because other programs take commands from them. Scenes and prefabs are changed with `edit_scene`, and `.meta` files with `manage_asset`.
 - Assets behind a link that leads out of the project can be used by the game, but not be read or changed as files. Their missing `.meta` files are not created.
 - Deleting moves something to the project's trash (DEC-044).
 - No tool starts a program, uses the network, or runs Lua code that is not in the project.

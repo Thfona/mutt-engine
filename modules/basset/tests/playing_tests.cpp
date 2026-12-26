@@ -293,11 +293,18 @@ TEST_CASE("a source with an unknown group is reported and does not play") {
 
 TEST_CASE("invalid audio settings are refused") {
     Audio f;
-    const char* section = GENERATE(R"({"voices": 0})", R"({"voices": 1000})", R"({"volume": 1})", R"({"groups": []})",
+    const char* section = GENERATE(R"({"voices": 0})", R"({"voices": 1000})", R"({"groups": []})",
                                    R"({"groups": {"master": {}}})", R"({"groups": {"effects": {"volume": 2}}})",
-                                   R"({"groups": {"effects": {"loud": true}}})", R"({"muteWhenUnfocused": 1})");
+                                   R"({"groups": {"effects": {"playsWhilePaused": 1}}})", R"({"muteWhenUnfocused": 1})");
 
     CHECK_FALSE(f.module.configure(*collie::parse(section)).ok());
+}
+
+TEST_CASE("unknown audio settings are ignored with a warning") {
+    Audio f;
+    REQUIRE(f.module.configure(*collie::parse(R"({"volume": 1, "groups": {"effects": {"loud": true}}})")).ok());
+    CHECK(f.log->contains("\"volume\""));
+    CHECK(f.log->contains("\"loud\""));
 }
 
 TEST_CASE("a pause of the game stops effects, but not music or objects that run while it is paused") {

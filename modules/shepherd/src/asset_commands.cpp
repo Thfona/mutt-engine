@@ -10,6 +10,7 @@
 
 #include "mutt/beagle/log.h"
 #include "mutt/collie/serialize.h"
+#include "mutt/dalmatian/shader.h"
 #include "mutt/dalmatian/texture.h"
 #include "mutt/shepherd/asset_data.h"
 #include "mutt/shepherd/project_files.h"
@@ -153,20 +154,30 @@ Targets targetsOf(std::span<const labrador::AssetEntry* const> assets) {
     return targets;
 }
 
+bool isShader(const std::string& path) { return path.ends_with(".hlsl") || path.ends_with(".hlsli"); }
+
 Found searchText(const std::string& path, const std::string& text, const Targets& targets,
                  const labrador::AssetIndex& index) {
     Found found;
     if (path.ends_with(".lua")) {
         found.any = codeContains(text, targets);
+    } else if (isShader(path)) {
+        found.any = std::ranges::any_of(dalmatian::shaderIncludes(text), [&](const std::string& name) {
+            return targets.paths.contains(dalmatian::includedPath(path, name));
+        });
     } else if (const auto data = collie::parse(text)) {
         search(*data, targets, index, found);
     }
     return found;
 }
 
+// Only the person who wrote it changes code.
+bool isCode(const std::string& path) { return path.ends_with(".lua") || isShader(path); }
+
 // Assets that are text and can refer to others.
 bool canRefer(const std::string& path) {
-    constexpr std::string_view kinds[] = {".scene", ".prefab", ".tileset", ".anim", ".states", ".lua"};
+    constexpr std::string_view kinds[] = {".scene", ".prefab", ".tileset", ".anim", ".states",
+                                           ".material", ".lua", ".hlsl", ".hlsli"};
     return std::ranges::find(kinds, labrador::extensionOf(path)) != std::end(kinds);
 }
 
@@ -198,7 +209,7 @@ Result<std::vector<std::string>> relocate(Document& document, std::string name, 
     const Targets targets = targetsOf(assets);
 
     Command command;
-    std::vector<std::string> scripts;
+    std::vector<std::string> code;
     // As text, so that the rest of a file that was written by hand stays as it is.
     const auto withNewPaths = [&](std::string text) {
         for (const labrador::AssetEntry* asset : assets) {
@@ -218,6 +229,16 @@ Result<std::vector<std::string>> relocate(Document& document, std::string name, 
             }
         }
     };
+    const auto breaks = [&](const std::string& path, const std::string& text) {
+        if (!isShader(path)) {
+            return searchText(path, text, targets, index).any;
+        }
+        // The names are relative, so it also matters whether the shader itself moves.
+        return std::ranges::any_of(dalmatian::shaderIncludes(text), [&](const std::string& name) {
+            const std::string file = dalmatian::includedPath(path, name);
+            return index.find(file) && newPath(file) != dalmatian::includedPath(newPath(path), name);
+        });
+    };
     for (const auto& [path, entry] : index.entries()) {
         if (settingsRefer(entry)) {
             follow(path + ".meta", newPath(path) + ".meta");
@@ -225,11 +246,10 @@ Result<std::vector<std::string>> relocate(Document& document, std::string name, 
         if (!canRefer(path)) {
             continue;
         }
-        if (!path.ends_with(".lua")) {
+        if (!isCode(path)) {
             follow(path, newPath(path));
-        } else if (const auto text = files.readText(fullPath(document, path));
-                   text && searchText(path, *text, targets, index).any) {
-            scripts.push_back(newPath(path));
+        } else if (const auto text = files.readText(fullPath(document, path)); text && breaks(path, *text)) {
+            code.push_back(newPath(path));
         }
     }
     MUTT_TRY_ASSIGN(const std::string before, files.readText(fullPath(document, projectFile)));
@@ -246,7 +266,7 @@ Result<std::vector<std::string>> relocate(Document& document, std::string name, 
     command.name = std::move(name);
     command.moves = std::move(moves);
     MUTT_TRY(document.changeFiles(std::move(command)));
-    return scripts;
+    return code;
 }
 
 }  // namespace
@@ -465,7 +485,7 @@ std::vector<MissingAsset> findMissing(const Document& document) {
     }
     for (const auto& [path, entry] : index.entries()) {
         check(check, Value(entry.settings), path);
-        if (!canRefer(path) || path.ends_with(".lua")) {
+        if (!canRefer(path) || isCode(path)) {
             continue;
         }
         const auto text = filesOf(document).readText(fullPath(document, path));

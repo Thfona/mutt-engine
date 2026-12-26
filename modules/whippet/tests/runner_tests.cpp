@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <algorithm>
 #include <filesystem>
 #include <map>
 
@@ -103,6 +104,24 @@ TEST_CASE("a mistake in the window settings is found in every mode") {
     const std::string mode = GENERATE("--check", "--headless", "--build-index");
     CHECK(folder.run({"--project", folder.root + "/game", mode}) == InvalidStart);
     CHECK(folder.log->contains("width"));
+}
+
+TEST_CASE("unknown entries in the project file are each reported once, and the game starts") {
+    Folder folder({{"project.mutt", R"({"format": "mutt.project", "version": 1, "name": "Test", "extra": 1,
+                       "startScene": "res://a.scene", "sections": {"window": {"wide": 1}, "audio": {"loud": 1},
+                       "input": {"mouse": 1, "actions": {"jump": {"type": "button", "bindings": [], "help": ""}},
+                                 "contexts": {"boat": {"color": 1}}}}})"},
+                   {"a.scene", emptyScene}});
+    folder.index();
+    folder.log->clear();
+    CHECK(folder.run({"--project", folder.root + "/game", "--headless", "--frames", "1"}) == Success);
+    for (const std::string name : {"extra", "wide", "loud", "mouse", "help", "color"}) {
+        INFO(name);
+        CHECK(std::ranges::count_if(folder.log->messages(), [&](const beagle::LogMessage& message) {
+                  return message.severity == beagle::Severity::Warning &&
+                         message.text.find('"' + name + '"') != std::string::npos;
+              }) == 1);
+    }
 }
 
 TEST_CASE("a check finds assets and scripts with mistakes") {

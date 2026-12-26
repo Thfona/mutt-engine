@@ -100,6 +100,63 @@ TEST_CASE("files that name an asset by its path only are updated when it moves")
     CHECK(project.read("tiles.tileset") == tileset);
 }
 
+TEST_CASE("a scene that names an asset by its path only is updated in the editor as well") {
+    EditedProject project({{"main.scene", R"({"format": "mutt.scene", "version": 1, "objects": [
+        {"id": "0000000000000001", "name": "Hero", "components": [
+            {"id": "0000000000000002", "type": "Script", "properties": {"script": {"path": "res://old.lua"}}}]}]})"},
+                           {"old.lua", "return {}"}});
+    REQUIRE(project.document.open(mainScene).ok());
+    const auto script = [&](const char* path) {
+        INFO(path);
+        CHECK(project.document.sceneText()->find(path) != std::string::npos);
+        CHECK(project.read("main.scene").find(path) != std::string::npos);
+        CHECK_FALSE(project.document.isChanged());
+        CHECK_FALSE(project.document.isChangedOnDisk());
+    };
+    SECTION("when the asset is renamed") {
+        REQUIRE(renameAsset(project.document, "res://old.lua", "new").ok());
+        script("res://new.lua");
+        REQUIRE(project.document.undo().ok());
+        script("res://old.lua");
+    }
+    SECTION("when the scene itself moves at the same time") {
+        REQUIRE(createFolder(project.document, "res://", "all").ok());
+        REQUIRE(moveAssets(project.document, Paths{mainScene, "res://old.lua"}, "res://all").ok());
+        CHECK(project.document.path() == "res://all/main.scene");
+        CHECK(project.document.sceneText()->find("res://all/old.lua") != std::string::npos);
+        CHECK_FALSE(project.document.isChangedOnDisk());
+        REQUIRE(project.document.undo().ok());
+        script("res://old.lua");
+    }
+    SECTION("but not while it has unsaved changes, which would be lost") {
+        CommandScope edit(project.document, "Rename");
+        edit.object(project.id("Hero")).set("name", collie::Var(std::string("Dog")));
+        REQUIRE(edit.commit().ok());
+        CHECK_FALSE(renameAsset(project.document, "res://old.lua", "new").ok());
+        CHECK(project.has("old.lua"));
+        CHECK(project.document.sceneText()->find("Dog") != std::string::npos);
+    }
+}
+
+TEST_CASE("materials and shaders count as users, and follow their assets") {
+    EditedProject project(
+        {{"fx/flash.hlsl", "#include \"mutt/sprite.hlsli\"\n#include \"noise.hlsli\"\n"
+                           "float4 shade(Sprite sprite) { return sprite.tint * noise(); }\n"},
+         {"fx/noise.hlsli", "float noise() { return 1; }\n"},
+         {"flash.material", R"({"format": "mutt.material", "version": 1, "shader": {"path": "res://fx/flash.hlsl"}})"}});
+    CHECK(findUses(project.document, Paths{"res://fx/flash.hlsl"}) == Paths{"res://flash.material"});
+    CHECK(findUses(project.document, Paths{"res://fx/noise.hlsli"}) == Paths{"res://fx/flash.hlsl"});
+
+    // Together they still find each other.
+    CHECK(renameAsset(project.document, "res://fx", "effects").value().empty());
+    CHECK(project.read("flash.material").find("res://effects/flash.hlsl") != std::string::npos);
+    CHECK(findMissing(project.document).empty());
+
+    CHECK(renameAsset(project.document, "res://effects/noise.hlsli", "grain").value() == Paths{"res://effects/flash.hlsl"});
+    REQUIRE(project.document.undo().ok());
+    CHECK(moveAssets(project.document, Paths{"res://effects/flash.hlsl"}, "res://").value() == Paths{"res://flash.hlsl"});
+}
+
 TEST_CASE("the open scene and the first scene of the project follow their files") {
     EditedProject project;
     REQUIRE(createFolder(project.document, "res://", "scenes").ok());

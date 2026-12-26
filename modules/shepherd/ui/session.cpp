@@ -403,7 +403,7 @@ void Session::afterMove(const Result<std::vector<std::string>>& scripts) {
         for (const std::string& path : *scripts) {
             names += "\n" + path;
         }
-        notices_.warn("The code of these scripts still has the old path:" + names);
+        notices_.warn("The code in these files still has the old path:" + names);
     }
 }
 

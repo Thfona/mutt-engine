@@ -341,10 +341,13 @@ TEST_CASE("only files of the game can be changed") {
         refused(path);
     }
     for (const char* path : {"res://x.exe", "res://x.bat", "res://x.sh", "res://x.png", "res://x", "res://a.scene",
-                             "res://a.lua.meta"}) {
+                             "res://a.lua.meta", "res://CMakeLists.txt", "res://cmake/cmakelists.TXT",
+                             "res://CMakePresets.json", "res://package.json"}) {
         INFO(path);
         CHECK_FALSE(tools.run("write_file", R"({"path": ")" + std::string(path) + R"(", "text": "x"})").ok());
     }
+    CHECK(has(tools.error("manage_asset", R"({"action": "move", "path": "res://a.lua", "to": "res://package.json"})"),
+              "what to run"));
     CHECK(project.content() == before);
 
     // Behind a link, not even a .meta file is created.

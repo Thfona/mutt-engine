@@ -81,7 +81,7 @@ Groups are defined in the `audio` section of the project file:
 }
 ```
 
-These three groups exist by default. A project can change them and add others, but not one called `master`. `voices` is from 1 to 256. An unknown group name is an error.
+These three groups exist by default. A project can change them and add others, but not one called `master`. `voices` is from 1 to 256. An unknown group name is an error when a sound plays. An unknown entry of the settings is ignored with a warning, and an invalid value is an error.
 
 A sound's final volume is source × group × master. SDL_mixer has no group volume of its own, so Basset calculates source × group and sends it to each track when either part changes. The master volume is that of the whole mixer.
 

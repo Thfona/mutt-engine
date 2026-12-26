@@ -39,6 +39,14 @@ constexpr double mostNumber = 1'000'000'000;
 constexpr std::array writable{".lua",  ".hlsl", ".hlsli", ".material", ".tileset", ".anim",
                               ".states", ".strings", ".txt", ".md", ".json", ".csv"};
 
+// Except for what other programs take their steps from. No game needs these names.
+bool isBuildFile(const std::string& path) {
+    constexpr std::array names{"cmakelists.txt", "cmakepresets.json", "cmakeuserpresets.json", "package.json"};
+    std::string name = shepherd::nameOf(path);
+    std::ranges::transform(name, name.begin(), [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; });
+    return std::ranges::find(names, name) != names.end();
+}
+
 using Made = decltype(Step::made);
 
 std::string relative(const std::string& path) { return path.substr(std::string_view("res://").size()); }
@@ -571,6 +579,9 @@ Result<Reply> writeFile(Workspace& workspace, Steps& steps, const Arguments& arg
                      "only scripts, shaders, and other text files of a game can be written, and not " +
                          shepherd::nameOf(path));
     }
+    if (isBuildFile(path)) {
+        return Error(ErrorCode::InvalidArgument, shepherd::nameOf(path) + " tells other programs what to run");
+    }
     const bool isPart = arguments.has("old") || arguments.has("new");
     if (isPart == arguments.has("text") || arguments.has("old") != arguments.has("new")) {
         return Error(ErrorCode::InvalidArgument, "give either \"text\", or both \"old\" and \"new\"");
@@ -722,6 +733,9 @@ Result<Reply> manageAsset(Workspace& workspace, Steps& steps, const Arguments& a
     }
     // Moving
     MUTT_TRY(workspace.realPath(to));
+    if (isBuildFile(to)) {
+        return Error(ErrorCode::InvalidArgument, shepherd::nameOf(to) + " tells other programs what to run");
+    }
     std::vector<std::string> scripts;
     if (shepherd::folderOf(path) == shepherd::folderOf(to)) {
         MUTT_TRY_ASSIGN(scripts, shepherd::renameAsset(document, path, shepherd::nameOf(to)));
@@ -736,7 +750,7 @@ Result<Reply> manageAsset(Workspace& workspace, Steps& steps, const Arguments& a
         for (const std::string& script : scripts) {
             list.emplace_back(script);
         }
-        result.set("scriptsWithOldPath", std::move(list));
+        result.set("codeWithOldPath", std::move(list));
     }
     return Reply{.data = std::move(result)};
 }

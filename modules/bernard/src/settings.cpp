@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <format>
 
+#include "mutt/beagle/log.h"
 #include "mutt/bernard/export.h"
 #include "mutt/labrador/virtual_path.h"
 
@@ -27,6 +28,12 @@ Result<ExportSettings> readExportSettings(const collie::Value& section) {
     const collie::Object* object = section.asObject();
     if (!object) {
         return Error(ErrorCode::InvalidData, "export: the section must be an object");
+    }
+    constexpr std::string_view known[] = {"version", "icon", "copyright", "include", "alwaysInclude", "archive"};
+    for (const auto& entry : *object) {
+        if (std::ranges::find(known, entry.first) == std::end(known)) {
+            MUTT_LOG_WARN("bernard", "export: unknown entry \"{}\" is ignored", entry.first);
+        }
     }
     ExportSettings settings;
     MUTT_TRY(readText(*object, "version", settings.version));
