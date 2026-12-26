@@ -65,4 +65,7 @@ A game that you play in the editor uses `.mutt-cache/user` in the project instea
 
 ## `.mutt-cache`
 
-This folder in the project contains what the engine can make again: the list of assets, compiled shaders, copies of unsaved scenes, and the trash with deleted files. Keep it out of version control. Deleting it does no harm while the editor is closed, but the trash and the copies are gone then.
+The engine keeps its own files for a project in this folder. Keep it out of version control. You can delete it while the editor is closed.
+
+- The engine makes these again: the list of assets, and compiled shaders.
+- These are gone then: copies of unsaved scenes, the trash with deleted files, the saves of games that you played in the editor (`user`), and recordings of the Stats panel (`captures`).

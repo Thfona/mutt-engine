@@ -4,7 +4,7 @@ A project is a folder with a file called `project.mutt`. Everything else in the 
 
 Files are named by their path from the project folder, such as `res://art/dog.png`. Upper and lower case matter on every system, so a game that works on Windows also works on Linux.
 
-**`.meta` files.** The engine writes a small file next to each asset, such as `dog.png.meta`. It contains the import settings and an ID, by which scenes find the asset after it was renamed. Keep these files, and put them under version control. The folder `.mutt-cache` can be deleted at any time and does not belong there.
+**`.meta` files.** The engine writes a small file next to each asset, such as `dog.png.meta`. It contains the import settings and an ID, by which scenes find the asset after it was renamed. Keep these files, and put them under version control. The folder [`.mutt-cache`](../reference/files.md#mutt-cache) does not belong there. You can delete it while the editor is closed, but the trash and copies of unsaved scenes are in it.
 
 ## Project settings
 

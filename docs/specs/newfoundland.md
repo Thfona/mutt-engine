@@ -72,7 +72,7 @@ Some Linux systems have no dialog service. If a dialog cannot open, the editor a
 
 ### 3.2 M2: Game support
 
-- Gamepad names on connection and removal, window focus, and system sleep arrive as platform events.
+- The name of a gamepad arrives as a platform event when it is connected, and changes of the window focus do as well. The event of a removal only has the number of the gamepad, so Vizsla remembers the name.
 - Files can be read from any thread. Everything else in this module stays on the main thread.
 - `hasSound` says whether sounds should be heard. It is false for the null platform, so tests are silent and need no device.
 - `keyLabel` returns a key's name on the player's own keyboard layout, and `buttonLabel` what is printed on a button of the gamepad that was used or connected last.

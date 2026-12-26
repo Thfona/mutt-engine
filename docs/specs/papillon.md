@@ -170,7 +170,7 @@ A built-in [input context](vizsla.md#43-m2-contexts) named `ui` has these action
 - `uiCancel` sends `Cancelled { canvas }` to the canvas with the focus, or to the modal one.
 - If the focused element is disabled or destroyed, focus moves to the nearest one left. When a canvas closes, focus returns to the element that had it in the one below.
 
-Lua can use `UI.focus(object)`, `UI.focused()`, and `UI.clearFocus()`. The object must have a `UIButton` and be inside a canvas.
+Lua can use `UI.focus(object)`, `UI.focused()`, and `UI.clearFocus()`. The object must have a `UIButton` or a `UITextField`, and be inside a canvas.
 
 **One player (M4).** Everyone can use menus. `UI.setPlayer(2)` limits them to one of [several players](vizsla.md#45-m4-several-players), for example to the one who paused, and `UI.setPlayer()` ends this. The mouse then only works if it belongs to this player. In a canvas that is not modal, the others keep all their inputs. While the player has no device, everyone can use the UI, or a game could get stuck in a menu. Any keyboard can fill in a text field.
 

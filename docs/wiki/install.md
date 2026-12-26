@@ -49,7 +49,7 @@ You can move the folder at any time. Keep everything in it together, because the
 
 Unpack the new version into a folder of its own, and use it in place of the old one. Your projects are not in there, unless you have put them there yourself. The start screen shows which version you have.
 
-The version has three numbers, such as 0.2.1. If only the last one is higher, there are only corrections. If the middle one is higher, there is something new. A higher first number means that you may have to change your game. Before version 1.0.0, a higher middle number can mean that too. Read the notes of the release first, and keep a copy of your project, or use version control. An older version cannot always open a project that a newer one has saved.
+The version has three numbers, such as 0.2.2. If only the last one is higher, there are only corrections. If the middle one is higher, there is something new. A higher first number means that you may have to change your game. Before version 1.0.0, a higher middle number can mean that too. Read the notes of the release first, and keep a copy of your project, or use version control. An older version cannot always open a project that a newer one has saved.
 
 ## Building it yourself
 

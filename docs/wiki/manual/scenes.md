@@ -37,6 +37,8 @@ end
 return Tree
 ```
 
+A new instance is at (0, 0) without rotation, unless you give it a `position` and a `rotation`. The ones in the prefab are not used, but its scale is.
+
 Ask `isValid()` before you use an object that you have kept for a while, because it can be gone.
 
 `Scene.find("Player")` returns the first object with a name, and `Scene.findAll("Bone")` returns all of them. Both look through the whole scene, so keep the result instead of asking in every frame.

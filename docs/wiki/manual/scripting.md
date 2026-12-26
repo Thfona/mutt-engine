@@ -45,7 +45,7 @@ return Spinner
 | `OnUpdate(dt)` | Every frame. Good for everything that is only seen |
 | `OnFixedUpdate(dt)` | 60 times per second, however fast the computer is. Move characters and bodies here |
 | `OnEnable`, `OnDisable` | Whenever the object or the script is turned on or off |
-| `OnDestroy` | Once, before the object is gone |
+| `OnDestroy` | Once, before the object is gone, also at the end of the game |
 
 Multiply speeds by `dt`, so that the game is equally fast on every computer.
 
