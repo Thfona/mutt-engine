@@ -106,7 +106,7 @@ Changes work immediately. They are saved to `user://input.json` through an atomi
 { "format": "mutt.input", "version": 1, "changed": { "default": { "jump": ["key:W", "pad:South"] } } }
 ```
 
- Only changed actions are stored, so a game update can still improve the others. Saved bindings for actions that no longer exist are ignored.
+Only changed actions are stored, so a game update can still improve the others. Saved bindings for actions that no longer exist are ignored.
 
 ### 4.3 M2: Contexts
 

@@ -1,6 +1,6 @@
 #pragma once
 
-// Not a public header. Only Dalmatian, Basset, and Shepherd may include it (docs/specs/mutt.md §1.3).
+// Not a public header. Only Dalmatian and Shepherd may include it (docs/specs/mutt.md §1.3).
 
 #include <SDL3/SDL.h>
 

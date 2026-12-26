@@ -1,6 +1,6 @@
 # File types
 
-All files of the engine are text in the JSON format, except for `.pack`. They work well with version control, and the editor writes them the same way every time.
+All files of the engine are text in the JSON format, except for `.pack` and what is in `.mutt-cache`. They work well with version control, and the editor writes them the same way every time.
 
 ## Files that the engine makes
 

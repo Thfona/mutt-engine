@@ -129,4 +129,4 @@ return Blinker
 
 ## When something goes wrong
 
-The **Log** panel shows errors with the file and the line. Click one to open the file at this line, if you have set a command for scripts in the preferences. A script with an error is turned off, and the rest of the game goes on. A script that does not come to an end is stopped after a while when the game runs in the editor.
+The **Log** panel shows errors with the file and the line. Click one to open the file at this line, if you have set a command for scripts in the preferences. An error ends only the function that made it. The script is called again in the next frame, and the rest of the game goes on. A script that does not come to an end is stopped after a while when the game runs in the editor.

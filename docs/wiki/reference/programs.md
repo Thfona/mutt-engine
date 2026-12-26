@@ -86,6 +86,6 @@ mutt_mcp --project <folder> [--read-only] [options]
 | `--gpu <name>` | `d3d12`, `vulkan`, or `none`, which gives up pictures |
 | `--log-level <level>` | `debug`, `info`, `warning`, or `error` |
 
-It ends with 0 once the assistant leaves, or with 1 if the options are wrong or the project cannot be opened.
+It ends with 0 once the assistant leaves, or with 1 if the options are wrong. If the project cannot be opened, it keeps running, and tells the assistant why.
 
 You never start it yourself. An [AI program](../manual/assistants.md#connecting) does.

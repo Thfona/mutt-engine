@@ -5,7 +5,7 @@
 | Target | `mutt_basset` |
 | First needed | M2 |
 | Depends on | Basenji, Beagle, Newfoundland, Collie, Labrador, Corgi |
-| Third-party | SDL_mixer 3 (private) |
+| Third-party | SDL_mixer 3 and SDL3 (private) |
 
 Basset plays sound effects and music.
 

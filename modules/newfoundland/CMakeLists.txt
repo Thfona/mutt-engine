@@ -11,8 +11,8 @@ mutt_add_module(newfoundland
   DEPENDS basenji beagle
   PRIVATE_LIBRARIES SDL3::SDL3)
 
-# Raw SDL objects for the few modules that need them (docs/specs/mutt.md §1.3). Only Dalmatian, Basset, and Shepherd
-# may link this.
+# Raw SDL objects for the few modules that need them (docs/specs/mutt.md §1.3). Only Dalmatian and Shepherd may
+# link this.
 add_library(mutt_newfoundland_interop INTERFACE)
 target_include_directories(mutt_newfoundland_interop INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/src/interop")
 target_link_libraries(mutt_newfoundland_interop INTERFACE mutt_newfoundland SDL3::SDL3)
