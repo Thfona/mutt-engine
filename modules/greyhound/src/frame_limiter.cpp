@@ -24,4 +24,16 @@ void FrameLimiter::wait(newfoundland::Platform& platform, int maxFps) {
     }
 }
 
+void FrameLimiter::waitWithoutDisplay(newfoundland::Platform& platform, std::uint64_t used) {
+    // A single short frame is normal, because drawing can be a few frames ahead of the display. Waiting then would miss
+    // the next picture of a fast one.
+    constexpr int enough = 10;
+    if (used >= 1'000'000) {
+        shortFrames_ = 0;
+    } else if (++shortFrames_ > enough) {
+        shortFrames_ = enough;
+        platform.waitUntil(platform.ticksNs() + 5'000'000);
+    }
+}
+
 }  // namespace mutt::greyhound

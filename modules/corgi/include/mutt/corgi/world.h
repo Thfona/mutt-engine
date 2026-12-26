@@ -225,6 +225,9 @@ private:
 
     GameObject* createObject(Scene& scene, std::string name, GameObject* parent);
     void registerComponent(Component& component);
+    // Raises the revision of the world and that of the tree with this object.
+    void structureChanged(GameObject& object);
+    void destroyAllScenes();
     void destroyObject(GameObject& object);
     Result<void> destroyComponent(Component& component);
 

@@ -1,4 +1,8 @@
 #include "mutt/corgi/scene_service.h"
+
+#include <catch2/generators/catch_generators.hpp>
+#include <utility>
+
 #include "world_fixture.h"
 
 using namespace mutt;
@@ -162,4 +166,77 @@ TEST_CASE("objects cannot be inside each other without a limit") {
     CHECK_FALSE(pair->setParent(end).ok());
     CHECK_FALSE(pair->setParent(end->parent()).ok());
     CHECK(pair->setParent(end->parent()->parent()).ok());
+}
+
+TEST_CASE("an object that is being destroyed cannot leave its parent") {
+    Fixture f;
+    GameObject* parent = f.scene().createObject("Rocket");
+    const Handle<GameObject> smoke = f.add("Smoke", parent)->gameObject().handle();
+    f.frame();
+
+    parent->destroy();
+    CHECK_FALSE(f.world->find(smoke)->setParent(nullptr).ok());
+    f.frame();
+
+    CHECK_FALSE(f.world->find(smoke));
+    CHECK(f.world->objectCount() == 0);
+}
+
+TEST_CASE("an object that is mirrored stays upright when its parent changes") {
+    Fixture f;
+    GameObject* parent = f.scene().createObject("Cart");
+    parent->transform().setPosition({5, 1});
+    parent->transform().setRotation(30);
+    GameObject* child = f.scene().createObject("Dog");
+    const Vec2 scale = GENERATE(Vec2{-1, 1}, Vec2{1, -1}, Vec2{-2, -3}, Vec2{1, 1});
+    const float mirrored = GENERATE(1.0f, -1.0f);
+    parent->transform().setScale({mirrored, 1});
+    child->transform().setScale(scale);
+    child->transform().setRotation(20);
+
+    REQUIRE(child->setParent(parent).ok());
+    REQUIRE(child->setParent(nullptr).ok());
+
+    CHECK(child->transform().rotation() == Catch::Approx(20).margin(1e-3));
+    CHECK(child->transform().scale().x == Catch::Approx(scale.x));
+    CHECK(child->transform().scale().y == Catch::Approx(scale.y));
+}
+
+TEST_CASE("the revision of a tree changes only with what happens in it") {
+    Fixture f;
+    GameObject* menu = f.scene().createObject("Menu");
+    GameObject* button = f.scene().createObject("Button", menu);
+    Recorder* label = f.add("Label", button);
+    GameObject* other = f.scene().createObject("Other");
+    f.frame();
+    std::uint64_t last = button->treeRevision();
+    const auto changed = [&] { return std::exchange(last, button->treeRevision()) != last; };
+
+    Recorder* bullet = f.add("Bullet");
+    f.frame();
+    bullet->gameObject().destroy();
+    f.frame();
+    CHECK_FALSE(changed());
+
+    label->setEnabled(false);
+    CHECK(changed());
+    label->gameObject().setActive(false);
+    label->setEnabled(true);
+    label->gameObject().setActive(true);
+    CHECK(changed());
+    f.add("Icon", button);
+    CHECK(changed());
+    REQUIRE(label->gameObject().setParent(button, Keep::Local, 1).ok());
+    CHECK(changed());
+    REQUIRE(menu->setParent(other).ok());
+    CHECK(changed());
+    REQUIRE(menu->setParent(nullptr).ok());
+    CHECK(changed());
+    label->gameObject().destroy();
+    f.frame();
+    CHECK(changed());
+    REQUIRE(button->setParent(nullptr).ok());
+    CHECK(changed());
+    f.frame();
+    CHECK_FALSE(changed());
 }

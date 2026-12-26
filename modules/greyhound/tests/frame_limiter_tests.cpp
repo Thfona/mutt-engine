@@ -73,3 +73,25 @@ TEST_CASE("frames that end a little late do not lower the frame rate") {
     CHECK(static_cast<double>(loop.platform->ticksNs() - start) / static_cast<double>(millisecond) ==
           Catch::Approx(7000).margin(10));
 }
+
+TEST_CASE("a display that does not make frames wait is replaced only after some short frames") {
+    Loop loop;
+    const auto frame = [&](std::uint64_t used) {
+        const std::uint64_t start = loop.platform->ticksNs();
+        loop.platform->advance(used);
+        loop.limiter.waitWithoutDisplay(*loop.platform, used);
+        return static_cast<double>(loop.platform->ticksNs() - start) / static_cast<double>(millisecond);
+    };
+    // At 240 Hz, drawing gets ahead of the display now and then.
+    for (int i = 0; i < 100; ++i) {
+        CHECK(frame(i % 10 == 9 ? 4 * millisecond : millisecond / 2) < 5);
+    }
+    // The display is off.
+    for (int i = 0; i < 10; ++i) {
+        frame(millisecond / 2);
+    }
+    CHECK(frame(millisecond / 2) == Catch::Approx(5.5));
+    CHECK(frame(millisecond / 2) == Catch::Approx(5.5));
+    CHECK(frame(4 * millisecond) == Catch::Approx(4));
+    CHECK(frame(millisecond / 2) == Catch::Approx(0.5));
+}

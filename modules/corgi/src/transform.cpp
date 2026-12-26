@@ -1,6 +1,7 @@
 #include "mutt/corgi/transform.h"
 
 #include <cmath>
+#include <numbers>
 #include <string>
 
 #include "mutt/beagle/log.h"
@@ -122,7 +123,12 @@ bool Transform::setWorldMatrix(const Affine2& matrix) {
         }
         local = *inverse * matrix;
     }
-    const Decomposed parts = decompose(local);
+    Decomposed parts = decompose(local);
+    if (scale_.x < 0.0f) {
+        // The same matrix can be described in two ways. An object that faces left stays one that is not turned.
+        parts.radians += parts.radians > 0.0f ? -std::numbers::pi_v<float> : std::numbers::pi_v<float>;
+        parts.scale = -parts.scale;
+    }
     if (!accepts(isFinite(parts.position) && isFinite(parts.radians) && isFinite(parts.scale))) {
         return false;
     }

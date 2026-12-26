@@ -38,7 +38,7 @@ When `project.mutt` or `game.pack` is in the same folder as the program, as in a
 3. Create the window from the [`window` settings](mutt.md#61-window-settings) and the GPU device, unless headless. Then start the engine and its modules.
 4. Create the first scene's world, load the scene, and run the loop until the window closes or the game quits.
 
-If a step fails, Whippet logs the reason, shows a message box unless headless, and exits. Mistakes in the arguments are only written to the console.
+A log file that cannot be written is only a warning, and the game starts without one. If any other step fails, Whippet logs the reason, shows a message box unless headless, and exits. Mistakes in the arguments are only written to the console.
 
 | Exit code | Meaning |
 |---|---|

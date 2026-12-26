@@ -47,6 +47,8 @@ public:
 
     // Finds the elements again.
     void rebuild(corgi::World& world);
+    // Whether something in the tree of the canvas may have changed since then.
+    bool isOutdated(const corgi::World& world) const;
     // The size of the picture in pixels.
     void update(corgi::World& world, Vec2 picture);
     // The size of the canvas, and the matrix from its centre to the picture.
@@ -75,6 +77,7 @@ private:
     Handle<corgi::Component> canvas_;
     std::vector<Node> nodes_;
     Inputs inputs_;
+    std::uint64_t treeRevision_ = 0;
     bool rebuilt_ = true;
     bool alone_ = false;
 };
