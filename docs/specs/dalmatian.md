@@ -33,7 +33,7 @@ The program creates the `GpuDevice` and passes it to the engine, because it owns
 
 ## 2. Textures and sprites
 
-A `Texture` is loaded from a PNG using SDL (DEC-026). The default filter is `nearest`, which suits pixel art.
+A `Texture` is loaded from a PNG using SDL (DEC-026). It has at most 16,384 pixels in each direction, which is checked before the image is unpacked. The default filter is `nearest`, which suits pixel art.
 
 A sprite is an image and a pixel region. Components refer to these rather than to a texture on the GPU, so images can move into shared textures in M1 without changing any component. In M0, `sprite` refers to an image file, which acts as a sprite covering the whole image.
 

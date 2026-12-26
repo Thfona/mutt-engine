@@ -241,10 +241,10 @@ Shows the project folder as a tree and a grid with previews.
 
 - Create folders, scenes, scripts, tilesets, and animation clips. New scripts start from a template with `OnStart` and `OnUpdate`.
 - Import by dropping files from outside, or by copying them into the folder with any program. A dropped file goes into the folder that is shown. It gets a number if its name is taken, and files that no loader knows are left out and named.
-- Move and rename, which always takes the `.meta` file along, so references keep working. The first scene of the project and files that name an asset only by its path are updated. Paths in the code of scripts are not changed, and those scripts are listed.
+- Move and rename, which always takes the `.meta` file along, so references keep working. The first scene of the project and files that name an asset only by its path are updated. The open scene changes with its file. If it has unsaved changes, the move is refused until they are saved. Paths in the code of scripts and in the `#include` lines of shaders are not changed, and those files are listed.
 - Names that Windows or Linux does not allow are refused.
 - Selecting an asset shows its import settings in the Inspector.
-- **Find uses** lists the scenes, assets, and scripts that refer to an asset. Scripts count if they contain its path.
+- **Find uses** lists the scenes, assets, scripts, and shaders that refer to an asset. Scripts count if they contain its path, and shaders if they include it.
 - Dragging an image, clip, or tileset into the Scene view creates an object that shows it. Assets can also be dropped on properties of the Inspector.
 
 **Deleting** first shows what uses the asset. The file moves to `.mutt-cache/trash`, so deletion can be undone, and is removed for good after 30 days, when the project is opened (DEC-044). The open scene cannot be deleted.

@@ -115,8 +115,7 @@ public:
         if (target_.empty()) {
             return Error(ErrorCode::InvalidArgument, "no folder was given for the game");
         }
-        const std::string project = withoutTrailingSlash(plan_.projectFolder);
-        if (target_ == project || project.starts_with(target_ + "/") || target_.starts_with(project + "/")) {
+        if (files_.isInside(target_, plan_.projectFolder) || files_.isInside(plan_.projectFolder, target_)) {
             return Error(ErrorCode::InvalidArgument,
                          "the game cannot be in the folder of the project, or the other way around");
         }

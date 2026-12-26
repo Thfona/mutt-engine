@@ -4,12 +4,20 @@
 #include <format>
 #include <limits>
 
+#include "mutt/beagle/log.h"
 #include "mutt/labrador/virtual_path.h"
 
 namespace mutt {
 
 Result<Project> parseProject(const std::string& text) {
     MUTT_TRY_ASSIGN(const collie::Object file, collie::parseFile(text, "mutt.project", projectVersion));
+    constexpr std::string_view known[] = {"format",     "version", "name",    "identifier", "saveVersion",
+                                          "startScene", "modules", "sections"};
+    for (const auto& entry : file) {
+        if (std::ranges::find(known, entry.first) == std::end(known)) {
+            MUTT_LOG_WARN("engine", "project.mutt: unknown entry \"{}\" is ignored", entry.first);
+        }
+    }
     Project project;
     const collie::Value* name = file.find("name");
     if (!name || !name->asString() || name->asString()->empty()) {

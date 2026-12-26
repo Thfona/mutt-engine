@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <format>
@@ -177,6 +178,32 @@ TEST_CASE("a game is not exported into its project") {
     CHECK_FALSE(exports.make().ok());
     exports.out = "";
     CHECK_FALSE(exports.make().ok());
+}
+
+TEST_CASE("a game is not exported into its project if the paths are written differently") {
+    Exports exports(smallGame());
+    const std::string project = exports.engine.projectFolder();
+    const std::string name = project.substr(project.rfind('/') + 1);
+    const auto refused = [&](const std::string& out) {
+        exports.out = out;
+        const auto result = exports.make();
+        INFO(out);
+        REQUIRE_FALSE(result.ok());
+        CHECK(result.error().text().find("folder of the project") != std::string::npos);
+    };
+    refused(project + "/../" + name + "/build");
+    refused(project + "/.");
+    refused(project + "/..");
+    std::error_code failed;
+    const auto relative = std::filesystem::relative(project, failed);  // none on another disk of Windows
+    if (!failed && !relative.empty()) {
+        refused(relative.generic_string() + "/build");
+    }
+#ifdef _WIN32
+    std::string upper = project;
+    std::ranges::transform(upper, upper.begin(), [](char c) { return c >= 'a' && c <= 'z' ? static_cast<char>(c - 32) : c; });
+    refused(upper + "/build");
+#endif
 }
 
 TEST_CASE("an icon that is too small stops the export") {

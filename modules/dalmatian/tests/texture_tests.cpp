@@ -24,6 +24,14 @@ TEST_CASE("a file that is not a PNG is refused") {
     CHECK_FALSE(decodePng({}).ok());
 }
 
+TEST_CASE("an image that is too large is refused before it is unpacked") {
+    auto bytes = encodePng(solid(1, 1, Color{1, 1, 1, 1})).value();
+    bytes[18] = std::byte{0x40};  // a width of 16385, which does not fit the rest of the file
+    const auto result = decodePng(bytes);
+    REQUIRE_FALSE(result.ok());
+    CHECK(result.error().text().find("at most 16384") != std::string::npos);
+}
+
 TEST_CASE("a loaded texture has premultiplied colours and the settings of its meta file") {
     Scene scene;
     const auto plain = scene.texture("plain.png", solid(2, 2, Color{1, 1, 1, 128.0f / 255.0f}));

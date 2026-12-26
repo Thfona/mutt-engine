@@ -58,7 +58,7 @@ If something is not saved, the editor asks first. "Save" exports the game with t
 6. **Test.** Run the exported game with `--check`, which loads every asset without a window, checks every script, and exits. After 10 minutes, it is stopped. If it fails, the export fails with what the game wrote.
 7. **Replace** the previous export.
 
-Everything is written to a temporary folder next to the target. The previous export is replaced only after every step succeeds. Bernard refuses to replace a folder that it did not create, which it recognizes by a marker file, `.mutt-export`. The marker lists the files of the export. If the folder contains any other file, such as notes, it is not replaced either, and the message names the file. On Windows, a folder cannot be moved while a program has a file in it open, so Bernard tries again for two seconds before it gives up. A folder inside the project, or one that contains the project, is refused as well.
+Everything is written to a temporary folder next to the target. The previous export is replaced only after every step succeeds. The target cannot be in the project, or the project in the target, however the paths are written. Bernard refuses to replace a folder that it did not create, which it recognizes by a marker file, `.mutt-export`. The marker lists the files of the export. If the folder contains any other file, such as notes, it is not replaced either, and the message names the file. On Windows, a folder cannot be moved while a program has a file in it open, so Bernard tries again for two seconds before it gives up. A folder inside the project, or one that contains the project, is refused as well.
 
 A project without an `identifier` can be exported, with a warning that its saves depend on its name.
 
