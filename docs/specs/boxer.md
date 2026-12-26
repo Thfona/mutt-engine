@@ -48,6 +48,8 @@ All colliders have `offset`, `layer`, and `isTrigger`. In M1, they also have [`f
 - A collider belongs to the nearest active `Rigidbody` or `CharacterController` on its object or an ancestor. With none, it is static. An object with both a controller and a `Rigidbody` is moved by its controller, and a warning is logged.
 - `mass` is spread over the solid colliders of the body, so their shapes decide where its centre is.
 - Forces and impulses only affect dynamic bodies. A kinematic body keeps moving at its `velocity` and `angularVelocity`, and a script that sets its transform in the same step wins.
+- When `bodyType` changes, `velocity` and `angularVelocity` stay as they are at that moment. A resting body stays at rest, and a falling one that becomes kinematic goes on at the same speed.
+- A `Rigidbody` can be added, disabled, enabled, or destroyed during play. Its colliders then move to the body that they belong to now, and the mass of the others is spread again.
 - Other modules derive from the C++ class `Collider`, which describes its shapes as plain data: circles, capsules, polygons, and closed outlines. When some of them change, the others keep their contacts.
 - Colliders use the object's world scale. Circles and capsules use the larger axis.
 - A dynamic body does not pass through thin static walls, because Box2D's continuous collision is on.

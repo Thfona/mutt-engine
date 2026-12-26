@@ -23,7 +23,7 @@ MUTT_LOG_WARN("labrador", "missing texture {}", path);
 
 - Logging is safe from any thread. Messages from one thread keep their order.
 - Messages go to a set of sinks. M0 has the console, a file, and an in-memory sink for tests. The editor adds a panel in M1.
-- The log file is `user://logs/game.log`. The previous five files are kept.
+- The log file is `user://logs/game.log`. The previous five files are kept. If a second copy of the game starts, the first one goes on writing to its own file, which is then `game.1.log`.
 - The first line of the file has the date, because messages only have the time.
 - Warnings and errors are flushed to disk at once, so they survive a crash.
 - Beagle does not know about virtual paths. The program passes it a real file path at startup, and earlier messages are held in memory until then.

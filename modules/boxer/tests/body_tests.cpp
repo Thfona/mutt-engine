@@ -443,3 +443,116 @@ TEST_CASE("a body stays behind when its object is too far away for physics") {
     p.step();
     CHECK(p.service().overlapPoint({2, 0})->size() == 1);
 }
+
+// --- Changes during play -----------------------------------------------------------------------------------------
+
+TEST_CASE("a collider stays solid when its object gets a rigidbody during play") {
+    Physics physics;
+    physics.box("Ground", {0, -0.5f}, {20, 1});
+    GameObject& crate = physics.box("Crate", {0, 3}, {1, 1});
+    physics.step(2);
+
+    REQUIRE(crate.addComponent<Rigidbody>());
+    physics.step(180);
+
+    CHECK(crate.transform().position().y == Approx(0.5f).margin(0.02));
+}
+
+TEST_CASE("a collider stays solid when its rigidbody is disabled, enabled, or destroyed") {
+    Physics physics;
+    Rigidbody& platform = physics.body("Platform", {0, 0});
+    platform.setBodyType(BodyType::Kinematic);
+    const auto hits = [&] {
+        physics.step(2);
+        return physics.service().raycastAll({0, 5}, {0, -5})->size();
+    };
+    REQUIRE(hits() == 1);
+
+    platform.setEnabled(false);
+    CHECK(hits() == 1);
+    platform.setEnabled(true);
+    CHECK(hits() == 1);
+    REQUIRE(platform.destroy().ok());
+    physics.run(Phase::Structure);
+    CHECK(hits() == 1);
+}
+
+TEST_CASE("a collider stays solid when it moves to another rigidbody without changing its place on it") {
+    Physics physics;
+    Rigidbody& first = physics.body("First", {0, 0});
+    Rigidbody& second = physics.body("Second", {10, 0});
+    first.setBodyType(BodyType::Kinematic);
+    second.setBodyType(BodyType::Kinematic);
+    GameObject& part = physics.box("Part", {0, 2}, {1, 1}, &first.gameObject());
+    physics.step(2);
+
+    REQUIRE(part.setParent(&second.gameObject(), corgi::Keep::Local).ok());
+    physics.step(2);
+
+    CHECK(physics.service().raycast({10, 5}, {10, 1})->has_value());
+    CHECK_FALSE(physics.service().raycast({0, 5}, {0, 1})->has_value());
+}
+
+TEST_CASE("the mass is spread again when a body loses a collider") {
+    Physics physics;
+    Rigidbody& body = physics.body("Body", {0, 0});
+    body.setGravityScale(0);
+    body.gameObject().getComponent<BoxCollider>()->setOffset({-2, 0});
+    GameObject& right = physics.box("Right", {2, 0}, {1, 1}, &body.gameObject());
+    physics.step(2);
+
+    SECTION("disabled") { right.getComponent<BoxCollider>()->setEnabled(false); }
+    SECTION("moved to another body") {
+        Rigidbody& other = physics.body("Other", {0, 20});
+        other.setGravityScale(0);
+        REQUIRE(right.setParent(&other.gameObject()).ok());
+    }
+    physics.step(2);
+    body.applyImpulse({0, 1}, Vec2{-2, 0});
+
+    CHECK(body.angularVelocity() == Approx(0.0f).margin(0.01));
+}
+
+TEST_CASE("a body keeps the velocity that it has when its type changes") {
+    Physics physics;
+    Rigidbody& crate = physics.body("Crate", {0, 5});
+    crate.setVelocity({5, 0});
+    crate.setAngularVelocity(90);
+
+    SECTION("at rest") {
+        physics.box("Ground", {0, -0.5f}, {60, 1});
+        crate.setLinearDamping(2);
+        physics.step(600);
+        REQUIRE(length(crate.velocity()) < 0.01f);
+        const Vec2 before = positionOf(crate);
+
+        crate.setBodyType(BodyType::Kinematic);
+        physics.step(60);
+
+        CHECK(length(positionOf(crate) - before) < 0.02f);
+    }
+    SECTION("falling") {
+        physics.step(30);
+        const Vec2 falling = crate.velocity();
+        const float turning = crate.angularVelocity();
+        REQUIRE(falling.y < -4.0f);
+
+        crate.setBodyType(BodyType::Kinematic);
+        CHECK(crate.velocity() == falling);
+        CHECK(crate.angularVelocity() == turning);
+        const Vec2 before = positionOf(crate);
+        physics.step(60);
+
+        CHECK(positionOf(crate).y - before.y == Approx(falling.y).epsilon(0.01));
+    }
+    SECTION("a script decides otherwise") {
+        physics.step(30);
+        crate.setBodyType(BodyType::Kinematic);
+        crate.setVelocity({1, 0});
+        const Vec2 before = positionOf(crate);
+        physics.step(60);
+
+        CHECK(positionOf(crate).x - before.x == Approx(1.0f).epsilon(0.01));
+        CHECK(positionOf(crate).y == Approx(before.y));
+    }
+}

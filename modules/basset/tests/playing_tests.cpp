@@ -334,6 +334,26 @@ TEST_CASE("a pause of the game stops effects, but not music or objects that run 
     CHECK(f.level() == Approx(0.8f));
 }
 
+TEST_CASE("a fade goes on in a pause of the game if its sound does") {
+    Audio f;
+    AudioSource& effect = f.source(f.add("effect.wav", constant(0.1f, 5.0)), "Effect");
+    AudioSource& music = f.source(f.add("music.wav", constant(0.1f, 5.0)), "Music");
+    REQUIRE(music.setGroup("music").ok());
+    REQUIRE(effect.play().ok());
+    REQUIRE(music.play().ok());
+    REQUIRE(effect.fadeTo(0.0f, 0.5f).ok());
+    REQUIRE(music.fadeTo(0.0f, 0.5f).ok());
+
+    f.pauseGame(true);
+    f.run(40);
+
+    CHECK(effect.volume() == 1.0f);
+    CHECK(music.volume() == 0.0f);
+    f.pauseGame(false);
+    f.run(40);
+    CHECK(effect.volume() == 0.0f);
+}
+
 TEST_CASE("the time scale does not change sounds") {
     Audio f;
     AudioSource& source = f.source(f.add("a.wav", constant(0.5f, 0.5)));

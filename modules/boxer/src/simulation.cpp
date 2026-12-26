@@ -197,6 +197,14 @@ void Simulation::refresh() {
         slot->seen = true;
         return *slot;
     };
+    // Bodies are only removed at the end, so the one that loses the shapes still exists.
+    const auto takeShapes = [&](Shapes& shapes) {
+        destroyParts(shapes);
+        shapes.built = false;
+        if (shapes.body) {
+            shapes.body->massChanged = true;
+        }
+    };
     const auto addShapes = [&](Component& component, Body& body) {
         auto& slot = shapes_[component.handle()];
         if (!slot) {
@@ -204,7 +212,7 @@ void Simulation::refresh() {
             slot->key = component.handle();
         }
         if (slot->body != &body) {
-            destroyParts(*slot);
+            takeShapes(*slot);
             slot->body = &body;
         }
         slot->object = component.gameObject().handle();
@@ -246,7 +254,7 @@ void Simulation::refresh() {
         if (shapes.seen) {
             return false;
         }
-        destroyParts(shapes);
+        takeShapes(shapes);
         return true;
     });
     std::erase_if(bodies_, [&](auto& entry) {
@@ -1439,14 +1447,17 @@ bool accepts(const Simulation::Filter& filter, b2ShapeId shape, const Shapes* sh
 
 }  // namespace
 
-std::vector<Hit> Simulation::cast(Vec2 from, Vec2 to, const b2ShapeProxy* shape, const Filter& filter) const {
+std::vector<Hit> Simulation::cast(Vec2 from, Vec2 to, const b2ShapeProxy* shape, const Filter& filter,
+                                  bool onlyNearest) const {
     struct Context {
         const Simulation& simulation;
         const Filter& filter;
         float length;
-        std::vector<Hit> hits;
+        bool onlyNearest;
+        float nearest = 1.0f;
+        std::vector<Hit> hits{};
     };
-    Context context{*this, filter, distance(from, to), {}};
+    Context context{*this, filter, distance(from, to), onlyNearest};
     const auto callback = [](b2ShapeId id, b2Pos point, b2Vec2 normal, float fraction, void* user) -> float {
         Context& c = *static_cast<Context*>(user);
         const Shapes* shapes = c.simulation.shapesOf(id);
@@ -1460,7 +1471,14 @@ std::vector<Hit> Simulation::cast(Vec2 from, Vec2 to, const b2ShapeProxy* shape,
         } else if (hit.distance < same->distance) {
             *same = hit;
         }
-        return 1.0f;
+        if (!c.onlyNearest) {
+            return 1.0f;
+        }
+        // Box2D skips what is further away. A little is left, so that colliders at the same distance are all found, and
+        // the order between them stays the same. At 0, it would stop at once.
+        constexpr float margin = 1e-5f;
+        c.nearest = std::min(c.nearest, fraction);
+        return std::min(c.nearest + margin, 1.0f);
     };
     const b2Pos origin = b2ToPos(toBox(from));
     const b2Vec2 translation = toBox(to - from);

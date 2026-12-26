@@ -351,7 +351,8 @@ void UiService::resolveFocus() {
     }
 
     if (wanted) {
-        focusFromPointer_ = focusFromPointer_ && wanted->canvas == current->canvas && wanted->node == current->node;
+        focusFromPointer_ =
+            focusFromPointer_ && current && wanted->canvas == current->canvas && wanted->node == current->node;
         setFocus(*wanted);
     } else if (focused_.object || isNewModal) {
         const auto canvas = std::ranges::find(canvases_, focused_.canvas, [](const auto& c) { return c->object(); });

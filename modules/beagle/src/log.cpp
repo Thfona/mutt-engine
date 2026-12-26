@@ -1,5 +1,11 @@
 #include "mutt/beagle/log.h"
 
+#ifdef _WIN32
+#include <Windows.h>
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 #include <algorithm>
 #include <cstdio>
 #include <ctime>
@@ -18,7 +24,23 @@ std::filesystem::path toPath(const std::string& utf8) {
 
 std::FILE* openForWriting(const std::filesystem::path& path) {
 #ifdef _WIN32
-    return _wfopen(path.c_str(), L"wb");
+    // Another copy of the program can rename this file while it is open, as on other systems. With _wfopen it could not,
+    // and would then empty the file.
+    const HANDLE handle = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                      nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (handle == INVALID_HANDLE_VALUE) {
+        return nullptr;
+    }
+    const int descriptor = _open_osfhandle(reinterpret_cast<intptr_t>(handle), _O_BINARY);
+    if (descriptor == -1) {
+        CloseHandle(handle);
+        return nullptr;
+    }
+    std::FILE* file = _fdopen(descriptor, "wb");
+    if (!file) {
+        _close(descriptor);
+    }
+    return file;
 #else
     return std::fopen(path.c_str(), "wb");
 #endif

@@ -874,6 +874,27 @@ TEST_CASE("players join with the device that they press a button on") {
     CHECK(*scene.input().pressedBy("jump") == Names{"gamepad1", "keyboard"});
 }
 
+TEST_CASE("the devices of a press are known in the frame of the press, also for a stick") {
+    Scene scene(R"({"deadZone": 0.2, "actions": {
+        "right": {"type": "button", "bindings": ["pad:LeftStickRight"]},
+        "up": {"type": "button", "bindings": ["pad:LeftStickUp"]}}})");
+    scene.platform.push(GamepadConnectedEvent{11, "Red"});
+    scene.frame();
+    int presses = 0;
+    // The dead zone makes 0.55 less than what is needed. In the end, moving up also pushes the stick further right.
+    for (const Vec2 raw : {Vec2{0.55f, 0}, {0.58f, 0}, {0.7f, 0}, {0.9f, 0}, {0.2f, 0}, {0.52f, 0}, {0.52f, 0.9f}}) {
+        scene.stick(GamepadAxis::LeftStickX, raw.x, GamepadAxis::LeftStickY, raw.y, 11);
+        scene.frame();
+        INFO(raw.x << ", " << raw.y);
+        for (const char* action : {"right", "up"}) {
+            const bool pressed = *scene.input().wasPressed(action);
+            CHECK(*scene.input().pressedBy(action) == (pressed ? Names{"gamepad1"} : Names{}));
+            presses += pressed ? 1 : 0;
+        }
+    }
+    CHECK(presses == 3);
+}
+
 TEST_CASE("a device that is taken from a player releases what is held on it") {
     Couch scene;
     scene.assign("gamepad1", 1);

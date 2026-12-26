@@ -21,7 +21,8 @@ enum class BodyType { Dynamic, Kinematic, Static };
 class Rigidbody final : public corgi::Component {
 public:
     BodyType bodyType() const { return type_; }
-    void setBodyType(BodyType type) { change(type_, type); }
+    // Keeps the velocity that the body has at this moment.
+    void setBodyType(BodyType type);
     float mass() const { return mass_; }
     void setMass(float mass) { change(mass_, mass); }
     float gravityScale() const { return gravityScale_; }

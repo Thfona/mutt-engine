@@ -169,7 +169,7 @@ TEST_CASE("a map with several layers, tilesets, and flipped tiles is imported wi
     CHECK(tiles.placedTile({2, 0}) == PlacedTile(2, {true, 90}));
     CHECK(tiles.usedCellSize() == Vec2{0.5f, 0.5f});
     CHECK(tiles.order() == 0);
-    CHECK(tiles.getTileProperty(0, 1, "damage") == collie::Var(3.0));
+    CHECK(tiles.getTileProperty(0, 1, "damage") == collie::Var(std::int64_t{3}));
     CHECK(tiles.getTileProperty(0, 1, "kind") == collie::Var(std::string("wall")));
 
     const dachshund::Tileset& used = *tiles.tileset();

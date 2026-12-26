@@ -46,13 +46,13 @@ void PhysicsService::setGravity(Vec2 gravity) {
 }
 
 Result<std::optional<Hit>> PhysicsService::raycast(Vec2 from, Vec2 to, const Options& options) const {
-    MUTT_TRY_ASSIGN(std::vector<Hit> hits, raycastAll(from, to, options));
-    return first(std::move(hits));
+    MUTT_TRY_ASSIGN(const Simulation::Filter filter, simulation_->filter(options));
+    return first(simulation_->cast(from, to, nullptr, filter, true));
 }
 
 Result<std::vector<Hit>> PhysicsService::raycastAll(Vec2 from, Vec2 to, const Options& options) const {
     MUTT_TRY_ASSIGN(const Simulation::Filter filter, simulation_->filter(options));
-    return simulation_->cast(from, to, nullptr, filter);
+    return simulation_->cast(from, to, nullptr, filter, false);
 }
 
 Result<std::vector<Handle<corgi::Component>>> PhysicsService::overlapBox(Vec2 center, Vec2 size,
@@ -77,14 +77,14 @@ Result<std::optional<Hit>> PhysicsService::castBox(Vec2 from, Vec2 to, Vec2 size
     MUTT_TRY(checkSize(size.x, size.y));
     MUTT_TRY_ASSIGN(const Simulation::Filter filter, simulation_->filter(options));
     const b2ShapeProxy proxy = boxProxy(size);
-    return first(simulation_->cast(from, to, &proxy, filter));
+    return first(simulation_->cast(from, to, &proxy, filter, true));
 }
 
 Result<std::optional<Hit>> PhysicsService::castCircle(Vec2 from, Vec2 to, float radius, const Options& options) const {
     MUTT_TRY(checkSize(radius));
     MUTT_TRY_ASSIGN(const Simulation::Filter filter, simulation_->filter(options));
     const b2ShapeProxy proxy = circleProxy(radius);
-    return first(simulation_->cast(from, to, &proxy, filter));
+    return first(simulation_->cast(from, to, &proxy, filter, true));
 }
 
 }  // namespace mutt::boxer

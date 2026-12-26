@@ -137,7 +137,8 @@ public:
     };
     Result<Filter> filter(const PhysicsService::Options& options) const;
     // The nearest hit for each collider, nearest first.
-    std::vector<Hit> cast(Vec2 from, Vec2 to, const b2ShapeProxy* shape, const Filter& filter) const;
+    // The nearest hit comes first. With onlyNearest, others can be missing.
+    std::vector<Hit> cast(Vec2 from, Vec2 to, const b2ShapeProxy* shape, const Filter& filter, bool onlyNearest) const;
     std::vector<Handle<Component>> overlap(Vec2 center, const b2ShapeProxy& shape, const Filter& filter) const;
 
 private:

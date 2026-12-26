@@ -161,11 +161,13 @@ struct AudioService::Impl {
 
     // Whether a pause of the game stops it.
     bool isHeld(const Sound& sound, bool gamePaused) const {
+        return isHeld(sound.group, world.find(sound.source), gamePaused);
+    }
+    bool isHeld(const std::string& name, const corgi::Component* source, bool gamePaused) const {
         if (!gamePaused) {
             return false;
         }
-        const auto group = settings.groups.find(sound.group);
-        const corgi::Component* source = world.find(sound.source);
+        const auto group = settings.groups.find(name);
         return !(group != settings.groups.end() && group->second.playsWhilePaused) &&
                !(source && source->gameObject().runsWhilePaused());
     }
@@ -550,7 +552,7 @@ void AudioService::endFrame(const corgi::FrameTime& time) {
         return;
     }
     impl_->world.each<AudioSource>([&](AudioSource& source) {
-        if (!time.paused || source.gameObject().runsWhilePaused()) {
+        if (!impl_->isHeld(source.group(), &source, time.paused)) {
             source.advance(time.unscaledDelta);
         }
     });

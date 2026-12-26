@@ -155,6 +155,21 @@ TEST_CASE("several layers form one grid, also if one is moved by whole cells") {
     CHECK_FALSE(land.grid.findPath({}, {}, std::make_shared<Answers>(), {}).ok());
 }
 
+TEST_CASE("all tilemaps of one object count") {
+    Land land;
+    auto& walls = *land.map.gameObject().addComponent<dachshund::Tilemap>();
+    walls.setTileset(land.tiles.tileset("land.tileset"));
+    REQUIRE(walls.setTile(2, 1, 1).ok());
+    const Vec2 wall{2.5f, 1.5f};
+    CHECK_FALSE(land.grid.costAt(wall).value());
+
+    REQUIRE(walls.setTile(2, 1, 5).ok());
+    CHECK(land.grid.costAt(wall).value() == 4.0f);
+    land.map.setEnabled(false);
+    CHECK(land.grid.costAt(wall).value() == 4.0f);
+    CHECK(land.grid.problem().empty());
+}
+
 TEST_CASE("a grid without a tilemap says so") {
     Land land;
     auto* grid = land.tiles.world->scene().createObject("Empty")->addComponent<NavGrid>();
