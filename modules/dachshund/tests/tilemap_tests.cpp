@@ -343,7 +343,7 @@ TEST_CASE("tiles have properties that scripts can read and search for") {
     REQUIRE(map.setTile(-3, 2, 2).ok());
     REQUIRE(map.setTile(5, 0, 2).ok());
     REQUIRE(map.setTile(6, 0, 3).ok());
-    CHECK(map.getTileProperty(40, 2, "damage") == collie::Var(5.0));
+    CHECK(map.getTileProperty(40, 2, "damage") == collie::Var(std::int64_t{5}));
     CHECK(map.getTileProperty(40, 2, "surface") == collie::Var(std::string("lava")));
     CHECK(map.getTileProperty(40, 2, "deadly") == collie::Var(true));
     CHECK(map.getTileProperty(40, 2, "other").isNull());

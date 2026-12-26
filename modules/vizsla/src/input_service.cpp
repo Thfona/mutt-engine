@@ -580,7 +580,7 @@ void InputService::beginFrame(std::span<const PlatformEvent> events, bool paused
             continue;
         }
         const bool heard = hear(event);
-        std::optional<Source> started = heard ? std::nullopt : startedBy(event, ActionType::Button);
+        std::vector<Source> started = heard ? std::vector<Source>() : startedBy(event, ActionType::Button);
         apply(event);
         if (heard) {
             // It does nothing until it is released. For a stick, that means all of it.
@@ -621,7 +621,7 @@ void InputService::beginFrame(std::span<const PlatformEvent> events, bool paused
             // Pressed and released at once, for each whole step.
             wheelRest_ = wheelRest_ * wheel->amount.y < 0.0f ? wheel->amount.y : wheelRest_ + wheel->amount.y;
             if (std::abs(wheelRest_) < 1.0f || heard) {
-                started.reset();
+                started.clear();
             } else {
                 bool& button = mouseButtons_[indexOf(wheelRest_ > 0.0f ? MouseButton::WheelUp : MouseButton::WheelDown)];
                 button = true;
@@ -631,9 +631,9 @@ void InputService::beginFrame(std::span<const PlatformEvent> events, bool paused
             wheelRest_ = std::fmod(wheelRest_, 1.0f);
         }
         update();
-        if (started) {
-            if (const auto device = deviceOf(event)) {
-                addPresses(*started, *device);
+        if (const auto device = deviceOf(event)) {
+            for (const Source& source : started) {
+                addPresses(source, *device);
             }
         }
     }
@@ -792,60 +792,73 @@ void InputService::apply(const PlatformEvent& event) {
                event);
 }
 
-std::optional<Source> InputService::startedBy(const PlatformEvent& event, ActionType type) const {
+std::vector<Source> InputService::startedBy(const PlatformEvent& event, ActionType type) const {
     const auto stateOf = [&](GamepadId id) {
         const auto it = gamepads_.find(id);
         return it != gamepads_.end() ? it->second : Gamepad{};
     };
-    std::optional<Source> result;
+    std::vector<Source> result;
     std::visit(Overloaded{
                    [&](const KeyEvent& e) {
                        if (e.down && !keys_[indexOf(e.key)]) {
-                           result = e.key;
+                           result.emplace_back(e.key);
                        }
                    },
                    [&](const MouseButtonEvent& e) {
                        if (e.down && !mouseButtons_[indexOf(e.button)]) {
-                           result = e.button;
+                           result.emplace_back(e.button);
                        }
                    },
                    [&](const MouseWheelEvent& e) {
                        if (e.amount.y != 0.0f) {
-                           result = e.amount.y > 0.0f ? MouseButton::WheelUp : MouseButton::WheelDown;
+                           result.emplace_back(e.amount.y > 0.0f ? MouseButton::WheelUp : MouseButton::WheelDown);
                        }
                    },
                    [&](const GamepadButtonEvent& e) {
                        if (e.down && !stateOf(e.gamepad).buttons[indexOf(e.button)]) {
-                           result = e.button;
+                           result.emplace_back(e.button);
                        }
                    },
                    [&](const GamepadAxisEvent& e) {
-                       if (std::abs(e.value) <= pressThreshold ||
-                           std::abs(stateOf(e.gamepad).axes[indexOf(e.axis)]) > pressThreshold) {
-                           return;
-                       }
+                       Gamepad state = stateOf(e.gamepad);
+                       const float before = state.axes[indexOf(e.axis)];
                        if (e.axis == GamepadAxis::LeftTrigger || e.axis == GamepadAxis::RightTrigger) {
-                           result = e.axis;
+                           if (e.value > pressThreshold && before <= pressThreshold) {
+                               result.emplace_back(e.axis);
+                           }
                            return;
                        }
                        const bool left = e.axis == GamepadAxis::LeftStickX || e.axis == GamepadAxis::LeftStickY;
-                       const bool horizontal = e.axis == GamepadAxis::LeftStickX || e.axis == GamepadAxis::RightStickX;
-                       const Stick stick = left ? Stick::Left : Stick::Right;
+                       const Stick side = left ? Stick::Left : Stick::Right;
+                       const InputSet all = InputSet().set();
+                       const Vec2 from = stick(state, side, all);
+                       state.axes[indexOf(e.axis)] = e.value;
+                       const Vec2 to = stick(state, side, all);
                        using Side = StickDirection::Side;
-                       switch (type) {
-                           case ActionType::Vector: result = stick; break;
-                           case ActionType::Axis: result = e.axis; break;
-                           case ActionType::Button:
-                               result = StickDirection{stick, horizontal ? (e.value > 0 ? Side::Right : Side::Left)
-                                                                         : (e.value > 0 ? Side::Up : Side::Down)};
-                               break;
-                       }
+                       const auto check = [&](GamepadAxis axis, float old, float now, Side negative, Side positive) {
+                           const float sign = now < 0.0f ? -1.0f : 1.0f;
+                           if (now * sign <= pressThreshold || old * sign > pressThreshold) {
+                               return;
+                           }
+                           switch (type) {
+                               case ActionType::Vector: result.emplace_back(side); break;
+                               case ActionType::Axis: result.emplace_back(axis); break;
+                               case ActionType::Button:
+                                   result.emplace_back(StickDirection{side, now < 0.0f ? negative : positive});
+                                   break;
+                           }
+                       };
+                       // One axis also changes how far the other one is outside the dead zone.
+                       check(left ? GamepadAxis::LeftStickX : GamepadAxis::RightStickX, from.x, to.x, Side::Left,
+                             Side::Right);
+                       check(left ? GamepadAxis::LeftStickY : GamepadAxis::RightStickY, from.y, to.y, Side::Down,
+                             Side::Up);
                    },
                    [](const auto&) {},
                },
                event);
-    if (type == ActionType::Vector && result && !std::holds_alternative<Stick>(*result)) {
-        result.reset();
+    if (type == ActionType::Vector) {
+        std::erase_if(result, [](const Source& source) { return !std::holds_alternative<Stick>(source); });
     }
     return result;
 }
@@ -854,14 +867,16 @@ bool InputService::hear(const PlatformEvent& event) {
     if (!listener_ || listener_->done || !focused_) {
         return false;
     }
-    auto source = startedBy(event, ActionType::Button);
-    if (!source || !listener_->cancel || source != listener_->cancel) {
-        source = startedBy(event, listener_->type);
-        if (!source || (!listener_->device.empty() && listener_->device != kindOf(*source))) {
+    auto sources = startedBy(event, ActionType::Button);
+    if (listener_->cancel && std::ranges::find(sources, *listener_->cancel) != sources.end()) {
+        sources = {*listener_->cancel};
+    } else {
+        sources = startedBy(event, listener_->type);
+        if (sources.empty() || (!listener_->device.empty() && listener_->device != kindOf(sources.front()))) {
             return false;
         }
     }
-    listener_->heard = source;
+    listener_->heard = sources.front();
     listener_->done = true;
     return true;
 }

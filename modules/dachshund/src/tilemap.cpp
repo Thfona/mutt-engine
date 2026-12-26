@@ -133,7 +133,7 @@ Result<void> readTiles(std::string_view text, std::span<std::int32_t> tiles) {
     return {};
 }
 
-// All numbers are the same kind, like in Lua.
+// All numbers are the same kind, so that they can be compared.
 collie::Var propertyValue(const collie::Value& value) {
     if (const bool* boolean = value.asBool()) {
         return *boolean;
@@ -675,7 +675,12 @@ collie::Var Tilemap::getTileProperty(int x, int y, const std::string& name) cons
     }
     const auto& properties = tileset_->tile(tile).properties;
     const auto it = properties.find(name);
-    return it == properties.end() ? collie::Var() : propertyValue(it->second);
+    if (it == properties.end()) {
+        return {};
+    }
+    // Lua would print 1.0 otherwise.
+    const std::int64_t* whole = it->second.asInt();
+    return whole ? collie::Var(*whole) : propertyValue(it->second);
 }
 
 std::vector<Cell> Tilemap::findTiles(const std::string& name, const collie::Var& value) const {

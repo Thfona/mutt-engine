@@ -83,6 +83,25 @@ TEST_CASE("the previous five log files are kept") {
     CHECK_FALSE(std::filesystem::exists(folder.path / "game.6.log"));
 }
 
+TEST_CASE("a second copy of a program keeps the log that the first one still writes") {
+    TemporaryFolder folder;
+    Logger first;
+    REQUIRE(first.openFile(folder.file("game.log")));
+    first.write(Severity::Warning, "test", "before");
+
+    Logger second;
+    REQUIRE(second.openFile(folder.file("game.log")));
+    first.write(Severity::Warning, "test", "after");
+    second.write(Severity::Warning, "test", "other");
+
+    const std::string kept = readFile(folder.file("game.1.log"));
+    CHECK(kept.find("before") != std::string::npos);
+    CHECK(kept.find("after") != std::string::npos);
+    const std::string current = readFile(folder.file("game.log"));
+    CHECK(current.find("other") != std::string::npos);
+    CHECK(current.find("after") == std::string::npos);
+}
+
 TEST_CASE("a log file that cannot be opened is reported") {
     Logger logger;
     CHECK_FALSE(logger.openFile("/no-such-folder-for-mutt/game.log").ok());

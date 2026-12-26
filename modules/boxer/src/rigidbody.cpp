@@ -14,6 +14,13 @@ constexpr std::size_t maximumWaiting = 64;
 
 }  // namespace
 
+void Rigidbody::setBodyType(BodyType type) {
+    // Afterwards, the members say how fast it is. They still have what a script set last.
+    velocity_ = velocity();
+    angularVelocity_ = angularVelocity();
+    change(type_, type);
+}
+
 Vec2 Rigidbody::velocity() const {
     return body_ && type_ == BodyType::Dynamic ? detail::Simulation::velocity(*body_) : velocity_;
 }

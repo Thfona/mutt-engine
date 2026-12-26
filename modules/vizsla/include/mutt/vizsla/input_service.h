@@ -251,8 +251,9 @@ private:
     // Whether an event counts at all.
     bool isIgnored(const newfoundland::PlatformEvent& event) const;
     void apply(const newfoundland::PlatformEvent& event);
-    // The input that an event starts to use, as it would be bound to an action of a type.
-    std::optional<Source> startedBy(const newfoundland::PlatformEvent& event, ActionType type) const;
+    // The inputs that an event starts to use, as they would be bound to an action of a type. Several only for a stick,
+    // whose directions depend on each other.
+    std::vector<Source> startedBy(const newfoundland::PlatformEvent& event, ActionType type) const;
     // Passes what the player types to the filter.
     void type(const newfoundland::PlatformEvent& event);
     // Whether a listener took the event.

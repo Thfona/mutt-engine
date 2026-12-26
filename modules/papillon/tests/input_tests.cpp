@@ -311,6 +311,26 @@ TEST_CASE("the focus returns to a menu when the one above it closes") {
     CHECK(ui.focused() == "Center");
 }
 
+TEST_CASE("the first element is in focus when a click replaces a menu with another one") {
+    Ui ui;
+    Canvas& menu = ui.canvas("Menu");
+    ui.button("Play", menu);
+    ui.frame();
+    ui.moveMouse(middle);
+    REQUIRE(ui.focused() == "Play");
+
+    menu.gameObject().destroy();
+    Canvas& options = ui.canvas("Options");
+    options.setFirstFocus(ui.button("Back", options, {0, 100}).gameObject().handle());
+    ui.frame();
+    CHECK(ui.focused() == "Back");
+
+    // The pointer did not choose it, so it does not lose it either.
+    ui.moveMouse({10, 10});
+    ui.frame();
+    CHECK(ui.focused() == "Back");
+}
+
 TEST_CASE("only buttons in a canvas can be put in focus") {
     Ui ui;
     Canvas& canvas = ui.canvas();

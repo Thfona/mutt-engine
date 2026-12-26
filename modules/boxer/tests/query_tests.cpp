@@ -90,3 +90,31 @@ TEST_CASE("colliders on a layer that ignores everything are still found by queri
     physics.step();
     CHECK(physics.service().overlapPoint({0, 0})->size() == 1);
 }
+
+TEST_CASE("the nearest hit is the first of all hits, also among many") {
+    Physics physics;
+    for (int i = 0; i < 40; ++i) {
+        // Not in the order of their distance, and always two at the same distance.
+        const auto x = static_cast<float>(2 + (i * 17) % 40);
+        physics.box("Upper", {x, 0.5f}, {0.5f, 1});
+        physics.box("Lower", {x, -0.5f}, {0.5f, 1});
+    }
+    physics.step();
+    const PhysicsService& service = physics.service();
+    for (int start = 0; start < 42; ++start) {
+        // Some start inside a box.
+        const Vec2 from{static_cast<float>(start), 0.0f};
+        const Vec2 to{60, 0};
+        const auto all = *service.raycastAll(from, to);
+        const auto nearest = *service.raycast(from, to);
+        INFO(start);
+        REQUIRE(nearest.has_value() == !all.empty());
+        if (nearest) {
+            CHECK(nearest->collider == all.front().collider);
+            CHECK(nearest->distance == all.front().distance);
+            CHECK(nearest->normal == all.front().normal);
+        }
+    }
+    CHECK(service.castBox({0, 0}, {60, 0}, {0.5f, 0.5f})->value().distance == Approx(1.5f).margin(0.02));
+    CHECK(service.castCircle({60, 0}, {0, 0}, 0.25f)->value().distance == Approx(18.5f).margin(0.02));
+}

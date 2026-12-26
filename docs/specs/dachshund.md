@@ -83,7 +83,7 @@ A map with several layers is a parent GameObject with one child per layer, each 
 
 ### 5.3 M2: Tile properties
 
-A tile can have named values, which are numbers, text, or `true` and `false`:
+A tile can have named values, which are numbers, text, or `true` and `false`. Lua reads whole numbers as integers, as those of a [`MapObject`](#57-m3-importing-maps-from-tiled):
 
 ```json
 "tiles": { "12": { "properties": { "damage": 5, "surface": "lava" } } }

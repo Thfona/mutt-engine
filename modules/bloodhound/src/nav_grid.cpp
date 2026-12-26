@@ -22,8 +22,10 @@ void collect(const corgi::GameObject& object, std::vector<Tilemap*>& found) {
     if (!object.activeInHierarchy()) {
         return;
     }
-    if (auto* tilemap = object.getComponent<Tilemap>(); tilemap && tilemap->enabled() && !tilemap->isDestroyed()) {
-        found.push_back(tilemap);
+    for (Tilemap* tilemap : object.getComponents<Tilemap>()) {
+        if (tilemap->enabled() && !tilemap->isDestroyed()) {
+            found.push_back(tilemap);
+        }
     }
     for (const auto& child : object.children()) {
         collect(*child, found);
@@ -207,7 +209,8 @@ Result<void> NavGrid::update() {
 }
 
 Result<std::optional<CellArea>> NavGrid::areaOf(const Found& found) {
-    // About 80 MB of memory. A single tile that was painted far away by mistake can make the area this large.
+    // About 80 MB of memory, and 268 MB more for each thread that searches. A single tile that was painted far away by
+    // mistake can make the area this large.
     constexpr std::int64_t mostCells = std::int64_t{4096} * 4096;
     std::optional<CellArea> area;
     for (std::size_t i = 0; i < found.layers.size(); ++i) {

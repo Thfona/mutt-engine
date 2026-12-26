@@ -172,7 +172,10 @@ void SDLCALL onChosen(void* user, const char* const* files, int) {
         event.error = SDL_GetError();
     } else if (*files) {
         event.path = *files;
+#ifdef _WIN32
+        // Elsewhere, it is a part of a name.
         std::ranges::replace(*event.path, '\\', '/');
+#endif
     }
     const std::lock_guard lock(request->answers->mutex);
     request->answers->events.push_back(std::move(event));
