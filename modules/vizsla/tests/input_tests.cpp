@@ -446,6 +446,22 @@ TEST_CASE("the newest context that has an action of a name is asked, and a path 
     CHECK_FALSE(scene.input().axis("vehicle/jump").ok());
 }
 
+TEST_CASE("scripts that run after a context was removed still see it until the frame ends") {
+    Scene scene(contexts);
+    const auto script = scene.owner();
+    REQUIRE(scene.input().pushContext(script, "vehicle").ok());
+    scene.frame();
+    scene.stick(GamepadAxis::RightStickX, 1.0f, GamepadAxis::RightStickY, 0.0f);
+    scene.frame();
+    REQUIRE(*scene.input().axis("move") == Approx(1.0f));
+
+    REQUIRE(scene.input().popContext(script, "vehicle").ok());
+
+    CHECK(*scene.input().axis("move") == Approx(1.0f));
+    scene.frame();
+    CHECK(*scene.input().axis("move") == 0.0f);
+}
+
 TEST_CASE("a context ends with the last script that uses it") {
     Scene scene(contexts);
     const auto first = scene.owner("First");

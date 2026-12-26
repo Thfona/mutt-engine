@@ -54,6 +54,9 @@ public:
 
     Transform& transform() const { return const_cast<Transform&>(transform_); }
     GameObject* parent() const { return parent_; }
+    // Changes whenever World::structureRevision does because of something in the same tree, up to the object without a
+    // parent. No two trees have the same number.
+    std::uint64_t treeRevision() const;
     std::span<const std::unique_ptr<GameObject>> children() const { return children_; }
     // The first match among all descendants, in tree order.
     GameObject* findChild(std::string_view name) const;
@@ -145,6 +148,7 @@ private:
     Id64 prefabId_;      // in the file of the prefab
     Id64 prefabParent_;  // the ID of its parent there
     GameObject* parent_ = nullptr;
+    std::uint64_t treeRevision_ = 0;  // only used while there is no parent
     Transform transform_;
     EventChannel events_;
     std::vector<std::unique_ptr<Component>> components_;

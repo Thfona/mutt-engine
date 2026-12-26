@@ -311,3 +311,19 @@ TEST_CASE("the first picture of a new scene already shows what the camera follow
 
     CHECK(near(scene.service().lastView().position, {40, 3}));
 }
+
+TEST_CASE("a camera on an object that turns in fixed steps turns as smoothly as the object") {
+    Scene scene;
+    GameObject& ship = scene.object("Ship");
+    ship.transform().setFixedStepMover(true);
+    Camera& camera = scene.camera();
+    REQUIRE(camera.gameObject().setParent(&ship).ok());
+    ship.transform().recordFixedPose();
+    ship.transform().setRotation(10);
+    ship.transform().recordFixedPose();
+
+    for (const float alpha : {0.0f, 0.5f, 1.0f}) {
+        scene.frame(alpha);
+        CHECK(scene.service().lastView().rotation == Approx(10 * alpha).margin(1e-3));
+    }
+}

@@ -1,14 +1,13 @@
 #include "mutt/shepherd/run_editor.h"
 
-#include <chrono>
 #include <format>
 #include <span>
-#include <thread>
 
 #include "editor.h"
 #include "mutt/basenji/assert.h"
 #include "mutt/beagle/log.h"
 #include "mutt/engine/version.h"
+#include "mutt/greyhound/frame_limiter.h"
 #include "mutt/newfoundland/process.h"
 #include "sdl_gui.h"
 #include "window_icon.h"
@@ -84,6 +83,7 @@ Result<void> run(const Arguments& arguments, EditorHost host, newfoundland::Plat
             }
         }
     } guard{editor};
+    greyhound::FrameLimiter limiter;
     while (!editor.isFinished()) {
         const std::uint64_t start = platform.ticksNs();
         platform.pumpEvents();
@@ -99,10 +99,8 @@ Result<void> run(const Arguments& arguments, EditorHost host, newfoundland::Plat
         }
         MUTT_TRY(gpu->endFrame());
         beagle::logger().flushRepeated();
-        if (platform.ticksNs() - start < 1'000'000) {
-            // Nothing waited for the display, for example because the window is minimized.
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
-        }
+        // For example, nothing waits for the display while the window is minimized.
+        limiter.waitWithoutDisplay(platform, platform.ticksNs() - start);
     }
     return {};
 }
