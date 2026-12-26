@@ -2,6 +2,8 @@
 
 #include <format>
 
+#include "mutt/beagle/log.h"
+
 namespace mutt::basset {
 namespace {
 
@@ -21,8 +23,10 @@ Result<void> readGroup(const std::string& name, const collie::Value& value, Audi
             group.volume = static_cast<float>(entry.number());
         } else if (key == "playsWhilePaused" && entry.asBool()) {
             group.playsWhilePaused = *entry.asBool();
+        } else if (key == "volume" || key == "playsWhilePaused") {
+            return invalid(std::format("group \"{}\": invalid value of \"{}\"", name, key));
         } else {
-            return invalid(std::format("group \"{}\": unknown or invalid entry \"{}\"", name, key));
+            MUTT_LOG_WARN("basset", "audio: group \"{}\": unknown entry \"{}\" is ignored", name, key);
         }
     }
     return {};
@@ -48,8 +52,10 @@ Result<AudioSettings> readAudioSettings(const collie::Value& section) {
             for (const auto& [name, group] : *value.asObject()) {
                 MUTT_TRY(readGroup(name, group, settings));
             }
+        } else if (key == "muteWhenUnfocused" || key == "groups") {
+            return invalid(std::format("invalid value of \"{}\"", key));
         } else {
-            return invalid(std::format("unknown or invalid entry \"{}\"", key));
+            MUTT_LOG_WARN("basset", "audio: unknown entry \"{}\" is ignored", key);
         }
     }
     return settings;

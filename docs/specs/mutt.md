@@ -253,7 +253,7 @@ M1 adds two optional entries, described in [shepherd.md §2](shepherd.md#2-proje
 - `"modules": ["my_module"]` beside `sections` lists the C++ modules a project needs.
 - `"aliases": { "foe": "enemy" }` inside `rendering` or `physics` maps old layer names to current ones. An alias cannot have the name of an existing layer.
 
-Each module reads the section named by `projectSection`. Unknown sections are kept when the file is saved, and unknown keys inside a section produce a warning.
+Each module reads the section named by `projectSection`. Unknown sections are kept when the file is saved, and unknown keys produce a warning, both inside a section and beside `sections`. They are ignored, so a project of a newer version still starts. An invalid value of a known key is an error.
 
 | Section | Read by | Specified in |
 |---|---|---|

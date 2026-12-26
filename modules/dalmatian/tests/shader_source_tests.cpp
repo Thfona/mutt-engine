@@ -2,6 +2,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <map>
 #include <string>
+#include <vector>
 
 #include "shader_source.h"
 
@@ -31,6 +32,13 @@ const std::string sprite = "#include \"mutt/sprite.hlsli\"\n";
 const std::string shade = "float4 shade(Sprite sprite) { return sprite.tint; }\n";
 
 }  // namespace
+
+TEST_CASE("the files that a shader includes are found, but not those of the engine or in comments") {
+    CHECK(shaderIncludes(sprite + "  #  include \"../noise.hlsli\" // yes\r\n// #include \"old.hlsli\"\n#include \"a.hlsli\"") ==
+          std::vector<std::string>{"../noise.hlsli", "a.hlsli"});
+    CHECK(includedPath("res://shaders/flash.hlsl", "../noise.hlsli") == "res://noise.hlsli");
+    CHECK(includedPath("res://flash.hlsl", "../noise.hlsli").empty());
+}
 
 TEST_CASE("the values and textures of a shader are found, and get places without gaps where they fit") {
     const Files files;

@@ -379,12 +379,26 @@ Result<void> Document::applyFiles(const Command& command, bool forward) {
         }
     }
     constexpr std::string_view root = "res://";
-    const auto pageOf = [&](const TextPatch& text) {
-        return std::ranges::find(pages_, std::string(root) + text.path, &Page::path);
+    const auto moved = [&](const std::string& path) {
+        for (const FileMove& move : moves) {
+            const std::string from = std::string(root) + move.from;
+            if (path == from || path.starts_with(from + "/")) {
+                return std::string(root) + move.to + path.substr(from.size());
+            }
+        }
+        return path;
     };
+    // The open files whose text changes. A text is written where its file is after the moves forward.
+    std::vector<std::pair<int, const TextPatch*>> changedPages;
     for (const TextPatch& text : texts) {
-        if (const auto page = pageOf(text); page != pages_.end() && page->id != 0 && history_.isChanged(page->id)) {
-            return Error(ErrorCode::Unavailable, page->path + " has unsaved changes. Save or discard them first");
+        for (const Page& page : pages_) {
+            if ((forward ? moved(page.path) : page.path) != std::string(root) + text.path) {
+                continue;
+            }
+            if (history_.isChanged(page.id)) {
+                return Error(ErrorCode::Unavailable, page.path + " has unsaved changes. Save or discard them first");
+            }
+            changedPages.emplace_back(page.id, &text);
         }
     }
     bool newSettings = false;
@@ -422,13 +436,8 @@ Result<void> Document::applyFiles(const Command& command, bool forward) {
         return result;
     }
 
-    for (const FileMove& move : moves) {
-        const std::string from = std::string(root) + move.from;
-        for (Page& page : pages_) {
-            if (page.path == from || page.path.starts_with(from + "/")) {
-                page.path = std::string(root) + move.to + page.path.substr(from.size());
-            }
-        }
+    for (Page& page : pages_) {
+        page.path = moved(page.path);
     }
     ++revision_;
     if (newSettings) {
@@ -441,14 +450,19 @@ Result<void> Document::applyFiles(const Command& command, bool forward) {
         }
     }
     const labrador::FileChanges changes = engine_.assets().refresh();
-    for (const TextPatch& text : texts) {
-        const auto page = pageOf(text);
-        if (page != pages_.end() && page->id == 0) {
-            remember(*page, text.after);
-        } else if (page != pages_.end()) {
-            if (const auto loaded = loadPrefab(*page, worldOf(*page)); !loaded) {
-                MUTT_LOG_ERROR("shepherd", "{}", loaded.error().text());
+    // The objects keep their IDs, so the steps of the history still fit.
+    for (const auto& [id, text] : changedPages) {
+        Page& page = *std::ranges::find(pages_, id, &Page::id);
+        const auto load = [&]() -> Result<void> {
+            if (id != 0) {
+                return loadPrefab(page, worldOf(page));
             }
+            MUTT_TRY(worldOf(page).loadSceneText(text->after, page.path));
+            remember(page, text->after);
+            return {};
+        };
+        if (const auto loaded = load(); !loaded) {
+            MUTT_LOG_ERROR("shepherd", "{}", loaded.error().text());
         }
     }
     if (listener_) {

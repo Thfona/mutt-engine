@@ -208,8 +208,13 @@ bool FileSystem::isInside(const std::string& path, const std::string& folder) co
     namespace fs = std::filesystem;
     const auto real = [](const std::string& text) {
         std::error_code error;
-        fs::path result = fs::weakly_canonical(fs::path(std::u8string(text.begin(), text.end())), error);
-        return error ? fs::path() : result;
+        // A relative path that does not exist would stay relative.
+        fs::path result = fs::absolute(fs::path(std::u8string(text.begin(), text.end())), error);
+        result = error ? fs::path() : fs::weakly_canonical(result, error);
+        if (error) {
+            return fs::path();
+        }
+        return result.has_filename() ? result : result.parent_path();
     };
     const fs::path root = real(folder);
     const fs::path target = real(path);

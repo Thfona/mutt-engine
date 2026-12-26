@@ -174,6 +174,7 @@ TEST_CASE("export settings have defaults, and mistakes in them are explained") {
     const auto settings = read(R"({"version": "1.2.0-beta", "copyright": "Me", "archive": false})").value();
     CHECK(settings.version == "1.2.0-beta");
     CHECK_FALSE(settings.archive);
+    CHECK(read(R"({"signature": "x"})").ok());
     CHECK_FALSE(read(R"({"version": "new"})").ok());
     CHECK_FALSE(read(R"({"icon": "user://icon.png"})").ok());
     CHECK_FALSE(read(R"({"include": "some"})").ok());
